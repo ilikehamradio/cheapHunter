@@ -1,0 +1,67 @@
+{
+  "version": "2.0.0",
+  // Android SDK from Android Studio's setup wizard (~/Android/Sdk) and Android Studio's bundled JDK.
+  // The system JDK is newer than this Gradle/AGP supports, so builds use the bundled one.
+  "options": {
+    "env": {
+      "ANDROID_HOME": "${env:HOME}/Android/Sdk",
+      "JAVA_HOME": "/opt/android-studio/jbr",
+      "PATH": "${env:HOME}/Android/Sdk/emulator:${env:HOME}/Android/Sdk/platform-tools:/opt/android-studio/jbr/bin:${env:PATH}"
+    }
+  },
+  "tasks": [
+    {
+      "label": "Android: start emulator",
+      "type": "shell",
+      // Boots the first emulator created in Android Studio's Device Manager.
+      "command": "adb devices | grep -q emulator || (nohup emulator -avd \"$(emulator -list-avds | head -n1)\" >/dev/null 2>&1 &) ; adb wait-for-device && until [ \"$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')\" = 1 ]; do sleep 2; done; echo 'Emulator ready'",
+      "problemMatcher": []
+    },
+    {
+      "label": "Expo: start dev server",
+      "type": "shell",
+      "command": "unset CI; npx expo start --dev-client --port 8081",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "expo",
+        "pattern": { "regexp": "^__cheaphunter_never__ (.+):(\\d+) (.+)$", "file": 1, "line": 2, "message": 3 },
+        "background": { "activelyMatches": true, "beginsPattern": "Starting (Metro|project)", "endsPattern": "(Waiting on|Logs for your project|Metro waiting)" }
+      }
+    },
+    {
+      "label": "Expo: run Android",
+      "type": "shell",
+      // scripts/dev/android-run.sh: boots the emulator if needed, builds + installs the app, starts Metro.
+      // Metro starts before the build; the debugger is released once Metro answers on :8081
+      // and then waits for the app to connect by itself.
+      "command": "bash scripts/dev/android-run.sh",
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": false, "clear": true },
+      "problemMatcher": {
+        "owner": "expo",
+        "pattern": { "regexp": "^__cheaphunter_never__ (.+):(\\d+) (.+)$", "file": 1, "line": 2, "message": 3 },
+        "background": { "activelyMatches": true, "beginsPattern": "Cheap Hunter: starting", "endsPattern": "Cheap Hunter: (bundler ready|ERROR)" }
+      }
+    },
+    {
+      "label": "Expo: run iOS",
+      "type": "shell",
+      "command": "npx expo run:ios",
+      "problemMatcher": []
+    },
+    {
+      "label": "Typecheck",
+      "type": "shell",
+      "command": "npx tsc --noEmit",
+      "problemMatcher": "$tsc",
+      "group": "build"
+    },
+    {
+      "label": "Lint",
+      "type": "shell",
+      "command": "npx expo lint",
+      "problemMatcher": "$eslint-stylish"
+    }
+  ]
+}

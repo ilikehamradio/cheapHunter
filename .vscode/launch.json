@@ -1,0 +1,59 @@
+{
+  "version": "0.2.0",
+  // "Run & debug on Android emulator" is a COMPOUND on purpose: the Expo extension waits for the
+  // bundler while it resolves an attach config, and VS Code only runs a config's own preLaunchTask
+  // after that — so the task that starts the bundler would never run. A compound's preLaunchTask
+  // runs first (boots the emulator, starts the build), then the attach waits for the app.
+  "compounds": [
+    {
+      "name": "Run & debug on Android emulator",
+      "configurations": ["Attach to running app"],
+      "preLaunchTask": "Expo: run Android",
+      "stopAll": true
+    }
+  ],
+  "configurations": [
+    {
+      // Attach to an app that's already running with Metro on :8081 (e.g. after
+      // "Run & debug" was stopped, or Metro was started from the terminal). Starts nothing itself.
+      "name": "Attach to running app",
+      "type": "expo",
+      "request": "attach",
+      "projectRoot": "${workspaceFolder}",
+      "bundlerPort": "8081",
+      "bundlerHost": "127.0.0.1"
+    },
+    {
+      // Debug the land-data pipeline against the live government services (no device needed).
+      "name": "Node: check data sources (live)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": ["--import", "./scripts/dev/register.mjs", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"],
+      "program": "${workspaceFolder}/scripts/dev/check-sources.ts",
+      "args": [],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Node: check one data source…",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": ["--import", "./scripts/dev/register.mjs", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"],
+      "program": "${workspaceFolder}/scripts/dev/check-sources.ts",
+      "args": ["${input:sourceId}"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "sourceId",
+      "type": "pickString",
+      "description": "Data source to check",
+      "options": ["padus", "nc", "tx", "fl", "ar", "nj", "wi", "mt", "vt", "tn", "twra", "wv", "ms", "co", "ct", "ma"],
+      "default": "tx"
+    }
+  ]
+}

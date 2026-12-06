@@ -1,0 +1,64 @@
+/**
+ * @jest-environment node
+ *
+ * Contract tests against the real government services. Skipped unless LIVE=1
+ * (npm run test:live) — they need the network and the services can be slow.
+ * They catch a state renaming a field, moving a layer, or turning off query.
+ */
+jest.mock('../../src/lib/db', () => ({ getDb: async () => ({}), listCustomSources: async () => [] }));
+
+import { normalize, queryBbox } from '../../src/lib/landData';
+import { tileToBbox, tilesForBbox, DATA_TILE_Z } from '../../src/lib/geo';
+import { BUILTIN_SOURCES, outFieldsFor } from '../../src/lib/sources';
+
+const LIVE = process.env.LIVE === '1';
+const d = LIVE ? describe : describe.skip;
+jest.setTimeout(120_000);
+
+/** A rural point inside each source's coverage. */
+export const SAMPLE_POINTS: Record<string, [number, number]> = {
+  padus: [-110.9, 43.5],
+  nc: [-79.6, 35.6],
+  tx: [-98.9, 30.3],
+  fl: [-82.2, 29.9],
+  ar: [-92.6, 35.2],
+  nj: [-74.8, 40.9],
+  wi: [-89.9, 44.4],
+  mt: [-111.1, 45.7],
+  vt: [-72.6, 44.3],
+  tn: [-85.36, 35.918],
+  twra: [-84.85, 36.05],
+  wv: [-80.58, 38.63],
+  ms: [-89.6, 32.3],
+  co: [-104.6, 38.3],
+  ct: [-72.7, 41.8],
+  ma: [-72.2, 42.4],
+};
+
+d.each(BUILTIN_SOURCES.map((s) => [s.id, s] as const))('%s (live)', (id, src) => {
+  test('has a sample point', () => {
+    expect(SAMPLE_POINTS[id]).toBeDefined();
+  });
+
+  test('layer is reachable, polygon, and has every mapped field', async () => {
+    const res = await fetch(`${src.url}?f=json`, { headers: { 'User-Agent': 'CheapHunter/1.0 (tests)' } });
+    const info = await res.json();
+    expect(info.error).toBeUndefined();
+    expect(info.geometryType).toBe('esriGeometryPolygon');
+    const names = new Set<string>((info.fields ?? []).flatMap((f: any) => [f.name, f.alias]).map((n: string) => n?.toUpperCase()));
+    const missing = outFieldsFor(src).filter((f) => !names.has(f.toUpperCase()));
+    expect(missing).toEqual([]);
+  });
+
+  test('returns normalized features with owners at the sample point', async () => {
+    const [lon, lat] = SAMPLE_POINTS[id];
+    const t = tilesForBbox([lon, lat, lon, lat], DATA_TILE_Z)[0];
+    const raw = await queryBbox(src, tileToBbox(t.x, t.y, t.z));
+    const feats = raw.map((f) => normalize(src, f)).filter(Boolean);
+    expect(feats.length).toBeGreaterThan(0);
+    if (src.kind === 'parcel' && src.id !== 'nj') {
+      // NJ redacts owner names by law
+      expect(feats.filter((f) => f!.owner).length / feats.length).toBeGreaterThan(0.5);
+    }
+  });
+});

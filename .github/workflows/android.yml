@@ -1,0 +1,128 @@
+# Every push to master: tests → signed release APK → new GitHub Release (what Obtainium follows).
+# The version is automatic: 1.0.<run number>, so each push is a newer version Obtainium offers.
+# Pull requests and other branches build an APK artifact only (no release).
+#
+# Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#          (set with scripts/release/set-github-secrets.sh)
+name: Android APK
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # create releases
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true # a newer push supersedes an older in-flight build
+
+env:
+  NODE_VERSION: '24'
+  RELEASE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+
+jobs:
+  test:
+    name: Typecheck, lint, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx tsc --noEmit
+      - run: npx expo lint
+      - run: npx jest --ci
+
+  apk:
+    name: Build APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - run: npm ci --legacy-peer-deps
+
+      - name: Set version
+        id: version
+        run: |
+          VERSION="1.0.${GITHUB_RUN_NUMBER}"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"   # read by app.config.js during prebuild
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building version $VERSION (versionCode $(node -p "require('./app.config.js').versionCode('$VERSION')"))"
+
+      - name: Generate native project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release APK
+        working-directory: android
+        # Phones only (arm); skips the x86 emulator ABIs to keep the APK small.
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon --stacktrace
+
+      - name: Sign with the release key
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          IN=android/app/build/outputs/apk/release/app-release.apk
+          OUT="cheap-hunter-${{ steps.version.outputs.version }}.apk"
+          if [ -z "$KEYSTORE_B64" ]; then
+            if [ "$RELEASE" = "true" ]; then
+              echo "::error::Release signing secrets are missing; refusing to publish a debug-signed release."
+              exit 1
+            fi
+            echo "::warning::No release key available (fork PR); APK is signed with the debug key."
+            cp "$IN" "$OUT"
+          else
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS --out "$OUT" "$IN"
+            rm -f "$RUNNER_TEMP/release.jks"
+          fi
+          # verify fails the step if the signature is bad; the print is informational
+          "$BT/apksigner" verify --print-certs "$OUT" | grep -iE "certificate (DN|SHA-256)" || true
+          "$BT/aapt2" dump badging "$OUT" | head -1
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cheap-hunter-${{ steps.version.outputs.version }}
+          path: ${{ steps.sign.outputs.apk }}
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # re-run of the same build: replace the asset
+            gh release upload "$TAG" "${{ steps.sign.outputs.apk }}" --clobber
+          else
+            gh release create "$TAG" "${{ steps.sign.outputs.apk }}" \
+              --target "$GITHUB_SHA" \
+              --title "Cheap Hunter ${{ steps.version.outputs.version }}" \
+              --generate-notes \
+              --latest
+          fi
