@@ -1,0 +1,31 @@
+<script setup lang="ts">
+defineProps<{ label: string; active?: boolean; color?: string }>();
+defineEmits<{ click: [] }>();
+</script>
+
+<template>
+  <button
+    class="chip"
+    :class="{ active }"
+    :style="active ? { background: color ?? 'var(--ch-brand)', borderColor: color ?? 'var(--ch-brand)' } : undefined"
+    @click="$emit('click')"
+  >
+    {{ label }}
+  </button>
+</template>
+
+<style scoped>
+.chip {
+  padding: 7px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--ch-line);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ch-ink);
+  font-family: inherit;
+}
+.active {
+  color: #fff;
+}
+</style>

@@ -1,10 +1,9 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { Preferences } from '@capacitor/preferences';
+import { reactive, ref, watch } from 'vue';
 import type { BasemapId } from './basemaps';
 import type { CoordFormat, Units } from './geo';
 
-export type Settings = {
+export type SettingsData = {
   basemap: BasemapId;
   showParcels: boolean;
   showOwnerLabels: boolean;
@@ -27,32 +26,55 @@ export type Settings = {
   lastZoom: number;
   /** Version of the disclaimer the user accepted (0 = never). See lib/legal.ts. */
   acceptedDisclaimerVersion: number;
-  set: (patch: Partial<Omit<Settings, 'set'>>) => void;
 };
 
-export const useSettings = create<Settings>()(
-  persist(
-    (set) => ({
-      basemap: 'topo',
-      showParcels: true,
-      showOwnerLabels: true,
-      showPublicLand: true,
-      showWaypoints: true,
-      showTracks: true,
-      showShapes: true,
-      showContacts: true,
-      parcelOpacity: 0.15,
-      units: 'imperial',
-      coordFormat: 'dd',
-      enabledSources: {},
-      autoCache: true,
-      shootingOffsetMin: 30,
-      scentConeLengthM: 400,
-      lastCenter: [-98.5, 39.5],
-      lastZoom: 4,
-      acceptedDisclaimerVersion: 0,
-      set: (patch) => set(patch),
-    }),
-    { name: 'cheaphunter-settings', storage: createJSONStorage(() => AsyncStorage) },
-  ),
-);
+export const DEFAULT_SETTINGS: SettingsData = {
+  basemap: 'topo',
+  showParcels: true,
+  showOwnerLabels: true,
+  showPublicLand: true,
+  showWaypoints: true,
+  showTracks: true,
+  showShapes: true,
+  showContacts: true,
+  parcelOpacity: 0.15,
+  units: 'imperial',
+  coordFormat: 'dd',
+  enabledSources: {},
+  autoCache: true,
+  shootingOffsetMin: 30,
+  scentConeLengthM: 400,
+  lastCenter: [-98.5, 39.5],
+  lastZoom: 4,
+  acceptedDisclaimerVersion: 0,
+};
+
+const KEY = 'cheaphunter-settings';
+
+/** App settings. Reactive; changes are saved automatically once loaded. */
+export const settings = reactive<SettingsData>(structuredClone(DEFAULT_SETTINGS));
+
+/** True once saved settings have been read (so the disclaimer gate doesn't flash). */
+export const settingsLoaded = ref(false);
+
+export function setSettings(patch: Partial<SettingsData>) {
+  Object.assign(settings, patch);
+}
+
+let stopSaving: (() => void) | null = null;
+
+export async function loadSettings() {
+  stopSaving?.();
+  try {
+    const { value } = await Preferences.get({ key: KEY });
+    Object.assign(settings, structuredClone(DEFAULT_SETTINGS), value ? JSON.parse(value) : {});
+  } catch {
+    Object.assign(settings, structuredClone(DEFAULT_SETTINGS));
+  }
+  settingsLoaded.value = true;
+  stopSaving = watch(settings, () => saveSettings(), { deep: true });
+}
+
+export function saveSettings() {
+  return Preferences.set({ key: KEY, value: JSON.stringify(settings) });
+}

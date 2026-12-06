@@ -2,15 +2,13 @@
  * Basemaps come from the USGS National Map (public domain), which allows
  * downloading tiles for offline use.
  *
- * Each basemap is drawn twice: an online raster source, and on top of it a
- * file:// raster source pointing at tiles we downloaded. Inside a downloaded
- * area the local tiles cover the online ones (and work with no signal);
- * outside it the local source has no files and the online layer shows through.
+ * The map asks for tiles through a custom `chtile://` protocol: a tile we've
+ * downloaded is read from app storage (works with no signal), anything else
+ * comes from the USGS server.
  */
-import { Directory, File, Paths } from 'expo-file-system';
-import type { StyleSpecification } from '@maplibre/maplibre-react-native';
-import { OPEN_SANS_SEMIBOLD_0_255 } from './glyphData';
+import type { StyleSpecification } from 'maplibre-gl';
 import { tilesForBbox, countTiles } from './geo';
+import { deleteDir, deleteFile, download, exists, readBytes } from './platform/files';
 import type { Bbox } from './sources';
 
 export type BasemapId = 'topo' | 'imagery' | 'relief';
@@ -54,35 +52,41 @@ export const BASEMAPS: Basemap[] = [
 export const LABEL_FONT = ['OpenSansSemibold'];
 export const MIN_OFFLINE_ZOOM = 6;
 
-const root = () => Paths.document.uri.replace(/\/?$/, '/');
-const tileDirUri = (id: BasemapId) => `${root()}tiles/${id}`;
-const tilePath = (id: BasemapId, z: number, x: number, y: number) => `${tileDirUri(id)}/${z}/${x}/${y}.t`;
+export const TILE_PROTOCOL = 'chtile';
 
-/** Write the bundled label font to disk so MapLibre can load it via file://. */
-export function ensureGlyphs() {
-  const f = new File(`${root()}glyphs/${LABEL_FONT[0]}/0-255.pbf`);
-  if (f.exists) return;
-  new Directory(`${root()}glyphs/${LABEL_FONT[0]}`).create({ intermediates: true, idempotent: true });
-  const bin = atob(OPEN_SANS_SEMIBOLD_0_255);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  f.create({ intermediates: true, overwrite: true });
-  f.write(bytes);
+const tilePath = (id: BasemapId, z: number, x: number, y: number) => `tiles/${id}/${z}/${x}/${y}.t`;
+
+export const onlineTileUrl = (bm: Basemap, z: number, x: number, y: number) =>
+  bm.url.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
+
+/**
+ * Tile loader for maplibre's addProtocol: `chtile://topo/14/4402/6526`.
+ * Downloaded tile first, then the network.
+ */
+export async function loadTile(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const m = url.match(/^\w+:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/);
+  if (!m) throw new Error(`Bad tile URL ${url}`);
+  const id = m[1] as BasemapId;
+  const [z, x, y] = [Number(m[2]), Number(m[3]), Number(m[4])];
+  const local = await readBytes(tilePath(id, z, x, y));
+  if (local) return local;
+  const bm = BASEMAPS.find((b) => b.id === id) ?? BASEMAPS[0];
+  const res = await fetch(onlineTileUrl(bm, z, x, y), { signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.arrayBuffer();
 }
 
-export function buildStyle(id: BasemapId): StyleSpecification {
+export function buildStyle(id: BasemapId, origin = location.origin): StyleSpecification {
   const bm = BASEMAPS.find((b) => b.id === id) ?? BASEMAPS[0];
   return {
     version: 8,
-    glyphs: `${root()}glyphs/{fontstack}/{range}.pbf`,
+    glyphs: `${origin}/glyphs/{fontstack}/{range}.pbf`,
     sources: {
-      'basemap-online': { type: 'raster', tiles: [bm.url], tileSize: 256, maxzoom: bm.maxzoom, attribution: bm.attribution },
-      'basemap-offline': { type: 'raster', tiles: [`${tileDirUri(bm.id)}/{z}/{x}/{y}.t`], tileSize: 256, maxzoom: bm.maxzoom },
+      basemap: { type: 'raster', tiles: [`${TILE_PROTOCOL}://${bm.id}/{z}/{x}/{y}`], tileSize: 256, maxzoom: bm.maxzoom, attribution: bm.attribution },
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#e8e4d8' } },
-      { id: 'basemap-online', type: 'raster', source: 'basemap-online' },
-      { id: 'basemap-offline', type: 'raster', source: 'basemap-offline' },
+      { id: 'basemap', type: 'raster', source: 'basemap' },
     ],
   };
 }
@@ -110,7 +114,6 @@ export async function downloadTiles(
     }
   }
   const prog: TileProgress = { done: 0, total: jobs.length, bytes: 0, failed: 0 };
-  const madeDirs = new Set<string>();
   let next = 0;
   let lastReport = 0;
   const report = (force = false) => {
@@ -124,18 +127,13 @@ export async function downloadTiles(
     while (next < jobs.length) {
       if (opts.signal?.aborted) return;
       const j = jobs[next++];
-      const file = new File(tilePath(j.id, j.z, j.x, j.y));
+      const path = tilePath(j.id, j.z, j.x, j.y);
       try {
-        if (!file.exists) {
-          const dir = `${tileDirUri(j.id)}/${j.z}/${j.x}`;
-          if (!madeDirs.has(dir)) {
-            new Directory(dir).create({ intermediates: true, idempotent: true });
-            madeDirs.add(dir);
-          }
-          const url = BASEMAPS.find((m) => m.id === j.id)!.url
-            .replace('{z}', String(j.z)).replace('{y}', String(j.y)).replace('{x}', String(j.x));
-          const out = await File.downloadFileAsync(url, file, { idempotent: true, signal: opts.signal });
-          prog.bytes += out.size ?? 0;
+        if (!(await exists(path))) {
+          const bm = BASEMAPS.find((m) => m.id === j.id)!;
+          // await first: `prog.bytes += await …` would read the total before other workers add to it
+          const size = await download(onlineTileUrl(bm, j.z, j.x, j.y), path);
+          prog.bytes += size;
         }
       } catch {
         if (opts.signal?.aborted) return;
@@ -152,7 +150,7 @@ export async function downloadTiles(
 }
 
 /** Delete tiles inside `b` that aren't needed by any region in `keep`. */
-export function deleteTiles(b: Bbox, maxZoom: number, basemaps: BasemapId[], keep: { bbox: Bbox; maxZoom: number; basemaps: BasemapId[] }[]) {
+export async function deleteTiles(b: Bbox, maxZoom: number, basemaps: BasemapId[], keep: { bbox: Bbox; maxZoom: number; basemaps: BasemapId[] }[]) {
   for (const id of basemaps) {
     for (let z = MIN_OFFLINE_ZOOM; z <= maxZoom; z++) {
       const keepSet = new Set<string>();
@@ -162,16 +160,12 @@ export function deleteTiles(b: Bbox, maxZoom: number, basemaps: BasemapId[], kee
       }
       for (const t of tilesForBbox(b, z)) {
         if (keepSet.has(`${t.x}/${t.y}`)) continue;
-        const f = new File(tilePath(id, z, t.x, t.y));
-        try {
-          if (f.exists) f.delete();
-        } catch {}
+        await deleteFile(tilePath(id, z, t.x, t.y));
       }
     }
   }
 }
 
-export function deleteAllTiles() {
-  const d = new Directory(`${root()}tiles`);
-  if (d.exists) d.delete();
+export async function deleteAllTiles() {
+  await deleteDir('tiles');
 }

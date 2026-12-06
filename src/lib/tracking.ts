@@ -1,119 +1,149 @@
 /**
- * GPS track recording. Uses a background location task so recording keeps
- * going with the screen off.
+ * GPS track recording. Uses @capacitor-community/background-geolocation, which runs
+ * a foreground service (with a notification) so recording keeps going with the
+ * screen off or the app in the background.
  */
-import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
-import { create } from 'zustand';
+import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation';
+import { registerPlugin } from '@capacitor/core';
+import { reactive } from 'vue';
 import { getDb, kvGet, kvSet, uid } from './db';
 import { distanceM } from './geo';
 
-export const TRACK_TASK = 'cheaphunter-track';
+const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
+
 const ACTIVE_KEY = 'activeTrack';
 
 type Active = { id: string; last?: [number, number] };
 
-async function appendPoints(locations: Location.LocationObject[]) {
-  const active = (await kvGet<Active>(ACTIVE_KEY))?.value;
+export type TrackFix = { lon: number; lat: number; accuracy: number | null; altitude: number | null; time: number };
+
+/** Store new fixes for the active track, skipping junk (>50 m accuracy) and GPS jitter (<3 m). */
+export async function appendPoints(fixes: TrackFix[]) {
+  const active = (await kvGet<Active | null>(ACTIVE_KEY))?.value;
   if (!active) return;
   const db = await getDb();
   let last = active.last;
   let added = 0;
-  for (const l of locations) {
-    const p: [number, number] = [l.coords.longitude, l.coords.latitude];
-    if (l.coords.accuracy && l.coords.accuracy > 50) continue; // skip junk fixes
+  for (const l of fixes) {
+    const p: [number, number] = [l.lon, l.lat];
+    if (l.accuracy && l.accuracy > 50) continue; // skip junk fixes
     if (last) {
       const d = distanceM(last, p);
       if (d < 3) continue;
       added += d;
     }
-    await db.runAsync(
+    await db.run(
       'INSERT INTO track_points (track_id, t, lat, lon, alt, acc) VALUES (?, ?, ?, ?, ?, ?)',
-      active.id, l.timestamp, p[1], p[0], l.coords.altitude ?? null, l.coords.accuracy ?? null,
+      active.id, l.time, p[1], p[0], l.altitude ?? null, l.accuracy ?? null,
     );
     last = p;
   }
-  if (added) await db.runAsync('UPDATE tracks SET distance = distance + ? WHERE id = ?', added, active.id);
+  if (added) await db.run('UPDATE tracks SET distance = distance + ? WHERE id = ?', added, active.id);
   await kvSet(ACTIVE_KEY, { ...active, last });
-  useTracking.getState().bump();
+  tracking.version++;
 }
 
-TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TRACK_TASK, async ({ data, error }) => {
-  if (error || !data) return;
-  await appendPoints(data.locations);
-});
+let watcherId: string | null = null;
 
-type TrackingState = {
-  activeId: string | null;
-  version: number;
-  bump: () => void;
-  init: () => Promise<void>;
-  start: () => Promise<void>;
-  stop: () => Promise<void>;
-};
+async function startWatcher() {
+  if (watcherId) return;
+  let failed: Error | null = null;
+  watcherId = await BackgroundGeolocation.addWatcher(
+    {
+      backgroundTitle: 'Cheap Hunter is recording your track',
+      backgroundMessage: 'Tap to return to the map',
+      requestPermissions: true,
+      stale: false,
+      distanceFilter: 5,
+    },
+    (loc?: Location, err?: Error & { code?: string }) => {
+      if (err) {
+        failed = err;
+        tracking.error =
+          err.code === 'NOT_AUTHORIZED'
+            ? 'Cheap Hunter needs location permission ("Allow all the time" keeps recording with the screen off).'
+            : String(err.message ?? err);
+        // without permission nothing will ever be recorded: end the empty recording
+        if (err.code === 'NOT_AUTHORIZED') void tracking.stop();
+        return;
+      }
+      tracking.error = null;
+      if (!loc) return;
+      void appendPoints([{ lon: loc.longitude, lat: loc.latitude, accuracy: loc.accuracy, altitude: loc.altitude, time: loc.time ?? Date.now() }]);
+    },
+  );
+  if (failed) throw failed;
+}
 
-export const useTracking = create<TrackingState>((set, get) => ({
-  activeId: null,
+async function stopWatcher() {
+  if (!watcherId) return;
+  const id = watcherId;
+  watcherId = null;
+  await BackgroundGeolocation.removeWatcher({ id }).catch(() => {});
+}
+
+export const tracking = reactive({
+  activeId: null as string | null,
+  /** Bumped when points are added, so views re-read the track. */
   version: 0,
-  bump: () => set((s) => ({ version: s.version + 1 })),
-  init: async () => {
+  /** Last problem reported by the GPS (e.g. permission denied). */
+  error: null as string | null,
+  /** After a restart, pick a recording back up if one was running. */
+  async init() {
     const a = (await kvGet<Active | null>(ACTIVE_KEY))?.value;
-    if (a && (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK).catch(() => false))) set({ activeId: a.id });
+    if (!a) return;
+    tracking.activeId = a.id;
+    await startWatcher().catch(() => {});
   },
-  start: async () => {
-    const fg = await Location.requestForegroundPermissionsAsync();
-    if (fg.status !== 'granted') throw new Error('Location permission is required to record a track.');
-    const bg = await Location.requestBackgroundPermissionsAsync().catch(() => null);
+  async start() {
     const db = await getDb();
     const id = uid();
     const name = `Track ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
-    await db.runAsync('INSERT INTO tracks (id, name, color, started) VALUES (?, ?, ?, ?)', id, name, '#ff3b30', Date.now());
+    await db.run('INSERT INTO tracks (id, name, color, started) VALUES (?, ?, ?, ?)', id, name, '#ff3b30', Date.now());
     await kvSet(ACTIVE_KEY, { id });
-    await Location.startLocationUpdatesAsync(TRACK_TASK, {
-      accuracy: Location.Accuracy.BestForNavigation,
-      distanceInterval: 5,
-      timeInterval: 5000,
-      pausesUpdatesAutomatically: false,
-      activityType: Location.ActivityType.Fitness,
-      showsBackgroundLocationIndicator: true,
-      foregroundService: {
-        notificationTitle: 'Cheap Hunter is recording your track',
-        notificationBody: bg?.status === 'granted' ? 'Tap to return to the map' : 'Keep the app open to record',
-        notificationColor: '#2f5d3a',
-      },
-    });
-    set({ activeId: id });
+    try {
+      await startWatcher();
+    } catch (e: any) {
+      await kvSet(ACTIVE_KEY, null);
+      await db.run('DELETE FROM tracks WHERE id = ?', id);
+      throw new Error(e?.code === 'NOT_AUTHORIZED' ? 'Location permission is required to record a track.' : String(e?.message ?? e));
+    }
+    tracking.activeId = id;
   },
-  stop: async () => {
-    const id = get().activeId;
-    await Location.stopLocationUpdatesAsync(TRACK_TASK).catch(() => {});
+  async stop() {
+    const id = tracking.activeId;
+    await stopWatcher();
     if (id) {
       const db = await getDb();
-      await db.runAsync('UPDATE tracks SET ended = ? WHERE id = ?', Date.now(), id);
+      await db.run('UPDATE tracks SET ended = ? WHERE id = ?', Date.now(), id);
     }
     await kvSet(ACTIVE_KEY, null);
-    set({ activeId: null, version: get().version + 1 });
+    tracking.activeId = null;
+    tracking.version++;
   },
-}));
+  openSettings() {
+    return BackgroundGeolocation.openSettings();
+  },
+});
 
 export type TrackRow = { id: string; name: string; color: string; started: number; ended: number | null; distance: number; visible: number };
 
 export async function listTracks() {
   const db = await getDb();
-  return db.getAllAsync<TrackRow>('SELECT * FROM tracks ORDER BY started DESC');
+  return db.all<TrackRow>('SELECT * FROM tracks ORDER BY started DESC');
 }
 
 export async function trackCoords(id: string): Promise<{ t: number; lat: number; lon: number; alt: number | null }[]> {
   const db = await getDb();
-  return db.getAllAsync('SELECT t, lat, lon, alt FROM track_points WHERE track_id = ? ORDER BY t', id);
+  return db.all('SELECT t, lat, lon, alt FROM track_points WHERE track_id = ? ORDER BY t', id);
 }
 
 export async function visibleTracksGeoJSON(): Promise<GeoJSON.FeatureCollection> {
   const db = await getDb();
-  const tracks = await db.getAllAsync<TrackRow>('SELECT * FROM tracks WHERE visible = 1');
+  const tracks = await db.all<TrackRow>('SELECT * FROM tracks WHERE visible = 1');
   const features: GeoJSON.Feature[] = [];
   for (const t of tracks) {
-    const pts = await db.getAllAsync<{ lat: number; lon: number }>(
+    const pts = await db.all<{ lat: number; lon: number }>(
       'SELECT lat, lon FROM track_points WHERE track_id = ? ORDER BY t', t.id,
     );
     if (pts.length < 2) continue;

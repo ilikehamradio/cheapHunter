@@ -1,0 +1,30 @@
+import { IonicVue } from '@ionic/vue';
+import { createApp } from 'vue';
+import App from './App.vue';
+import { getDb } from './lib/db';
+import { downloads } from './lib/regions';
+import { loadSettings } from './lib/settings';
+import { tracking } from './lib/tracking';
+import { router } from './router';
+
+import '@ionic/vue/css/core.css';
+import '@ionic/vue/css/normalize.css';
+import '@ionic/vue/css/structure.css';
+import '@ionic/vue/css/typography.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './theme/app.css';
+
+async function boot() {
+  const app = createApp(App).use(IonicVue, { mode: 'md' }).use(router);
+  // settings first (the disclaimer gate needs them), then the database
+  await loadSettings();
+  await getDb();
+  await downloads.refresh();
+  await tracking.init().catch(() => {});
+  await router.isReady();
+  app.mount('#app');
+}
+
+boot().catch((e) => {
+  document.body.innerHTML = `<div style="padding:24px;font-family:sans-serif;background:#2f5d3a;color:#fff;position:fixed;inset:0">Startup failed: ${String(e?.message ?? e)}</div>`;
+});

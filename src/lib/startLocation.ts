@@ -6,8 +6,8 @@
  * Never moves the map once the user has panned/zoomed it themselves, and quietly
  * does nothing without permission or a fix (the map keeps its last saved view).
  */
-import * as Location from 'expo-location';
 import { distanceM } from './geo';
+import { currentFix, ensureLocationPermission, lastKnownFix } from './platform/location';
 
 export const LAUNCH_ZOOM = 15;
 /** Don't re-center for a fresh fix closer than this to the first one. */
@@ -24,23 +24,22 @@ export async function locateOnLaunch(opts: {
   userMoved: () => boolean;
   freshTimeoutMs?: number;
 }): Promise<LaunchLocateResult> {
-  const perm = await Location.requestForegroundPermissionsAsync().catch(() => null);
-  if (perm?.status !== 'granted') return 'denied';
+  if (!(await ensureLocationPermission())) return 'denied';
 
   let first: [number, number] | null = null;
-  const last = await Location.getLastKnownPositionAsync({ maxAge: MAX_LAST_KNOWN_AGE_MS }).catch(() => null);
+  const last = await lastKnownFix(MAX_LAST_KNOWN_AGE_MS);
   if (last && !opts.userMoved()) {
-    first = [last.coords.longitude, last.coords.latitude];
+    first = [last.lon, last.lat];
     opts.onFix(first, false);
   }
 
   const fresh = await Promise.race([
-    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+    currentFix(false, opts.freshTimeoutMs ?? 15000),
     new Promise<null>((r) => setTimeout(() => r(null), opts.freshTimeoutMs ?? 15000)),
   ]);
   if (opts.userMoved()) return first ? 'centered' : 'user-moved';
   if (fresh) {
-    const p: [number, number] = [fresh.coords.longitude, fresh.coords.latitude];
+    const p: [number, number] = [fresh.lon, fresh.lat];
     if (!first || distanceM(first, p) > REFINE_MIN_M) {
       opts.onFix(p, !!first);
       first = p;

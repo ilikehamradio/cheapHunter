@@ -7,6 +7,8 @@
  * casual browsing never re-download the same area.
  */
 import { getDb, listCustomSources } from './db';
+import { getJson } from './platform/http';
+import type { SqlValue } from './platform/sql';
 import { DATA_TILE_Z, bboxOfGeometry, geometryAcres, tileToBbox, tilesForBbox } from './geo';
 import { publicLandClass, MANAGER_NAMES } from './publicLand';
 import { BUILTIN_SOURCES, bboxIntersects, outFieldsFor, type Bbox, type DataSource } from './sources';
@@ -27,23 +29,14 @@ async function fetchJson(url: string, signal?: AbortSignal, timeoutMs = 45000): 
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (signal?.aborted) throw new Error('Cancelled');
-    const ctrl = new AbortController();
-    const onAbort = () => ctrl.abort();
-    signal?.addEventListener('abort', onAbort);
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': USER_AGENT } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
+      const json = await getJson(url, { signal, timeoutMs, headers: { 'User-Agent': USER_AGENT } });
       if (json?.error) throw new Error(json.error.message ?? 'Service error');
       return json;
     } catch (e) {
       lastErr = e;
       if (signal?.aborted) throw new Error('Cancelled');
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
@@ -322,59 +315,48 @@ export function normalize(src: DataSource, f: GeoJSON.Feature): NormalizedFeatur
 
 // ---------- storage ----------
 
+const INSERT_FEATURE = `INSERT OR REPLACE INTO features
+  (key, kind, source_id, owner, owner2, mail, site, acres, parcel_no, county, value, legal, cls, access, unit_name, attrs, geom, minx, miny, maxx, maxy, updated)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
 async function storeTile(src: DataSource, x: number, y: number, feats: NormalizedFeature[]) {
   const db = await getDb();
   const now = Date.now();
-  await db.withExclusiveTransactionAsync(async (txn) => {
-    const ins = await txn.prepareAsync(
-      `INSERT OR REPLACE INTO features
-        (key, kind, source_id, owner, owner2, mail, site, acres, parcel_no, county, value, legal, cls, access, unit_name, attrs, geom, minx, miny, maxx, maxy, updated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-    const link = await txn.prepareAsync(
-      'INSERT OR IGNORE INTO feature_tiles (key, source_id, x, y) VALUES (?, ?, ?, ?)',
-    );
-    try {
-      for (const f of feats) {
-        await ins.executeAsync(
-          f.key, f.kind, src.id, f.owner || null, f.owner2 || null, f.mail || null, f.site || null,
-          f.acres, f.parcelNo || null, f.county || null, f.value, f.legal || null, f.cls, f.access || null,
-          f.unitName || null, JSON.stringify(f.attrs), JSON.stringify(f.geom),
-          f.bbox[0], f.bbox[1], f.bbox[2], f.bbox[3], now,
-        );
-        await link.executeAsync(f.key, src.id, x, y);
-      }
-    } finally {
-      await ins.finalizeAsync();
-      await link.finalizeAsync();
-    }
-    await txn.runAsync(
-      'INSERT OR REPLACE INTO data_tiles (source_id, x, y, fetched, count) VALUES (?, ?, ?, ?, ?)',
-      src.id, x, y, now, feats.length,
-    );
-  });
+  const stmts: [string, SqlValue[]][] = [];
+  for (const f of feats) {
+    stmts.push([
+      INSERT_FEATURE,
+      [
+        f.key, f.kind, src.id, f.owner || null, f.owner2 || null, f.mail || null, f.site || null,
+        f.acres, f.parcelNo || null, f.county || null, f.value, f.legal || null, f.cls, f.access || null,
+        f.unitName || null, JSON.stringify(f.attrs), JSON.stringify(f.geom),
+        f.bbox[0], f.bbox[1], f.bbox[2], f.bbox[3], now,
+      ],
+    ]);
+    stmts.push(['INSERT OR IGNORE INTO feature_tiles (key, source_id, x, y) VALUES (?, ?, ?, ?)', [f.key, src.id, x, y]]);
+  }
+  stmts.push(['INSERT OR REPLACE INTO data_tiles (source_id, x, y, fetched, count) VALUES (?, ?, ?, ?, ?)', [src.id, x, y, now, feats.length]]);
+  await db.batch(stmts);
 }
 
 /** Save one feature found by online search so it can be opened and kept offline. */
 export async function storeSingleFeature(n: NormalizedFeature, sourceId: string): Promise<Bbox> {
   const db = await getDb();
-  await db.runAsync(
-    `INSERT OR REPLACE INTO features
-      (key, kind, source_id, owner, owner2, mail, site, acres, parcel_no, county, value, legal, cls, access, unit_name, attrs, geom, minx, miny, maxx, maxy, updated)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  await db.run(
+    INSERT_FEATURE,
     n.key, n.kind, sourceId, n.owner || null, n.owner2 || null, n.mail || null, n.site || null, n.acres, n.parcelNo || null,
     n.county || null, n.value, n.legal || null, n.cls, n.access || null, n.unitName || null, JSON.stringify(n.attrs), JSON.stringify(n.geom),
     n.bbox[0], n.bbox[1], n.bbox[2], n.bbox[3], Date.now(),
   );
   // x/y = -1 marks "saved from search" (not tied to a map tile)
-  await db.runAsync('INSERT OR IGNORE INTO feature_tiles (key, source_id, x, y) VALUES (?, ?, -1, -1)', n.key, sourceId);
+  await db.run('INSERT OR IGNORE INTO feature_tiles (key, source_id, x, y) VALUES (?, ?, -1, -1)', n.key, sourceId);
   return n.bbox;
 }
 
 export async function fetchedTileSet(sourceIds: string[]): Promise<Set<string>> {
   const db = await getDb();
   if (!sourceIds.length) return new Set();
-  const rows = await db.getAllAsync<{ source_id: string; x: number; y: number }>(
+  const rows = await db.all<{ source_id: string; x: number; y: number }>(
     `SELECT source_id, x, y FROM data_tiles WHERE source_id IN (${sourceIds.map(() => '?').join(',')})`,
     ...sourceIds,
   );
@@ -446,13 +428,13 @@ export async function pruneLandData(b: Bbox, keep: Bbox[]) {
   const keepSet = new Set<string>();
   for (const k of keep) for (const t of tilesForBbox(k, DATA_TILE_Z)) keepSet.add(`${t.x}/${t.y}`);
   const drop = tilesForBbox(b, DATA_TILE_Z).filter((t) => !keepSet.has(`${t.x}/${t.y}`));
-  await db.withTransactionAsync(async () => {
-    for (const t of drop) {
-      await db.runAsync('DELETE FROM feature_tiles WHERE x = ? AND y = ?', t.x, t.y);
-      await db.runAsync('DELETE FROM data_tiles WHERE x = ? AND y = ?', t.x, t.y);
-    }
-    await db.runAsync(DELETE_ORPHAN_FEATURES);
-  });
+  const stmts: [string, SqlValue[]][] = [];
+  for (const t of drop) {
+    stmts.push(['DELETE FROM feature_tiles WHERE x = ? AND y = ?', [t.x, t.y]]);
+    stmts.push(['DELETE FROM data_tiles WHERE x = ? AND y = ?', [t.x, t.y]]);
+  }
+  stmts.push([DELETE_ORPHAN_FEATURES, []]);
+  await db.batch(stmts);
 }
 
 /** Drop everything cached while browsing that isn't part of a saved download. */
@@ -460,15 +442,14 @@ export async function clearBrowseCache(regionBboxes: Bbox[]) {
   const db = await getDb();
   const keepSet = new Set<string>();
   for (const k of regionBboxes) for (const t of tilesForBbox(k, DATA_TILE_Z)) keepSet.add(`${t.x}/${t.y}`);
-  const rows = await db.getAllAsync<{ x: number; y: number }>('SELECT DISTINCT x, y FROM data_tiles');
-  await db.withTransactionAsync(async () => {
-    // parcels saved from online owner search (not tied to a tile)
-    await db.runAsync('DELETE FROM feature_tiles WHERE x = -1 AND y = -1');
-    for (const r of rows) {
-      if (keepSet.has(`${r.x}/${r.y}`)) continue;
-      await db.runAsync('DELETE FROM feature_tiles WHERE x = ? AND y = ?', r.x, r.y);
-      await db.runAsync('DELETE FROM data_tiles WHERE x = ? AND y = ?', r.x, r.y);
-    }
-    await db.runAsync(DELETE_ORPHAN_FEATURES);
-  });
+  const rows = await db.all<{ x: number; y: number }>('SELECT DISTINCT x, y FROM data_tiles');
+  // parcels saved from online owner search (not tied to a tile)
+  const stmts: [string, SqlValue[]][] = [['DELETE FROM feature_tiles WHERE x = -1 AND y = -1', []]];
+  for (const r of rows) {
+    if (keepSet.has(`${r.x}/${r.y}`)) continue;
+    stmts.push(['DELETE FROM feature_tiles WHERE x = ? AND y = ?', [r.x, r.y]]);
+    stmts.push(['DELETE FROM data_tiles WHERE x = ? AND y = ?', [r.x, r.y]]);
+  }
+  stmts.push([DELETE_ORPHAN_FEATURES, []]);
+  await db.batch(stmts);
 }

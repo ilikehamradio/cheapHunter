@@ -1,0 +1,168 @@
+/**
+ * App overlay sources + layers on a maplibre-gl map: land ownership, saved shapes,
+ * tracks, scent cone, navigation line, measure tool and GPS accuracy circle.
+ * Sources are created once (empty) and updated with setData.
+ */
+import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as MlMap } from 'maplibre-gl';
+import { LABEL_FONT } from '../lib/basemaps';
+import { destination } from '../lib/geo';
+import { LAND_COLORS } from '../lib/publicLand';
+import type { Shape } from '../lib/markups';
+
+export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+export const NAV_COLOR = '#ff6d00';
+const BLUE = '#1a73e8';
+
+const publicColor = ['match', ['get', 'cls'], ...Object.entries(LAND_COLORS).flatMap(([k, v]) => [k, v]), LAND_COLORS.other] as unknown as ExpressionSpecification;
+
+const contactColor: ExpressionSpecification = [
+  'match', ['get', 'contact'],
+  'granted', '#2e7d32',
+  'denied', '#c62828',
+  'pending', '#fb8c00',
+  'letter', '#1e88e5',
+  'called', '#8e24aa',
+  '#ff6f00',
+];
+
+export const SOURCES = ['land', 'shapes', 'tracks', 'scent', 'nav', 'measure', 'my-accuracy'] as const;
+export type OverlaySource = (typeof SOURCES)[number];
+
+/** Layer groups, so a whole overlay can be shown/hidden at once. */
+export const GROUPS = {
+  land: ['public-fill', 'public-line', 'public-line-closed', 'parcel-fill', 'parcel-line', 'selected-line', 'parcel-labels', 'public-labels'],
+  labels: ['parcel-labels', 'public-labels'],
+  shapes: ['shapes-fill', 'shapes-line', 'shapes-label'],
+  tracks: ['tracks-casing', 'tracks-line'],
+} as const;
+
+function layers(): LayerSpecification[] {
+  return [
+    { id: 'public-fill', type: 'fill', source: 'land', filter: ['==', ['get', 'kind'], 'public'], paint: { 'fill-color': publicColor, 'fill-opacity': 0.38 } },
+    // dashed outline for land closed to the public
+    { id: 'public-line', type: 'line', source: 'land', filter: ['all', ['==', ['get', 'kind'], 'public'], ['!=', ['get', 'access'], 'XA']], paint: { 'line-color': publicColor, 'line-width': 1.6 } },
+    { id: 'public-line-closed', type: 'line', source: 'land', filter: ['all', ['==', ['get', 'kind'], 'public'], ['==', ['get', 'access'], 'XA']], paint: { 'line-color': publicColor, 'line-width': 1.6, 'line-dasharray': [2, 2] } },
+    { id: 'parcel-fill', type: 'fill', source: 'land', filter: ['==', ['get', 'kind'], 'parcel'], paint: { 'fill-color': contactColor, 'fill-opacity': 0.15 } },
+    {
+      id: 'parcel-line', type: 'line', source: 'land', filter: ['==', ['get', 'kind'], 'parcel'],
+      paint: { 'line-color': '#ff3d00', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 16, 1.8], 'line-opacity': 0.9 },
+    },
+    { id: 'selected-line', type: 'line', source: 'land', filter: ['==', ['get', 'key'], '__none__'], paint: { 'line-color': '#ffeb3b', 'line-width': 4 } },
+    {
+      id: 'parcel-labels', type: 'symbol', source: 'land', minzoom: 14.5, filter: ['==', ['get', 'kind'], 'parcel'],
+      layout: {
+        'text-field': ['concat', ['get', 'owner'], '\n', ['to-string', ['get', 'acres']], ' ac'],
+        'text-font': LABEL_FONT, 'text-size': 11, 'text-max-width': 9, 'symbol-placement': 'point', 'text-allow-overlap': false, 'text-padding': 4,
+      },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#3a1f00', 'text-halo-width': 1.4 },
+    },
+    {
+      id: 'public-labels', type: 'symbol', source: 'land', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'public'],
+      layout: { 'text-field': ['get', 'owner'], 'text-font': LABEL_FONT, 'text-size': 12, 'text-max-width': 10, 'text-padding': 30 },
+      paint: { 'text-color': '#10301a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+    },
+
+    { id: 'shapes-fill', type: 'fill', source: 'shapes', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.2 } },
+    { id: 'shapes-line', type: 'line', source: 'shapes', paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [3, 1.5] } },
+    {
+      id: 'shapes-label', type: 'symbol', source: 'shapes',
+      layout: { 'text-field': ['get', 'name'], 'text-font': LABEL_FONT, 'text-size': 12, 'symbol-placement': 'point' },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#5d4300', 'text-halo-width': 1.4 },
+    },
+
+    { id: 'tracks-casing', type: 'line', source: 'tracks', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.8 }, layout: { 'line-join': 'round', 'line-cap': 'round' } },
+    { id: 'tracks-line', type: 'line', source: 'tracks', paint: { 'line-color': ['get', 'color'], 'line-width': 3 }, layout: { 'line-join': 'round', 'line-cap': 'round' } },
+
+    { id: 'scent-fill', type: 'fill', source: 'scent', paint: { 'fill-color': '#ff1744', 'fill-opacity': 0.22 } },
+    { id: 'scent-line', type: 'line', source: 'scent', paint: { 'line-color': '#ff1744', 'line-width': 1.5, 'line-dasharray': [2, 2] } },
+
+    { id: 'nav-line-casing', type: 'line', source: 'nav', filter: ['==', ['get', 'kind'], 'line'], paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
+    { id: 'nav-line', type: 'line', source: 'nav', filter: ['==', ['get', 'kind'], 'line'], paint: { 'line-color': NAV_COLOR, 'line-width': 3.5, 'line-dasharray': [2, 1.5] } },
+    {
+      id: 'nav-target', type: 'circle', source: 'nav', filter: ['==', ['get', 'kind'], 'target'],
+      paint: { 'circle-radius': 22, 'circle-color': NAV_COLOR, 'circle-opacity': 0.15, 'circle-stroke-color': NAV_COLOR, 'circle-stroke-width': 2.5 },
+    },
+
+    { id: 'measure-fill', type: 'fill', source: 'measure', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.18 } },
+    { id: 'measure-line', type: 'line', source: 'measure', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#00e5ff', 'line-width': 3 } },
+    {
+      id: 'measure-pts', type: 'circle', source: 'measure', filter: ['==', ['geometry-type'], 'Point'],
+      paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-color': '#00b8d4', 'circle-stroke-width': 3 },
+    },
+
+    { id: 'my-accuracy-fill', type: 'fill', source: 'my-accuracy', paint: { 'fill-color': BLUE, 'fill-opacity': 0.12 } },
+    { id: 'my-accuracy-line', type: 'line', source: 'my-accuracy', paint: { 'line-color': BLUE, 'line-opacity': 0.35, 'line-width': 1 } },
+  ];
+}
+
+export function installOverlays(map: MlMap) {
+  for (const id of SOURCES) if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: EMPTY_FC });
+  for (const l of layers()) if (!map.getLayer(l.id)) map.addLayer(l);
+}
+
+export function setData(map: MlMap, id: OverlaySource, data: GeoJSON.FeatureCollection | GeoJSON.Feature) {
+  (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
+}
+
+export function setVisible(map: MlMap, ids: readonly string[], visible: boolean) {
+  for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+}
+
+/** Land styling that depends on settings and the current selection. */
+export function styleLand(map: MlMap, o: { selectedKey: string | null; showLabels: boolean; parcelOpacity: number; showContacts: boolean }) {
+  map.setFilter('selected-line', ['==', ['get', 'key'], o.selectedKey ?? '__none__']);
+  map.setPaintProperty('parcel-fill', 'fill-color', o.showContacts ? contactColor : '#ff6f00');
+  map.setPaintProperty(
+    'parcel-fill',
+    'fill-opacity',
+    o.showContacts ? ['case', ['!=', ['get', 'contact'], ''], 0.35, o.parcelOpacity] : o.parcelOpacity,
+  );
+  setVisible(map, GROUPS.labels, o.showLabels);
+}
+
+export function shapesGeoJSON(shapes: Shape[]): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: shapes.map((sh) => ({
+      type: 'Feature',
+      properties: { color: sh.color, name: sh.name },
+      geometry:
+        sh.type === 'polygon'
+          ? { type: 'Polygon', coordinates: [[...sh.coords, sh.coords[0]]] }
+          : { type: 'LineString', coordinates: sh.coords },
+    })),
+  };
+}
+
+export function measureGeoJSON(points: [number, number][], polygon: boolean): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = points.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: p } }));
+  if (points.length >= 2) {
+    features.push({
+      type: 'Feature',
+      properties: {},
+      geometry: polygon && points.length >= 3 ? { type: 'Polygon', coordinates: [[...points, points[0]]] } : { type: 'LineString', coordinates: points },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+export function navGeoJSON(from: [number, number], to: [number, number]): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: [from, to] } },
+      { type: 'Feature', properties: { kind: 'target' }, geometry: { type: 'Point', coordinates: to } },
+    ],
+  };
+}
+
+/** Downwind scent cone — where your scent travels from a stand. */
+export function scentConePolygon(origin: [number, number], windFromDeg: number, lengthM: number, windMph: number): GeoJSON.Feature {
+  const toward = (windFromDeg + 180) % 360;
+  // lighter wind = wider, more swirly cone
+  const half = windMph < 4 ? 40 : windMph < 10 ? 25 : 15;
+  const ring: [number, number][] = [origin];
+  for (let a = -half; a <= half; a += 5) ring.push(destination(origin, lengthM, toward + a));
+  ring.push(origin);
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+}

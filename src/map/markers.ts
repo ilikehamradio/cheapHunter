@@ -1,0 +1,45 @@
+/** HTML markers: waypoints, the search pin and the "you are here" dot. */
+import { iconPath } from '../components/icons';
+import { iconFor, type Waypoint } from '../lib/markups';
+
+const svg = (name: string, size: number, color: string) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPath(name)}" fill="${color}"/></svg>`;
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+export function waypointElement(w: Waypoint, onClick: () => void) {
+  const ic = iconFor(w.icon);
+  const el = document.createElement('button');
+  el.className = 'wp-marker';
+  el.setAttribute('aria-label', w.name);
+  el.innerHTML = `<span class="wp-pin" style="background:${esc(w.color || ic.color)}">${svg(ic.icon, 16, '#fff')}</span><span class="wp-label">${esc(w.name)}</span>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return el;
+}
+
+export function searchPinElement(onClick: () => void) {
+  const el = document.createElement('button');
+  el.className = 'search-pin';
+  el.setAttribute('aria-label', 'Search pin');
+  el.innerHTML = svg('map-marker', 46, '#d32f2f');
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return el;
+}
+
+export function myLocationElement(onClick: () => void) {
+  const el = document.createElement('button');
+  el.className = 'my-loc';
+  el.setAttribute('aria-label', 'Your location');
+  el.innerHTML = '<span class="my-loc-arrow"></span><span class="my-loc-dot"></span>';
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return el;
+}

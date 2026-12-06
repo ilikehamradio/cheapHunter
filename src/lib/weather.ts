@@ -5,6 +5,7 @@
  */
 import { kvGet, kvSet } from './db';
 import { cardinalToDeg } from './geo';
+import { getJson, HttpError } from './platform/http';
 
 export type HourlyPeriod = {
   start: string;
@@ -29,15 +30,12 @@ export type Forecast = {
 
 const UA = { 'User-Agent': 'CheapHunter/1.0 (hunting map app)', Accept: 'application/geo+json' };
 
-async function getJson(url: string) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 20000);
+async function getWx(url: string) {
   try {
-    const r = await fetch(url, { headers: UA, signal: ctrl.signal });
-    if (!r.ok) throw new Error(`Weather service HTTP ${r.status}`);
-    return await r.json();
-  } finally {
-    clearTimeout(t);
+    return await getJson(url, { headers: UA, timeoutMs: 20000 });
+  } catch (e) {
+    if (e instanceof HttpError) throw new Error(`Weather service HTTP ${e.status}`);
+    throw e;
   }
 }
 
@@ -49,9 +47,9 @@ export async function getForecast(lat: number, lon: number, preferCache = false)
   const fresh = cached && Date.now() - cached.updated < 30 * 60 * 1000;
   if (cached && (fresh || preferCache)) return { forecast: cached.value, stale: !fresh };
   try {
-    const pt = await getJson(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
+    const pt = await getWx(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
     const p = pt.properties;
-    const [hourly, daily] = await Promise.all([getJson(p.forecastHourly), getJson(p.forecast)]);
+    const [hourly, daily] = await Promise.all([getWx(p.forecastHourly), getWx(p.forecast)]);
     const rel = p.relativeLocation?.properties;
     const forecast: Forecast = {
       place: rel ? `${rel.city}, ${rel.state}` : `${lat.toFixed(2)}, ${lon.toFixed(2)}`,

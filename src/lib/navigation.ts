@@ -2,7 +2,7 @@
  * Navigate to a waypoint: live distance / bearing / ETA from your position.
  *
  * Walking and UTV/ATV guidance is straight-line ("as the crow flies") and works fully
- * offline (GPS + compass). Truck mode also hands off to Google Maps for road directions.
+ * offline (GPS + compass). Truck mode also hands off to the phone's map app for road directions.
  */
 import { bearingDeg, degToCardinal, distanceM } from './geo';
 

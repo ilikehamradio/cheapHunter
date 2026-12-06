@@ -1,13 +1,10 @@
-import * as SQLite from 'expo-sqlite';
 import { pointInGeometry } from './geo';
+import { openSql, type SqlDb } from './platform/sql';
 import type { Bbox, DataSource } from './sources';
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let dbPromise: Promise<SqlDb> | null = null;
 
 const SCHEMA = `
-PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS features (
   key TEXT PRIMARY KEY NOT NULL,
   kind TEXT NOT NULL,
@@ -108,8 +105,6 @@ CREATE TABLE IF NOT EXISTS landowner_contacts (
   updated INTEGER NOT NULL
 );
 
--- Photos / screenshots / PDFs of written permission, per parcel. Kept separately from
--- features so they survive deleting the downloaded area the parcel came from.
 CREATE TABLE IF NOT EXISTS permission_docs (
   id TEXT PRIMARY KEY NOT NULL,
   feature_key TEXT NOT NULL,
@@ -135,10 +130,10 @@ CREATE TABLE IF NOT EXISTS kv (
 export function getDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const db = await SQLite.openDatabaseAsync('cheaphunter.db');
-      await db.execAsync(SCHEMA);
+      const db = await openSql('cheaphunter');
+      await db.exec(SCHEMA);
       // Repair co-owner names stored split across owner/owner2 (see joinOwners in landData).
-      await db.runAsync(
+      await db.run(
         `UPDATE features SET owner = TRIM(owner) || ' ' || TRIM(owner2), owner2 = NULL
           WHERE kind = 'parcel' AND owner2 IS NOT NULL AND TRIM(owner2) != ''
             AND (TRIM(owner) LIKE '%&' OR UPPER(TRIM(owner)) LIKE '% AND')`,
@@ -149,6 +144,11 @@ export function getDb() {
   return dbPromise;
 }
 
+/** Forget the open database (tests). */
+export function resetDbForTests() {
+  dbPromise = null;
+}
+
 export function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -157,13 +157,13 @@ export function uid() {
 
 export async function kvGet<T>(k: string): Promise<{ value: T; updated: number } | null> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ v: string; updated: number }>('SELECT v, updated FROM kv WHERE k = ?', k);
+  const row = await db.first<{ v: string; updated: number }>('SELECT v, updated FROM kv WHERE k = ?', k);
   return row ? { value: JSON.parse(row.v) as T, updated: row.updated } : null;
 }
 
 export async function kvSet(k: string, v: unknown) {
   const db = await getDb();
-  await db.runAsync('INSERT OR REPLACE INTO kv (k, v, updated) VALUES (?, ?, ?)', k, JSON.stringify(v), Date.now());
+  await db.run('INSERT OR REPLACE INTO kv (k, v, updated) VALUES (?, ?, ?)', k, JSON.stringify(v), Date.now());
 }
 
 // ---------- features ----------
@@ -195,7 +195,7 @@ export type FeatureRow = {
 
 export async function featuresInBbox(b: Bbox, limit = 4000): Promise<FeatureRow[]> {
   const db = await getDb();
-  return db.getAllAsync<FeatureRow>(
+  return db.all<FeatureRow>(
     `SELECT key, kind, source_id, owner, acres, cls, access, unit_name, geom
        FROM features
       WHERE minx <= ? AND maxx >= ? AND miny <= ? AND maxy >= ?
@@ -211,7 +211,7 @@ export async function featuresInBbox(b: Bbox, limit = 4000): Promise<FeatureRow[
  */
 export async function featuresAtPoint(lon: number, lat: number): Promise<FeatureRow[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<FeatureRow>(
+  const rows = await db.all<FeatureRow>(
     `SELECT * FROM features WHERE minx <= ? AND maxx >= ? AND miny <= ? AND maxy >= ? LIMIT 200`,
     lon, lon, lat, lat,
   );
@@ -222,13 +222,13 @@ export async function featuresAtPoint(lon: number, lat: number): Promise<Feature
 
 export async function getFeature(key: string) {
   const db = await getDb();
-  return db.getFirstAsync<FeatureRow>('SELECT * FROM features WHERE key = ?', key);
+  return db.first<FeatureRow>('SELECT * FROM features WHERE key = ?', key);
 }
 
 export async function searchOwners(q: string, limit = 50) {
   const db = await getDb();
   const like = `%${q.replace(/[%_]/g, '')}%`;
-  return db.getAllAsync<FeatureRow>(
+  return db.all<FeatureRow>(
     `SELECT key, kind, source_id, owner, owner2, mail, site, acres, county, unit_name, minx, miny, maxx, maxy
        FROM features
       WHERE owner LIKE ? OR owner2 LIKE ? OR unit_name LIKE ? OR parcel_no = ? OR mail LIKE ?
@@ -241,7 +241,7 @@ export async function searchOwners(q: string, limit = 50) {
 /** Other parcels owned by the same owner (local data only). */
 export async function parcelsByOwner(owner: string, excludeKey: string) {
   const db = await getDb();
-  return db.getAllAsync<FeatureRow>(
+  return db.all<FeatureRow>(
     `SELECT key, owner, acres, county, site, minx, miny, maxx, maxy FROM features
       WHERE kind = 'parcel' AND owner = ? COLLATE NOCASE AND key != ? ORDER BY acres DESC LIMIT 100`,
     owner, excludeKey,
@@ -250,7 +250,7 @@ export async function parcelsByOwner(owner: string, excludeKey: string) {
 
 export async function storageStats() {
   const db = await getDb();
-  const f = await db.getFirstAsync<{ n: number; parcels: number; pub: number }>(
+  const f = await db.first<{ n: number; parcels: number; pub: number }>(
     `SELECT COUNT(*) n, SUM(kind='parcel') parcels, SUM(kind='public') pub FROM features`,
   );
   return f ?? { n: 0, parcels: 0, pub: 0 };
@@ -260,26 +260,26 @@ export async function storageStats() {
 
 export async function listCustomSources(): Promise<DataSource[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<{ json: string }>('SELECT json FROM custom_sources');
+  const rows = await db.all<{ json: string }>('SELECT json FROM custom_sources');
   return rows.map((r) => JSON.parse(r.json));
 }
 
 export async function saveCustomSource(src: DataSource) {
   const db = await getDb();
-  await db.runAsync('INSERT OR REPLACE INTO custom_sources (id, json) VALUES (?, ?)', src.id, JSON.stringify(src));
+  await db.run('INSERT OR REPLACE INTO custom_sources (id, json) VALUES (?, ?)', src.id, JSON.stringify(src));
 }
 
 export async function deleteSourceData(sourceId: string) {
   const db = await getDb();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM features WHERE source_id = ?', sourceId);
-    await db.runAsync('DELETE FROM feature_tiles WHERE source_id = ?', sourceId);
-    await db.runAsync('DELETE FROM data_tiles WHERE source_id = ?', sourceId);
-  });
+  await db.batch([
+    ['DELETE FROM features WHERE source_id = ?', [sourceId]],
+    ['DELETE FROM feature_tiles WHERE source_id = ?', [sourceId]],
+    ['DELETE FROM data_tiles WHERE source_id = ?', [sourceId]],
+  ]);
 }
 
 export async function deleteCustomSource(id: string) {
   const db = await getDb();
   await deleteSourceData(id);
-  await db.runAsync('DELETE FROM custom_sources WHERE id = ?', id);
+  await db.run('DELETE FROM custom_sources WHERE id = ?', id);
 }

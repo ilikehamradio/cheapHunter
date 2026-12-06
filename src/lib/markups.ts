@@ -1,13 +1,13 @@
 /** Waypoints, saved shapes (hunt areas / lines) and landowner contact log. */
-import { Directory, File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { getDb, uid } from './db';
+import { copyIn, deleteFile, writeText } from './platform/files';
+import { shareFile } from './platform/share';
 import { listTracks, trackCoords } from './tracking';
 
 export type WaypointIcon = {
   id: string;
   label: string;
-  icon: string; // MaterialCommunityIcons name
+  icon: string; // Material Design Icons name (see components/icons.ts)
   color: string;
 };
 
@@ -50,12 +50,12 @@ export type Waypoint = {
 
 export async function listWaypoints() {
   const db = await getDb();
-  return db.getAllAsync<Waypoint>('SELECT * FROM waypoints ORDER BY created DESC');
+  return db.all<Waypoint>('SELECT * FROM waypoints ORDER BY created DESC');
 }
 
 export async function getWaypoint(id: string) {
   const db = await getDb();
-  return db.getFirstAsync<Waypoint>('SELECT * FROM waypoints WHERE id = ?', id);
+  return db.first<Waypoint>('SELECT * FROM waypoints WHERE id = ?', id);
 }
 
 export async function addWaypoint(lon: number, lat: number, icon = 'pin', name?: string) {
@@ -63,7 +63,7 @@ export async function addWaypoint(lon: number, lat: number, icon = 'pin', name?:
   const ic = iconFor(icon);
   const id = uid();
   const n = name ?? `${ic.label} ${new Date().toLocaleDateString()}`;
-  await db.runAsync(
+  await db.run(
     'INSERT INTO waypoints (id, name, icon, color, lat, lon, created) VALUES (?, ?, ?, ?, ?, ?, ?)',
     id, n, ic.id, ic.color, lat, lon, Date.now(),
   );
@@ -72,7 +72,7 @@ export async function addWaypoint(lon: number, lat: number, icon = 'pin', name?:
 
 export async function updateWaypoint(w: Waypoint) {
   const db = await getDb();
-  await db.runAsync(
+  await db.run(
     'UPDATE waypoints SET name = ?, icon = ?, color = ?, lat = ?, lon = ?, notes = ?, photo = ? WHERE id = ?',
     w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photo, w.id,
   );
@@ -80,7 +80,7 @@ export async function updateWaypoint(w: Waypoint) {
 
 export async function deleteWaypoint(id: string) {
   const db = await getDb();
-  await db.runAsync('DELETE FROM waypoints WHERE id = ?', id);
+  await db.run('DELETE FROM waypoints WHERE id = ?', id);
 }
 
 // ---------- shapes ----------
@@ -89,13 +89,13 @@ export type Shape = { id: string; name: string; type: 'line' | 'polygon'; color:
 
 export async function listShapes(): Promise<Shape[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<any>('SELECT * FROM shapes ORDER BY created DESC');
+  const rows = await db.all<any>('SELECT * FROM shapes ORDER BY created DESC');
   return rows.map((r) => ({ ...r, coords: JSON.parse(r.coords) }));
 }
 
 export async function saveShape(name: string, type: Shape['type'], coords: [number, number][], color = '#ffb300') {
   const db = await getDb();
-  await db.runAsync(
+  await db.run(
     'INSERT INTO shapes (id, name, type, color, coords, created) VALUES (?, ?, ?, ?, ?, ?)',
     uid(), name, type, color, JSON.stringify(coords), Date.now(),
   );
@@ -103,7 +103,7 @@ export async function saveShape(name: string, type: Shape['type'], coords: [numb
 
 export async function deleteShape(id: string) {
   const db = await getDb();
-  await db.runAsync('DELETE FROM shapes WHERE id = ?', id);
+  await db.run('DELETE FROM shapes WHERE id = ?', id);
 }
 
 // ---------- landowner outreach ----------
@@ -121,12 +121,12 @@ export type ContactRow = { feature_key: string; owner: string | null; status: st
 
 export async function getContact(key: string) {
   const db = await getDb();
-  return db.getFirstAsync<ContactRow>('SELECT * FROM landowner_contacts WHERE feature_key = ?', key);
+  return db.first<ContactRow>('SELECT * FROM landowner_contacts WHERE feature_key = ?', key);
 }
 
 export async function saveContact(c: Omit<ContactRow, 'updated'>) {
   const db = await getDb();
-  await db.runAsync(
+  await db.run(
     'INSERT OR REPLACE INTO landowner_contacts (feature_key, owner, status, phone, email, notes, updated) VALUES (?, ?, ?, ?, ?, ?, ?)',
     c.feature_key, c.owner, c.status, c.phone, c.email, c.notes, Date.now(),
   );
@@ -134,7 +134,7 @@ export async function saveContact(c: Omit<ContactRow, 'updated'>) {
 
 export async function listContacts() {
   const db = await getDb();
-  return db.getAllAsync<ContactRow & { acres: number | null; county: string | null; minx: number; miny: number; maxx: number; maxy: number; docs: number }>(
+  return db.all<ContactRow & { acres: number | null; county: string | null; minx: number; miny: number; maxx: number; maxy: number; docs: number }>(
     `SELECT c.*, f.acres, f.county, f.minx, f.miny, f.maxx, f.maxy,
             (SELECT COUNT(*) FROM permission_docs d WHERE d.feature_key = c.feature_key) AS docs
        FROM landowner_contacts c LEFT JOIN features f ON f.key = c.feature_key
@@ -148,28 +148,32 @@ export type PermissionDoc = { id: string; feature_key: string; uri: string; mime
 
 export async function listPermissionDocs(featureKey: string) {
   const db = await getDb();
-  return db.getAllAsync<PermissionDoc>('SELECT * FROM permission_docs WHERE feature_key = ? ORDER BY created DESC', featureKey);
+  return db.all<PermissionDoc>('SELECT * FROM permission_docs WHERE feature_key = ? ORDER BY created DESC', featureKey);
 }
 
 /**
  * Copy a photo / screenshot / PDF into app storage (so it's kept offline and survives
  * the camera roll being cleaned up) and attach it to the parcel. Also makes sure the
  * parcel shows up in the landowner contacts list.
+ * `uri` on the stored row is a path relative to the app's data directory.
  */
-export async function addPermissionDoc(featureKey: string, owner: string | null, src: { uri: string; mime?: string | null; name?: string | null }) {
+export async function addPermissionDoc(
+  featureKey: string,
+  owner: string | null,
+  src: { uri?: string; path?: string; blob?: Blob; mime?: string | null; name?: string | null },
+) {
   const db = await getDb();
   const id = uid();
-  const mime = src.mime || (/\.pdf$/i.test(src.uri) ? 'application/pdf' : 'image/jpeg');
-  const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/heic' ? 'heic' : 'jpg';
-  const dir = new Directory(Paths.document, 'permission');
-  dir.create({ intermediates: true, idempotent: true });
-  const dest = new File(dir, `${id}.${ext}`);
-  new File(src.uri).copySync(dest);
-  await db.runAsync(
+  const hint = src.name ?? src.path ?? src.uri ?? '';
+  const mime = src.mime || (/\.pdf$/i.test(hint) ? 'application/pdf' : 'image/jpeg');
+  const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/heic' ? 'heic' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const dest = `permission/${id}.${ext}`;
+  await copyIn(src, dest);
+  await db.run(
     'INSERT INTO permission_docs (id, feature_key, uri, mime, name, created) VALUES (?, ?, ?, ?, ?, ?)',
-    id, featureKey, dest.uri, mime, src.name ?? null, Date.now(),
+    id, featureKey, dest, mime, src.name ?? null, Date.now(),
   );
-  await db.runAsync(
+  await db.run(
     `INSERT OR IGNORE INTO landowner_contacts (feature_key, owner, status, updated) VALUES (?, ?, 'none', ?)`,
     featureKey, owner, Date.now(),
   );
@@ -178,21 +182,18 @@ export async function addPermissionDoc(featureKey: string, owner: string | null,
 
 export async function deletePermissionDoc(doc: PermissionDoc) {
   const db = await getDb();
-  try {
-    const f = new File(doc.uri);
-    if (f.exists) f.delete();
-  } catch {}
-  await db.runAsync('DELETE FROM permission_docs WHERE id = ?', doc.id);
+  await deleteFile(doc.uri);
+  await db.run('DELETE FROM permission_docs WHERE id = ?', doc.id);
 }
 
 export async function sharePermissionDoc(doc: PermissionDoc) {
-  await Sharing.shareAsync(doc.uri, { mimeType: doc.mime, dialogTitle: 'Written permission' });
+  await shareFile(doc.uri, { mime: doc.mime, title: 'Written permission', filename: doc.name ?? undefined });
 }
 
 /** Statuses keyed by feature key, for coloring parcels on the map. */
 export async function contactStatusMap(): Promise<Record<string, string>> {
   const db = await getDb();
-  const rows = await db.getAllAsync<{ feature_key: string; status: string }>('SELECT feature_key, status FROM landowner_contacts');
+  const rows = await db.all<{ feature_key: string; status: string }>('SELECT feature_key, status FROM landowner_contacts');
   return Object.fromEntries(rows.map((r) => [r.feature_key, r.status]));
 }
 
@@ -226,8 +227,8 @@ export async function exportGpx() {
     out += `  </rte>\n`;
   }
   out += '</gpx>\n';
-  const f = new File(Paths.cache, `cheap-hunter-${new Date().toISOString().slice(0, 10)}.gpx`);
-  f.create({ overwrite: true });
-  f.write(out);
-  await Sharing.shareAsync(f.uri, { mimeType: 'application/gpx+xml', dialogTitle: 'Export GPX', UTI: 'com.topografix.gpx' });
+  const name = `cheap-hunter-${new Date().toISOString().slice(0, 10)}.gpx`;
+  await writeText(`exports/${name}`, out);
+  await shareFile(`exports/${name}`, { mime: 'application/gpx+xml', title: 'Export GPX', filename: name });
+  return out;
 }

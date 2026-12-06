@@ -1,0 +1,136 @@
+:root {
+  --ch-bg: #f4f3ef;
+  --ch-card: #ffffff;
+  --ch-ink: #1d211c;
+  --ch-sub: #5d655b;
+  --ch-line: #dedbd2;
+  --ch-brand: #2f5d3a;
+  --ch-accent: #e4572e;
+  --ch-blaze: #ff6f00;
+  --ch-danger: #c62828;
+  --ch-dark: rgba(20, 24, 20, 0.86);
+
+  --ion-color-primary: #2f5d3a;
+  --ion-color-primary-rgb: 47, 93, 58;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #295233;
+  --ion-color-primary-tint: #446d4e;
+  --ion-color-danger: #c62828;
+  --ion-background-color: #f4f3ef;
+  --ion-text-color: #1d211c;
+  --ion-toolbar-background: #f4f3ef;
+  --ion-item-background: #ffffff;
+  --ion-font-family: system-ui, -apple-system, 'Roboto', 'Segoe UI', sans-serif;
+}
+
+body {
+  background: var(--ch-bg);
+  color: var(--ch-ink);
+}
+
+.muted {
+  font-size: 13px;
+  color: var(--ch-sub);
+  line-height: 1.45;
+}
+
+.h1 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.ch-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--ch-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 15px;
+  color: var(--ch-ink);
+  font-family: inherit;
+}
+.ch-input:focus {
+  outline: 2px solid var(--ch-brand);
+  outline-offset: -1px;
+}
+textarea.ch-input {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pad {
+  padding: 14px;
+}
+
+.page-bottom-space {
+  height: calc(40px + env(safe-area-inset-bottom, 0px));
+}
+
+/* map overlay cards */
+.map-card {
+  display: flex;
+  gap: 12px;
+  background: #fff;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 0 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+}
+.map-card .kicker {
+  font-size: 12px;
+  color: var(--ch-sub);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.map-card .title {
+  font-size: 17px;
+  font-weight: 700;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.map-card .sub {
+  font-size: 13px;
+  color: var(--ch-sub);
+  margin-top: 3px;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  row-gap: 10px;
+  margin-top: 10px;
+}
+.card-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ch-brand);
+  font-weight: 600;
+  font-size: 14px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+}
+.icon-btn {
+  background: none;
+  border: 0;
+  padding: 4px;
+  align-self: flex-start;
+  color: var(--ch-sub);
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}

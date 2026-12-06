@@ -1,0 +1,40 @@
+/** In-memory stand-in for src/lib/platform/files (wired up in tests/setup.ts). */
+export const files = new Map<string, Uint8Array | string>();
+export const downloads: string[] = [];
+/** Set to make download() fail for matching URLs. */
+export const failDownload = { match: null as RegExp | null };
+
+export const fullUri = async (path: string) => `file:///data/${path}`;
+export const ensureDir = async () => {};
+export const exists = async (path: string) => files.has(path);
+export const deleteFile = async (path: string) => void files.delete(path);
+export const deleteDir = async (path: string) => {
+  for (const k of [...files.keys()]) if (k.startsWith(`${path}/`)) files.delete(k);
+};
+export const writeText = async (path: string, text: string) => {
+  files.set(path, text);
+  return fullUri(path);
+};
+export const download = async (url: string, path: string) => {
+  downloads.push(url);
+  if (failDownload.match?.test(url)) throw new Error('HTTP 404');
+  files.set(path, new Uint8Array(1000));
+  return 1000;
+};
+export const readBytes = async (path: string) => {
+  const v = files.get(path);
+  if (v == null) return null;
+  return typeof v === 'string' ? new TextEncoder().encode(v).buffer : (v.buffer as ArrayBuffer);
+};
+export const copyIn = async (src: { uri?: string; path?: string; blob?: Blob }, path: string) => {
+  const from = src.path ?? src.uri ?? '';
+  files.set(path, files.get(from) ?? `copied:${from || 'blob'}`);
+  return fullUri(path);
+};
+export const displayUrl = async (path: string) => `blob:${path}`;
+
+export function resetFakeFiles() {
+  files.clear();
+  downloads.length = 0;
+  failDownload.match = null;
+}

@@ -1,0 +1,110 @@
+// Fake @capacitor-community/background-geolocation (registered through registerPlugin).
+const mockBg = {
+  started: false,
+  opts: null as any,
+  cb: null as null | ((loc?: unknown, err?: unknown) => void),
+  deny: false,
+};
+vi.mock('@capacitor/core', async (orig) => ({
+  ...(await orig<typeof import('@capacitor/core')>()),
+  registerPlugin: () => ({
+    addWatcher: async (opts: unknown, cb: (loc?: unknown, err?: unknown) => void) => {
+      mockBg.started = true;
+      mockBg.opts = opts;
+      mockBg.cb = cb;
+      if (mockBg.deny) queueMicrotask(() => cb(undefined, Object.assign(new Error('Permission denied.'), { code: 'NOT_AUTHORIZED' })));
+      return 'w1';
+    },
+    removeWatcher: async () => {
+      mockBg.started = false;
+    },
+    openSettings: async () => {},
+  }),
+}));
+
+import { getDb } from '../../src/lib/db';
+import { appendPoints, listTracks, trackCoords, tracking, visibleTracksGeoJSON } from '../../src/lib/tracking';
+
+const fix = (lat: number, lon: number, t: number, accuracy = 5, altitude: number | null = 300) => ({ lat, lon, time: t, accuracy, altitude });
+const feed = (fixes: ReturnType<typeof fix>[]) => appendPoints(fixes);
+
+beforeEach(async () => {
+  await tracking.stop(); // drop any watcher a previous test left running
+  const db = await getDb();
+  for (const t of ['tracks', 'track_points', 'kv']) await db.run(`DELETE FROM ${t}`);
+  mockBg.started = false;
+  mockBg.deny = false;
+  mockBg.cb = null;
+  Object.assign(tracking, { activeId: null, version: 0, error: null });
+});
+
+test('start creates a track and a background watcher with a notification', async () => {
+  await tracking.start();
+  const id = tracking.activeId!;
+  expect(id).toBeTruthy();
+  expect(mockBg.started).toBe(true);
+  expect(mockBg.opts).toMatchObject({ distanceFilter: 5, requestPermissions: true, backgroundTitle: expect.stringMatching(/recording/) });
+  const [t] = await listTracks();
+  expect(t).toMatchObject({ id, distance: 0, ended: null, visible: 1 });
+});
+
+test('fixes from the watcher are stored on the active track', async () => {
+  await tracking.start();
+  mockBg.cb!({ latitude: 35.9, longitude: -85.3, accuracy: 5, altitude: 300, time: 1000 });
+  await vi.waitFor(async () => expect(await trackCoords(tracking.activeId!)).toHaveLength(1));
+});
+
+test('a permission refusal is reported to the user', async () => {
+  mockBg.deny = true;
+  await tracking.start();
+  await vi.waitFor(() => expect(tracking.error).toMatch(/location permission/));
+  await vi.waitFor(() => expect(tracking.activeId).toBeNull()); // the empty recording is ended
+});
+
+test('the background task stores good fixes, skips inaccurate and jittery ones, and sums distance', async () => {
+  await tracking.start();
+  const id = tracking.activeId!;
+  await feed([
+    fix(35.9, -85.3, 1000),
+    fix(35.90001, -85.3, 2000), // ~1 m: jitter, skipped
+    fix(35.901, -85.3, 3000), // ~111 m
+    fix(35.95, -85.3, 3500, 120), // 120 m accuracy: junk, skipped
+  ]);
+  await feed([fix(35.902, -85.3, 4000, 5, null)]); // second batch continues from the last kept point
+  const pts = await trackCoords(id);
+  expect(pts.map((p) => p.t)).toEqual([1000, 3000, 4000]);
+  expect(pts[2].alt).toBeNull();
+  const [t] = await listTracks();
+  expect(t.distance).toBeGreaterThan(215);
+  expect(t.distance).toBeLessThan(230);
+  expect(tracking.version).toBeGreaterThan(0); // map refresh signal
+});
+
+test('fixes with no active track are ignored', async () => {
+  await feed([fix(35.9, -85.3, 1000)]);
+  const db = await getDb();
+  expect((await db.first<{ n: number }>('SELECT COUNT(*) n FROM track_points'))!.n).toBe(0);
+});
+
+test('stop ends the track and stops the service; init restores an active recording', async () => {
+  await tracking.start();
+  const id = tracking.activeId!;
+  tracking.activeId = null;
+  await tracking.init(); // app relaunched while still recording
+  expect(tracking.activeId).toBe(id);
+  await tracking.stop();
+  expect(mockBg.started).toBe(false);
+  expect(tracking.activeId).toBeNull();
+  expect((await listTracks())[0].ended).toEqual(expect.any(Number));
+  await tracking.init();
+  expect(tracking.activeId).toBeNull();
+});
+
+test('visibleTracksGeoJSON only draws visible tracks with at least two points', async () => {
+  const db = await getDb();
+  await db.run(`INSERT INTO tracks (id, name, color, started, visible) VALUES ('a','A','#f00',0,1), ('b','B','#0f0',0,0), ('c','C','#00f',0,1)`);
+  await db.run(`INSERT INTO track_points (track_id, t, lat, lon) VALUES ('a',1,1,2), ('a',2,3,4), ('b',1,0,0), ('b',2,1,1), ('c',1,5,5)`);
+  const fc = await visibleTracksGeoJSON();
+  expect(fc.features).toHaveLength(1);
+  expect(fc.features[0]).toMatchObject({ id: 'a', properties: { color: '#f00' }, geometry: { type: 'LineString', coordinates: [[2, 1], [4, 3]] } });
+});
