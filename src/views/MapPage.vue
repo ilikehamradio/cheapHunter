@@ -488,6 +488,8 @@ function fly(t: typeof mapBus.flyTarget) {
               @stop="endNavigation"
               @north-up="northUp"
             />
+            <!-- same layer toggles as the main map (basemap, property lines, labels, public land…) -->
+            <button class="fab nav-layers" aria-label="Map layers" @click="router.push('/layers')"><MdiIcon name="layers-outline" /></button>
             <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
           </template>
           <template v-else>
@@ -705,6 +707,9 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 .fab.active {
   background: var(--ch-brand);
+}
+.nav-layers {
+  align-self: flex-end;
 }
 .recenter {
   margin: 0 auto 10px;
