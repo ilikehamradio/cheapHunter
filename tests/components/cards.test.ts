@@ -10,7 +10,8 @@ vi.mock('../../src/lib/db', () => ({
   featuresAtPoint: vi.fn(async () => rows.atPoint),
   getFeature: vi.fn(async (k: string) => rows.byKey[k] ?? null),
 }));
-vi.mock('../../src/lib/markups', () => ({ addWaypoint: vi.fn(async () => 'wp1') }));
+const addWaypoint = vi.hoisted(() => vi.fn(async () => 'wp1'));
+vi.mock('../../src/lib/markups', () => ({ addWaypoint }));
 
 import OwnerLookupSection from '../../src/components/OwnerLookupSection.vue';
 import ParcelCard from '../../src/components/ParcelCard.vue';
@@ -80,12 +81,20 @@ describe('<SearchPinCard>', () => {
     expect(w.emitted('close')).toBeTruthy();
   });
 
-  test('Save waypoint opens the new waypoint', async () => {
+  test('Save waypoint opens an unsaved waypoint at the pin (saved only from the editor)', async () => {
     const w = mount(SearchPinCard, { props: { pin } });
     await flushPromises();
     await button(w, 'Save waypoint')!.trigger('click');
     await flushPromises();
-    expect(push).toHaveBeenCalledWith('/waypoint/wp1?isNew=1');
+    expect(push).toHaveBeenCalledWith({ path: '/waypoint/new', query: { lon: '-85.3600000', lat: '35.9180000' } });
+    expect(addWaypoint).not.toHaveBeenCalled();
+  });
+
+  test('a named search result keeps its name for the new waypoint', async () => {
+    const w = mount(SearchPinCard, { props: { pin: { ...pin, label: 'Sparta' } } });
+    await flushPromises();
+    await button(w, 'Save waypoint')!.trigger('click');
+    expect(push).toHaveBeenCalledWith({ path: '/waypoint/new', query: { lon: '-85.3600000', lat: '35.9180000', name: 'Sparta' } });
   });
 });
 
