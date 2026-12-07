@@ -22,13 +22,13 @@
       "webRoot": "${workspaceFolder}"
     },
     {
-      // Fastest loop for UI work: the same app in desktop Chrome (no GPS/background tracking).
-      "name": "Run in Chrome",
-      "type": "chrome",
+      // Fastest loop for UI work: starts Vite and opens the app in your default browser
+      // (no GPS tracking / camera there). Edits reload instantly; debug with the browser's DevTools.
+      "name": "Run in browser",
+      "type": "node-terminal",
       "request": "launch",
-      "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}",
-      "preLaunchTask": "Vite: dev server"
+      "command": "npx vite --open",
+      "cwd": "${workspaceFolder}"
     },
     {
       "name": "Vitest: current file",

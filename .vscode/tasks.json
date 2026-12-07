@@ -34,7 +34,8 @@
     {
       "label": "Vite: dev server",
       "type": "shell",
-      "command": "npx vite --port 5173",
+      // opens the app in the OS default browser
+      "command": "npx vite --port 5173 --open",
       "isBackground": true,
       "presentation": { "reveal": "always", "panel": "dedicated" },
       "problemMatcher": {
