@@ -58,16 +58,34 @@ export async function getWaypoint(id: string) {
   return db.first<Waypoint>('SELECT * FROM waypoints WHERE id = ?', id);
 }
 
-export async function addWaypoint(lon: number, lat: number, icon = 'pin', name?: string) {
-  const db = await getDb();
+/** A new waypoint that isn't saved yet (the editor saves it with insertWaypoint). */
+export function draftWaypoint(lon: number, lat: number, icon = 'pin', name?: string): Waypoint {
   const ic = iconFor(icon);
-  const id = uid();
-  const n = name ?? `${ic.label} ${new Date().toLocaleDateString()}`;
+  return {
+    id: uid(),
+    name: name ?? `${ic.label} ${new Date().toLocaleDateString()}`,
+    icon: ic.id,
+    color: ic.color,
+    lat,
+    lon,
+    notes: null,
+    photo: null,
+    created: Date.now(),
+  };
+}
+
+export async function insertWaypoint(w: Waypoint) {
+  const db = await getDb();
   await db.run(
-    'INSERT INTO waypoints (id, name, icon, color, lat, lon, created) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    id, n, ic.id, ic.color, lat, lon, Date.now(),
+    'INSERT INTO waypoints (id, name, icon, color, lat, lon, notes, photo, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    w.id, w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photo, w.created,
   );
-  return id;
+  return w.id;
+}
+
+/** Create and save a waypoint in one go. */
+export async function addWaypoint(lon: number, lat: number, icon = 'pin', name?: string) {
+  return insertWaypoint(draftWaypoint(lon, lat, icon, name));
 }
 
 export async function updateWaypoint(w: Waypoint) {

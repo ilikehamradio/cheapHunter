@@ -20,7 +20,7 @@ import { BASEMAPS, buildStyle, loadTile, TILE_PROTOCOL } from '../lib/basemaps';
 import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
-import { addWaypoint, listShapes, listWaypoints, saveShape, type Shape, type Waypoint } from '../lib/markups';
+import { listShapes, listWaypoints, saveShape, type Shape, type Waypoint } from '../lib/markups';
 import { setSettings, settings } from '../lib/settings';
 import type { Bbox } from '../lib/sources';
 import { LAUNCH_ZOOM, locateOnLaunch } from '../lib/startLocation';
@@ -139,11 +139,13 @@ function onLocatePress() {
   map.value?.flyTo({ center: me.value.coord, zoom: Math.max(mapBus.zoom, 16), duration: 700 });
   setFollow(true);
 }
-/** Save a waypoint where you're standing, then open it to pick the type / add notes. */
-async function markMyLocation() {
+/** Open a new (unsaved) waypoint where you're standing: pick the type / name, then Save. */
+function markMyLocation() {
   if (!me.value) return locationUnavailable();
-  const id = await addWaypoint(me.value.coord[0], me.value.coord[1]);
-  router.push(`/waypoint/${id}?isNew=1`);
+  openNewWaypoint(me.value.coord[0], me.value.coord[1]);
+}
+function openNewWaypoint(lon: number, lat: number) {
+  return router.push({ path: '/waypoint/new', query: { lon: lon.toFixed(7), lat: lat.toFixed(7) } });
 }
 async function toggleRecord() {
   try {
@@ -239,8 +241,8 @@ onMounted(() => {
     if (mapBus.mode !== 'browse' || dropping) return;
     dropping = true;
     try {
-      const id = await addWaypoint(lngLat.lng, lngLat.lat);
-      await router.push(`/waypoint/${id}?isNew=1`);
+      // nothing is saved until Save on the waypoint screen
+      await openNewWaypoint(lngLat.lng, lngLat.lat);
     } finally {
       dropping = false;
     }

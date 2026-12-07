@@ -169,3 +169,11 @@ test('deleting a waypoint also deletes its photo, and only its own', async () =>
   expect(files.has(`photos/${a}.jpg`)).toBe(false);
   expect(files.has(`photos/${b}.jpg`)).toBe(true);
 });
+
+test('a draft waypoint is not saved until insertWaypoint', async () => {
+  const d = m.draftWaypoint(-85.4, 35.9);
+  expect(d.name).toMatch(/^Pin /);
+  expect(await m.listWaypoints()).toEqual([]);
+  await m.insertWaypoint({ ...d, name: 'Ridge stand', icon: 'stand' });
+  expect((await m.listWaypoints()).map((w) => [w.id, w.name, w.icon])).toEqual([[d.id, 'Ridge stand', 'stand']]);
+});

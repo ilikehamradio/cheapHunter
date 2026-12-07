@@ -4,7 +4,6 @@ import { useIonRouter } from '@ionic/vue';
 import { featuresAtPoint, type FeatureRow } from '../lib/db';
 import { formatCoord } from '../lib/geo';
 import { mapBus, type SearchPin } from '../lib/mapBus';
-import { addWaypoint } from '../lib/markups';
 import { copyText } from '../lib/platform/share';
 import { ACCESS_LABELS, LAND_LABELS } from '../lib/publicLand';
 import { settings } from '../lib/settings';
@@ -41,12 +40,12 @@ watch(
 const coords = computed(() => formatCoord(props.pin.coord[0], props.pin.coord[1], settings.coordFormat));
 const label = computed(() => (props.pin.label === formatCoord(props.pin.coord[0], props.pin.coord[1], 'dd') ? 'Dropped pin' : props.pin.label));
 
-async function save() {
-  // generic labels get the default "Pin <date>" name, which updates when you pick a type
+function save() {
+  // opens an unsaved waypoint; generic labels get the default "Pin <date>" name, which follows the type
   const l = label.value;
-  const id = await addWaypoint(props.pin.coord[0], props.pin.coord[1], 'pin', l === 'Dropped pin' || l === 'Your location' ? undefined : l);
+  const name = l === 'Dropped pin' || l === 'Your location' ? undefined : l;
   emit('close');
-  router.push(`/waypoint/${id}?isNew=1`);
+  router.push({ path: '/waypoint/new', query: { lon: props.pin.coord[0].toFixed(7), lat: props.pin.coord[1].toFixed(7), ...(name ? { name } : {}) } });
 }
 async function copy() {
   await copyText(coords.value);

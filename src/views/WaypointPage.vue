@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Camera, MediaTypeSelection } from '@capacitor/camera';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -13,7 +13,7 @@ import { openInMapApp } from '../composables/mapApp';
 import { useNav } from '../composables/nav';
 import { bearingDeg, degToCardinal, distanceM, formatCoord, formatDistance, formatYards } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
-import { deleteWaypoint, getWaypoint, updateWaypoint, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import { deleteWaypoint, draftWaypoint, getWaypoint, insertWaypoint, updateWaypoint, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyIn, deleteFile, displayUrl } from '../lib/platform/files';
 import { lastKnownFix } from '../lib/platform/location';
@@ -21,7 +21,9 @@ import { settings } from '../lib/settings';
 
 const route = useRoute();
 const { back, toMap } = useNav();
-const isNew = computed(() => route.query.isNew === '1');
+/** /waypoint/new?lon=&lat=[&name=]: a new waypoint that's only saved when you tap Save. */
+const isNew = computed(() => route.params.id === 'new');
+let saved = false;
 const w = ref<Waypoint | null>(null);
 const here = ref<[number, number] | null>(null);
 const travel = ref<TravelMode>('walk');
@@ -32,7 +34,14 @@ watch(
   () => route.params.id as string | undefined,
   async (id) => {
     if (!id) return;
-    w.value = await getWaypoint(id);
+    if (id === 'new') {
+      const lon = Number(route.query.lon);
+      const lat = Number(route.query.lat);
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) return back();
+      w.value = draftWaypoint(lon, lat, 'pin', typeof route.query.name === 'string' ? route.query.name : undefined);
+    } else {
+      w.value = await getWaypoint(id);
+    }
     if (isNew.value) setTimeout(() => nameEl.value?.select(), 350);
     const fix = await lastKnownFix(30 * 60e3);
     if (fix) here.value = [fix.lon, fix.lat];
@@ -61,7 +70,16 @@ function pickType(id: string) {
 }
 
 async function save() {
-  await updateWaypoint(w.value!);
+  if (isNew.value && !saved) await insertWaypoint(w.value!);
+  else await updateWaypoint(w.value!);
+  saved = true;
+  back();
+}
+// leaving a new waypoint without saving: discard it, including a photo taken for it
+onUnmounted(() => {
+  if (isNew.value && !saved && w.value?.photo) void deleteFile(w.value.photo);
+});
+function cancel() {
   back();
 }
 function navigate() {
@@ -160,7 +178,8 @@ function scentHere() {
         <UiRow label="Show scent cone from here" icon="weather-windy" @click="scentHere" />
       </UiSection>
       <div style="display: flex; gap: 10px; padding: 16px">
-        <UiButton title="Delete" kind="danger" icon="trash-can-outline" @click="remove" />
+        <UiButton v-if="isNew" title="Cancel" kind="secondary" icon="close" @click="cancel" />
+        <UiButton v-else title="Delete" kind="danger" icon="trash-can-outline" @click="remove" />
         <UiButton style="flex: 1" title="Save" icon="check" @click="save" />
       </div>
     </template>
