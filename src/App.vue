@@ -1,6 +1,33 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core';
 import { IonApp, IonRouterOutlet } from '@ionic/vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import DisclaimerGate from './components/DisclaimerGate.vue';
+
+/**
+ * Android 2/3-button navigation: the app draws edge to edge, and Android 15+ no longer puts a
+ * backing behind the buttons, so over dark map imagery the (dark) buttons disappear. A light
+ * translucent strip goes behind them. The button bar is 48dp tall; the gesture bar is much
+ * shorter and its handle adapts to what's behind it, so it gets nothing.
+ */
+const buttonNav = ref(false);
+let observer: MutationObserver | null = null;
+function measure() {
+  const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-bottom')) || 0;
+  buttonNav.value = px >= 40;
+}
+onMounted(() => {
+  if (Capacitor.getPlatform() !== 'android') return;
+  measure();
+  // Capacitor sets --safe-area-inset-* on <html> and updates them when the bars change
+  observer = new MutationObserver(measure);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('resize', measure);
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener('resize', measure);
+});
 </script>
 
 <template>
@@ -8,5 +35,19 @@ import DisclaimerGate from './components/DisclaimerGate.vue';
     <DisclaimerGate>
       <ion-router-outlet />
     </DisclaimerGate>
+    <div v-if="buttonNav" class="nav-scrim" aria-hidden="true" />
   </ion-app>
 </template>
+
+<style scoped>
+.nav-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--safe-area-inset-bottom);
+  background: rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+  z-index: 100000;
+}
+</style>
