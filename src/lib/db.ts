@@ -1,4 +1,5 @@
 import { pointInGeometry } from './geo';
+import { fixExpoUris, migrateExpoDatabase } from './platform/migrateExpo';
 import { openSql, type SqlDb } from './platform/sql';
 import type { Bbox, DataSource } from './sources';
 
@@ -130,8 +131,10 @@ CREATE TABLE IF NOT EXISTS kv (
 export function getDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
+      await migrateExpoDatabase().catch((e) => console.warn('Expo data migration failed', e));
       const db = await openSql('cheaphunter');
       await db.exec(SCHEMA);
+      await fixExpoUris(db);
       // Repair co-owner names stored split across owner/owner2 (see joinOwners in landData).
       await db.run(
         `UPDATE features SET owner = TRIM(owner) || ' ' || TRIM(owner2), owner2 = NULL

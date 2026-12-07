@@ -146,3 +146,17 @@ describe('startup repair of split co-owner names', () => {
     expect(await db.getFeature('tn:co')).toMatchObject({ owner: 'MILLER JASON RAY', owner2: 'C/O HARVEY M TEMPLETON' });
   });
 });
+
+describe('data from the old Expo build', () => {
+  test('absolute photo / document URIs become paths relative to the files folder', async () => {
+    const { fixExpoUris } = await import('../../src/lib/platform/migrateExpo');
+    const sql = await db.getDb();
+    await sql.run(`INSERT INTO waypoints (id, name, icon, color, lon, lat, created, photo) VALUES ('a', 'A', 'pin', '#f00', 0, 0, 0, ?)`,
+      'file:///data/user/0/com.cheaphunter.app/files/photos/a-1.jpg');
+    await sql.run(`INSERT INTO waypoints (id, name, icon, color, lon, lat, created, photo) VALUES ('b', 'B', 'pin', '#f00', 0, 0, 0, 'photos/b-2.jpg')`);
+    await fixExpoUris(sql);
+    await fixExpoUris(sql); // idempotent
+    const rows = await sql.all<{ id: string; photo: string }>('SELECT id, photo FROM waypoints ORDER BY id');
+    expect(rows.map((r) => r.photo)).toEqual(['photos/a-1.jpg', 'photos/b-2.jpg']);
+  });
+});
