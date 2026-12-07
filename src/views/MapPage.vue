@@ -229,21 +229,40 @@ onMounted(() => {
     mapBus.select((hit?.properties?.key as string) ?? null);
   });
 
-  // long-press (touch) or right-click: drop a waypoint
+  // long-press (touch) or right-click (mouse): drop a waypoint.
+  // A touch long-press ALSO fires `contextmenu` in Android's WebView, so contextmenu only counts
+  // when no touch happened recently; otherwise one press made two waypoints.
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastTouch = 0;
+  let dropping = false;
   const dropAt = async (lngLat: maplibregl.LngLat) => {
-    if (mapBus.mode !== 'browse') return;
-    const id = await addWaypoint(lngLat.lng, lngLat.lat);
-    router.push(`/waypoint/${id}?isNew=1`);
+    if (mapBus.mode !== 'browse' || dropping) return;
+    dropping = true;
+    try {
+      const id = await addWaypoint(lngLat.lng, lngLat.lat);
+      await router.push(`/waypoint/${id}?isNew=1`);
+    } finally {
+      dropping = false;
+    }
   };
   m.on('touchstart', (e) => {
+    lastTouch = Date.now();
     clearTimeout(pressTimer);
     if (e.originalEvent.touches.length !== 1) return;
     const at = e.lngLat;
     pressTimer = setTimeout(() => dropAt(at), 600);
   });
-  for (const ev of ['touchend', 'touchmove', 'touchcancel', 'movestart'] as const) m.on(ev, () => clearTimeout(pressTimer));
-  m.on('contextmenu', (e) => dropAt(e.lngLat));
+  for (const ev of ['touchend', 'touchmove', 'touchcancel', 'movestart'] as const) {
+    m.on(ev, () => {
+      if (ev !== 'movestart') lastTouch = Date.now();
+      clearTimeout(pressTimer);
+    });
+  }
+  m.on('contextmenu', (e) => {
+    e.preventDefault();
+    if (Date.now() - lastTouch < 2000) return; // the touch long-press already handled it
+    void dropAt(e.lngLat);
+  });
 
   // center on the user at launch (unless they start moving the map first)
   void locateOnLaunch({
