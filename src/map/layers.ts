@@ -30,7 +30,7 @@ export type OverlaySource = (typeof SOURCES)[number];
 
 /** Layer groups, so a whole overlay can be shown/hidden at once. */
 export const GROUPS = {
-  land: ['public-fill', 'public-line', 'public-line-closed', 'parcel-fill', 'parcel-line', 'selected-line', 'parcel-labels', 'public-labels'],
+  land: ['public-fill', 'public-hit', 'public-line', 'public-line-closed', 'parcel-fill', 'parcel-line', 'selected-line', 'parcel-labels', 'public-labels'],
   labels: ['parcel-labels', 'public-labels'],
   shapes: ['shapes-fill', 'shapes-line', 'shapes-label'],
   tracks: ['tracks-casing', 'tracks-line'],
@@ -38,7 +38,10 @@ export const GROUPS = {
 
 function layers(): LayerSpecification[] {
   return [
-    { id: 'public-fill', type: 'fill', source: 'land', filter: ['==', ['get', 'kind'], 'public'], paint: { 'fill-color': publicColor, 'fill-opacity': 0.38 } },
+    // shading comes from merged areas (lib/landShade.ts) so overlapping records don't stack
+    { id: 'public-fill', type: 'fill', source: 'land', filter: ['==', ['get', 'kind'], 'public-shade'], paint: { 'fill-color': publicColor, 'fill-opacity': 0.38 } },
+    // invisible: what a tap hits (the actual records)
+    { id: 'public-hit', type: 'fill', source: 'land', filter: ['==', ['get', 'kind'], 'public'], paint: { 'fill-color': '#000', 'fill-opacity': 0 } },
     // dashed outline for land closed to the public
     { id: 'public-line', type: 'line', source: 'land', filter: ['all', ['==', ['get', 'kind'], 'public'], ['!=', ['get', 'access'], 'XA']], paint: { 'line-color': publicColor, 'line-width': 1.6 } },
     { id: 'public-line-closed', type: 'line', source: 'land', filter: ['all', ['==', ['get', 'kind'], 'public'], ['==', ['get', 'access'], 'XA']], paint: { 'line-color': publicColor, 'line-width': 1.6, 'line-dasharray': [2, 2] } },

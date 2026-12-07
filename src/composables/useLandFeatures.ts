@@ -8,6 +8,7 @@ import { featuresInBbox, type FeatureRow } from '../lib/db';
 import { DATA_TILE_Z, tilesForBbox } from '../lib/geo';
 import { allSources, sourcesForBbox, syncLandData } from '../lib/landData';
 import { mapBus } from '../lib/mapBus';
+import { publicShade, type ShadeInput } from '../lib/landShade';
 import { contactStatusMap } from '../lib/markups';
 import { settings } from '../lib/settings';
 
@@ -59,9 +60,11 @@ export function useLandFeatures() {
         const [rows, contacts] = await Promise.all([featuresInBbox(bounds, zoom < 12 ? 1500 : 5000), contactStatusMap()]);
         if (seq !== readSeq) return;
         const features: GeoJSON.Feature[] = [];
+        const publicRecords: ShadeInput[] = [];
         for (const r of rows) {
           if (r.kind === 'parcel' && (!settings.showParcels || zoom < 12)) continue;
           if (r.kind === 'public' && !settings.showPublicLand) continue;
+          if (r.kind === 'public') publicRecords.push({ key: r.key, cls: r.cls ?? 'other', geometry: geometryOf(r) });
           features.push({
             type: 'Feature',
             geometry: geometryOf(r),
@@ -76,9 +79,11 @@ export function useLandFeatures() {
             },
           });
         }
+        // shading for public land, drawn once per spot however many records overlap there
+        features.unshift(...publicShade(publicRecords));
         fc.value = { type: 'FeatureCollection', features };
         status.loading = false;
-        status.count = features.length;
+        status.count = features.length - features.filter((f) => f.properties?.kind === 'public-shade').length;
         status.message = settings.showParcels && zoom < 12 ? 'Zoom in to see property lines' : null;
       }, 150);
     },

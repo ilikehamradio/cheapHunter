@@ -226,7 +226,7 @@ onMounted(() => {
       return;
     }
     if (mapBus.mode === 'selectArea') return;
-    const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-fill'] });
+    const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-hit'] });
     const hit = feats.find((f) => f.properties?.kind === 'parcel') ?? feats[0];
     mapBus.select((hit?.properties?.key as string) ?? null);
   });
