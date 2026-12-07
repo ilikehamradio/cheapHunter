@@ -22,6 +22,8 @@ export type SettingsData = {
   /** Minutes before sunrise / after sunset for legal shooting light. */
   shootingOffsetMin: number;
   scentConeLengthM: number;
+  /** While navigating: keep north up, or turn the map so the way you face is up. */
+  navOrientation: 'north' | 'facing';
   lastCenter: [number, number];
   lastZoom: number;
   /** Version of the disclaimer the user accepted (0 = never). See lib/legal.ts. */
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   autoCache: true,
   shootingOffsetMin: 30,
   scentConeLengthM: 400,
+  navOrientation: 'north',
   lastCenter: [-98.5, 39.5],
   lastZoom: 4,
   acceptedDisclaimerVersion: 0,

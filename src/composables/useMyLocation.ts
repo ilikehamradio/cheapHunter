@@ -5,7 +5,8 @@
 import { onScopeDispose, ref, shallowRef } from 'vue';
 import { ensureLocationPermission, lastKnownFix, watchFix } from '../lib/platform/location';
 
-export type MyLocation = { coord: [number, number]; accuracy: number | null; timestamp: number };
+/** `course`: direction of travel from GPS (degrees), only while actually moving. */
+export type MyLocation = { coord: [number, number]; accuracy: number | null; timestamp: number; course: number | null };
 export type MyLocationStatus = 'pending' | 'denied' | 'ok' | 'unavailable';
 
 const location = shallowRef<MyLocation | null>(null);
@@ -21,12 +22,13 @@ async function startWatch() {
   if (!users) return;
   const last = await lastKnownFix(10 * 60e3);
   if (last && !location.value) {
-    location.value = { coord: [last.lon, last.lat], accuracy: last.accuracy, timestamp: last.time };
+    location.value = { coord: [last.lon, last.lat], accuracy: last.accuracy, timestamp: last.time, course: null };
     status.value = 'ok';
   }
   stop = watchFix(
     (f) => {
-      location.value = { coord: [f.lon, f.lat], accuracy: f.accuracy, timestamp: f.time };
+      const moving = f.speed !== null && f.speed > 0.7 && f.heading !== null && Number.isFinite(f.heading);
+      location.value = { coord: [f.lon, f.lat], accuracy: f.accuracy, timestamp: f.time, course: moving ? f.heading : null };
       status.value = 'ok';
     },
     () => {

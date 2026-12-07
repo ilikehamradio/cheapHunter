@@ -1,17 +1,45 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, toRef } from 'vue';
 import { useHeading } from '../composables/useMyLocation';
+import { useNavTerrain } from '../composables/useNavTerrain';
+import { formatElev } from '../lib/elevation';
 import { formatDistance, formatYards } from '../lib/geo';
 import { formatEta, navState, TRAVEL_MODES, turnHint, type NavTarget } from '../lib/navigation';
 import { settings } from '../lib/settings';
 import MdiIcon from './ui/MdiIcon.vue';
 
-/** Live guidance: distance, bearing, turn arrow, ETA; "Arrived" near the target. */
+/** Live guidance: distance, bearing, turn arrow, terrain and ETA; "Arrived" near the target. */
 const props = defineProps<{ me: [number, number] | null; target: NavTarget }>();
 defineEmits<{ stop: [] }>();
 const heading = useHeading();
 const mode = computed(() => TRAVEL_MODES[props.target.mode]);
-const s = computed(() => (props.me ? navState(props.me, props.target, heading.value) : null));
+const terrain = useNavTerrain(toRef(props, 'me'), toRef(props, 'target'));
+const s = computed(() => (props.me ? navState(props.me, props.target, heading.value, terrain.profile.value) : null));
+
+const elev = (m: number) => formatElev(m, settings.units);
+/** "Target is 180 ft above you" / "below" / "level with you". */
+const rise = computed(() => {
+  const t = terrain.stats.value;
+  if (!t) return null;
+  const d = t.endElev - t.startElev;
+  if (Math.abs(d) < 3) return 'Target is about level with you';
+  return `Target is ${elev(Math.abs(d))} ${d > 0 ? 'above' : 'below'} you`;
+});
+
+/** Elevation profile as SVG paths (viewBox 100 × 30): you at the left, the target at the right. */
+const chart = computed(() => {
+  const p = terrain.profile.value;
+  const t = terrain.stats.value;
+  if (!p || !t) return null;
+  const pts = p.dist.map((d, i) => [d, p.elev[i]] as const).filter((x): x is readonly [number, number] => x[1] !== null);
+  const total = p.dist.at(-1) || 1;
+  const lo = Math.min(...pts.map((x) => x[1]));
+  // at least 20 m of vertical range, so gentle ground doesn't look like cliffs
+  const hi = Math.max(lo + 20, ...pts.map((x) => x[1]));
+  const xy = pts.map(([d, e]) => [(d / total) * 100, 28 - ((e - lo) / (hi - lo)) * 24] as const);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  return { line, area: `${line}L100,30L0,30Z`, you: xy[0], end: xy.at(-1)! };
+});
 const distance = computed(() =>
   !s.value ? '' : props.target.mode === 'walk' && s.value.distanceM < 1600 ? formatYards(s.value.distanceM) : formatDistance(s.value.distanceM, settings.units),
 );
@@ -42,6 +70,28 @@ const hint = computed(() => (s.value ? turnHint(s.value.relative) : null));
       <div class="sub"><MdiIcon :name="mode.icon" :size="13" color="#ffe0b2" /> {{ target.name }}</div>
     </div>
   </div>
+  <div v-if="s && !s.arrived" class="terrain">
+    <template v-if="terrain.stats.value && chart">
+      <div class="trow">
+        <span><MdiIcon name="arrow-top-right" :size="14" color="#fff" /> {{ elev(terrain.stats.value.climb) }} up</span>
+        <span><MdiIcon name="arrow-bottom-right" :size="14" color="#fff" /> {{ elev(terrain.stats.value.descent) }} down</span>
+        <span>steepest {{ Math.round(terrain.stats.value.maxGrade * 100) }}%</span>
+      </div>
+      <svg class="chart" viewBox="0 0 100 30" preserveAspectRatio="none" aria-label="Elevation profile to the target">
+        <path :d="chart.area" fill="rgba(255,255,255,0.22)" />
+        <path :d="chart.line" fill="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+        <circle :cx="chart.you[0]" :cy="chart.you[1]" r="2.2" fill="#1e88e5" stroke="#fff" stroke-width="0.8" vector-effect="non-scaling-stroke" />
+        <circle :cx="chart.end[0]" :cy="chart.end[1]" r="2.2" fill="#ff6d00" stroke="#fff" stroke-width="0.8" vector-effect="non-scaling-stroke" />
+      </svg>
+      <div class="trow small">
+        <span>You · {{ elev(terrain.stats.value.startElev) }}</span>
+        <span>{{ rise }}</span>
+        <span>{{ elev(terrain.stats.value.endElev) }}</span>
+      </div>
+    </template>
+    <div v-else-if="terrain.status.value === 'loading'" class="trow small">Loading terrain…</div>
+    <div v-else class="trow small">No terrain here yet — it loads with signal, or download an Offline area. ETA assumes flat ground.</div>
+  </div>
 </template>
 
 <style scoped>
@@ -56,6 +106,38 @@ const hint = computed(() => (s.value ? turnHint(s.value.relative) : null));
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
   color: #fff;
   pointer-events: auto;
+}
+.terrain {
+  align-self: stretch;
+  background: rgba(40, 20, 0, 0.72);
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: #fff;
+  pointer-events: auto;
+}
+.trow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.trow span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.trow.small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffe0b2;
+}
+.chart {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 4px 0 2px;
 }
 .arrived {
   background: #2e7d32;

@@ -3,6 +3,8 @@ export const files = new Map<string, Uint8Array | string>();
 export const downloads: string[] = [];
 /** Set to make download() fail for matching URLs. */
 export const failDownload = { match: null as RegExp | null };
+/** Set to serve real content for a download URL (default: 1000 zero bytes). */
+export const downloadBody = { fn: null as ((url: string) => Uint8Array) | null };
 
 export const fullUri = async (path: string) => `file:///data/${path}`;
 export const ensureDir = async () => {};
@@ -18,8 +20,9 @@ export const writeText = async (path: string, text: string) => {
 export const download = async (url: string, path: string) => {
   downloads.push(url);
   if (failDownload.match?.test(url)) throw new Error('HTTP 404');
-  files.set(path, new Uint8Array(1000));
-  return 1000;
+  const body = downloadBody.fn?.(url) ?? new Uint8Array(1000);
+  files.set(path, body);
+  return body.byteLength;
 };
 export const readBytes = async (path: string) => {
   const v = files.get(path);
@@ -37,4 +40,5 @@ export function resetFakeFiles() {
   files.clear();
   downloads.length = 0;
   failDownload.match = null;
+  downloadBody.fn = null;
 }

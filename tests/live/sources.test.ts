@@ -10,6 +10,7 @@ vi.mock('../../src/lib/db', () => ({ getDb: async () => ({}), listCustomSources:
 import { normalize, queryBbox } from '../../src/lib/landData';
 import { tileToBbox, tilesForBbox, DATA_TILE_Z } from '../../src/lib/geo';
 import { BUILTIN_SOURCES, outFieldsFor } from '../../src/lib/sources';
+import { decodeGrid, gridSize, gridUrl } from '../../src/lib/elevation';
 
 const LIVE = process.env.LIVE === '1';
 const d = LIVE ? describe : describe.skip;
@@ -59,5 +60,20 @@ d.each(BUILTIN_SOURCES.map((s) => [s.id, s] as const))('%s (live)', (id, src) =>
       // NJ redacts owner names by law
       expect(feats.filter((f) => f!.owner).length / feats.length).toBeGreaterThan(0.5);
     }
+  });
+});
+
+d('USGS 3DEP elevation', () => {
+  test('exports a raw float32 grid with plausible elevations (Sparta, TN area)', async () => {
+    const bbox: [number, number, number, number] = [-85.4, 35.9, -85.34, 35.94];
+    const { w, h } = gridSize(bbox);
+    const res = await fetch(gridUrl(bbox, w, h));
+    expect(res.ok).toBe(true);
+    const grid = decodeGrid(await res.arrayBuffer(), w, h);
+    const vals = [...grid].filter(Number.isFinite);
+    expect(vals.length).toBe(w * h);
+    // the Cumberland Plateau edge: roughly 250–600 m
+    expect(Math.min(...vals)).toBeGreaterThan(200);
+    expect(Math.max(...vals)).toBeLessThan(700);
   });
 });

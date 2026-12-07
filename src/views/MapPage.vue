@@ -11,7 +11,7 @@ import NavControls from '../components/NavControls.vue';
 import ParcelCard from '../components/ParcelCard.vue';
 import SearchPinCard from '../components/SearchPinCard.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
-import { showAlert } from '../composables/dialogs';
+import { showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
 import { useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, loadTile, TILE_PROTOCOL } from '../lib/basemaps';
@@ -332,9 +332,33 @@ watch([ready, me, heading, mapBearing], whenReady((m) => {
 }));
 
 // follow mode: keep the map centered on you as you move
-watch([follow, me], () => {
-  if (follow.value && me.value) map.value?.easeTo({ center: me.value.coord, duration: 600 });
+// Navigation orientation: "facing" turns the map so the way you face (compass, or GPS course
+// while moving) points up. Center (follow) and rotation go in ONE camera move: two separate
+// easeTo calls would keep cancelling each other.
+const facing = computed(() => navigating.value && settings.navOrientation === 'facing');
+const facingHeading = computed(() => heading.value ?? me.value?.course ?? null);
+function updateCamera() {
+  const m = map.value;
+  if (!m) return;
+  const opts: maplibregl.EaseToOptions = { duration: 500 };
+  if (follow.value && me.value) opts.center = me.value.coord;
+  if (facing.value && facingHeading.value !== null) {
+    const d = Math.abs(((facingHeading.value - m.getBearing() + 540) % 360) - 180);
+    if (d >= 4) opts.bearing = facingHeading.value; // ignore compass jitter
+  }
+  if (opts.center || opts.bearing !== undefined) m.easeTo(opts);
+}
+watch([follow, me, facing, facingHeading], updateCamera);
+// back to north up when switching off "facing" or ending navigation
+watch(facing, (on) => {
+  if (!on && map.value && Math.abs(map.value.getBearing()) > 0.5) map.value.easeTo({ bearing: 0, duration: 500 });
 });
+function toggleOrientation() {
+  setSettings({ navOrientation: settings.navOrientation === 'facing' ? 'north' : 'facing' });
+  if (settings.navOrientation === 'facing' && facingHeading.value === null) {
+    void toast('No compass reading yet — the map will turn once you start moving');
+  }
+}
 
 // navigation started: frame both you and the target once
 let framedNav: string | null = null;
@@ -449,7 +473,15 @@ function fly(t: typeof mapBus.flyTarget) {
             </div>
           </div>
 
-          <NavControls v-if="navigating" :target="mapBus.navTarget!" :following="follow" @follow="onLocatePress" @end="endNavigation" />
+          <NavControls
+            v-if="navigating"
+            :target="mapBus.navTarget!"
+            :following="follow"
+            :facing="settings.navOrientation === 'facing'"
+            @follow="onLocatePress"
+            @orientation="toggleOrientation"
+            @end="endNavigation"
+          />
 
           <div v-if="mapBus.mode === 'browse' && !navigating" class="toolbar">
             <button class="tool" @click="router.push('/waypoints')"><MdiIcon name="map-marker-multiple-outline" :size="24" color="#fff" />Waypoints</button>

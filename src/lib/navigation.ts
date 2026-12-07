@@ -4,6 +4,7 @@
  * Walking and UTV/ATV guidance is straight-line ("as the crow flies") and works fully
  * offline (GPS + compass). Truck mode also hands off to the phone's map app for road directions.
  */
+import { terrainTimeS, type Profile } from './elevation';
 import { bearingDeg, degToCardinal, distanceM } from './geo';
 
 export type TravelMode = 'walk' | 'utv' | 'truck';
@@ -28,20 +29,28 @@ export type NavState = {
   cardinal: string;
   /** Where to turn relative to the way the phone faces (0 = straight ahead), or null without a compass. */
   relative: number | null;
+  /** Minutes at the mode's pace, slowed by climbs and steep ground when terrain is known. */
   etaMin: number;
+  /** True when etaMin accounts for terrain. */
+  terrainEta: boolean;
   arrived: boolean;
 };
 
-export function navState(me: [number, number], target: NavTarget, heading: number | null): NavState {
+/** `profile`: elevation along the straight line from `me` to the target (see elevation.ts), if known. */
+export function navState(me: [number, number], target: NavTarget, heading: number | null, profile?: Profile | null): NavState {
   const d = distanceM(me, target.coord);
   const b = bearingDeg(me, target.coord);
   const mode = TRAVEL_MODES[target.mode];
+  // a profile only counts if it is mostly filled in and was taken along (roughly) this line
+  const useTerrain =
+    !!profile && profile.elev.filter((e) => e !== null).length >= profile.elev.length * 0.8 && Math.abs((profile.dist.at(-1) ?? 0) - d) < Math.max(50, d * 0.1);
   return {
     distanceM: d,
     bearing: b,
     cardinal: degToCardinal(b),
     relative: heading === null ? null : (((b - heading) % 360) + 540) % 360 - 180,
-    etaMin: d / mode.speedMps / 60,
+    etaMin: (useTerrain ? terrainTimeS(profile!, mode.speedMps, target.mode) : d / mode.speedMps) / 60,
+    terrainEta: useTerrain,
     arrived: d <= mode.arriveM,
   };
 }

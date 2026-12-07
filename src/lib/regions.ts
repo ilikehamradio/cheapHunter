@@ -5,6 +5,7 @@
 import { reactive } from 'vue';
 import { getDb, uid } from './db';
 import { downloadTiles, deleteTiles, type BasemapId } from './basemaps';
+import { deleteGrid, fetchGrid } from './elevation';
 import { allSources, pruneLandData, sourcesForBbox, syncLandData } from './landData';
 import type { Bbox } from './sources';
 
@@ -99,7 +100,12 @@ async function run(region: Region, enabledSources: Record<string, boolean>, forc
     features = cnt?.n ?? features;
     await updateRegion(region.id, { feature_count: features, progress: 0.35 });
 
-    // 2) basemap tiles
+    // 2) terrain (one small elevation grid; nice to have, so a failure doesn't fail the area)
+    setLive({ phase: 'Terrain', progress: 0.35, detail: 'Elevation data' });
+    await fetchGrid(`area-${region.id}`, region.bbox).catch(() => {});
+    if (ctrl.signal.aborted) throw new Error('cancelled');
+
+    // 3) basemap tiles
     const tp = await downloadTiles(region.bbox, region.maxZoom, region.basemaps, {
       signal: ctrl.signal,
       onProgress: (p) =>
@@ -156,6 +162,7 @@ export const downloads = reactive({
     const others = all.filter((r) => r.id !== id);
     await deleteTiles(region.bbox, region.maxZoom, region.basemaps, others.map((o) => ({ bbox: o.bbox, maxZoom: o.maxZoom, basemaps: o.basemaps })));
     await pruneLandData(region.bbox, others.map((o) => o.bbox));
+    await deleteGrid(`area-${id}`);
     const db = await getDb();
     await db.run('DELETE FROM regions WHERE id = ?', id);
     await downloads.refresh();

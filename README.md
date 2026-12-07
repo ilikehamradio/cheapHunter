@@ -15,6 +15,7 @@ you download stays on the phone and works with no cell signal.
 | Public land | PAD-US (USGS) federal, state, local and NGO land, colored by agency (BLM, USFS, NPS, FWS, state, trust…), with public-access status. Closed-access land gets a dashed outline. |
 | Offline areas | Frame an area and download basemap tiles (Topo, Satellite, Shaded Relief) plus all parcel and public-land data inside it. Areas you browse while online are also saved automatically. |
 | Waypoints | 20 hunting icons (stand, blind, trail cam, scrape, rub, bedding, food, harvest, turkey, waterfowl, hog…), notes, and photos. Long-press the map to drop one. |
+| Navigate | Go to any waypoint on foot, UTV or truck: a direction arrow, distance, and the terrain on the way (climb, descent, steepest grade, elevation profile, how far above or below you the target is). ETA accounts for the terrain. The map can stay north up or turn with you. Truck mode can hand off to your map app for roads. |
 | Tracks | Background GPS track recording, distance, duration, and show/hide per track. |
 | Measure | Distance and area tools; save a measurement as a named hunt area or route. |
 | Wind & scent | NWS hourly wind, and a downwind scent cone drawn from your position or any waypoint. The last forecast is cached, so the cone still works offline. |
@@ -29,6 +30,7 @@ you download stays on the phone and works with no cell signal.
 |---|---|
 | Basemaps | USGS The National Map: Topo, Imagery (NAIP), Shaded Relief. Public domain, so offline caching is allowed. |
 | Public land | USGS PAD-US 4.x (Fee Managers) |
+| Terrain | USGS 3DEP elevation (≈30 m grid), stored with each offline area and for the stretch you navigate |
 | Parcels + owners | 14 statewide layers. South: TX, FL, NC, WV, MS, TN, AR. Elsewhere: CO, CT, MA, MT, VT, WI, NJ (owner redacted). See [docs/STATE_COVERAGE.md](docs/STATE_COVERAGE.md) for all 50 states |
 | State hunting land | Tennessee TWRA wildlife management areas |
 | Weather | National Weather Service, api.weather.gov (no key needed) |
@@ -103,6 +105,7 @@ src/lib/
   sources.ts        government data source registry + field mapping
   landData.ts       ArcGIS query/identify, normalization, SQLite storage
   basemaps.ts       USGS basemaps, style, tile downloader, offline tile protocol
+  elevation.ts      3DEP elevation grids, profiles, terrain-aware ETA
   regions.ts        offline-area download orchestration
   weather.ts        NWS forecast + offline cache
   solunar.ts        sun/moon/solunar math

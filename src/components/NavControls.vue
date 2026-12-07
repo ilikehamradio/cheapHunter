@@ -3,9 +3,9 @@ import { openInMapApp } from '../composables/mapApp';
 import type { NavTarget } from '../lib/navigation';
 import MdiIcon from './ui/MdiIcon.vue';
 
-/** Bottom bar while navigating: follow / map-app directions / End. Replaces the normal toolbar. */
-defineProps<{ target: NavTarget; following: boolean }>();
-defineEmits<{ follow: []; end: [] }>();
+/** Bottom bar while navigating: follow / north-up vs facing / map-app directions / End. Replaces the normal toolbar. */
+defineProps<{ target: NavTarget; following: boolean; facing: boolean }>();
+defineEmits<{ follow: []; orientation: []; end: [] }>();
 </script>
 
 <template>
@@ -13,6 +13,15 @@ defineEmits<{ follow: []; end: [] }>();
     <button class="ctrl" :class="{ active: following }" :aria-label="following ? 'Stop following' : 'Follow me'" @click="$emit('follow')">
       <MdiIcon :name="following ? 'navigation' : 'crosshairs-gps'" :size="24" color="#fff" />
       <span>{{ following ? 'Following' : 'Follow me' }}</span>
+    </button>
+    <button
+      class="ctrl"
+      :class="{ active: facing }"
+      :aria-label="facing ? 'Map turns with you; tap for north up' : 'North up; tap to turn the map with you'"
+      @click="$emit('orientation')"
+    >
+      <MdiIcon :name="facing ? 'navigation-variant' : 'compass-outline'" :size="24" color="#fff" />
+      <span>{{ facing ? 'Facing' : 'North up' }}</span>
     </button>
     <button class="ctrl" aria-label="Directions in your map app" @click="openInMapApp(target)">
       <MdiIcon name="directions" :size="24" color="#fff" />
