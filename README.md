@@ -6,6 +6,15 @@ you download stays on the phone and works with no cell signal.
 
 > **Disclaimer: provided as-is, no warranty, no liability.** Land ownership, property lines, owner contact details, public-land boundaries, maps, navigation, weather and sun/moon times come from third-party and government sources and **may be out of date, incomplete or wrong**. Property lines are approximate and **not a legal survey**. This app does **not** give you permission to enter or hunt any land; always get landowner permission, confirm boundaries on the ground, and follow all trespass and hunting laws. Use it entirely at your own risk. The authors are not liable for any damages, injury, trespass, citation or other loss arising from its use. See [LICENSE](LICENSE) (GPL-3.0: "THERE IS NO WARRANTY FOR THE PROGRAM") and the full disclaimer shown in the app on first launch.
 
+## Screenshots
+
+<sub>Demo data at Catoosa WMA, Tennessee: the waypoints and track are made up.</sub>
+
+<table>
+<tr><td align="center" valign="top"><img src="docs/screenshots/map.png" width="160" alt="Waypoints, a saved hunt area and a track"><br><sub>Waypoints, a saved hunt area and a track</sub></td><td align="center" valign="top"><img src="docs/screenshots/public-land.png" width="160" alt="Tap public land for who manages it"><br><sub>Tap public land for who manages it</sub></td><td align="center" valign="top"><img src="docs/screenshots/navigation.png" width="160" alt="Navigate to a waypoint, with terrain profile"><br><sub>Navigate to a waypoint, with terrain profile</sub></td><td align="center" valign="top"><img src="docs/screenshots/measure.png" width="160" alt="Measure distance"><br><sub>Measure distance</sub></td><td align="center" valign="top"><img src="docs/screenshots/scent-cone.png" width="160" alt="Wind scent cone"><br><sub>Wind scent cone</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/waypoint.png" width="160" alt="Waypoint editor"><br><sub>Waypoint editor</sub></td><td align="center" valign="top"><img src="docs/screenshots/waypoints.png" width="160" alt="Waypoints list"><br><sub>Waypoints list</sub></td><td align="center" valign="top"><img src="docs/screenshots/hunt-wx.png" width="160" alt="Hunt conditions: wind, legal light, solunar"><br><sub>Hunt conditions: wind, legal light, solunar</sub></td><td align="center" valign="top"><img src="docs/screenshots/layers.png" width="160" alt="Map layers"><br><sub>Map layers</sub></td><td align="center" valign="top"><img src="docs/screenshots/satellite-dark.png" width="160" alt="Satellite basemap, dark mode"><br><sub>Satellite basemap, dark mode</sub></td></tr>
+</table>
+
 ## Install
 
 Cheap Hunter isn't in the Play Store or App Store. You install it straight from this page's
@@ -229,6 +238,7 @@ src/lib/
 android/            the Capacitor Android project (committed; app id com.cheaphunter.app)
 ios/                the Capacitor iOS project (Swift Package Manager; same app id)
 docs/install/       screenshots for the install guide
+docs/screenshots/   app screenshots for this README
 ```
 
 ## Not yet done / next steps
