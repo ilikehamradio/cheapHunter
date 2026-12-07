@@ -187,12 +187,12 @@ Release build by hand: `npm run build && npx cap sync android && (cd android && 
 
 ## Releases (for maintainers)
 
-Every push to `master` runs the tests, then builds a signed Android APK and an unsigned iOS `.ipa` (on a GitHub macOS runner), and publishes them as a new **GitHub Release** (`v1.0.<build number>`) together with `sidestore-source.json`, the feed SideStore follows. Just push; there's nothing to tag or bump. Pull requests and the `capacitor` branch build both apps as artifacts without releasing. If the iOS build fails, the Android release still goes out, and SideStore keeps offering the last good iOS version.
+Every push to `master` runs the tests, then builds a signed Android APK and an unsigned iOS `.ipa` (on a GitHub macOS runner), and publishes them as a new **GitHub Release** (`v1.0.<build number>`) together with `sidestore-source.json`, the feed SideStore follows. Just push; there's nothing to tag or bump. Pull requests build both apps as artifacts without releasing. Work on a branch off `master` and open a PR to get a build without a release. If the iOS build fails, the Android release still goes out, and SideStore keeps offering the last good iOS version.
 
 - The version is set automatically per build (`1.0.<run number>`). `android/app/build.gradle` derives Android's `versionCode` from it, and the iOS build gets it as `MARKETING_VERSION`, so every release installs as an update.
 - Release APKs are signed with one key, stored outside the repo in `~/.config/cheaphunter-release/` and in the repo's Actions secrets (`scripts/release/set-github-secrets.sh`). **Back that folder up.** If the key is lost, installed copies can't be updated; users would have to uninstall and lose their data.
 - The `.ipa` is deliberately unsigned: SideStore re-signs it with each user's own Apple account. `scripts/release/sidestore-source.mjs` writes the feed (permission texts come from `ios/App/App/Info.plist`).
-- **iOS smoke test:** the *iOS simulator smoke test* workflow (runs on pushes to `capacitor`, or by hand from the Actions tab) builds for the iPhone simulator, launches the app and saves screenshots plus the console log as an artifact.
+- **iOS smoke test:** the *iOS simulator smoke test* workflow (run it by hand from the Actions tab, on any branch) builds for the iPhone simulator, launches the app and saves screenshots plus the console log as an artifact.
 
 ## How offline works
 

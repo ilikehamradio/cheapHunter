@@ -3,7 +3,7 @@
 #   iOS: SideStore signs the .ipa with the user's own Apple ID; it follows sidestore-source.json,
 #        attached to every release (so .../releases/latest/download/sidestore-source.json is stable).
 # The version is automatic: 1.0.<run number>, so each push is a newer version.
-# Pull requests and other branches build artifacts only (no release). If the iOS build fails,
+# Pull requests (e.g. from feature branches off master) build artifacts only (no release). If the iOS build fails,
 # the Android release still goes out.
 #
 # Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -12,7 +12,7 @@ name: Build & release
 
 on:
   push:
-    branches: [master, capacitor] # capacitor: build check only, no release
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
