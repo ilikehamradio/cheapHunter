@@ -6,11 +6,13 @@ import { formatElev } from '../lib/elevation';
 import { formatDistance, formatYards } from '../lib/geo';
 import { formatEta, navState, TRAVEL_MODES, turnHint, type NavTarget } from '../lib/navigation';
 import { settings } from '../lib/settings';
+import CompassRose from './CompassRose.vue';
 import MdiIcon from './ui/MdiIcon.vue';
 
 /** Live guidance: distance, bearing, turn arrow, terrain and ETA; "Arrived" near the target. */
-const props = defineProps<{ me: [number, number] | null; target: NavTarget }>();
-defineEmits<{ stop: [] }>();
+/** `bearing`: the map's rotation; a compass shows in the card while it isn't north-up. */
+const props = defineProps<{ me: [number, number] | null; target: NavTarget; bearing: number; showCompass: boolean }>();
+defineEmits<{ stop: []; northUp: [] }>();
 const heading = useHeading();
 const mode = computed(() => TRAVEL_MODES[props.target.mode]);
 const terrain = useNavTerrain(toRef(props, 'me'), toRef(props, 'target'));
@@ -50,6 +52,7 @@ const hint = computed(() => (s.value ? turnHint(s.value.relative) : null));
   <div v-if="!s" class="banner">
     <MdiIcon :name="mode.icon" color="#fff" />
     <div class="big wait">Waiting for GPS… → {{ target.name }}</div>
+    <CompassRose v-if="showCompass" :bearing="bearing" :size="52" @press="$emit('northUp')" />
   </div>
   <div v-else-if="s.arrived" class="banner arrived">
     <MdiIcon name="flag-checkered" :size="26" color="#fff" />
@@ -69,6 +72,7 @@ const hint = computed(() => (s.value ? turnHint(s.value.relative) : null));
       <div class="sub">{{ s.cardinal }} {{ Math.round(s.bearing) }}°{{ hint ? ` · ${hint}` : '' }} · ~{{ formatEta(s.etaMin) }}</div>
       <div class="sub"><MdiIcon :name="mode.icon" :size="13" color="#ffe0b2" /> {{ target.name }}</div>
     </div>
+    <CompassRose v-if="showCompass" :bearing="bearing" :size="52" @press="$emit('northUp')" />
   </div>
   <div v-if="s && !s.arrived" class="terrain">
     <template v-if="terrain.stats.value && chart">
@@ -155,21 +159,20 @@ const hint = computed(() => (s.value ? turnHint(s.value.relative) : null));
 .big {
   font-size: 30px;
   font-weight: 800;
+  line-height: 1.15;
 }
 .wait {
   font-size: 20px;
   flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .sub {
   color: #fff3e0;
   font-size: 15px;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* wrap rather than run under the compass */
+  overflow-wrap: anywhere;
 }
 .done {
   background: #fff;

@@ -6,17 +6,19 @@ import type { Map as MlMap, RasterTileSource } from 'maplibre-gl';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import AreaSelectPanel from '../components/AreaSelectPanel.vue';
+import CompassRose from '../components/CompassRose.vue';
 import NavBanner from '../components/NavBanner.vue';
 import NavControls from '../components/NavControls.vue';
 import ParcelCard from '../components/ParcelCard.vue';
 import SearchPinCard from '../components/SearchPinCard.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
-import { showAlert, toast } from '../composables/dialogs';
+import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
 import { useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, loadTile, TILE_PROTOCOL } from '../lib/basemaps';
 import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
+import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { addWaypoint, listShapes, listWaypoints, saveShape, type Shape, type Waypoint } from '../lib/markups';
 import { setSettings, settings } from '../lib/settings';
 import type { Bbox } from '../lib/sources';
@@ -187,11 +189,6 @@ onMounted(() => {
     dragRotate: true,
   });
   m.touchPitch.disable();
-  // compass above the scale bar, shown only while the map is rotated (tap it to face north)
-  m.addControl(new maplibregl.NavigationControl({ showZoom: false, visualizePitch: false }), 'bottom-left');
-  const showCompass = () => mapEl.value?.classList.toggle('rotated', Math.abs(m.getBearing()) > 0.5);
-  m.on('rotate', showCompass);
-  showCompass();
   m.addControl(new maplibregl.ScaleControl({ unit: settings.units === 'metric' ? 'metric' : 'imperial' }), 'bottom-left');
   map.value = m;
 
@@ -203,14 +200,18 @@ onMounted(() => {
   m.on('moveend', (e) => {
     mapBearing.value = m.getBearing();
     emitView(m);
+    // any gesture leaves follow mode, except zooming while navigating (that zooms around you)
     if ((e as any).originalEvent) {
       userMovedMap = true;
-      setFollow(false);
+      if (!navigating.value) setFollow(false);
     }
   });
   m.on('rotate', () => (mapBearing.value = m.getBearing()));
-  m.on('dragstart', () => {
+  m.on('dragstart', (e) => {
     userMovedMap = true;
+    // a two-finger pinch also starts a "drag"; while navigating that's a zoom, not scouting
+    const touches = ((e as any).originalEvent as TouchEvent | undefined)?.touches?.length ?? 0;
+    if (navigating.value && touches >= 2) return;
     setFollow(false);
   });
   m.on('click', (e) => {
@@ -337,22 +338,70 @@ watch([ready, me, heading, mapBearing], whenReady((m) => {
 // easeTo calls would keep cancelling each other.
 const facing = computed(() => navigating.value && settings.navOrientation === 'facing');
 const facingHeading = computed(() => heading.value ?? me.value?.course ?? null);
+/**
+ * While navigating, your position sits horizontally centered and low on the screen (just above the
+ * bottom controls), like a car GPS, so most of the map shows what's ahead. Done with camera padding:
+ * the map's "center" is pushed down to that spot, so zooming and turning happen around you.
+ */
+const bottomEl = ref<HTMLElement | null>(null);
+function navPadding(m: MlMap): maplibregl.PaddingOptions {
+  const box = m.getContainer().getBoundingClientRect();
+  const h = box.height;
+  // measured to the top of the nav controls (not the Re-center button, which comes and goes)
+  const controls = bottomEl.value?.querySelector<HTMLElement>('.controls');
+  const bottomUi = controls ? box.bottom - controls.getBoundingClientRect().top : 120;
+  const y = h - bottomUi - 70; // where your dot goes (room for the accuracy ring)
+  return { top: Math.max(0, Math.round(2 * y - h)), bottom: 0, left: 0, right: 0 };
+}
+/** Drop the padding without the view jumping (keep what's on screen where it is). */
+function clearNavPadding() {
+  const m = map.value;
+  if (!m || !m.getPadding().top) return;
+  const el = m.getContainer();
+  const c = m.unproject([el.clientWidth / 2, el.clientHeight / 2]);
+  m.jumpTo({ center: c, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+  // the jump cancels any running animation, e.g. turning back to north up as navigation ends
+  if (!facing.value && Math.abs(m.getBearing()) > 0.5) m.easeTo({ bearing: 0, duration: 500 });
+}
+const navFollow = computed(() => navigating.value && follow.value);
+
 function updateCamera() {
   const m = map.value;
   if (!m) return;
   const opts: maplibregl.EaseToOptions = { duration: 500 };
   if (follow.value && me.value) opts.center = me.value.coord;
+  if (navFollow.value) opts.padding = navPadding(m);
   if (facing.value && facingHeading.value !== null) {
-    const d = Math.abs(((facingHeading.value - m.getBearing() + 540) % 360) - 180);
-    if (d >= 4) opts.bearing = facingHeading.value; // ignore compass jitter
-  }
+    // follow the compass in steps of 4° (ignores jitter), and put the bearing on EVERY move:
+    // a GPS update mid-turn starts a new move, which would otherwise cancel the turn
+    const h = facingHeading.value;
+    if (facingBearing === null || Math.abs(((h - facingBearing + 540) % 360) - 180) >= 4) facingBearing = h;
+    if (opts.center || Math.abs(((facingBearing - m.getBearing() + 540) % 360) - 180) > 0.5) opts.bearing = facingBearing;
+  } else if (!facing.value) facingBearing = null;
   if (opts.center || opts.bearing !== undefined) m.easeTo(opts);
 }
+let facingBearing: number | null = null;
 watch([follow, me, facing, facingHeading], updateCamera);
 // back to north up when switching off "facing" or ending navigation
 watch(facing, (on) => {
   if (!on && map.value && Math.abs(map.value.getBearing()) > 0.5) map.value.easeTo({ bearing: 0, duration: 500 });
 });
+/** The compass shows whenever the map isn't north-up (facing mode, or rotated by hand). */
+const showCompassRose = computed(() => Math.abs(((mapBearing.value % 360) + 540) % 360 - 180) > 0.5);
+function northUp() {
+  if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
+  else map.value?.easeTo({ bearing: 0, duration: 500 });
+}
+/** Switch walking / UTV / truck mid-navigation: re-zooms for the mode and recalculates the ETA. */
+async function changeTravelMode() {
+  const t = mapBus.navTarget;
+  if (!t) return;
+  const mode = await choose(
+    'Travel mode',
+    (Object.keys(TRAVEL_MODES) as TravelMode[]).map((k) => ({ text: `${TRAVEL_MODES[k].label}${k === t.mode ? '  ✓' : ''}`, value: k })),
+  );
+  if (mode && mode !== t.mode && mapBus.navTarget?.id === t.id) mapBus.setNavTarget({ ...t, mode });
+}
 function toggleOrientation() {
   setSettings({ navOrientation: settings.navOrientation === 'facing' ? 'north' : 'facing' });
   if (settings.navOrientation === 'facing' && facingHeading.value === null) {
@@ -360,23 +409,47 @@ function toggleOrientation() {
   }
 }
 
-// navigation started: frame both you and the target once
-let framedNav: string | null = null;
-watch([() => mapBus.navTarget, me], () => {
+// navigation started: follow you, zoomed for the travel mode, with your dot low on the screen
+let startedNav: string | null = null;
+watch([() => mapBus.navTarget, me, ready], () => {
   const t = mapBus.navTarget;
+  const m = map.value;
   if (!t) {
-    framedNav = null;
+    if (startedNav) clearNavPadding();
+    startedNav = null;
     return;
   }
-  if (!me.value || framedNav === t.id + t.mode) return;
-  framedNav = t.id + t.mode;
-  const [a, b] = [me.value.coord, t.coord];
-  map.value?.fitBounds([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], {
-    padding: { top: 220, bottom: 200, left: 60, right: 60 },
-    duration: 800,
-    maxZoom: 18,
-  });
+  if (!me.value || !m || !ready.value || startedNav === t.id + t.mode) return;
+  startedNav = t.id + t.mode;
+  setFollow(true);
+  m.easeTo({ center: me.value.coord, zoom: TRAVEL_MODES[t.mode].zoom, padding: navPadding(m), duration: 800 });
 });
+
+// while following during navigation, pinch / wheel zoom around you instead of around your fingers
+watch(navFollow, (on) => {
+  const m = map.value;
+  if (!m) return;
+  const around = on ? { around: 'center' as const } : undefined;
+  m.touchZoomRotate.enable(around);
+  m.scrollZoom.enable(around);
+});
+
+/** "Re-center" after scouting ahead: back to you, your heading and a useful zoom. */
+function recenter() {
+  const m = map.value;
+  const t = mapBus.navTarget;
+  if (!m || !t) return;
+  if (!me.value) return locationUnavailable();
+  setFollow(true);
+  const zoom = m.getZoom() < TRAVEL_MODES[t.mode].zoom - 2 ? TRAVEL_MODES[t.mode].zoom : m.getZoom();
+  m.easeTo({
+    center: me.value.coord,
+    zoom,
+    padding: navPadding(m),
+    bearing: facing.value && facingHeading.value !== null ? facingHeading.value : facing.value ? m.getBearing() : 0,
+    duration: 600,
+  });
+}
 
 // fly requests from search / lists
 // Ionic hides the map page (display:none) while another page is open; camera moves made then are
@@ -407,7 +480,14 @@ function fly(t: typeof mapBus.flyTarget) {
         <!-- top bar -->
         <div class="top">
           <template v-if="navigating">
-            <NavBanner :me="me?.coord ?? null" :target="mapBus.navTarget!" @stop="endNavigation" />
+            <NavBanner
+              :me="me?.coord ?? null"
+              :target="mapBus.navTarget!"
+              :bearing="mapBearing"
+              :show-compass="showCompassRose"
+              @stop="endNavigation"
+              @north-up="northUp"
+            />
             <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
           </template>
           <template v-else>
@@ -444,10 +524,11 @@ function fly(t: typeof mapBus.flyTarget) {
           >
             <MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" />
           </button>
+          <CompassRose v-if="showCompassRose" :bearing="mapBearing" :size="46" @press="northUp" />
         </div>
 
         <!-- bottom -->
-        <div class="bottom">
+        <div ref="bottomEl" class="bottom">
           <div v-if="mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <ParcelCard :feature-key="mapBus.selectedKey" @close="mapBus.select(null)" />
           </div>
@@ -473,6 +554,9 @@ function fly(t: typeof mapBus.flyTarget) {
             </div>
           </div>
 
+          <button v-if="navigating && !follow" class="recenter" @click="recenter">
+            <MdiIcon name="navigation" :size="20" color="#fff" />Re-center
+          </button>
           <NavControls
             v-if="navigating"
             :target="mapBus.navTarget!"
@@ -480,6 +564,7 @@ function fly(t: typeof mapBus.flyTarget) {
             :facing="settings.navOrientation === 'facing'"
             @follow="onLocatePress"
             @orientation="toggleOrientation"
+            @mode="changeTravelMode"
             @end="endNavigation"
           />
 
@@ -621,6 +706,21 @@ function fly(t: typeof mapBus.flyTarget) {
 .fab.active {
   background: var(--ch-brand);
 }
+.recenter {
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 24px;
+  background: #1e88e5;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
 .bottom {
   position: absolute;
   z-index: 3; /* above MapLibre's scale bar / attribution */
@@ -693,12 +793,6 @@ function fly(t: typeof mapBus.flyTarget) {
   font-weight: 600;
   font-size: 13px;
   font-family: inherit;
-}
-.map:not(.rotated) :deep(.maplibregl-ctrl-compass) {
-  display: none;
-}
-.map:not(.rotated) :deep(.maplibregl-ctrl-group:has(.maplibregl-ctrl-compass)) {
-  display: none;
 }
 .map :deep(.maplibregl-ctrl-bottom-left),
 .map :deep(.maplibregl-ctrl-bottom-right) {

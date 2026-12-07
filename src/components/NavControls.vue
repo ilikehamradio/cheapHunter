@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { openInMapApp } from '../composables/mapApp';
-import type { NavTarget } from '../lib/navigation';
+import { TRAVEL_MODES, type NavTarget } from '../lib/navigation';
 import MdiIcon from './ui/MdiIcon.vue';
 
-/** Bottom bar while navigating: follow / north-up vs facing / map-app directions / End. Replaces the normal toolbar. */
+/** Bottom bar while navigating: follow / north-up vs facing / travel mode / map-app directions / End. Replaces the normal toolbar. */
 defineProps<{ target: NavTarget; following: boolean; facing: boolean }>();
-defineEmits<{ follow: []; orientation: []; end: [] }>();
+defineEmits<{ follow: []; orientation: []; mode: []; end: [] }>();
+const SHORT = { walk: 'Walking', utv: 'UTV', truck: 'Truck' } as const;
 </script>
 
 <template>
@@ -23,6 +24,10 @@ defineEmits<{ follow: []; orientation: []; end: [] }>();
       <MdiIcon :name="facing ? 'navigation-variant' : 'compass-outline'" :size="24" color="#fff" />
       <span>{{ facing ? 'Facing' : 'North up' }}</span>
     </button>
+    <button class="ctrl" :aria-label="`Travel mode: ${TRAVEL_MODES[target.mode].label}. Tap to change`" @click="$emit('mode')">
+      <MdiIcon :name="TRAVEL_MODES[target.mode].icon" :size="24" color="#fff" />
+      <span>{{ SHORT[target.mode] }}</span>
+    </button>
     <button class="ctrl" aria-label="Directions in your map app" @click="openInMapApp(target)">
       <MdiIcon name="directions" :size="24" color="#fff" />
       <span>Map app</span>
@@ -37,11 +42,11 @@ defineEmits<{ follow: []; orientation: []; end: [] }>();
 <style scoped>
 .controls {
   display: flex;
-  gap: 10px;
+  gap: 6px;
   background: var(--ch-dark);
   margin: 0 10px;
   border-radius: 16px;
-  padding: 10px;
+  padding: 8px;
   pointer-events: auto;
 }
 .ctrl {
@@ -57,12 +62,14 @@ defineEmits<{ follow: []; orientation: []; end: [] }>();
   color: #fff;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
+  min-width: 0;
 }
 .active {
   background: #1a73e8;
 }
 .end {
-  flex: 1.3;
+  flex: 1.1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -71,7 +78,7 @@ defineEmits<{ follow: []; orientation: []; end: [] }>();
   border: 0;
   background: #c62828;
   color: #fff;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
 }
 </style>
