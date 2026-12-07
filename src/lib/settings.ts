@@ -4,6 +4,8 @@ import type { BasemapId } from './basemaps';
 import type { CoordFormat, Units } from './geo';
 
 export type SettingsData = {
+  /** Light / dark colors; 'system' follows the phone. */
+  appearance: 'system' | 'light' | 'dark';
   basemap: BasemapId;
   showParcels: boolean;
   showOwnerLabels: boolean;
@@ -31,6 +33,7 @@ export type SettingsData = {
 };
 
 export const DEFAULT_SETTINGS: SettingsData = {
+  appearance: 'system',
   basemap: 'topo',
   showParcels: true,
   showOwnerLabels: true,

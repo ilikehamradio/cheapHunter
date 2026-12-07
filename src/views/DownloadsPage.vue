@@ -91,7 +91,7 @@ const statusText = (r: Region) =>
 .card {
   display: flex;
   gap: 12px;
-  background: #fff;
+  background: var(--ch-card);
   margin: 10px 16px 0;
   padding: 14px;
   border-radius: 12px;
@@ -118,7 +118,7 @@ const statusText = (r: Region) =>
 }
 .bar {
   height: 6px;
-  background: #e6e3da;
+  background: var(--ch-soft-2);
   border-radius: 3px;
   margin-top: 8px;
   overflow: hidden;

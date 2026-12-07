@@ -37,14 +37,14 @@ function wipe() {
 
 test('backup → empty phone → restore brings back everything the user made', async () => {
   await seed();
-  setSettings({ units: 'metric' });
+  setSettings({ units: 'metric', appearance: 'dark', coordFormat: 'mgrs', basemap: 'imagery' });
   const { bytes, filename, counts } = await createBackup();
   expect(filename).toMatch(/^cheap-hunter-backup-\d{4}-\d\d-\d\d\.zip$/);
   expect(counts).toEqual({ waypoints: 2, tracks: 1, shapes: 1, contacts: 1, documents: 1, photos: 1, sources: 1 });
   expect(Object.keys(unzipSync(bytes)).sort()).toEqual(['cheap-hunter-backup.json', 'permission/d1.pdf', 'photos/w1-1.jpg']);
 
   wipe();
-  setSettings({ units: 'imperial' });
+  setSettings({ units: 'imperial', appearance: 'system', coordFormat: 'dd', basemap: 'topo' });
   await restoreBackup(bytes);
   const db = await getDb();
   expect((await db.all('SELECT id, name, notes, photo FROM waypoints ORDER BY id'))).toEqual([
@@ -62,7 +62,8 @@ test('backup → empty phone → restore brings back everything the user made', 
   expect((await db.first('SELECT COUNT(*) n FROM regions'))).toEqual({ n: 0 });
   expect([...files.keys()].sort()).toEqual(['permission/d1.pdf', 'photos/w1-1.jpg']);
   expect([...(files.get('photos/w1-1.jpg') as Uint8Array)]).toEqual([1, 2, 3, 4]);
-  expect(settings.units).toBe('metric');
+  // user settings come along
+  expect(settings).toMatchObject({ units: 'metric', appearance: 'dark', coordFormat: 'mgrs', basemap: 'imagery' });
 });
 
 test('restoring twice does not duplicate anything, and keeps what was made since', async () => {

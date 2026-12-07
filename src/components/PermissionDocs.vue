@@ -183,14 +183,14 @@ function open(d: PermissionDoc) {
   width: 96px;
   height: 96px;
   border-radius: 8px;
-  background: #e6e3da;
+  background: var(--ch-soft-2);
   object-fit: cover;
 }
 .pdf {
   width: 96px;
   height: 96px;
   border-radius: 8px;
-  background: #fbeaea;
+  background: var(--ch-danger-soft);
   display: flex;
   flex-direction: column;
   align-items: center;

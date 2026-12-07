@@ -19,7 +19,7 @@ defineEmits<{ click: [] }>();
   padding: 7px 12px;
   border-radius: 16px;
   border: 1px solid var(--ch-line);
-  background: #fff;
+  background: var(--ch-card);
   font-size: 13px;
   font-weight: 500;
   color: var(--ch-ink);

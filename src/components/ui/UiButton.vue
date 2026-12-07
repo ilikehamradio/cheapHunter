@@ -45,7 +45,7 @@ defineEmits<{ click: [] }>();
   color: #fff;
 }
 .secondary {
-  background: #e7e5dd;
+  background: var(--ch-control);
   color: var(--ch-ink);
 }
 .ghost {

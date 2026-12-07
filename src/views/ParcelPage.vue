@@ -200,7 +200,7 @@ async function shareLetter() {
 
 <style scoped>
 .header {
-  background: #fff;
+  background: var(--ch-card);
   padding: 16px;
   border-left: 8px solid #999;
   border-bottom: 1px solid var(--ch-line);

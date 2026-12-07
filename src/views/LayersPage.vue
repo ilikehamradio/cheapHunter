@@ -79,7 +79,7 @@ const yours: [BoolKey, string][] = [
   flex: 1;
   padding: 18px 0;
   border-radius: 10px;
-  background: #ecebe4;
+  background: var(--ch-soft-2);
   border: 0;
   font-weight: 700;
   color: var(--ch-ink);

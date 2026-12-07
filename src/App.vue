@@ -35,18 +35,30 @@ onBeforeUnmount(() => {
     <DisclaimerGate>
       <ion-router-outlet />
     </DisclaimerGate>
+    <!-- status bar icons follow the app's light/dark colors; over the map they need a backing too -->
+    <div class="status-scrim" aria-hidden="true" />
     <div v-if="buttonNav" class="nav-scrim" aria-hidden="true" />
   </ion-app>
 </template>
 
 <style scoped>
+.status-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  background: var(--ch-nav-scrim);
+  pointer-events: none;
+  z-index: 100000;
+}
 .nav-scrim {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   height: var(--safe-area-inset-bottom);
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--ch-nav-scrim);
   pointer-events: none;
   z-index: 100000;
 }

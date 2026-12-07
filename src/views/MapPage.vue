@@ -633,7 +633,7 @@ function fly(t: typeof mapBus.flyTarget) {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #fff;
+  background: var(--ch-card);
   border: 0;
   border-radius: 12px;
   padding: 12px 14px;
@@ -672,7 +672,7 @@ function fly(t: typeof mapBus.flyTarget) {
   background: #b71c1c;
 }
 .hint {
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--ch-float);
   font-size: 12px;
   border-radius: 8px;
   padding: 5px 10px;
@@ -703,7 +703,7 @@ function fly(t: typeof mapBus.flyTarget) {
   height: 46px;
   border-radius: 23px;
   border: 0;
-  background: #fff;
+  background: var(--ch-card);
   display: flex;
   align-items: center;
   justify-content: center;

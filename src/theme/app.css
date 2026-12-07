@@ -9,6 +9,16 @@
   --ch-blaze: #ff6f00;
   --ch-danger: #c62828;
   --ch-dark: rgba(20, 24, 20, 0.86);
+  /* tinted panels, controls */
+  --ch-soft: #f0eee8;
+  --ch-soft-2: #e6e3da;
+  --ch-control: #e7e5dd;
+  --ch-switch-off: #c9c6bc;
+  --ch-danger-soft: #fbeaea;
+  /* small labels floating over the map */
+  --ch-float: rgba(255, 255, 255, 0.92);
+  /* behind Android's 2/3-button navigation bar */
+  --ch-nav-scrim: rgba(255, 255, 255, 0.75);
 
   --ion-color-primary: #2f5d3a;
   --ion-color-primary-rgb: 47, 93, 58;
@@ -22,6 +32,40 @@
   --ion-toolbar-background: #f4f3ef;
   --ion-item-background: #ffffff;
   --ion-font-family: system-ui, -apple-system, 'Roboto', 'Segoe UI', sans-serif;
+}
+
+/* Dark appearance (Settings → Appearance). Ionic's own dark palette (alerts, toasts) is
+   switched on by the same class; see lib/theme.ts. */
+html.ion-palette-dark,
+html.ion-palette-dark.md,
+html.ion-palette-dark.ios {
+  color-scheme: dark;
+  --ch-bg: #121512;
+  --ch-card: #1e221e;
+  --ch-ink: #e5e8e2;
+  --ch-sub: #a5ada2;
+  --ch-line: #353b34;
+  --ch-brand: #4f8a5c;
+  --ch-danger: #ef5350;
+  --ch-soft: #262b26;
+  --ch-soft-2: #2c322c;
+  --ch-control: #2f352f;
+  --ch-switch-off: #4a5149;
+  --ch-danger-soft: #3a2222;
+  --ch-float: rgba(30, 34, 30, 0.92);
+  --ch-nav-scrim: rgba(18, 21, 18, 0.75);
+
+  --ion-color-primary: #4f8a5c;
+  --ion-color-primary-rgb: 79, 138, 92;
+  --ion-color-primary-shade: #467951;
+  --ion-color-primary-tint: #619669;
+  --ion-color-danger: #ef5350;
+  --ion-background-color: #121512;
+  --ion-background-color-rgb: 18, 21, 18;
+  --ion-text-color: #e5e8e2;
+  --ion-text-color-rgb: 229, 232, 226;
+  --ion-toolbar-background: #121512;
+  --ion-item-background: #1e221e;
 }
 
 body {
@@ -44,7 +88,7 @@ body {
 .ch-input {
   width: 100%;
   box-sizing: border-box;
-  background: #fff;
+  background: var(--ch-card);
   border: 1px solid var(--ch-line);
   border-radius: 10px;
   padding: 10px 12px;
@@ -79,7 +123,7 @@ textarea.ch-input {
 .map-card {
   display: flex;
   gap: 12px;
-  background: #fff;
+  background: var(--ch-card);
   border-radius: 14px;
   padding: 14px;
   margin: 0 12px;

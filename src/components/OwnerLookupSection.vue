@@ -81,7 +81,7 @@ const groups = computed(() =>
   color: var(--ch-ink);
 }
 .link:active {
-  background: #f0eee8;
+  background: var(--ch-soft);
 }
 .lb {
   flex: 1;

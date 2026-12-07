@@ -9,9 +9,9 @@ const config: CapacitorConfig = {
     allowMixedContent: true,
   },
   plugins: {
-    // The app's screens are light, so the status bar and the 2/3-button nav bar always get
-    // dark icons. ('DEFAULT' follows the phone's dark mode: white buttons on the light screens.)
-    // Android draws a translucent scrim behind the button nav bar, keeping it readable over dark maps.
+    // Icons for a light app until lib/theme.ts sets them from Settings → Appearance.
+    // (Not 'DEFAULT': that follows the phone's dark mode even when the app is light, which
+    // made the 2/3-button nav buttons white on light screens.)
     SystemBars: {
       style: 'LIGHT',
     },

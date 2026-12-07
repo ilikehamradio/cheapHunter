@@ -27,7 +27,7 @@ input {
   width: 46px;
   height: 28px;
   border-radius: 14px;
-  background: #c9c6bc;
+  background: var(--ch-switch-off);
   transition: background 0.15s;
   position: relative;
 }

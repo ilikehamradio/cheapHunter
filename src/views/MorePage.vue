@@ -120,6 +120,12 @@ async function deleteTiles() {
 
     <UiSection title="Units & display">
       <div class="pad opts">
+        <div class="muted">Appearance</div>
+        <div class="chips">
+          <UiChip label="System" :active="settings.appearance === 'system'" @click="setSettings({ appearance: 'system' })" />
+          <UiChip label="Light" :active="settings.appearance === 'light'" @click="setSettings({ appearance: 'light' })" />
+          <UiChip label="Dark" :active="settings.appearance === 'dark'" @click="setSettings({ appearance: 'dark' })" />
+        </div>
         <div class="muted">Units</div>
         <div class="chips">
           <UiChip label="Imperial (ft, mi, ac)" :active="settings.units === 'imperial'" @click="setSettings({ units: 'imperial' })" />

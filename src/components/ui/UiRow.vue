@@ -40,7 +40,7 @@ const shown = computed(() => props.value !== undefined && props.value !== null &
   border-bottom: 0;
 }
 .clickable:active {
-  background: #f0eee8;
+  background: var(--ch-soft);
 }
 .body {
   flex: 1;

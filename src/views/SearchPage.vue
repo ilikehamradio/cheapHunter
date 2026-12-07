@@ -192,7 +192,7 @@ const featureSub = (f: FeatureRow) =>
   gap: 8px;
   margin: 6px 12px 6px 0;
   padding: 0 12px;
-  background: #fff;
+  background: var(--ch-card);
   border-radius: 12px;
   border: 1px solid var(--ch-line);
 }
@@ -227,7 +227,7 @@ const featureSub = (f: FeatureRow) =>
   align-items: center;
   gap: 12px;
   width: 100%;
-  background: #fff;
+  background: var(--ch-card);
   border: 0;
   border-bottom: 1px solid var(--ch-line);
   padding: 12px 16px;

@@ -53,7 +53,7 @@ const statusOf = (i: Item) => CONTACT_STATUSES.find((c) => c.id === i.status) ??
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #fff;
+  background: var(--ch-card);
   padding: 12px 16px;
   border-bottom: 1px solid var(--ch-line);
 }
