@@ -72,12 +72,14 @@ jobs:
           # 2) disclaimer accepted, map over White County, TN
           xcrun simctl spawn "$UDID" defaults write com.cheaphunter.app CapacitorStorage.cheaphunter-settings -string \
             '{"acceptedDisclaimerVersion":1,"lastCenter":[-85.45,35.93],"lastZoom":14}'
-          xcrun simctl launch "$UDID" com.cheaphunter.app
+          # --console-pty: the app's stdout, where Capacitor prints the web console ("⚡️ [log] ...")
+          xcrun simctl launch --console-pty "$UDID" com.cheaphunter.app > "$OUT/console.log" 2>&1 &
           sleep 40
           xcrun simctl io "$UDID" screenshot "$OUT/2-map.png"
 
           kill $LOGPID || true
-          grep -E "⚡️|ERROR|Error|error" "$OUT/app.log" | tail -150 || true
+          echo "--- web console ---"; cat "$OUT/console.log" | tail -150
+          echo "--- WebKit GPU process ---"; grep -E "gpuProcessExited|GPUProcessProxy::didClose" "$OUT/app.log" || echo "no GPU process crash"
 
       - uses: actions/upload-artifact@v7
         if: always()

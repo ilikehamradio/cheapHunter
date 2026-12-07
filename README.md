@@ -6,6 +6,116 @@ you download stays on the phone and works with no cell signal.
 
 > **Disclaimer: provided as-is, no warranty, no liability.** Land ownership, property lines, owner contact details, public-land boundaries, maps, navigation, weather and sun/moon times come from third-party and government sources and **may be out of date, incomplete or wrong**. Property lines are approximate and **not a legal survey**. This app does **not** give you permission to enter or hunt any land; always get landowner permission, confirm boundaries on the ground, and follow all trespass and hunting laws. Use it entirely at your own risk. The authors are not liable for any damages, injury, trespass, citation or other loss arising from its use. See [LICENSE](LICENSE) (GPL-3.0: "THERE IS NO WARRANTY FOR THE PROGRAM") and the full disclaimer shown in the app on first launch.
 
+## Install
+
+Cheap Hunter isn't in the Play Store or App Store. You install it straight from this page's
+[Releases](https://github.com/ilikehamradio/cheapHunter/releases), and a free helper app keeps it up to date.
+
+| Phone | Helper app | What you need |
+|---|---|---|
+| **Android** 7+ | [Obtainium](https://github.com/ImranR98/Obtainium) | Just the phone. About 5 minutes. |
+| **iPhone** (iOS 15+) | [SideStore](https://sidestore.io) | A computer and USB cable **once**, a free Apple account, Wi-Fi. About 20–30 minutes. |
+
+Your maps, waypoints, tracks and permission slips stay on the phone and carry over through every update.
+
+### Android (Obtainium)
+
+**1. Install Obtainium.** On your phone, open the
+[Obtainium releases page](https://github.com/ImranR98/Obtainium/releases/latest), download
+`app-arm64-v8a-release.apk` (nearly every modern phone; if it won't install, use `app-armeabi-v7a-release.apk`)
+and open it. Android asks you to allow your browser to install apps: tap **Settings**, turn on
+**Allow from this source**, go back and tap **Install**. Open Obtainium; allow notifications so it can tell you about updates.
+
+**2. Add Cheap Hunter.** Tap **+ Add**. In **App source URL** enter
+
+```
+https://github.com/ilikehamradio/cheapHunter
+```
+
+and tap the **+** next to it.
+
+<p>
+<img src="docs/install/android-1-add.png" width="220" alt="Obtainium's app list with the Add button at the bottom right">
+<img src="docs/install/android-2-url.png" width="220" alt="Add app screen with the Cheap Hunter GitHub address typed in">
+<img src="docs/install/android-3-install.png" width="220" alt="Cheap Hunter page in Obtainium, latest version shown, Install button at the bottom right">
+</p>
+
+**3. Install.** Tap **Install**. The first time, Android asks to let Obtainium install apps: turn on
+**Allow from this source** and press back. Then tap **Install** in the "Install this app?" box.
+
+<p>
+<img src="docs/install/android-4-allow.png" width="220" alt="Install unknown apps: Allow from this source switched on for Obtainium">
+<img src="docs/install/android-5-confirm.png" width="220" alt="Install this app? Cheap Hunter, with Cancel and Install buttons">
+</p>
+
+**4. Google Play Protect** may say *App scan recommended* because the app isn't from the Play Store.
+Tap **Scan app**, wait for *This app looks safe*, then tap **Install**.
+
+<p>
+<img src="docs/install/android-6-scan.png" width="220" alt="Play Protect: App scan recommended, with Scan app button">
+<img src="docs/install/android-7-safe.png" width="220" alt="Play Protect: This app looks safe, with Install button">
+<img src="docs/install/android-8-done.png" width="220" alt="Obtainium app list now showing Cheap Hunter installed">
+</p>
+
+Done: Cheap Hunter is in your app drawer.
+
+**Updates:** Obtainium checks in the background and sends a notification when there's a new version; tap it
+(or open Obtainium and tap **Update**). To check right away, pull down on Obtainium's app list.
+
+> Coming from an older Cheap Hunter you installed by hand? Install over it the same way; your data is kept.
+> If Android says the app "conflicts with an existing package", that copy was signed differently: back up
+> anything you need (export GPX from *More*), uninstall it, then install from Obtainium.
+
+### iPhone (SideStore)
+
+Apple only allows apps from the App Store unless they're signed with an Apple account. SideStore does that
+signing on your phone with **your own free Apple account**, so you need a computer **once** to set it up;
+after that, installs and updates happen on the phone. The full illustrated guide is at
+[docs.sidestore.io](https://docs.sidestore.io/docs/installation/prerequisites); the short version:
+
+**1. On the iPhone:** install **LocalDevVPN** from the App Store, open it and tap **Connect** (allow the VPN
+configuration when asked). SideStore needs this VPN switched on whenever it installs or refreshes apps. It
+doesn't send your traffic anywhere; it only loops back to the phone itself.
+
+**2. On a computer** (Mac, Windows, or Linux), install **iloader** from the
+[SideStore prerequisites page](https://docs.sidestore.io/docs/installation/prerequisites).
+Windows also needs iTunes, and Linux needs `usbmuxd`. Then:
+1. Plug the iPhone in with a USB cable. On the phone, tap **Trust** and enter your passcode.
+2. Open iloader, sign in with your Apple account (case-sensitive), select your iPhone and choose **Install SideStore (Stable)**.
+
+You're done with the computer.
+
+**3. Back on the iPhone:**
+1. **Settings → General → VPN & Device Management**, tap your Apple account under *Developer App* → **Trust**.
+2. **Settings → Privacy & Security → Developer Mode** → on. The phone restarts; confirm **Turn On** afterwards.
+3. Make sure **LocalDevVPN** is connected, open **SideStore** and sign in with the same Apple account.
+4. In SideStore's **My Apps** tab, tap the **7 DAYS** button next to SideStore once. If it asks about a
+   certificate, tap **Yes** / **Refresh Now**.
+
+**4. Add Cheap Hunter.** In SideStore open the **Sources** tab, tap **+** and enter:
+
+```
+https://github.com/ilikehamradio/cheapHunter/releases/latest/download/sidestore-source.json
+```
+
+Then open **Browse** (or the Cheap Hunter source), tap **Cheap Hunter → Free / Get**. Wait for it to finish;
+it appears on your home screen. On first launch, allow **Location** (*Allow While Using App*; if iOS later asks to
+*Change to Always Allow*, say yes so track recording keeps going with the screen off),
+and allow **Motion & Orientation** when you first use the compass so the map can turn the way you face.
+
+> **No SideStore source?** You can also download `cheap-hunter-1.0.x.ipa` from the
+> [latest release](https://github.com/ilikehamradio/cheapHunter/releases/latest) in Safari, then in SideStore's
+> **My Apps** tap **+** and pick the file. Updates then have to be done the same way, so the source is easier.
+
+**Keeping it working (free Apple account rules):**
+- Apps signed with a free account **expire after 7 days**. SideStore refreshes them in the background when
+  LocalDevVPN is connected and you're on Wi-Fi; open SideStore and tap **Refresh All** in **My Apps** at least once a week to be safe.
+  If an app does expire it just won't open until refreshed; **your data is not lost**.
+- A free account can have **3 sideloaded apps** at once, and SideStore counts as one.
+- **Updates:** SideStore shows an update badge in **My Apps** when a new version is released; tap **Update**.
+- After a big iOS update, SideStore may need a new *pairing file*; see SideStore's
+  [docs](https://docs.sidestore.io) (it's one more run of iloader on the computer).
+
 ## Features
 
 | Area | What it does |
@@ -72,14 +182,14 @@ npm run dev          # or just the web app in a desktop browser (no GPS tracking
 
 Release build by hand: `npm run build && npx cap sync android && (cd android && ./gradlew assembleRelease)`.
 
-## Releases and Obtainium
+## Releases (for maintainers)
 
-Every push to `master` runs the tests, builds a signed APK and publishes it as a new **GitHub Release** (`v1.0.<build number>`), which is what Obtainium follows. Just push; there's nothing to tag or bump. Pull requests build an APK artifact without releasing.
+Every push to `master` runs the tests, then builds a signed Android APK and an unsigned iOS `.ipa` (on a GitHub macOS runner), and publishes them as a new **GitHub Release** (`v1.0.<build number>`) together with `sidestore-source.json`, the feed SideStore follows. Just push; there's nothing to tag or bump. Pull requests and the `capacitor` branch build both apps as artifacts without releasing. If the iOS build fails, the Android release still goes out, and SideStore keeps offering the last good iOS version.
 
-- The version is set automatically per build (`1.0.<run number>`). `android/app/build.gradle` derives Android's `versionCode` from it, so every release installs as an update.
+- The version is set automatically per build (`1.0.<run number>`). `android/app/build.gradle` derives Android's `versionCode` from it, and the iOS build gets it as `MARKETING_VERSION`, so every release installs as an update.
 - Release APKs are signed with one key, stored outside the repo in `~/.config/cheaphunter-release/` and in the repo's Actions secrets (`scripts/release/set-github-secrets.sh`). **Back that folder up.** If the key is lost, installed copies can't be updated; users would have to uninstall and lose their data.
-
-**Adding it to Obtainium:** *Add App* → `https://github.com/ilikehamradio/cheapHunter`. The repo is private, so first add a GitHub personal access token in Obtainium (*Settings → GitHub → Personal access token*, read-only access to this repo's contents). Without one Obtainium can't see private releases.
+- The `.ipa` is deliberately unsigned: SideStore re-signs it with each user's own Apple account. `scripts/release/sidestore-source.mjs` writes the feed (permission texts come from `ios/App/App/Info.plist`).
+- **iOS smoke test:** the *iOS simulator smoke test* workflow (runs on pushes to `capacitor`, or by hand from the Actions tab) builds for the iPhone simulator, launches the app and saves screenshots plus the console log as an artifact.
 
 ## How offline works
 
@@ -113,6 +223,8 @@ src/lib/
   markups.ts        waypoints, shapes, landowner contacts, GPX export
   platform/         thin wrappers over the Capacitor plugins (SQLite, files, HTTP, GPS, share)
 android/            the Capacitor Android project (committed; app id com.cheaphunter.app)
+ios/                the Capacitor iOS project (Swift Package Manager; same app id)
+docs/install/       screenshots for the install guide
 ```
 
 ## Not yet done / next steps
