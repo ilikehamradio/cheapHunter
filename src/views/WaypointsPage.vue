@@ -5,10 +5,11 @@ import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
+import { confirmDialog } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { bearingDeg, degToCardinal, distanceM, formatDistance } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
-import { iconFor, listWaypoints, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import { deleteWaypoint, iconFor, listWaypoints, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
 import { settings } from '../lib/settings';
 
 const { push, toMap } = useNav();
@@ -22,6 +23,12 @@ const info = (w: Waypoint) => {
   const d = distanceM(mapBus.center, [w.lon, w.lat]);
   return `${iconFor(w.icon).label} · ${formatDistance(d, settings.units)} ${degToCardinal(bearingDeg(mapBus.center, [w.lon, w.lat]))} · ${new Date(w.created).toLocaleDateString()}`;
 };
+async function remove(w: Waypoint) {
+  if (!(await confirmDialog('Delete waypoint?', w.name, 'Delete', true))) return;
+  await deleteWaypoint(w.id);
+  items.value = items.value.filter((x) => x.id !== w.id);
+  if (filter.value && !items.value.some((x) => x.icon === filter.value)) filter.value = null;
+}
 function show(w: Waypoint) {
   mapBus.flyTo({ center: [w.lon, w.lat], zoom: 16 });
   toMap();
@@ -48,6 +55,7 @@ function show(w: Waypoint) {
         <div class="muted">{{ info(w) }}</div>
       </div>
       <button class="go" aria-label="Show on map" @click.stop="show(w)"><MdiIcon name="map-marker-radius-outline" :size="24" color="var(--ch-brand)" /></button>
+      <button class="go" :aria-label="`Delete ${w.name}`" @click.stop="remove(w)"><MdiIcon name="trash-can-outline" :size="22" color="var(--ch-danger)" /></button>
     </div>
   </AppPage>
 </template>

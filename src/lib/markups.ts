@@ -78,8 +78,11 @@ export async function updateWaypoint(w: Waypoint) {
   );
 }
 
+/** Delete a waypoint and its photo file. */
 export async function deleteWaypoint(id: string) {
   const db = await getDb();
+  const row = await db.first<{ photo: string | null }>('SELECT photo FROM waypoints WHERE id = ?', id);
+  if (row?.photo) await deleteFile(row.photo);
   await db.run('DELETE FROM waypoints WHERE id = ?', id);
 }
 

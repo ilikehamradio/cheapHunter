@@ -88,7 +88,6 @@ async function addPhoto(camera: boolean) {
 }
 async function remove() {
   if (!(await confirmDialog('Delete waypoint?', w.value!.name, 'Delete', true))) return;
-  if (w.value!.photo) await deleteFile(w.value!.photo);
   await deleteWaypoint(w.value!.id);
   back();
 }

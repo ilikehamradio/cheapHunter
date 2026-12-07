@@ -155,3 +155,17 @@ describe('GPX export', () => {
     expect(gpx.match(/<wpt /g)).toHaveLength(1);
   });
 });
+
+test('deleting a waypoint also deletes its photo, and only its own', async () => {
+  const a = await m.addWaypoint(-85.4, 35.9, 'stand', 'A');
+  const b = await m.addWaypoint(-85.41, 35.91, 'stand', 'B');
+  const db = await getDb();
+  await db.run('UPDATE waypoints SET photo = ? WHERE id = ?', `photos/${a}.jpg`, a);
+  await db.run('UPDATE waypoints SET photo = ? WHERE id = ?', `photos/${b}.jpg`, b);
+  files.set(`photos/${a}.jpg`, new Uint8Array([1]));
+  files.set(`photos/${b}.jpg`, new Uint8Array([2]));
+  await m.deleteWaypoint(a);
+  expect((await m.listWaypoints()).map((w) => w.name)).toEqual(['B']);
+  expect(files.has(`photos/${a}.jpg`)).toBe(false);
+  expect(files.has(`photos/${b}.jpg`)).toBe(true);
+});
