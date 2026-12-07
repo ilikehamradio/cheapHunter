@@ -61,6 +61,43 @@ const fromYou = computed(() => {
   return `${formatDistance(dist.value, settings.units)} (${formatYards(dist.value)}) ${degToCardinal(b)} · ${b.toFixed(0)}°`;
 });
 
+// ---------- coordinates: editable latitude / longitude (decimal degrees) ----------
+const latText = ref('');
+const lonText = ref('');
+watch(
+  () => w.value?.id,
+  () => {
+    if (!w.value) return;
+    latText.value = w.value.lat.toFixed(6);
+    lonText.value = w.value.lon.toFixed(6);
+  },
+  { immediate: true },
+);
+const parseDeg = (t: string) => {
+  const v = Number(t.trim().replace(/[°\s]/g, ''));
+  return t.trim() !== '' && Number.isFinite(v) ? v : null;
+};
+const latErr = computed(() => {
+  const v = parseDeg(latText.value);
+  return v === null ? 'Enter a number, e.g. 35.93055' : Math.abs(v) > 90 ? 'Latitude is between -90 and 90' : '';
+});
+const lonErr = computed(() => {
+  const v = parseDeg(lonText.value);
+  return v === null ? 'Enter a number, e.g. -85.37253' : Math.abs(v) > 180 ? 'Longitude is between -180 and 180' : '';
+});
+const coordsOk = computed(() => !latErr.value && !lonErr.value);
+function onCoordInput(which: 'lat' | 'lon', e: Event) {
+  const t = (e.target as HTMLInputElement).value;
+  // pasted "lat, lon" into either box: fill both
+  const pair = t.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (pair) {
+    latText.value = pair[1];
+    lonText.value = pair[2];
+  } else if (which === 'lat') latText.value = t;
+  else lonText.value = t;
+  if (coordsOk.value && w.value) w.value = { ...w.value, lat: parseDeg(latText.value)!, lon: parseDeg(lonText.value)! };
+}
+
 function pickType(id: string) {
   const x = w.value!;
   const ic = WAYPOINT_ICONS.find((i) => i.id === id)!;
@@ -70,6 +107,7 @@ function pickType(id: string) {
 }
 
 async function save() {
+  if (!coordsOk.value) return;
   if (isNew.value && !saved) await insertWaypoint(w.value!);
   else await updateWaypoint(w.value!);
   saved = true;
@@ -172,21 +210,53 @@ function scentHere() {
         </div>
       </UiSection>
       <UiSection title="Location">
-        <UiRow label="Coordinates" :value="formatCoord(w.lon, w.lat, settings.coordFormat)" selectable />
-        <UiRow v-if="fromYou" label="From you" :value="fromYou" />
+        <div class="coords">
+          <label>
+            <span class="muted">Latitude</span>
+            <input class="ch-input" :class="{ bad: latErr }" type="text" inputmode="decimal" autocomplete="off" aria-label="Latitude" :value="latText" @input="onCoordInput('lat', $event)" />
+            <span v-if="latErr" class="err">{{ latErr }}</span>
+          </label>
+          <label>
+            <span class="muted">Longitude</span>
+            <input class="ch-input" :class="{ bad: lonErr }" type="text" inputmode="decimal" autocomplete="off" aria-label="Longitude" :value="lonText" @input="onCoordInput('lon', $event)" />
+            <span v-if="lonErr" class="err">{{ lonErr }}</span>
+          </label>
+        </div>
+        <UiRow v-if="settings.coordFormat !== 'dd'" label="Coordinates" :value="formatCoord(w.lon, w.lat, settings.coordFormat)" selectable />
+        <UiRow v-if="fromYou && coordsOk" label="From you" :value="fromYou" />
         <UiRow label="Show on map" icon="map-outline" @click="showOnMap" />
         <UiRow label="Show scent cone from here" icon="weather-windy" @click="scentHere" />
       </UiSection>
       <div style="display: flex; gap: 10px; padding: 16px">
         <UiButton v-if="isNew" title="Cancel" kind="secondary" icon="close" @click="cancel" />
         <UiButton v-else title="Delete" kind="danger" icon="trash-can-outline" @click="remove" />
-        <UiButton style="flex: 1" title="Save" icon="check" @click="save" />
+        <UiButton style="flex: 1" title="Save" icon="check" :disabled="!coordsOk" @click="save" />
       </div>
     </template>
   </AppPage>
 </template>
 
 <style scoped>
+.coords {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-bottom: 1px solid var(--ch-line);
+}
+.coords label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.coords .bad {
+  border-color: var(--ch-danger);
+}
+.err {
+  font-size: 12px;
+  color: var(--ch-danger);
+}
 .name {
   font-size: 18px;
   font-weight: 600;
