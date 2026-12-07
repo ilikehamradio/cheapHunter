@@ -1,14 +1,18 @@
-# Every push to master: tests → signed release APK → new GitHub Release (what Obtainium follows).
-# The version is automatic: 1.0.<run number>, so each push is a newer version Obtainium offers.
-# Pull requests and other branches build an APK artifact only (no release).
+# Every push to master: tests → signed release APK + unsigned iOS .ipa → new GitHub Release.
+#   Android: Obtainium follows the releases and installs the APK.
+#   iOS: SideStore signs the .ipa with the user's own Apple ID; it follows sidestore-source.json,
+#        attached to every release (so .../releases/latest/download/sidestore-source.json is stable).
+# The version is automatic: 1.0.<run number>, so each push is a newer version.
+# Pull requests and other branches build artifacts only (no release). If the iOS build fails,
+# the Android release still goes out.
 #
 # Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #          (set with scripts/release/set-github-secrets.sh)
-name: Android APK
+name: Build & release
 
 on:
   push:
-    branches: [master]
+    branches: [master, capacitor] # capacitor: build check only, no release
   pull_request:
   workflow_dispatch:
 
@@ -110,19 +114,102 @@ jobs:
           path: ${{ steps.sign.outputs.apk }}
           retention-days: 30
 
-      - name: Publish GitHub Release
-        if: env.RELEASE == 'true'
+  ipa:
+    name: Build iOS app (unsigned .ipa)
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Set version
+        id: version
+        run: echo "version=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Build web app and copy it into the iOS project
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Build for iPhone without signing (SideStore signs it on the phone)
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -40
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Package .ipa
+        id: ipa
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          OUT="cheap-hunter-${{ steps.version.outputs.version }}.ipa"
+          mkdir -p "$RUNNER_TEMP/pkg/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/pkg/Payload/"
+          (cd "$RUNNER_TEMP/pkg" && zip -qry "$GITHUB_WORKSPACE/$OUT" Payload)
+          ls -l "$OUT"
+          echo "ipa=$OUT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cheap-hunter-${{ steps.version.outputs.version }}-ios
+          path: ${{ steps.ipa.outputs.ipa }}
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [apk, ipa]
+    # the Android release goes out even when the iOS build fails
+    if: always() && needs.apk.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cheap-hunter-*
+          path: dist-release
+          merge-multiple: true
+
+      - name: SideStore source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v${{ steps.version.outputs.version }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # re-run of the same build: replace the asset
-            gh release upload "$TAG" "${{ steps.sign.outputs.apk }}" --clobber
+          VERSION="1.0.${GITHUB_RUN_NUMBER}"
+          IPA="dist-release/cheap-hunter-$VERSION.ipa"
+          if [ -f "$IPA" ]; then
+            node scripts/release/sidestore-source.mjs "$VERSION" "$IPA" > dist-release/sidestore-source.json
           else
-            gh release create "$TAG" "${{ steps.sign.outputs.apk }}" \
+            # keep SideStore's feed alive: carry the previous one over (it still points at the last good .ipa)
+            echo "::warning::No iOS build this time; SideStore keeps offering the previous iOS version."
+            gh release download --pattern sidestore-source.json -D dist-release || true
+          fi
+          ls -l dist-release
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="1.0.${GITHUB_RUN_NUMBER}"
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # re-run of the same build: replace the assets
+            gh release upload "$TAG" dist-release/* --clobber
+          else
+            gh release create "$TAG" dist-release/* \
               --target "$GITHUB_SHA" \
-              --title "Cheap Hunter ${{ steps.version.outputs.version }}" \
+              --title "Cheap Hunter $VERSION" \
               --generate-notes \
               --latest
           fi

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core';
 import { Camera, MediaTypeSelection, type MediaResult } from '@capacitor/camera';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { ref, watch } from 'vue';
@@ -53,7 +54,7 @@ async function takePhoto() {
     const r = await Camera.takePhoto({ quality: 85, correctOrientation: true });
     await attach([await fromMedia(r)]);
   } catch (e: any) {
-    if (!cancelled(e)) await showAlert('Camera', `Couldn't take a photo: ${e?.message ?? e}. Allow camera access in Android Settings → Apps → Cheap Hunter.`);
+    if (!cancelled(e)) await showAlert('Camera', `Couldn't take a photo: ${e?.message ?? e}. Allow camera access in ${Capacitor.getPlatform() === 'ios' ? 'Settings → Cheap Hunter' : 'Android Settings → Apps → Cheap Hunter'}.`);
   }
 }
 async function pickImages() {

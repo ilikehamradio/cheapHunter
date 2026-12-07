@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core';
 import { IonContent, IonPage, onIonViewDidEnter, useIonRouter } from '@ionic/vue';
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MlMap, RasterTileSource } from 'maplibre-gl';
@@ -14,7 +15,7 @@ import SearchPinCard from '../components/SearchPinCard.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
-import { useHeading, useMyLocation } from '../composables/useMyLocation';
+import { requestCompassPermission, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, loadTile, TILE_PROTOCOL } from '../lib/basemaps';
 import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
@@ -125,11 +126,14 @@ function locationUnavailable() {
   return showAlert(
     'Location not available',
     meStatus.value === 'denied'
-      ? 'Cheap Hunter needs location permission. Allow it in Android Settings → Apps → Cheap Hunter → Permissions.'
+      ? Capacitor.getPlatform() === 'ios'
+        ? 'Cheap Hunter needs location permission. Allow it in Settings → Cheap Hunter → Location.'
+        : 'Cheap Hunter needs location permission. Allow it in Android Settings → Apps → Cheap Hunter → Permissions.'
       : 'Waiting for a GPS fix. Make sure location is on; outdoors works best.',
   );
 }
 function onLocatePress() {
+  requestCompassPermission();
   if (follow.value) return setFollow(false);
   if (!me.value) return locationUnavailable();
   map.value?.flyTo({ center: me.value.coord, zoom: Math.max(mapBus.zoom, 16), duration: 700 });
@@ -403,6 +407,7 @@ async function changeTravelMode() {
   if (mode && mode !== t.mode && mapBus.navTarget?.id === t.id) mapBus.setNavTarget({ ...t, mode });
 }
 function toggleOrientation() {
+  requestCompassPermission();
   setSettings({ navOrientation: settings.navOrientation === 'facing' ? 'north' : 'facing' });
   if (settings.navOrientation === 'facing' && facingHeading.value === null) {
     void toast('No compass reading yet — the map will turn once you start moving');

@@ -53,6 +53,20 @@ export function useMyLocation() {
  * Android WebView: `deviceorientationabsolute` (alpha counts counter-clockwise).
  * iOS: `webkitCompassHeading`.
  */
+let compassAsked = false;
+/**
+ * iOS only lets a page read the compass after the user allows "Motion & Orientation" access,
+ * and the prompt has to come from a tap. Call this from tap handlers; elsewhere it's a no-op.
+ */
+export function requestCompassPermission() {
+  const D = (globalThis as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+  if (compassAsked || typeof D?.requestPermission !== 'function') return;
+  compassAsked = true;
+  D.requestPermission().catch(() => {
+    compassAsked = false;
+  });
+}
+
 export function useHeading() {
   const heading = ref<number | null>(null);
   let lastSet = 0;

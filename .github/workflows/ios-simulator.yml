@@ -1,0 +1,87 @@
+# Manual smoke test: build Cheap Hunter for the iPhone simulator, launch it, and keep screenshots
+# and the app's console log as an artifact. Run it on any branch from the Actions tab
+# (or `gh workflow run ios-simulator.yml --ref <branch>`). Never publishes anything.
+name: iOS simulator smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [capacitor]
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build web app and copy it into the iOS project
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Pick and boot an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0)).devices;
+            const all = Object.entries(d).filter(([rt]) => rt.includes("iOS")).flatMap(([, l]) => l);
+            const pick = all.filter((x) => /^iPhone \d+( Pro)?$/.test(x.name)).pop() || all.find((x) => x.name.startsWith("iPhone"));
+            console.log(pick.udid);')
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Install, launch and screenshot
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -x
+          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl location "$UDID" set 35.93,-85.45 || true
+          xcrun simctl privacy "$UDID" grant location-always com.cheaphunter.app || true
+          xcrun simctl privacy "$UDID" grant photos com.cheaphunter.app || true
+          xcrun simctl spawn "$UDID" log stream --style compact --level debug \
+            --predicate 'process == "App"' > "$OUT/app.log" 2>&1 &
+          LOGPID=$!
+
+          # 1) first start: the disclaimer
+          xcrun simctl launch "$UDID" com.cheaphunter.app
+          sleep 20
+          xcrun simctl io "$UDID" screenshot "$OUT/1-first-start.png"
+          xcrun simctl terminate "$UDID" com.cheaphunter.app || true
+
+          # 2) disclaimer accepted, map over White County, TN
+          xcrun simctl spawn "$UDID" defaults write com.cheaphunter.app CapacitorStorage.cheaphunter-settings -string \
+            '{"acceptedDisclaimerVersion":1,"lastCenter":[-85.45,35.93],"lastZoom":14}'
+          xcrun simctl launch "$UDID" com.cheaphunter.app
+          sleep 40
+          xcrun simctl io "$UDID" screenshot "$OUT/2-map.png"
+
+          kill $LOGPID || true
+          grep -E "⚡️|ERROR|Error|error" "$OUT/app.log" | tail -150 || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-simulator
+          path: ${{ runner.temp }}/out
+          retention-days: 7
