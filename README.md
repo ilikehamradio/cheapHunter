@@ -17,6 +17,8 @@ Cheap Hunter isn't in the Play Store or App Store. You install it straight from 
 | **iPhone** (iOS 15+) | [SideStore](https://sidestore.io) | A computer and USB cable **once**, a free Apple account, Wi-Fi. About 20–30 minutes. |
 
 Your maps, waypoints, tracks and permission slips stay on the phone and carry over through every update.
+To move to a new phone (Android ↔ iPhone works too), use *Settings → Back up my data* on the old one and
+*Restore from a backup* on the new one.
 
 ### Android (Obtainium)
 
@@ -64,7 +66,8 @@ Done: Cheap Hunter is in your app drawer.
 
 > Coming from an older Cheap Hunter you installed by hand? Install over it the same way; your data is kept.
 > If Android says the app "conflicts with an existing package", that copy was signed differently: back up
-> anything you need (export GPX from *More*), uninstall it, then install from Obtainium.
+> first (*Settings → Back up my data*; on older versions, export GPX), uninstall it, install from Obtainium,
+> then *Restore from a backup*.
 
 ### iPhone (SideStore)
 
@@ -132,7 +135,7 @@ and allow **Motion & Orientation** when you first use the compass so the map can
 | Hunt times | Legal shooting light, sunrise/sunset, moon phase, solunar major/minor periods, and a 7-day rating. All calculated on-device. |
 | Search | Owner name, parcel ID, waypoints, coordinates (decimal or DMS), towns, and online owner lookup for the state the map is centered on. |
 | Coordinates | Decimal, DMS, and MGRS (tap the coordinate pill to cycle). |
-| Export | GPX of waypoints, tracks, and saved areas. |
+| Backup & export | One-file backup of everything you made (waypoints and photos, tracks, shapes, landowner contacts, permission documents, settings) that restores on any phone, Android or iPhone. GPX export for other map apps. |
 
 ## Data sources (all public)
 
@@ -221,6 +224,7 @@ src/lib/
   solunar.ts        sun/moon/solunar math
   tracking.ts       background GPS track recording
   markups.ts        waypoints, shapes, landowner contacts, GPX export
+  backup.ts         back up / restore user data (one .zip, merged on restore)
   platform/         thin wrappers over the Capacitor plugins (SQLite, files, HTTP, GPS, share)
 android/            the Capacitor Android project (committed; app id com.cheaphunter.app)
 ios/                the Capacitor iOS project (Swift Package Manager; same app id)

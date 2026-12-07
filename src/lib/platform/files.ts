@@ -71,6 +71,22 @@ function fromBase64(b64: string) {
   return out;
 }
 
+export async function writeBytes(path: string, bytes: Uint8Array) {
+  await ensureDir(parentOf(path));
+  await Filesystem.writeFile({ path, directory: DIR, data: toBase64(bytes) });
+  return fullUri(path);
+}
+
+/** Bytes of a file the user picked (file picker result: native path, or a Blob in a browser). */
+export async function readPicked(f: { path?: string; blob?: Blob; data?: string }): Promise<Uint8Array> {
+  if (f.blob) return new Uint8Array(await f.blob.arrayBuffer());
+  if (f.data) return fromBase64(f.data);
+  if (!f.path) throw new Error('No file');
+  const res = await fetch(Capacitor.convertFileSrc(f.path.startsWith('/') ? `file://${f.path}` : f.path));
+  if (!res.ok) throw new Error(`Could not read the file (${res.status})`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 /** Download a URL straight to a file. Returns the size in bytes. */
 export async function download(url: string, path: string): Promise<number> {
   await ensureDir(parentOf(path));

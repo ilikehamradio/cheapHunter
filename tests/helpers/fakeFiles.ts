@@ -17,6 +17,16 @@ export const writeText = async (path: string, text: string) => {
   files.set(path, text);
   return fullUri(path);
 };
+export const writeBytes = async (path: string, bytes: Uint8Array) => {
+  files.set(path, bytes);
+  return fullUri(path);
+};
+export const readPicked = async (f: { path?: string; blob?: Blob }) => {
+  if (f.blob) return new Uint8Array(await f.blob.arrayBuffer());
+  const v = files.get(f.path ?? '');
+  if (v == null) throw new Error('No file');
+  return typeof v === 'string' ? new TextEncoder().encode(v) : v;
+};
 export const download = async (url: string, path: string) => {
   downloads.push(url);
   if (failDownload.match?.test(url)) throw new Error('HTTP 404');

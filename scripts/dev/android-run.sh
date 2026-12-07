@@ -75,9 +75,9 @@ else
   (cd android && ./gradlew --quiet assembleDebug)
   apk=android/app/build/outputs/apk/debug/app-debug.apk
   if ! out="$(adb install -r -t "$apk" 2>&1)"; then
-    if grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE <<<"$out"; then
-      # a dev build signed with another debug key (e.g. the old Expo build): replace it (its app data goes too)
-      echo "Cheap Hunter: replacing an installed dev build signed with a different debug key"
+    if grep -qE "INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE)" <<<"$out"; then
+      # a build signed with another key, or a newer release build (e.g. from Obtainium): replace it (its app data goes too)
+      echo "Cheap Hunter: replacing the installed build (different signature or newer version)"
       adb uninstall "$PKG" >/dev/null
       adb install -t "$apk" >/dev/null
     else

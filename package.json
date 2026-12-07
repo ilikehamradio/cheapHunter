@@ -39,6 +39,7 @@
     "@ionic/vue": "8.8.21",
     "@ionic/vue-router": "8.8.21",
     "@mdi/js": "7.4.47",
+    "fflate": "0.8.3",
     "jeep-sqlite": "2.8.0",
     "maplibre-gl": "6.19.0",
     "mgrs": "2.2.0",

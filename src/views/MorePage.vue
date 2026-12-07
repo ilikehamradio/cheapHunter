@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { onIonViewWillEnter } from '@ionic/vue';
 import { ref } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
@@ -8,11 +9,14 @@ import UiSection from '../components/ui/UiSection.vue';
 import UiSwitch from '../components/ui/UiSwitch.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
+import { readBackup, restoreBackup, writeBackupFile, describeCounts } from '../lib/backup';
 import { deleteAllTiles } from '../lib/basemaps';
 import { storageStats } from '../lib/db';
 import { clearBrowseCache } from '../lib/landData';
 import { mapBus } from '../lib/mapBus';
 import { exportGpx } from '../lib/markups';
+import { readPicked } from '../lib/platform/files';
+import { shareFile } from '../lib/platform/share';
 import { downloads } from '../lib/regions';
 import { setSettings, settings } from '../lib/settings';
 
@@ -27,6 +31,53 @@ async function gpx() {
     await showAlert('Export failed', String(e?.message ?? e));
   }
 }
+const busy = ref<'backup' | 'restore' | null>(null);
+const cancelled = (e: any) => /cancel/i.test(String(e?.message ?? e));
+
+async function backUp() {
+  busy.value = 'backup';
+  try {
+    const { path, filename, counts } = await writeBackupFile();
+    await toast(`Backup has ${describeCounts(counts)}`);
+    await shareFile(path, { mime: 'application/zip', title: 'Cheap Hunter backup', filename });
+  } catch (e: any) {
+    await showAlert('Backup failed', String(e?.message ?? e));
+  } finally {
+    busy.value = null;
+  }
+}
+
+async function restore() {
+  let bytes: Uint8Array;
+  try {
+    const { files } = await FilePicker.pickFiles({ limit: 1, readData: false });
+    if (!files.length) return;
+    busy.value = 'restore';
+    bytes = await readPicked(files[0]);
+  } catch (e: any) {
+    busy.value = null;
+    if (!cancelled(e)) await showAlert('Could not open file', String(e?.message ?? e));
+    return;
+  }
+  try {
+    const { backup, counts } = readBackup(bytes);
+    const made = new Date(backup.created).toLocaleString();
+    const ok = await confirmDialog(
+      'Restore this backup?',
+      `Made ${made}: ${describeCounts(counts)}. It's merged with what's on this phone: matching items are replaced by the backup's copy, nothing else is deleted. Your settings are restored too.`,
+      'Restore',
+    );
+    if (!ok) return;
+    const restored = await restoreBackup(bytes);
+    mapBus.bumpData();
+    await showAlert('Backup restored', `Restored ${describeCounts(restored)}.`);
+  } catch (e: any) {
+    await showAlert('Restore failed', String(e?.message ?? e));
+  } finally {
+    busy.value = null;
+  }
+}
+
 async function clearCache() {
   await clearBrowseCache(downloads.regions.map((r) => r.bbox));
   mapBus.bumpData();
@@ -49,7 +100,22 @@ async function deleteTiles() {
       <UiRow icon="map-marker-path" label="Tracks" @click="push('/tracks')" />
       <UiRow icon="weather-partly-cloudy" label="Hunt conditions" sub="Wind, sun, moon & solunar" @click="push('/conditions')" />
       <UiRow icon="download-circle-outline" label="Offline areas" @click="push('/downloads')" />
-      <UiRow icon="file-export-outline" label="Export waypoints, tracks & areas (GPX)" @click="gpx" />
+    </UiSection>
+
+    <UiSection title="Your data">
+      <UiRow
+        icon="cloud-upload-outline"
+        :label="busy === 'backup' ? 'Backing up…' : 'Back up my data'"
+        sub="Waypoints, photos, tracks, contacts & permission docs in one file. Save it to Drive, iCloud, email…"
+        @click="busy || backUp()"
+      />
+      <UiRow
+        icon="cloud-download-outline"
+        :label="busy === 'restore' ? 'Restoring…' : 'Restore from a backup'"
+        sub="From any phone, Android or iPhone. Merges with what's here."
+        @click="busy || restore()"
+      />
+      <UiRow icon="file-export-outline" label="Export waypoints, tracks & areas (GPX)" sub="For other map apps and GPS units" @click="gpx" />
     </UiSection>
 
     <UiSection title="Units & display">
