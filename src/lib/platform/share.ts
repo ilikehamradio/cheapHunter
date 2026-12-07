@@ -8,7 +8,12 @@ import { fullUri, readBytes } from './files';
 /** Share a file from app storage (relative path). */
 export async function shareFile(path: string, opts: { mime: string; title: string; filename?: string }) {
   if (Capacitor.isNativePlatform()) {
-    await Share.share({ title: opts.title, dialogTitle: opts.title, files: [await fullUri(path)] });
+    try {
+      await Share.share({ title: opts.title, dialogTitle: opts.title, files: [await fullUri(path)] });
+    } catch (e: any) {
+      // backing out of the share sheet is not an error
+      if (!/cancel/i.test(String(e?.message ?? e))) throw e;
+    }
     return;
   }
   // browser: just download it
@@ -47,4 +52,18 @@ export async function openExternal(url: string) {
   }
   window.location.href = url;
   return true;
+}
+
+/** Share plain text (letters, parcel summaries). Copies it when there is no share sheet. */
+export async function shareText(text: string, title?: string) {
+  try {
+    if (Capacitor.isNativePlatform() || (await Share.canShare()).value) {
+      await Share.share({ text, title, dialogTitle: title });
+      return 'shared';
+    }
+  } catch (e: any) {
+    if (/cancel/i.test(String(e?.message ?? e))) return 'cancelled';
+  }
+  await copyText(text);
+  return 'copied';
 }

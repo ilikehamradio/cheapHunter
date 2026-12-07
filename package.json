@@ -16,6 +16,7 @@
     "test:live": "LIVE=1 vitest run --config vitest.live.config.ts",
     "sync": "vite build && cap sync android",
     "android": "bash scripts/dev/android-run.sh",
+    "check-sources": "node --import ./scripts/dev/register.mjs scripts/dev/check-sources.ts",
     "postinstall": "node scripts/dev/copy-web-assets.mjs"
   },
   "dependencies": {

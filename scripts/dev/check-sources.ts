@@ -2,7 +2,7 @@
  * Live check of every built-in government data source: fetches one rural
  * z13 tile from each, normalizes it, and prints a sample record.
  *
- *   node --import ./scripts/dev/register.mjs scripts/dev/check-sources.ts [sourceId ...]
+ *   node --import ./scripts/dev/register.mjs scripts/dev/check-sources.ts [sourceId ...]   (or: npm run check-sources -- tx)
  */
 import { BUILTIN_SOURCES } from '../../src/lib/sources';
 import { normalize, queryBbox, type NormalizedFeature } from '../../src/lib/landData';

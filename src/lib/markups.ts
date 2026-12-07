@@ -227,7 +227,8 @@ export async function exportGpx() {
     out += `  </rte>\n`;
   }
   out += '</gpx>\n';
-  const name = `cheap-hunter-${new Date().toISOString().slice(0, 10)}.gpx`;
+  const d = new Date(); // local date, not UTC
+  const name = `cheap-hunter-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.gpx`;
   await writeText(`exports/${name}`, out);
   await shareFile(`exports/${name}`, { mime: 'application/gpx+xml', title: 'Export GPX', filename: name });
   return out;

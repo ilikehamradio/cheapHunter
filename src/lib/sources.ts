@@ -474,3 +474,16 @@ export function guessFieldMap(fieldNames: string[]): FieldMap {
     legal: find(/^legal/, /legdesc/, /^legdecfull$/),
   };
 }
+
+/** Convert an ArcGIS layer extent to WGS84 (handles 4326 and Web Mercator). */
+export function extentToBbox(ext: any): Bbox | null {
+  if (!ext) return null;
+  const wkid = ext.spatialReference?.latestWkid ?? ext.spatialReference?.wkid;
+  if (wkid === 4326 || wkid === 4269) return [ext.xmin, ext.ymin, ext.xmax, ext.ymax];
+  if (wkid === 3857 || wkid === 102100) {
+    const lon = (x: number) => (x / 6378137) * (180 / Math.PI);
+    const lat = (y: number) => (Math.atan(Math.exp(y / 6378137)) * 2 - Math.PI / 2) * (180 / Math.PI);
+    return [lon(ext.xmin), lat(ext.ymin), lon(ext.xmax), lat(ext.ymax)];
+  }
+  return null;
+}

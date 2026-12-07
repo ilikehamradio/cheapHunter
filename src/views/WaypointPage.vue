@@ -1,0 +1,212 @@
+<script setup lang="ts">
+import { Camera, MediaTypeSelection } from '@capacitor/camera';
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import AppPage from '../components/ui/AppPage.vue';
+import MdiIcon from '../components/ui/MdiIcon.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiChip from '../components/ui/UiChip.vue';
+import UiRow from '../components/ui/UiRow.vue';
+import UiSection from '../components/ui/UiSection.vue';
+import { confirmDialog, showAlert } from '../composables/dialogs';
+import { openInMapApp } from '../composables/mapApp';
+import { useNav } from '../composables/nav';
+import { bearingDeg, degToCardinal, distanceM, formatCoord, formatDistance, formatYards } from '../lib/geo';
+import { mapBus } from '../lib/mapBus';
+import { deleteWaypoint, getWaypoint, updateWaypoint, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
+import { copyIn, deleteFile, displayUrl } from '../lib/platform/files';
+import { lastKnownFix } from '../lib/platform/location';
+import { settings } from '../lib/settings';
+
+const route = useRoute();
+const { back, toMap } = useNav();
+const isNew = computed(() => route.query.isNew === '1');
+const w = ref<Waypoint | null>(null);
+const here = ref<[number, number] | null>(null);
+const travel = ref<TravelMode>('walk');
+const photoUrl = ref('');
+const nameEl = ref<HTMLInputElement | null>(null);
+
+watch(
+  () => route.params.id as string | undefined,
+  async (id) => {
+    if (!id) return;
+    w.value = await getWaypoint(id);
+    if (isNew.value) setTimeout(() => nameEl.value?.select(), 350);
+    const fix = await lastKnownFix(30 * 60e3);
+    if (fix) here.value = [fix.lon, fix.lat];
+  },
+  { immediate: true },
+);
+watch(
+  () => w.value?.photo,
+  async (p) => (photoUrl.value = p ? await displayUrl(p, 'image/jpeg') : ''),
+);
+
+const modes = Object.keys(TRAVEL_MODES) as TravelMode[];
+const dist = computed(() => (here.value && w.value ? distanceM(here.value, [w.value.lon, w.value.lat]) : null));
+const fromYou = computed(() => {
+  if (dist.value === null || !here.value || !w.value) return null;
+  const b = bearingDeg(here.value, [w.value.lon, w.value.lat]);
+  return `${formatDistance(dist.value, settings.units)} (${formatYards(dist.value)}) ${degToCardinal(b)} · ${b.toFixed(0)}°`;
+});
+
+function pickType(id: string) {
+  const x = w.value!;
+  const ic = WAYPOINT_ICONS.find((i) => i.id === id)!;
+  // default "<Type> <date>" names follow the type while the waypoint is new
+  const name = isNew.value && /^\w[\w /]* \d/.test(x.name) ? `${ic.label} ${new Date().toLocaleDateString()}` : x.name;
+  w.value = { ...x, icon: ic.id, color: ic.color, name };
+}
+
+async function save() {
+  await updateWaypoint(w.value!);
+  back();
+}
+function navigate() {
+  const x = w.value!;
+  const target = { id: x.id, name: x.name, coord: [x.lon, x.lat] as [number, number], mode: travel.value };
+  mapBus.setNavTarget(target);
+  if (travel.value === 'truck') void openInMapApp(target);
+  toMap();
+}
+async function addPhoto(camera: boolean) {
+  try {
+    const r = camera
+      ? await Camera.takePhoto({ quality: 60, correctOrientation: true })
+      : (await Camera.chooseFromGallery({ mediaType: MediaTypeSelection.Photo, quality: 60, limit: 1 })).results[0];
+    if (!r) return;
+    const blob = await (await fetch(r.webPath ?? r.uri!)).blob();
+    const path = `photos/${w.value!.id}-${Date.now()}.jpg`;
+    await copyIn({ blob }, path);
+    if (w.value!.photo) await deleteFile(w.value!.photo);
+    w.value = { ...w.value!, photo: path };
+  } catch (e: any) {
+    if (!/cancel/i.test(String(e?.message ?? e))) await showAlert('Photo', String(e?.message ?? e));
+  }
+}
+async function remove() {
+  if (!(await confirmDialog('Delete waypoint?', w.value!.name, 'Delete', true))) return;
+  if (w.value!.photo) await deleteFile(w.value!.photo);
+  await deleteWaypoint(w.value!.id);
+  back();
+}
+function showOnMap() {
+  mapBus.flyTo({ center: [w.value!.lon, w.value!.lat], zoom: 17 });
+  toMap();
+}
+function scentHere() {
+  const c: [number, number] = [w.value!.lon, w.value!.lat];
+  mapBus.setScentCone({ origin: c });
+  mapBus.flyTo({ center: c, zoom: 16 });
+  toMap();
+}
+</script>
+
+<template>
+  <AppPage title="Waypoint">
+    <template v-if="w">
+      <div class="pad" style="padding: 16px">
+        <input ref="nameEl" v-model="w.name" class="ch-input name" aria-label="Name" />
+      </div>
+      <UiSection title="Navigate here">
+        <div class="chips" style="padding: 12px">
+          <UiChip v-for="m in modes" :key="m" :label="TRAVEL_MODES[m].label" :active="travel === m" @click="travel = m" />
+        </div>
+        <div style="padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px">
+          <UiButton :title="travel === 'truck' ? 'Drive there' : 'Start navigation'" :icon="TRAVEL_MODES[travel].icon" @click="navigate" />
+          <div class="muted">
+            {{
+              travel === 'truck'
+                ? 'Opens your default map app (Waze, Organic Maps, Google Maps…) for road directions; the line and distance stay on the Cheap Hunter map.'
+                : 'Straight-line guidance with live distance and direction. Works with no signal.'
+            }}
+          </div>
+        </div>
+      </UiSection>
+      <UiSection title="Type">
+        <div class="grid">
+          <button
+            v-for="ic in WAYPOINT_ICONS"
+            :key="ic.id"
+            class="cell"
+            :style="w.icon === ic.id ? { background: ic.color, color: '#fff' } : undefined"
+            @click="pickType(ic.id)"
+          >
+            <MdiIcon :name="ic.icon" :color="w.icon === ic.id ? '#fff' : ic.color" />
+            <span>{{ ic.label }}</span>
+          </button>
+        </div>
+      </UiSection>
+      <UiSection title="Notes">
+        <textarea
+          :value="w.notes ?? ''"
+          class="ch-input notes"
+          placeholder="Wind it works on, entry route, sightings, camera card dates…"
+          @input="w.notes = ($event.target as HTMLTextAreaElement).value"
+        />
+      </UiSection>
+      <UiSection title="Photo">
+        <img v-if="photoUrl" :src="photoUrl" class="photo" alt="" />
+        <div style="display: flex; gap: 8px; padding: 12px">
+          <UiButton style="flex: 1" title="Camera" kind="secondary" icon="camera-outline" @click="addPhoto(true)" />
+          <UiButton style="flex: 1" title="Library" kind="secondary" icon="image-outline" @click="addPhoto(false)" />
+        </div>
+      </UiSection>
+      <UiSection title="Location">
+        <UiRow label="Coordinates" :value="formatCoord(w.lon, w.lat, settings.coordFormat)" selectable />
+        <UiRow v-if="fromYou" label="From you" :value="fromYou" />
+        <UiRow label="Show on map" icon="map-outline" @click="showOnMap" />
+        <UiRow label="Show scent cone from here" icon="weather-windy" @click="scentHere" />
+      </UiSection>
+      <div style="display: flex; gap: 10px; padding: 16px">
+        <UiButton title="Delete" kind="danger" icon="trash-can-outline" @click="remove" />
+        <UiButton style="flex: 1" title="Save" icon="check" @click="save" />
+      </div>
+    </template>
+  </AppPage>
+</template>
+
+<style scoped>
+.name {
+  font-size: 18px;
+  font-weight: 600;
+}
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 6px;
+}
+.cell {
+  width: 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 2px;
+  border-radius: 10px;
+  border: 0;
+  background: none;
+  font-size: 10px;
+  color: var(--ch-ink);
+  font-family: inherit;
+}
+.cell span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.notes {
+  border: 0;
+  min-height: 90px;
+  border-radius: 0;
+}
+.photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+}
+</style>

@@ -12,7 +12,7 @@ vi.mock('@capacitor/core', async (orig) => ({
       mockBg.started = true;
       mockBg.opts = opts;
       mockBg.cb = cb;
-      if (mockBg.deny) queueMicrotask(() => cb(undefined, Object.assign(new Error('Permission denied.'), { code: 'NOT_AUTHORIZED' })));
+      if (mockBg.deny) setTimeout(() => cb(undefined, Object.assign(new Error('Permission denied.'), { code: 'NOT_AUTHORIZED' })), 0);
       return 'w1';
     },
     removeWatcher: async () => {

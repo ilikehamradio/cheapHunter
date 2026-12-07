@@ -48,34 +48,34 @@ acreage and parcel-ID fields automatically.
 ## Tests
 
 ```bash
-npm test             # unit + component tests (Jest, jest-expo, React Native Testing Library)
+npm test             # unit + component tests (Vitest, Vue Test Utils, real SQL on node:sqlite)
 npm run test:live    # contract tests against the real government services (needs network)
-npm run typecheck && npm run lint
+npm run typecheck
+npm run check-sources -- tx   # print a live sample record from one (or every) data source
 ```
 
-Unit tests live in `__tests__/` and cover geo math, owner-name parsing, every data source's normalization, ArcGIS paging and identify fallback, sync logic, weather, solunar, stores, icon names and the map cards.
+Tests live in `tests/` and cover geo math, owner-name parsing, every data source's normalization, ArcGIS paging and identify fallback, sync logic, offline tiles, weather, solunar, settings, track recording, icon names, the disclaimer gate and the map cards.
 
 ## Running it
 
-MapLibre is a native module, so you need a **development build**; Expo Go won't work.
+Cheap Hunter is a Vue 3 + Ionic app packaged for Android with Capacitor. You need Node 22+, the Android SDK (Android Studio's setup wizard puts it in `~/Android/Sdk`) and an emulator or a phone with USB debugging.
 
 ```bash
-npm install --legacy-peer-deps
-npx expo run:android        # needs Android SDK + device/emulator
-npx expo run:ios            # needs macOS + Xcode
-# or build in the cloud:
-npx eas-cli@latest build --profile development --platform android
+npm install
+npm run android      # boots the emulator if needed, starts Vite, installs + opens the app
+npm run dev          # or just the web app in a desktop browser (no GPS tracking / camera)
 ```
 
-Checks: `npm run typecheck`, `npm run lint`, `npx expo-doctor`.
+`npm run android` loads the app from the Vite dev server, so code edits show up on the device right away. Gradle only runs again when something native changed (plugins, the `android/` project, `capacitor.config.ts`). In VS Code, *Run & debug on Android emulator* does the same and attaches the debugger to the app's WebView; `chrome://inspect` works too.
+
+Release build by hand: `npm run build && npx cap sync android && (cd android && ./gradlew assembleRelease)`.
 
 ## Releases and Obtainium
 
 Every push to `master` runs the tests, builds a signed APK and publishes it as a new **GitHub Release** (`v1.0.<build number>`), which is what Obtainium follows. Just push; there's nothing to tag or bump. Pull requests build an APK artifact without releasing.
 
-- The version is set automatically per build (`1.0.<run number>`). `app.config.js` derives Android's `versionCode` from it, so every release installs as an update.
+- The version is set automatically per build (`1.0.<run number>`). `android/app/build.gradle` derives Android's `versionCode` from it, so every release installs as an update.
 - Release APKs are signed with one key, stored outside the repo in `~/.config/cheaphunter-release/` and in the repo's Actions secrets (`scripts/release/set-github-secrets.sh`). **Back that folder up.** If the key is lost, installed copies can't be updated; users would have to uninstall and lose their data.
-- Builds target arm64 and armv7, which covers all phones.
 
 **Adding it to Obtainium:** *Add App* → `https://github.com/ilikehamradio/cheapHunter`. The repo is private, so first add a GitHub personal access token in Obtainium (*Settings → GitHub → Personal access token*, read-only access to this repo's contents). Without one Obtainium can't see private releases.
 
@@ -84,34 +84,37 @@ Every push to `master` runs the tests, builds a signed APK and publishes it as a
 - **Land data** is fetched on a fixed z13 tile grid (~5 km squares) from each source's ArcGIS REST endpoint, normalized to a
   common schema (`src/lib/sources.ts` field maps), and stored in SQLite (`src/lib/db.ts`). Each tile is fetched once per
   source, so overlapping downloads share data. Deleting an area keeps tiles another area still needs.
-- **Basemaps** are downloaded as raster tiles into app storage. Each basemap is drawn twice: once from the network and once
-  from `file://` tiles on top. Downloaded areas render from disk, and everything else falls back to the network.
-  (MapLibre's built-in offline packs need an `http` style URL, which this approach doesn't depend on.)
-- **Map labels** use a bundled glyph file written to disk on first launch, so labels render offline too.
+- **Basemaps** are downloaded as raster tiles into app storage. The map asks for tiles through a custom `chtile://`
+  protocol: a tile on disk is served from there, anything else falls back to the USGS server.
+- **Map labels** use a glyph file bundled with the app, so labels render offline too.
 
 ## Layout
 
 ```
-src/app/            screens (Expo Router)
-  index.tsx         main map
-  parcel/[key].tsx  property details, contact tracker, permission letter
-  downloads.tsx     offline areas
-  conditions.tsx    wind, sun/moon, solunar
-  search.tsx, waypoints.tsx, waypoint/[id].tsx, tracks.tsx, contacts.tsx, sources.tsx, layers.tsx, more.tsx
+src/views/          pages (Ionic + vue-router, see src/router.ts)
+  MapPage.vue       main map
+  ParcelPage.vue    property details, contact tracker, permission letter
+  DownloadsPage.vue offline areas
+  ConditionsPage.vue wind, sun/moon, solunar
+  Search, Waypoints, Waypoint, Tracks, Contacts, Sources, Layers, More, Disclaimer pages
+src/components/     map cards, disclaimer gate, owner lookup, permission docs, ui/ building blocks
+src/map/            MapLibre layers and markers
 src/lib/
   sources.ts        government data source registry + field mapping
   landData.ts       ArcGIS query/identify, normalization, SQLite storage
-  basemaps.ts       USGS basemaps, style, tile downloader
+  basemaps.ts       USGS basemaps, style, tile downloader, offline tile protocol
   regions.ts        offline-area download orchestration
   weather.ts        NWS forecast + offline cache
   solunar.ts        sun/moon/solunar math
   tracking.ts       background GPS track recording
   markups.ts        waypoints, shapes, landowner contacts, GPX export
+  platform/         thin wrappers over the Capacitor plugins (SQLite, files, HTTP, GPS, share)
+android/            the Capacitor Android project (committed; app id com.cheaphunter.app)
 ```
 
 ## Not yet done / next steps
 
-- Downloads run in the JS thread. If the OS suspends the app mid-download, resume it from *Offline Areas*.
+- Downloads run in the WebView. If the OS suspends the app mid-download, resume it from *Offline Areas*.
 - State hunting-unit (GMU) boundaries vary by state and aren't wired in yet. They could be added as more `public`-kind sources.
 - No accounts or cloud sync. All data lives on the device.
 

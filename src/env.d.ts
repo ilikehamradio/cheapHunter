@@ -4,4 +4,6 @@ declare module '*.vue' {
   const component: DefineComponent<object, object, any>;
   export default component;
 }
-declare module 'mgrs';
+declare module 'mgrs' {
+  export function forward(ll: [number, number], accuracy?: number): string;
+}

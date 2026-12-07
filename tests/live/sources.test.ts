@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * Runs with vitest.live.config.ts (node environment, 120 s timeout).
  *
  * Contract tests against the real government services. Skipped unless LIVE=1
  * (npm run test:live) — they need the network and the services can be slow.
@@ -13,7 +13,6 @@ import { BUILTIN_SOURCES, outFieldsFor } from '../../src/lib/sources';
 
 const LIVE = process.env.LIVE === '1';
 const d = LIVE ? describe : describe.skip;
-vi.setTimeout(120_000);
 
 /** A rural point inside each source's coverage. */
 export const SAMPLE_POINTS: Record<string, [number, number]> = {

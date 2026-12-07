@@ -1,27 +1,44 @@
 {
   "version": "0.2.0",
-  // "Run & debug on Android emulator" is a COMPOUND on purpose: the Expo extension waits for the
-  // bundler while it resolves an attach config, and VS Code only runs a config's own preLaunchTask
-  // after that — so the task that starts the bundler would never run. A compound's preLaunchTask
-  // runs first (boots the emulator, starts the build), then the attach waits for the app.
-  "compounds": [
-    {
-      "name": "Run & debug on Android emulator",
-      "configurations": ["Attach to running app"],
-      "preLaunchTask": "Expo: run Android",
-      "stopAll": true
-    }
-  ],
   "configurations": [
     {
-      // Attach to an app that's already running with Metro on :8081 (e.g. after
-      // "Run & debug" was stopped, or Metro was started from the terminal). Starts nothing itself.
-      "name": "Attach to running app",
-      "type": "expo",
+      // Boots the emulator if needed, starts Vite, installs/launches the app (Gradle only when
+      // native code changed), then attaches VS Code's debugger to the app's WebView.
+      // Breakpoints in src/ work; code edits hot-reload in the app.
+      "name": "Run & debug on Android emulator",
+      "type": "chrome",
       "request": "attach",
-      "projectRoot": "${workspaceFolder}",
-      "bundlerPort": "8081",
-      "bundlerHost": "127.0.0.1"
+      "port": 9222,
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Android: run app",
+      "timeout": 30000
+    },
+    {
+      // Re-attach to an app the task above already launched.
+      "name": "Attach to app WebView",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "webRoot": "${workspaceFolder}"
+    },
+    {
+      // Fastest loop for UI work: the same app in desktop Chrome (no GPS/background tracking).
+      "name": "Run in Chrome",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Vite: dev server"
+    },
+    {
+      "name": "Vitest: current file",
+      "type": "node",
+      "request": "launch",
+      "autoAttachChildProcesses": true,
+      "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+      "args": ["run", "${relativeFile}"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
     },
     {
       // Debug the land-data pipeline against the live government services (no device needed).
@@ -29,7 +46,7 @@
       "type": "node",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "runtimeArgs": ["--import", "./scripts/dev/register.mjs", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"],
+      "runtimeArgs": ["--import", "./scripts/dev/register.mjs"],
       "program": "${workspaceFolder}/scripts/dev/check-sources.ts",
       "args": [],
       "console": "integratedTerminal",
@@ -40,7 +57,7 @@
       "type": "node",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "runtimeArgs": ["--import", "./scripts/dev/register.mjs", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"],
+      "runtimeArgs": ["--import", "./scripts/dev/register.mjs"],
       "program": "${workspaceFolder}/scripts/dev/check-sources.ts",
       "args": ["${input:sourceId}"],
       "console": "integratedTerminal",

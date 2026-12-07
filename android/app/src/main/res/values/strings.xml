@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cheap Hunter</string>
+    <string name="title_activity_main">Cheap Hunter</string>
+    <string name="package_name">com.cheaphunter.app</string>
+    <string name="custom_url_scheme">com.cheaphunter.app</string>
+    <!-- @capacitor-community/background-geolocation notification -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Track recording</string>
+    <string name="capacitor_background_geolocation_notification_color">#2f5d3a</string>
+</resources>

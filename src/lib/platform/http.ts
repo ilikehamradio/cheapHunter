@@ -6,8 +6,10 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
 export class HttpError extends Error {
-  constructor(public status: number) {
+  status: number;
+  constructor(status: number) {
     super(`HTTP ${status}`);
+    this.status = status;
   }
 }
 

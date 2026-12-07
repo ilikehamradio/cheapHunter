@@ -224,7 +224,7 @@ describe('queryBbox — FeatureServer query protocol', () => {
   });
 
   test('a service error message is surfaced after retries', async () => {
-    vi.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     handler = () => ({ error: { code: 400, message: 'Invalid query' } });
     const p = queryBbox(src('nc'), b);
     const assertion = expect(p).rejects.toThrow('Invalid query');
@@ -337,7 +337,7 @@ describe('syncLandData', () => {
   });
 
   test('errors on some tiles do not fail the sync; all tiles failing does', async () => {
-    vi.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     handler = () => new Error('offline');
     const p = syncLandData(sparta, [tn], { concurrency: 1 });
     const assertion = expect(p).rejects.toThrow('offline');

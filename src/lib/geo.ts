@@ -1,9 +1,5 @@
-import * as mgrsLib from 'mgrs';
+import { forward as toMgrs } from 'mgrs';
 import type { Bbox } from './sources';
-
-// mgrs ships a UMD bundle; resolve `forward` whether it lands on the namespace or on `default`.
-const toMgrs: (ll: [number, number], accuracy?: number) => string =
-  (mgrsLib as any).forward ?? (mgrsLib as any).default?.forward;
 
 /** Zoom level of the grid used to fetch/cache vector land data. */
 export const DATA_TILE_Z = 13;

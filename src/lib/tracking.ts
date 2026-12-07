@@ -4,12 +4,14 @@
  * screen off or the app in the background.
  */
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation';
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { reactive } from 'vue';
 import { getDb, kvGet, kvSet, uid } from './db';
 import { distanceM } from './geo';
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
+/** App-local plugin (android/.../NotificationPermissionPlugin.java): shows the recording notification on Android 13+. */
+const NotificationPermission = registerPlugin<{ request(): Promise<{ granted: boolean }> }>('NotificationPermission');
 
 const ACTIVE_KEY = 'activeTrack';
 
@@ -47,7 +49,7 @@ let watcherId: string | null = null;
 
 async function startWatcher() {
   if (watcherId) return;
-  let failed: Error | null = null;
+  if (Capacitor.getPlatform() === 'android') await NotificationPermission.request().catch(() => null);
   watcherId = await BackgroundGeolocation.addWatcher(
     {
       backgroundTitle: 'Cheap Hunter is recording your track',
@@ -58,7 +60,6 @@ async function startWatcher() {
     },
     (loc?: Location, err?: Error & { code?: string }) => {
       if (err) {
-        failed = err;
         tracking.error =
           err.code === 'NOT_AUTHORIZED'
             ? 'Cheap Hunter needs location permission ("Allow all the time" keeps recording with the screen off).'
@@ -72,7 +73,6 @@ async function startWatcher() {
       void appendPoints([{ lon: loc.longitude, lat: loc.latitude, accuracy: loc.accuracy, altitude: loc.altitude, time: loc.time ?? Date.now() }]);
     },
   );
-  if (failed) throw failed;
 }
 
 async function stopWatcher() {
