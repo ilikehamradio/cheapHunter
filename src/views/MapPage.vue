@@ -47,6 +47,12 @@ const mapBearing = ref(0);
 const followSince = ref<number | null>(null);
 const follow = computed(() => followSince.value !== null && (!mapBus.flyTarget || followSince.value > mapBus.flyTarget.ts));
 const setFollow = (on: boolean) => (followSince.value = on ? Date.now() : null);
+/**
+ * Third press of the locate button: follow AND turn the map so the way you face points up, like a
+ * car GPS. Only while following (any pan ends both).
+ */
+const headingUpOn = ref(false);
+const headingUp = computed(() => headingUpOn.value && follow.value && !navigating.value);
 
 const navigating = computed(() => !!mapBus.navTarget && mapBus.mode === 'browse');
 function endNavigation() {
@@ -132,10 +138,20 @@ function locationUnavailable() {
       : 'Waiting for a GPS fix. Make sure location is on; outdoors works best.',
   );
 }
+/** Locate button: off → follow you (north up) → follow + heading up → off. */
 function onLocatePress() {
   requestCompassPermission();
-  if (follow.value) return setFollow(false);
+  if (follow.value && !navigating.value && !headingUp.value) {
+    headingUpOn.value = true;
+    if (facingHeading.value === null) void toast('No compass reading yet — the map will turn once you start moving');
+    return;
+  }
+  if (follow.value) {
+    headingUpOn.value = false;
+    return setFollow(false);
+  }
   if (!me.value) return locationUnavailable();
+  headingUpOn.value = false;
   map.value?.flyTo({ center: me.value.coord, zoom: Math.max(mapBus.zoom, 16), duration: 700 });
   setFollow(true);
 }
@@ -361,7 +377,7 @@ watch([ready, me, heading, mapBearing], whenReady((m) => {
 // Navigation orientation: "facing" turns the map so the way you face (compass, or GPS course
 // while moving) points up. Center (follow) and rotation go in ONE camera move: two separate
 // easeTo calls would keep cancelling each other.
-const facing = computed(() => navigating.value && settings.navOrientation === 'facing');
+const facing = computed(() => (navigating.value && settings.navOrientation === 'facing') || headingUp.value);
 const facingHeading = computed(() => heading.value ?? me.value?.course ?? null);
 /**
  * While navigating, your position sits horizontally centered and low on the screen (just above the
@@ -407,14 +423,18 @@ function updateCamera() {
 }
 let facingBearing: number | null = null;
 watch([follow, me, facing, facingHeading], updateCamera);
-// back to north up when switching off "facing" or ending navigation
+// back to north up when switching off "facing" or ending navigation; but not when heading up ended
+// because you panned the map (it stays turned; the compass turns it back)
 watch(facing, (on) => {
-  if (!on && map.value && Math.abs(map.value.getBearing()) > 0.5) map.value.easeTo({ bearing: 0, duration: 500 });
+  const panned = headingUpOn.value && !follow.value;
+  if (!follow.value) headingUpOn.value = false;
+  if (!on && !panned && map.value && Math.abs(map.value.getBearing()) > 0.5) map.value.easeTo({ bearing: 0, duration: 500 });
 });
-/** The compass shows whenever the map isn't north-up (facing mode, or rotated by hand). */
-const showCompassRose = computed(() => Math.abs(((mapBearing.value % 360) + 540) % 360 - 180) > 0.5);
+/** The compass shows whenever the map isn't north-up (rotated by hand), and always in heading-up / facing mode. */
+const showCompassRose = computed(() => facing.value || Math.abs(((mapBearing.value % 360) + 540) % 360 - 180) > 0.5);
 function northUp() {
-  if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
+  if (headingUp.value) headingUpOn.value = false; // keeps following, north up
+  else if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
   else map.value?.easeTo({ bearing: 0, duration: 500 });
 }
 /** Switch walking / UTV / truck mid-navigation: re-zooms for the mode and recalculates the ETA. */
@@ -540,8 +560,13 @@ function fly(t: typeof mapBus.flyTarget) {
         <!-- right controls -->
         <div v-if="!navigating" class="fabs">
           <button class="fab" aria-label="Map layers" @click="router.push('/layers')"><MdiIcon name="layers-outline" /></button>
-          <button class="fab" :class="{ active: follow }" aria-label="My location" @click="onLocatePress">
-            <MdiIcon :name="follow ? 'navigation' : me ? 'crosshairs-gps' : 'crosshairs'" :color="follow ? '#fff' : undefined" />
+          <button
+            class="fab"
+            :class="{ active: follow }"
+            :aria-label="headingUp ? 'Following you, heading up' : follow ? 'Following you, north up' : 'My location'"
+            @click="onLocatePress"
+          >
+            <MdiIcon :name="headingUp ? 'compass-outline' : follow ? 'navigation' : me ? 'crosshairs-gps' : 'crosshairs'" :color="follow ? '#fff' : undefined" />
           </button>
           <button class="fab" aria-label="Mark my location" @click="markMyLocation"><MdiIcon name="map-marker-plus" /></button>
           <button
