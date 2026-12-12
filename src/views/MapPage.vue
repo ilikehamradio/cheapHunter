@@ -46,6 +46,7 @@ const mapBearing = ref(0);
 // ---------- follow mode (turns off when something asks the map to fly elsewhere) ----------
 const followSince = ref<number | null>(null);
 const follow = computed(() => followSince.value !== null && (!mapBus.flyTarget || followSince.value > mapBus.flyTarget.ts));
+const navigating = computed(() => !!mapBus.navTarget && mapBus.mode === 'browse');
 const setFollow = (on: boolean) => (followSince.value = on ? Date.now() : null);
 /**
  * Third press of the locate button: follow AND turn the map so the way you face points up, like a
@@ -53,8 +54,12 @@ const setFollow = (on: boolean) => (followSince.value = on ? Date.now() : null);
  */
 const headingUpOn = ref(false);
 const headingUp = computed(() => headingUpOn.value && follow.value && !navigating.value);
+// remembered for next launch (navigation's own following isn't: navigation doesn't survive a restart)
+watch([follow, headingUp], () => {
+  if (navigating.value) return;
+  setSettings({ lastFollow: headingUp.value ? 'headingUp' : follow.value ? 'follow' : 'off' });
+});
 
-const navigating = computed(() => !!mapBus.navTarget && mapBus.mode === 'browse');
 function endNavigation() {
   mapBus.setNavTarget(null);
   setFollow(false);
@@ -192,7 +197,7 @@ function emitView(m: MlMap) {
   const b = m.getBounds();
   const center: [number, number] = [c.lng, c.lat];
   mapBus.setView(center, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as Bbox, m.getZoom());
-  setSettings({ lastCenter: center, lastZoom: m.getZoom() });
+  setSettings({ lastCenter: center, lastZoom: m.getZoom(), lastBearing: m.getBearing() });
 }
 
 onMounted(() => {
@@ -206,6 +211,7 @@ onMounted(() => {
     style: buildStyle(settings.basemap),
     center: settings.lastCenter,
     zoom: settings.lastZoom,
+    bearing: settings.lastBearing,
     attributionControl: { compact: true },
     maxPitch: 0,
     dragRotate: true,
@@ -282,8 +288,13 @@ onMounted(() => {
     void dropAt(e.lngLat);
   });
 
-  // center on the user at launch (unless they start moving the map first)
-  void locateOnLaunch({
+  // start the way the app was left: following you (and heading up) if it was
+  if (settings.lastFollow !== 'off') {
+    headingUpOn.value = settings.lastFollow === 'headingUp';
+    setFollow(true); // centers on you once there's a GPS fix
+  }
+  // otherwise center on the user at launch (unless they start moving the map first)
+  else void locateOnLaunch({
     userMoved: () => userMovedMap,
     onFix: (center, refine) => m.flyTo({ center, zoom: LAUNCH_ZOOM, duration: refine ? 800 : 0 }),
   });

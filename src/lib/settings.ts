@@ -28,6 +28,10 @@ export type SettingsData = {
   navOrientation: 'north' | 'facing';
   lastCenter: [number, number];
   lastZoom: number;
+  /** Map rotation when the app was last used (degrees; 0 = north up). */
+  lastBearing: number;
+  /** Locate-button mode when the app was last used, so it starts the same way. */
+  lastFollow: 'off' | 'follow' | 'headingUp';
   /** Version of the disclaimer the user accepted (0 = never). See lib/legal.ts. */
   acceptedDisclaimerVersion: number;
 };
@@ -52,6 +56,8 @@ export const DEFAULT_SETTINGS: SettingsData = {
   navOrientation: 'north',
   lastCenter: [-98.5, 39.5],
   lastZoom: 4,
+  lastBearing: 0,
+  lastFollow: 'off',
   acceptedDisclaimerVersion: 0,
 };
 
