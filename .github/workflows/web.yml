@@ -1,0 +1,50 @@
+# Every push to master: the installable web app on GitHub Pages (the only way to run Cheap Hunter on iPhone / iPad).
+#   https://ilikehamradio.github.io/cheapHunter/  →  Safari → Share → Add to Home Screen.
+# One-time setup: repo Settings → Pages → Source: "GitHub Actions".
+name: Web app (GitHub Pages)
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        run: |
+          WEB_BASE=/${{ github.event.repository.name }}/ npx vite build
+          # Pages has no rewrites: serve the app for any route (reloads, shared links)
+          cp dist/index.html dist/404.html
+          find dist -name '*.map' -delete
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

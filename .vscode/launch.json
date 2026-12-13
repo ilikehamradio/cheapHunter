@@ -1,0 +1,76 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Boots the emulator if needed, starts Vite, installs/launches the app (Gradle only when
+      // native code changed), then attaches VS Code's debugger to the app's WebView.
+      // Breakpoints in src/ work; code edits hot-reload in the app.
+      "name": "Run & debug on Android emulator",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Android: run app",
+      "timeout": 30000
+    },
+    {
+      // Re-attach to an app the task above already launched.
+      "name": "Attach to app WebView",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "webRoot": "${workspaceFolder}"
+    },
+    {
+      // Fastest loop for UI work: starts Vite and opens the app in your default browser
+      // (no GPS tracking / camera there). Edits reload instantly; debug with the browser's DevTools.
+      "name": "Run in browser",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npx vite --open",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Vitest: current file",
+      "type": "node",
+      "request": "launch",
+      "autoAttachChildProcesses": true,
+      "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+      "args": ["run", "${relativeFile}"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      // Debug the land-data pipeline against the live government services (no device needed).
+      "name": "Node: check data sources (live)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": ["--import", "./scripts/dev/register.mjs"],
+      "program": "${workspaceFolder}/scripts/dev/check-sources.ts",
+      "args": [],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Node: check one data source…",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": ["--import", "./scripts/dev/register.mjs"],
+      "program": "${workspaceFolder}/scripts/dev/check-sources.ts",
+      "args": ["${input:sourceId}"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "sourceId",
+      "type": "pickString",
+      "description": "Data source to check",
+      "options": ["padus", "nc", "tx", "fl", "ar", "nj", "wi", "mt", "vt", "tn", "twra", "wv", "ms", "co", "ct", "ma"],
+      "default": "tx"
+    }
+  ]
+}

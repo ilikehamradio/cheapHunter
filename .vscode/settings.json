@@ -1,0 +1,7 @@
+{
+  "terminal.integrated.env.linux": {
+    "ANDROID_HOME": "${env:HOME}/Android/Sdk",
+    "JAVA_HOME": "/opt/android-studio/jbr",
+    "PATH": "${env:HOME}/Android/Sdk/emulator:${env:HOME}/Android/Sdk/platform-tools:/opt/android-studio/jbr/bin:${env:PATH}"
+  }
+}

@@ -1,0 +1,10 @@
+plugins {
+    // Capacitor plugins compile against a Java 21 toolchain; fetch one if this machine has only a newer JDK.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+include ':app'
+include ':capacitor-cordova-android-plugins'
+project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
+
+apply from: 'capacitor.settings.gradle'

@@ -1,0 +1,214 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import OfficialRecordButton from '../components/OfficialRecordButton.vue';
+import PermissionDocs from '../components/PermissionDocs.vue';
+import AppPage from '../components/ui/AppPage.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiChip from '../components/ui/UiChip.vue';
+import UiRow from '../components/ui/UiRow.vue';
+import UiSection from '../components/ui/UiSection.vue';
+import { toast } from '../composables/dialogs';
+import { useNav } from '../composables/nav';
+import { getFeature, type FeatureRow } from '../lib/db';
+import { formatCoord } from '../lib/geo';
+import { allSources } from '../lib/landData';
+import { mapBus } from '../lib/mapBus';
+import { isNewJerseyParcel } from '../lib/newJersey';
+import { CONTACT_STATUSES, getContact, saveContact } from '../lib/markups';
+import { copyText, openExternal, shareText } from '../lib/platform/share';
+import { ACCESS_LABELS, LAND_COLORS, LAND_LABELS } from '../lib/publicLand';
+import { settings } from '../lib/settings';
+import { NJ_WITHHELD, type Bbox, type DataSource } from '../lib/sources';
+
+/**
+ * A parcel's details. Private land shows lines, acres, parcel ID and county only: never who owns it.
+ * "Who owns this?" opens the county's or state's own record in the browser.
+ */
+const route = useRoute();
+const { toMap } = useNav();
+const f = ref<FeatureRow | null>(null);
+const src = ref<DataSource | null>(null);
+const status = ref('none');
+/** Typed by the user; never filled in from land data. */
+const contactName = ref('');
+const phone = ref('');
+const email = ref('');
+const notes = ref('');
+const saved = ref(false);
+
+watch(
+  () => route.params.key as string | undefined,
+  async (key) => {
+    if (!key) return;
+    const row = await getFeature(key);
+    f.value = row;
+    if (!row) return;
+    src.value = (await allSources()).find((x) => x.id === row.source_id) ?? null;
+    const c = await getContact(row.key);
+    status.value = c?.status ?? 'none';
+    contactName.value = c?.owner ?? '';
+    phone.value = c?.phone ?? '';
+    email.value = c?.email ?? '';
+    notes.value = c?.notes ?? '';
+  },
+  { immediate: true },
+);
+
+const isPublic = computed(() => f.value?.kind === 'public');
+/** Public land only: agency details from PAD-US and similar sources. */
+const attrs = computed<Record<string, any>>(() => (isPublic.value && f.value?.attrs ? JSON.parse(f.value.attrs) : {}));
+const center = computed<[number, number]>(() => (f.value ? [(f.value.minx + f.value.maxx) / 2, (f.value.miny + f.value.maxy) / 2] : [0, 0]));
+/** Set for New Jersey: property lines only, with the reason. */
+const withheld = computed(() => (f.value && isNewJerseyParcel(f.value) ? src.value?.withheld ?? NJ_WITHHELD : null));
+const parcelId = computed(() => (!isPublic.value && !withheld.value ? f.value?.parcel_no ?? null : null));
+const county = computed(() => (!withheld.value ? f.value?.county ?? null : null));
+
+async function save() {
+  if (!f.value) return;
+  await saveContact({
+    feature_key: f.value.key,
+    owner: contactName.value.trim() || null,
+    status: status.value,
+    phone: phone.value || null,
+    email: email.value || null,
+    notes: notes.value || null,
+  });
+  mapBus.bumpData();
+  saved.value = true;
+  setTimeout(() => (saved.value = false), 1500);
+}
+async function copy(text: string) {
+  await copyText(text);
+  await toast('Copied');
+}
+function showOnMap(o: FeatureRow) {
+  mapBus.flyTo({ bbox: [o.minx, o.miny, o.maxx, o.maxy] as Bbox, selectKey: o.key });
+  toMap();
+}
+/** Location, size and parcel ID only. */
+async function share() {
+  const x = f.value!;
+  const lines = [
+    [x.acres ? `${x.acres.toFixed(1)} ac` : null, county.value].filter(Boolean).join(' · '),
+    parcelId.value ? `Parcel ${parcelId.value}` : null,
+    formatCoord(center.value[0], center.value[1], 'dd'),
+  ];
+  await shareText(lines.filter(Boolean).join('\n'), 'Parcel');
+}
+</script>
+
+<template>
+  <AppPage :title="f ? (isPublic ? 'Public Land' : 'Private Property') : 'Property'">
+    <template v-if="f">
+      <div class="header" :style="{ borderLeftColor: LAND_COLORS[f.cls ?? 'other'] ?? '#999' }">
+        <div class="kicker">{{ isPublic ? LAND_LABELS[f.cls ?? 'other'] : 'Private Land' }}</div>
+        <div class="title selectable">{{ isPublic ? f.unit_name || f.owner : parcelId ? `Parcel ${parcelId}` : 'Property lines' }}</div>
+        <div class="sub">{{ [f.acres ? `${f.acres.toFixed(2)} acres` : null, county].filter(Boolean).join(' · ') }}</div>
+      </div>
+
+      <UiSection v-if="isPublic" title="Public land">
+        <UiRow label="Managed by" :value="f.owner" />
+        <UiRow v-if="f.owner2 && f.owner2 !== f.owner" label="Owned by" :value="f.owner2" />
+        <UiRow label="Public access" :value="ACCESS_LABELS[f.access ?? ''] ?? f.access ?? 'Unknown'" />
+        <UiRow v-if="f.legal" label="Designation" :value="f.legal" />
+        <UiRow v-if="attrs.Loc_Mang" label="Local manager" :value="attrs.Loc_Mang" />
+        <p class="muted pad" style="margin: 0">
+          PAD-US shows ownership, not hunting rules. Check the managing agency’s regulations, seasons and any closures before you hunt.
+        </p>
+      </UiSection>
+      <template v-else>
+        <UiSection v-if="withheld" title="Why there’s no parcel information">
+          <p class="muted pad" style="margin: 0">{{ withheld }}</p>
+        </UiSection>
+        <UiSection title="Who owns this?">
+          <div class="form">
+            <OfficialRecordButton :f="f" :src="src" />
+            <div class="muted">
+              Cheap Hunter doesn’t download who owns private land. The county or state keeps the official ownership records; confirm ownership
+              with them before you ask for permission.
+            </div>
+          </div>
+        </UiSection>
+      </template>
+
+      <UiSection v-if="!isPublic" title="Permission tracker">
+        <div class="chips" style="padding: 12px 12px 0">
+          <UiChip v-for="c in CONTACT_STATUSES" :key="c.id" :label="c.label" :active="status === c.id" :color="c.color" @click="status = c.id" />
+        </div>
+        <div class="form">
+          <input v-model="contactName" class="ch-input" autocapitalize="words" placeholder="Landowner’s name (you type it)" />
+          <input v-model="phone" class="ch-input" type="tel" placeholder="Phone (if you get it)" />
+          <input v-model="email" class="ch-input" type="email" autocapitalize="none" placeholder="Email" />
+          <textarea v-model="notes" class="ch-input" placeholder="Notes: who you talked to, rules, dates…" />
+          <div style="display: flex; gap: 8px">
+            <UiButton style="flex: 1" :title="saved ? 'Saved' : 'Save'" :icon="saved ? 'check' : 'content-save-outline'" @click="save" />
+            <UiButton v-if="phone" title="Call" kind="secondary" icon="phone" @click="openExternal(`tel:${phone}`)" />
+          </div>
+          <PermissionDocs :feature-key="f.key" @change="mapBus.bumpData()" />
+          <div class="muted">Your own notes. They stay on this phone.</div>
+        </div>
+      </UiSection>
+
+      <UiSection :title="isPublic || withheld ? 'Location' : 'Parcel'">
+        <UiRow v-if="parcelId" label="Parcel ID" :value="parcelId" selectable @click="copy(parcelId)">
+          <template #right><span class="link">Copy</span></template>
+        </UiRow>
+        <UiRow v-if="county && !isPublic" label="County" :value="county" />
+        <UiRow v-if="f.acres" label="Size" :value="`${f.acres.toFixed(2)} acres`" />
+        <UiRow label="Center" :value="formatCoord(center[0], center[1], settings.coordFormat)" @click="copy(formatCoord(center[0], center[1], settings.coordFormat))">
+          <template #right><span class="link">Copy</span></template>
+        </UiRow>
+        <UiRow v-if="!isPublic" label="Source" :value="src?.name ?? f.source_id" />
+      </UiSection>
+
+      <UiSection>
+        <UiRow label="Show on map" icon="map-outline" @click="showOnMap(f)" />
+        <UiRow v-if="!isPublic" label="Share location" icon="share-variant" @click="share" />
+      </UiSection>
+      <p class="muted" style="margin: 16px; font-size: 11px">
+        Source: {{ src?.attribution ?? f.source_id }}. Updated {{ new Date(f.updated).toLocaleDateString() }}. Provided as-is with no guarantee of
+        accuracy: public records may be out of date or wrong, and boundaries are approximate and not a legal survey. This is not permission to enter.
+      </p>
+    </template>
+  </AppPage>
+</template>
+
+<style scoped>
+.header {
+  background: var(--ch-card);
+  padding: 16px;
+  border-left: 8px solid #999;
+  border-bottom: 1px solid var(--ch-line);
+}
+.kicker {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ch-sub);
+  text-transform: uppercase;
+}
+.title {
+  font-size: 22px;
+  font-weight: 800;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.sub {
+  font-size: 14px;
+  color: var(--ch-sub);
+  margin-top: 3px;
+}
+.selectable {
+  user-select: text;
+}
+.link {
+  color: var(--ch-brand);
+  font-weight: 600;
+}
+.form {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+</style>
