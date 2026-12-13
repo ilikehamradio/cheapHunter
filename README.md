@@ -148,7 +148,7 @@ Done: Cheap Hunter is in your app drawer.
 | Landowner outreach | Permission tracker per parcel (not contacted / letter sent / called / waiting / granted / denied), with the name, phone and notes you type yourself, and map coloring by status. |
 | Public land | PAD-US (USGS) federal, state, local and NGO land, colored by agency (BLM, USFS, NPS, FWS, state, trust…), with public-access status. Closed-access land gets a dashed outline. |
 | Offline areas | Frame an area and download basemap tiles (Topo, Satellite, Shaded Relief) plus all parcel and public-land data inside it. Areas you browse while online are also saved automatically. |
-| Waypoints | 20 hunting icons (stand, blind, trail cam, scrape, rub, bedding, food, harvest, turkey, waterfowl, hog…), notes, and photos. Long-press the map to drop one. |
+| Waypoints | 20 hunting icons (stand, blind, trail cam, scrape, rub, bedding, food, harvest, turkey, waterfowl, hog…), notes, and photos. Long-press the map to drop one, or tap Add waypoint on the Waypoints screen and type in the coordinates. |
 | Navigate | Go to any waypoint on foot, UTV or truck: a direction arrow, distance, and the terrain on the way (climb, descent, steepest grade, elevation profile, how far above or below you the target is). ETA accounts for the terrain. The map can stay north up or turn with you. Truck mode can hand off to your map app for roads. |
 | Tracks | Background GPS track recording, distance, duration, and show/hide per track. |
 | Measure | Distance and area tools; save a measurement as a named hunt area or route. |

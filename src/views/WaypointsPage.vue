@@ -3,6 +3,7 @@ import { onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
+import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
 import { confirmDialog } from '../composables/dialogs';
@@ -10,6 +11,7 @@ import { useNav } from '../composables/nav';
 import { bearingDeg, degToCardinal, distanceM, formatDistance } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
 import { deleteWaypoint, iconFor, listWaypoints, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import { lastKnownFix } from '../lib/platform/location';
 import { settings } from '../lib/settings';
 
 const { push, toMap } = useNav();
@@ -29,6 +31,12 @@ async function remove(w: Waypoint) {
   items.value = items.value.filter((x) => x.id !== w.id);
   if (filter.value && !items.value.some((x) => x.icon === filter.value)) filter.value = null;
 }
+/** New waypoint at your last GPS fix, or the map center; the editor lets you change the coordinates. */
+async function add() {
+  const fix = await lastKnownFix(5 * 60e3);
+  const [lon, lat] = fix ? [fix.lon, fix.lat] : mapBus.center;
+  push(`/waypoint/new?lon=${lon.toFixed(7)}&lat=${lat.toFixed(7)}`);
+}
 function show(w: Waypoint) {
   mapBus.flyTo({ center: [w.lon, w.lat], zoom: 16 });
   toMap();
@@ -37,7 +45,10 @@ function show(w: Waypoint) {
 
 <template>
   <AppPage title="Waypoints">
-    <p class="muted" style="margin: 0; padding: 16px 16px 8px">Long-press anywhere on the map to drop a waypoint. Distances are from the map center.</p>
+    <div style="padding: 16px 16px 8px">
+      <UiButton title="Add waypoint" icon="map-marker-plus-outline" @click="add" />
+      <p class="muted" style="margin: 8px 0 0">Starts at your location (or the map center) and you can type in other coordinates. You can also long-press the map. Distances are from the map center.</p>
+    </div>
     <div v-if="used.length > 1" class="chips" style="padding: 0 16px 8px">
       <UiChip label="All" :active="!filter" @click="filter = null" />
       <UiChip v-for="i in used" :key="i.id" :label="i.label" :active="filter === i.id" :color="i.color" @click="filter = i.id" />
@@ -46,7 +57,7 @@ function show(w: Waypoint) {
       v-if="!shown.length"
       icon="map-marker-plus-outline"
       title="No waypoints yet"
-      body="Mark stands, cameras, scrapes, rubs, bedding, sign and harvests. Long-press the map to start."
+      body="Mark stands, cameras, scrapes, rubs, bedding, sign and harvests."
     />
     <div v-for="w in shown" :key="w.id" class="row" @click="push(`/waypoint/${w.id}`)">
       <span class="icon" :style="{ background: w.color || iconFor(w.icon).color }"><MdiIcon :name="iconFor(w.icon).icon" :size="18" color="#fff" /></span>
