@@ -362,7 +362,7 @@ export const BUILTIN_SOURCES: DataSource[] = [
     id: 'in',
     name: 'Indiana Parcel Boundaries (IndianaMap)',
     kind: 'parcel',
-    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_Current/FeatureServer/0',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_2025/FeatureServer/0',
     coverage: 'IN',
     idField: 'objectid',
     bbox: [-88.1, 37.77, -84.78, 41.76],
