@@ -78,37 +78,49 @@ export async function shareText(text: string, title?: string) {
  * backed out of, 'downloaded' in a browser that can't share files.
  */
 export async function shareImage(img: Blob, opts: { text: string; title: string; filename: string }) {
+  return shareImages([{ blob: img, filename: opts.filename }], opts);
+}
+
+/**
+ * Share images with a message. In a browser that can't share files, the images are downloaded and
+ * the message copied ('downloaded').
+ */
+export async function shareImages(imgs: { blob: Blob; filename: string }[], opts: { text: string; title: string }) {
   const cancelled = (e: any) => /cancel|abort/i.test(String(e?.name ?? '') + String(e?.message ?? e));
   if (Capacitor.isNativePlatform()) {
-    const path = `share/${opts.filename}`;
+    const paths = imgs.map((i) => `share/${i.filename}`);
     try {
-      const uri = await writeBytes(path, new Uint8Array(await img.arrayBuffer()));
-      await Share.share({ title: opts.title, dialogTitle: opts.title, text: opts.text, files: [uri] });
+      const uris: string[] = [];
+      for (let k = 0; k < imgs.length; k++) uris.push(await writeBytes(paths[k], new Uint8Array(await imgs[k].blob.arrayBuffer())));
+      await Share.share({ title: opts.title, dialogTitle: opts.title, text: opts.text, files: uris });
       return 'shared';
     } catch (e: any) {
       if (cancelled(e)) return 'cancelled';
       throw e;
     } finally {
       // the receiving app has its copy by now; give slow ones a moment
-      setTimeout(() => void deleteFile(path).catch(() => {}), 60e3);
+      setTimeout(() => paths.forEach((p) => void deleteFile(p).catch(() => {})), 60e3);
     }
   }
   // browser / home-screen web app (iPhone Safari can share files)
-  const file = new File([img], opts.filename, { type: img.type || 'image/jpeg' });
-  if (navigator.canShare?.({ files: [file] })) {
+  const files = imgs.map((i) => new File([i.blob], i.filename, { type: i.blob.type || 'image/jpeg' }));
+  if (navigator.canShare?.({ files })) {
     try {
-      await navigator.share({ files: [file], text: opts.text, title: opts.title });
+      await navigator.share({ files, text: opts.text, title: opts.title });
       return 'shared';
     } catch (e: any) {
       if (cancelled(e)) return 'cancelled';
       throw e;
     }
   }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = opts.filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  for (const file of files) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  await copyText(opts.text);
   return 'downloaded';
 }

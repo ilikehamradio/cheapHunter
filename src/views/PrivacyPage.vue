@@ -17,7 +17,7 @@ async function copyEmail() {
   <AppPage title="Privacy">
     <UiSection title="Your data">
       <p class="t">
-        Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Everything you save (waypoints, tracks, contacts, notes, photos,
+        Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Everything you save (spots, tracks, contacts, notes, photos,
         downloaded maps and property lines) stays on your phone, or in your browser for the web app, until you delete it or share it yourself.
       </p>
       <p class="t">To work, the app asks these public services for data, and they see the request and your internet address:</p>
@@ -34,6 +34,15 @@ async function copyEmail() {
         <li>GitHub: the web app’s files.</li>
       </ul>
       <p class="t">Android doesn’t back up Cheap Hunter’s data to the cloud or copy it to a new phone; use “Back up my data” in Settings instead.</p>
+      <p class="t">
+        Automatic backup (Android, off unless you turn it on) writes your backup to the one file you choose. If you choose a storage app (Proton
+        Drive, Google Drive, Dropbox, Tresorit…), that app uploads it under its own terms; Cheap Hunter itself sends it nowhere. Add a password to
+        encrypt the file first. Only a key made from the password is kept on your phone, never the password itself.
+      </p>
+      <p class="t">
+        Sharing a spot sends only what you check, through your phone’s share sheet. Photos are re-saved first, so their hidden data (GPS position,
+        camera, times) isn’t sent.
+      </p>
     </UiSection>
 
     <UiSection title="Landowners">

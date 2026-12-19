@@ -51,6 +51,29 @@ export async function passwordDialog(header: string, opts: { message?: string; p
   return role === 'confirm' ? String(data?.values?.v ?? '') : null;
 }
 
+/**
+ * A checklist: returns the values left checked, or null when cancelled.
+ * `message` is plain text (shown above the boxes).
+ */
+export async function checklistDialog<T extends string>(
+  header: string,
+  items: { label: string; value: T; checked?: boolean }[],
+  opts: { message?: string; okText?: string } = {},
+): Promise<T[] | null> {
+  const a = await alertController.create({
+    header,
+    message: opts.message,
+    inputs: items.map((i) => ({ type: 'checkbox' as const, label: i.label, value: i.value, checked: i.checked ?? true })),
+    buttons: [
+      { text: 'Cancel', role: 'cancel' },
+      { text: opts.okText ?? 'OK', role: 'confirm' },
+    ],
+  });
+  await a.present();
+  const { role, data } = await a.onDidDismiss();
+  return role === 'confirm' ? ((data?.values as T[] | undefined) ?? []) : null;
+}
+
 export async function choose<T extends string>(header: string, options: { text: string; value: T; destructive?: boolean }[]): Promise<T | null> {
   const s = await actionSheetController.create({
     header,

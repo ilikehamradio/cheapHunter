@@ -83,19 +83,47 @@ onIonViewDidEnter(() => {
 watch(() => tracking.version, async () => (tracksFc.value = await visibleTracksGeoJSON()));
 
 // ---------- measure ----------
-const measurePts = ref<[number, number][]>([]);
+/** Measure points: tapped on the map, or a spot / your location (those keep a name for the readout). */
+type MeasurePt = { c: [number, number]; name?: string };
+const measurePts = ref<MeasurePt[]>([]);
+const measureCoords = computed(() => measurePts.value.map((p) => p.c));
 const measurePoly = ref(false);
 const saveName = ref<string | null>(null);
 const measureText = computed(() => {
-  const pts = measurePts.value;
+  const pts = measureCoords.value;
   const dist = pts.reduce((sum, p, i) => (i ? sum + distanceM(pts[i - 1], p) : 0), 0);
   if (measurePoly.value && pts.length >= 3) {
     return `${formatArea(polygonAreaM2(pts), settings.units)} · perimeter ${formatDistance(dist + distanceM(pts[pts.length - 1], pts[0]), settings.units)}`;
   }
-  return pts.length >= 2 ? formatDistance(dist, settings.units) : 'Tap the map to add points';
+  return pts.length >= 2 ? formatDistance(dist, settings.units) : 'Tap the map or a spot to add points';
 });
+/** "Big oak → Truck": the ends of a distance, when either is a spot or you. */
+const measureEnds = computed(() => {
+  const pts = measurePts.value;
+  if (measurePoly.value || pts.length < 2) return '';
+  const a = pts[0].name;
+  const b = pts[pts.length - 1].name;
+  return a || b ? `${a ?? 'Point'} → ${b ?? 'Point'}` : '';
+});
+function addMeasurePt(p: MeasurePt) {
+  measurePts.value = [...measurePts.value, p];
+}
+/** Add a spot (nearest the map center first) or your location as the next point. */
+async function measureFromList() {
+  const opts: { text: string; value: string }[] = [];
+  if (me.value) opts.push({ text: 'My location', value: 'me' });
+  const c = mapBus.center;
+  const near = [...waypoints.value].sort((x, y) => distanceM(c, [x.lon, x.lat]) - distanceM(c, [y.lon, y.lat]));
+  for (const w of near.slice(0, 30)) opts.push({ text: `${w.name} · ${formatDistance(distanceM(c, [w.lon, w.lat]), settings.units)}`, value: w.id });
+  if (!opts.length) return toast('No spots yet. Tap the map to add points.');
+  const pick = await choose('Add a point', opts);
+  if (!pick) return;
+  if (pick === 'me' && me.value) return addMeasurePt({ c: me.value.coord, name: 'You' });
+  const w = waypoints.value.find((x) => x.id === pick);
+  if (w) addMeasurePt({ c: [w.lon, w.lat], name: w.name });
+}
 async function saveMeasure() {
-  await saveShape(saveName.value?.trim() || (measurePoly.value ? 'Hunt area' : 'Route'), measurePoly.value ? 'polygon' : 'line', measurePts.value);
+  await saveShape(saveName.value?.trim() || (measurePoly.value ? 'Hunt area' : 'Route'), measurePoly.value ? 'polygon' : 'line', measureCoords.value);
   saveName.value = null;
   measurePts.value = [];
   mapBus.setMode('browse');
@@ -172,7 +200,7 @@ function markMyLocation() {
   openNewWaypoint(me.value.coord[0], me.value.coord[1]);
 }
 function openNewWaypoint(lon: number, lat: number) {
-  return router.push({ path: '/waypoint/new', query: { lon: lon.toFixed(7), lat: lat.toFixed(7) } });
+  return router.push({ path: '/spot/new', query: { lon: lon.toFixed(7), lat: lat.toFixed(7) } });
 }
 async function toggleRecord() {
   try {
@@ -221,7 +249,7 @@ async function coordMenu() {
     const photo = await (await fetch(r.webPath ?? r.uri!)).blob();
     const img = await stampImage(photo, stamp);
     const res = await shareImage(img, { text, title: 'My location', filename: `location-${Date.now()}.jpg` });
-    if (res === 'downloaded') await toast('Photo saved (this browser can’t share files)');
+    if (res === 'downloaded') await toast('Photo saved and coordinates copied (this browser can’t share files)');
   } catch (e: any) {
     if (/cancel/i.test(String(e?.message ?? e))) return;
     await showAlert(
@@ -305,7 +333,7 @@ onMounted(() => {
   });
   m.on('click', (e) => {
     if (mapBus.mode === 'measure') {
-      measurePts.value = [...measurePts.value, [e.lngLat.lng, e.lngLat.lat]];
+      addMeasurePt({ c: [e.lngLat.lng, e.lngLat.lat] });
       return;
     }
     if (mapBus.mode === 'selectArea') return;
@@ -409,7 +437,7 @@ watch([ready, tracksFc, () => settings.showTracks], whenReady((m) => {
 }));
 watch([ready, coneFeature], whenReady((m) => setData(m, 'scent', coneFeature.value ?? EMPTY_FC)));
 watch([ready, measurePts, measurePoly, () => mapBus.mode], whenReady((m) =>
-  setData(m, 'measure', mapBus.mode === 'measure' ? measureGeoJSON(measurePts.value, measurePoly.value) : EMPTY_FC),
+  setData(m, 'measure', mapBus.mode === 'measure' ? measureGeoJSON(measureCoords.value, measurePoly.value) : EMPTY_FC),
 ));
 watch([ready, me, () => mapBus.navTarget], whenReady((m) =>
   setData(m, 'nav', mapBus.navTarget && me.value ? navGeoJSON(me.value.coord, mapBus.navTarget.coord) : EMPTY_FC),
@@ -420,7 +448,10 @@ watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => {
   wpMarkers.forEach((x) => x.remove());
   wpMarkers = settings.showWaypoints
     ? waypoints.value.map((w) =>
-        new maplibregl.Marker({ element: waypointElement(w, () => router.push(`/waypoint/${w.id}`)), anchor: 'bottom' }).setLngLat([w.lon, w.lat]).addTo(m),
+        new maplibregl.Marker({ element: waypointElement(w, () =>
+          // while measuring, a spot is a point to measure to
+          mapBus.mode === 'measure' ? addMeasurePt({ c: [w.lon, w.lat], name: w.name }) : router.push(`/spot/${w.id}`),
+        ), anchor: 'bottom' }).setLngLat([w.lon, w.lat]).addTo(m),
       )
     : [];
 }));
@@ -786,6 +817,7 @@ function fly(t: typeof mapBus.flyTarget) {
 
           <div v-if="mapBus.mode === 'measure'" class="measure">
             <div class="measure-text">{{ measureText }}</div>
+            <div v-if="measureEnds" class="measure-ends">{{ measureEnds }}</div>
             <div v-if="saveName !== null" class="measure-save">
               <input v-model="saveName" class="ch-input" placeholder="Name this area" autofocus />
               <button class="mini" @click="saveMeasure">Save</button>
@@ -794,6 +826,7 @@ function fly(t: typeof mapBus.flyTarget) {
               <button class="mini" @click="measurePoly = !measurePoly">
                 <MdiIcon :name="measurePoly ? 'vector-polygon' : 'vector-line'" :size="16" color="#fff" />{{ measurePoly ? 'Area' : 'Distance' }}
               </button>
+              <button class="mini" @click="measureFromList"><MdiIcon name="map-marker-outline" :size="16" color="#fff" />Spot</button>
               <button class="mini" @click="measurePts = measurePts.slice(0, -1)"><MdiIcon name="undo" :size="16" color="#fff" />Undo</button>
               <button class="mini" @click="measurePts.length >= 2 && (saveName = '')">
                 <MdiIcon name="content-save-outline" :size="16" color="#fff" />Save
@@ -817,7 +850,7 @@ function fly(t: typeof mapBus.flyTarget) {
           />
 
           <div v-if="mapBus.mode === 'browse' && !navigating" class="toolbar">
-            <button class="tool" @click="router.push('/waypoints')"><MdiIcon name="map-marker-multiple-outline" :size="24" color="#fff" />Waypoints</button>
+            <button class="tool" @click="router.push('/spots')"><MdiIcon name="map-marker-multiple-outline" :size="24" color="#fff" />Spots</button>
             <button class="tool" :style="tracking.activeId ? { color: 'var(--ch-accent)' } : undefined" @click="toggleRecord" @contextmenu.prevent="router.push('/tracks')">
               <MdiIcon :name="tracking.activeId ? 'stop-circle' : 'record-circle-outline'" :size="24" :color="tracking.activeId ? 'var(--ch-accent)' : '#fff'" />
               {{ tracking.activeId ? 'Stop' : 'Track' }}
@@ -1018,6 +1051,15 @@ function fly(t: typeof mapBus.flyTarget) {
   border-radius: 16px;
   padding: 12px;
 }
+.measure-ends {
+  color: #fff;
+  opacity: 0.85;
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .measure-text {
   color: #fff;
   font-size: 18px;
@@ -1047,6 +1089,15 @@ function fly(t: typeof mapBus.flyTarget) {
   font-weight: 600;
   font-size: 13px;
   font-family: inherit;
+}
+/* five buttons: icon over label, sharing the width, so they fit a narrow phone */
+.measure-btns .mini {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px;
+  font-size: 12px;
 }
 .map :deep(.maplibregl-ctrl-bottom-left),
 .map :deep(.maplibregl-ctrl-bottom-right) {

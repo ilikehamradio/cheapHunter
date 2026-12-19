@@ -30,7 +30,7 @@ export const DISCLAIMER_SECTIONS: { heading: string; body: string }[] = [
   {
     heading: 'Location, navigation, weather and times',
     body:
-      'GPS positions, compass headings, map rotation, distances, directions, navigation, tracks, waypoints, offline maps, wind, scent cones, weather, sunrise/sunset, legal-light and solunar times may be inaccurate, late or unavailable, especially with poor signal, under tree cover, near metal or when the phone is low on battery. Do not rely on this app for safety, emergencies, shooting decisions or to find your way. Carry a paper map, a compass and the means to call for help, tell someone where you are going, and check official sources for weather and legal hours.',
+      'GPS positions, compass headings, map rotation, distances, directions, navigation, tracks, spots, offline maps, wind, scent cones, weather, sunrise/sunset, legal-light and solunar times may be inaccurate, late or unavailable, especially with poor signal, under tree cover, near metal or when the phone is low on battery. Do not rely on this app for safety, emergencies, shooting decisions or to find your way. Carry a paper map, a compass and the means to call for help, tell someone where you are going, and check official sources for weather and legal hours.',
   },
   {
     heading: 'Shared coordinates, photos and the web app',

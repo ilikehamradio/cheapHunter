@@ -45,7 +45,7 @@ function save() {
   const l = label.value;
   const name = l === 'Dropped pin' || l === 'Your location' ? undefined : l;
   emit('close');
-  router.push({ path: '/waypoint/new', query: { lon: props.pin.coord[0].toFixed(7), lat: props.pin.coord[1].toFixed(7), ...(name ? { name } : {}) } });
+  router.push({ path: '/spot/new', query: { lon: props.pin.coord[0].toFixed(7), lat: props.pin.coord[1].toFixed(7), ...(name ? { name } : {}) } });
 }
 async function copy() {
   await copyText(coords.value);
@@ -78,7 +78,7 @@ const open = (key: string) => router.push(`/parcel/${encodeURIComponent(key)}`);
       </div>
       <div class="card-actions">
         <button v-if="land" class="card-act" @click="open(land.key)"><MdiIcon name="information-outline" :size="18" />Details</button>
-        <button class="card-act" @click="save"><MdiIcon name="map-marker-plus-outline" :size="18" />Save waypoint</button>
+        <button class="card-act" @click="save"><MdiIcon name="map-marker-plus-outline" :size="18" />Save spot</button>
         <button class="card-act" @click="copy"><MdiIcon :name="copied ? 'check' : 'content-copy'" :size="18" />{{ copied ? 'Copied' : 'Copy' }}</button>
       </div>
     </div>

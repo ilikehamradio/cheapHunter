@@ -12,11 +12,11 @@ website in your browser.
 
 ## Screenshots
 
-<sub>Demo data at Catoosa WMA, Tennessee: the waypoints, track and private parcels are made up.</sub>
+<sub>Demo data at Catoosa WMA, Tennessee: the spots, track and private parcels are made up.</sub>
 
 <table>
-<tr><td align="center" valign="top"><img src="docs/screenshots/map.png" width="160" alt="Waypoints, a saved hunt area and a track"><br><sub>Waypoints, a saved hunt area and a track</sub></td><td align="center" valign="top"><img src="docs/screenshots/public-land.png" width="160" alt="Tap public land for who manages it"><br><sub>Tap public land for who manages it</sub></td><td align="center" valign="top"><img src="docs/screenshots/parcel.png" width="160" alt="Private land: lines, acreage and a link to the official record"><br><sub>Private land: lines, acreage and a link to the official record</sub></td><td align="center" valign="top"><img src="docs/screenshots/navigation.png" width="160" alt="Navigate to a waypoint, with terrain profile"><br><sub>Navigate to a waypoint, with terrain profile</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/measure.png" width="160" alt="Measure distance"><br><sub>Measure distance</sub></td><td align="center" valign="top"><img src="docs/screenshots/scent-cone.png" width="160" alt="Wind scent cone"><br><sub>Wind scent cone</sub></td><td align="center" valign="top"><img src="docs/screenshots/waypoint.png" width="160" alt="Waypoint editor"><br><sub>Waypoint editor</sub></td><td align="center" valign="top"><img src="docs/screenshots/waypoints.png" width="160" alt="Waypoints list"><br><sub>Waypoints list</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/map.png" width="160" alt="Spots, a saved hunt area and a track"><br><sub>Spots, a saved hunt area and a track</sub></td><td align="center" valign="top"><img src="docs/screenshots/public-land.png" width="160" alt="Tap public land for who manages it"><br><sub>Tap public land for who manages it</sub></td><td align="center" valign="top"><img src="docs/screenshots/parcel.png" width="160" alt="Private land: lines, acreage and a link to the official record"><br><sub>Private land: lines, acreage and a link to the official record</sub></td><td align="center" valign="top"><img src="docs/screenshots/navigation.png" width="160" alt="Navigate to a spot, with terrain profile"><br><sub>Navigate to a spot, with terrain profile</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/measure.png" width="160" alt="Measure distance"><br><sub>Measure distance</sub></td><td align="center" valign="top"><img src="docs/screenshots/scent-cone.png" width="160" alt="Wind scent cone"><br><sub>Wind scent cone</sub></td><td align="center" valign="top"><img src="docs/screenshots/waypoint.png" width="160" alt="Spot editor"><br><sub>Spot editor</sub></td><td align="center" valign="top"><img src="docs/screenshots/waypoints.png" width="160" alt="Spots list"><br><sub>Spots list</sub></td></tr>
 <tr><td align="center" valign="top"><img src="docs/screenshots/hunt-wx.png" width="160" alt="Hunt conditions: wind, legal light, solunar"><br><sub>Hunt conditions: wind, legal light, solunar</sub></td><td align="center" valign="top"><img src="docs/screenshots/layers.png" width="160" alt="Map layers"><br><sub>Map layers</sub></td><td align="center" valign="top"><img src="docs/screenshots/satellite-dark.png" width="160" alt="Satellite basemap, dark mode"><br><sub>Satellite basemap, dark mode</sub></td></tr>
 </table>
 
@@ -36,7 +36,7 @@ On iPhone and iPad, use the web app. (Had the old sideloaded iPhone app? It no l
 | **Any** (iPhone, iPad or Android) | [Web app](#web-app-any-phone) | Just the phone. About 1 minute. |
 | **Android** 7+ | Full app, with [Obtainium](https://github.com/ImranR98/Obtainium) | Just the phone. About 5 minutes. |
 
-Your maps, waypoints, tracks and permission slips stay on the phone and carry over through every update.
+Your maps, spots, tracks and permission slips stay on the phone and carry over through every update.
 To move to a new phone (Android app ↔ iPhone web app works too), use *Settings → Back up my data* on the old one and
 *Restore from a backup* on the new one.
 
@@ -80,13 +80,14 @@ Always open it from the home-screen icon rather than the browser: that gives it 
 its data together.
 
 It updates itself whenever it's opened with signal and works offline after that: map, property lines,
-public land, waypoints, offline areas, heading-up, Hunt Wx. Compared with the full app:
+public land, spots, offline areas, heading-up, Hunt Wx. Compared with the full app:
 
 - **Track recording stops when the screen locks** or you switch apps (browsers don't get GPS in the background).
 - It can't appear in the phone's share sheet / "open with" lists.
 - Everything is stored in the browser's storage for the web app. Very large offline downloads use a lot of
   memory on older phones: download the areas you hunt rather than whole counties, and use
   *Settings → Back up my data* now and then.
+- No automatic backup: browsers don't let web apps save files on their own (iPhone or Android), so it's in the Android app only.
 - The web app and the full app keep **separate** data. To switch, back up in one and restore in the other.
 - iPhone, if location stops working: *Settings → Privacy & Security → Location Services → Safari Websites →
   While Using the App*.
@@ -142,21 +143,107 @@ Done: Cheap Hunter is in your app drawer.
 
 ## Features
 
-| Area | What it does |
-|---|---|
-| Private land | Property lines, acreage, parcel ID and county. No owner information from land records is kept or shown; the **official record** button opens the county's or state's own site in your browser. |
-| Landowner outreach | Permission tracker per parcel (not contacted / letter sent / called / waiting / granted / denied), with the name, phone and notes you type yourself, and map coloring by status. |
-| Public land | PAD-US (USGS) federal, state, local and NGO land, colored by agency (BLM, USFS, NPS, FWS, state, trust…), with public-access status. Closed-access land gets a dashed outline. |
-| Offline areas | Frame an area and download basemap tiles (Topo, Satellite, Shaded Relief) plus all parcel and public-land data inside it. Areas you browse while online are also saved automatically. |
-| Waypoints | 20 hunting icons (stand, blind, trail cam, scrape, rub, bedding, food, harvest, turkey, waterfowl, hog…), notes, and photos. Long-press the map to drop one, or tap Add waypoint on the Waypoints screen and type in the coordinates. |
-| Navigate | Go to any waypoint on foot, UTV or truck: a direction arrow, distance, and the terrain on the way (climb, descent, steepest grade, elevation profile, how far above or below you the target is). ETA accounts for the terrain. The map can stay north up or turn with you. Truck mode can hand off to your map app for roads. |
-| Tracks | Background GPS track recording, distance, duration, and show/hide per track. |
-| Measure | Distance and area tools; save a measurement as a named hunt area or route. |
-| Wind & scent | NWS hourly wind, and a downwind scent cone drawn from your position or any waypoint. The last forecast is cached, so the cone still works offline. |
-| Hunt times | Legal shooting light, sunrise/sunset, moon phase, solunar major/minor periods, and a 7-day rating. All calculated on-device. A guide only: check your state's regulations for legal hours and seasons. |
-| Search | Parcel ID, waypoints, coordinates (decimal or DMS) and towns. |
-| Coordinates | Decimal, DMS, and MGRS (tap the coordinate pill to cycle). |
-| Backup & export | One-file backup of everything you made (waypoints and photos, tracks, shapes, landowner contacts, permission documents, settings) that restores on any phone, Android or iPhone (web app). Optionally protected with a password: the backup is then a `.chbk` file encrypted on your phone (AES-256), and a forgotten password can't be recovered. GPX export for other map apps. |
+Everything below works offline unless it says otherwise. A few things only work in the full Android app; they're marked **(Android app)**.
+
+### The map
+
+- **Basemaps:** USGS Topo, Satellite (NAIP imagery) and Shaded Relief. Switch them under *Map layers*.
+- **Layers:** turn private parcels, public land, acreage labels, spots, tracks, saved areas and permission-status coloring on or off. Set private-parcel shading anywhere from "lines only" to solid. A legend explains the public-land colors.
+- **Your location:** the locate button cycles through *follow me, heading up* (the map turns with the way you face), *follow me, north up* and *off*. Panning the map stops following. Tap the compass to turn north back up.
+- **Coordinate pill:** the top-left pill shows the coordinates at the center of the map. Tap it for the share menu (see [Sharing locations](#sharing-locations)).
+- **Coordinate formats:** decimal degrees, degrees-minutes-seconds or MGRS. Pick one in *Settings*, or cycle from the coordinate pill.
+
+### Land
+
+- **Private land:** property lines, acreage, parcel ID and county. No owner information from land records is kept or shown. Tap a parcel, then **Who owns this?** to open the county's or state's own record site in your browser.
+- **Public land:** USGS PAD-US federal, state, local and NGO land, colored by agency (BLM, USFS, NPS, FWS, state, trust…), with who manages it and whether it's open to the public. Closed-access land gets a dashed outline. Tennessee also shows TWRA wildlife management areas.
+- **Permission tracker:** on any parcel, track where you stand with the landowner (not contacted, letter sent, called, waiting, granted, denied). You can add a name, phone, email and notes that you type yourself. Parcels can be colored on the map by status, and *Settings → Landowner contacts* lists them all.
+- **Written permission:** keep signed permission slips with the parcel, as photos (camera or library) or PDFs. View them in the field, or share one if a warden asks.
+- **Your county's data:** where a state has no statewide parcel layer, add your county's layer under *Settings → Data sources* (see [Data sources](#data-sources-all-public)).
+
+### Spots
+
+Spots are your marked places: stands, blinds, cameras, scrapes, rubs, bedding, food, water, sightings, harvests, parking, gates and more (20 types, each with its own icon).
+
+- **Make one:**
+  - Long-press the map.
+  - Tap the marker-plus button to mark where you're standing.
+  - Tap *Add spot* on the Spots screen and type or paste coordinates. Pasting "36.07, -84.86" into either box fills both.
+  - Tap *Save spot* on a search result or on a location someone sent you.
+- **What a spot holds:** name, type, notes, as many photos as you like (camera or library; tap one to see it full size) and its coordinates, which you can edit.
+- **On a spot's screen:**
+  - Navigate to it.
+  - See how far it is and which way from you.
+  - Show it on the map.
+  - Draw the scent cone from it.
+  - **Copy coordinates** to the clipboard (in your chosen format).
+  - **Share** it.
+- **Spots list:** filter by type. Each row shows the type, distance and direction from the map center, the date, and how many photos it has, with buttons to share it, show it on the map or delete it.
+
+### Sharing locations
+
+- **Share a spot:** tap the share button on the Spots list or on a spot's screen. A checklist shows what the spot has: name, type, coordinates with a map link, notes, date marked, and photos. Uncheck anything you don't want to send, then pick an app from your phone's share sheet (texts, email, Signal…). Photos are re-saved first, so their hidden data (GPS position, camera model, times) doesn't go with them. Some states restrict sharing game locations or trail-camera images during the season; check yours.
+- **Share where you are:** tap the coordinate pill.
+  - *Take photo & share* stamps the coordinates and time onto the picture, so they arrive even through apps that drop the message text.
+  - *Attach image & share* does the same with a photo you already have.
+  - *Share coordinates* sends them as text with a Google Maps link.
+  - *Copy coordinates* puts them on the clipboard.
+- **Share a parcel's location:** from a parcel's details. It sends the location only, never owner information.
+- **Open a location someone sent you (Android app):** Cheap Hunter shows up for geo: links, Google, Apple and OpenStreetMap map links, and coordinates in a text message (decimal, N/W style, DMS or MGRS). Use *Share* or *Open with*, or select the text and pick Cheap Hunter. The spot opens on the map with the land there, ready to save. Google short links (maps.app.goo.gl) need a signal to look up where they point.
+
+### Navigate
+
+- Go to any spot on foot, by UTV or by truck. You get a direction arrow, live distance, and the terrain on the way: climb, descent, steepest grade, an elevation profile, and how far above or below you the target sits.
+- The ETA accounts for the terrain.
+- The map can stay north up or turn with you.
+- Truck mode can hand off to your usual map app (Waze, Organic Maps, Google Maps…) for road directions.
+- Works with no signal: the line and distance are worked out on the phone.
+
+### Measure
+
+Tap **Measure** on the toolbar, then add points:
+
+- **Tap the map** anywhere.
+- **Tap a spot** on the map to measure from or to its exact position.
+- **Tap Spot** to pick *My location* or a spot from a list, nearest first.
+
+Mix them freely, e.g. stand → truck, or your location → a scrape. The readout shows the total distance and, when an end is a spot or you, names it ("0.64 mi · Ridge ladder stand → Gate 3 parking"). Switch to **Area** for acreage and perimeter. **Undo** removes the last point. **Save** keeps the shape as a named hunt area or route on the map.
+
+### Tracks
+
+- Tap **Track** to start or stop recording; long-press it for your saved tracks.
+- **(Android app)** Records with the screen off and needs no signal. In the web app, recording stops when the screen locks.
+- Each track shows its distance and duration, can be shown or hidden on the map, and can be exported as GPX.
+
+### Wind, scent and hunt times
+
+- **Hunt Wx:** National Weather Service hourly wind, legal shooting light, sunrise and sunset, moon phase and rise/set, solunar major and minor periods, and a 7-day hunt rating. Sun, moon and solunar times are calculated on the phone, so they work offline. They're a guide only: check your state's regulations for legal hours and seasons.
+- **Scent cone:** a downwind cone drawn from your position (the wind button on the map) or from any spot. Its width follows the wind speed. The last forecast is kept, so the cone works offline.
+- Set the legal-light offset and the cone length in *Settings*.
+
+### Offline areas
+
+- Tap **Offline**, frame an area and download basemap tiles plus all the parcel, public-land and elevation data inside it.
+- Pause, resume, refresh or delete each area.
+- While **Save land data while browsing** is on (*Settings*), land data for areas you look at online is kept too.
+
+### Search
+
+Search for parcel IDs, your spots, coordinates (decimal, DMS) and towns. A place or coordinate result drops a pin that shows the land there and can be saved as a spot. Town search needs a signal; everything else searches what's on the phone.
+
+### Backup, restore and export
+
+- **Back up my data** (*Settings*): one file with everything you made: spots and their photos, tracks, saved areas, landowner contacts, permission documents and settings. Send it anywhere from the share sheet. Add a password to encrypt it on the phone (AES-256, a `.chbk` file). A forgotten password can't be recovered.
+- **Automatic backup (Android app only, not the web app):** choose one file once, on the phone or in any storage app that appears in the file picker (Proton Drive, Google Drive, Dropbox, Tresorit…), and the app keeps it up to date.
+  - It only backs up after you change something, so it does no work otherwise.
+  - It can be encrypted with a password. Only a key made from the password is kept on the phone, never the password itself.
+  - Browsers don't let web apps save files on their own, so the web app can't do this.
+- **Restore from a backup:** on any phone, Android app or web app. It merges with what's already there: matching items are replaced by the backup's copy, nothing else is deleted.
+- **GPX export:** spots, tracks and saved areas for other map apps and GPS units.
+
+### Settings
+
+Appearance (system, light, dark), units (imperial or metric), coordinate format, legal shooting light offset, scent cone length, data sources, saving land data while browsing, clearing the browsing cache and deleting offline tiles. The *Legal* section has the disclaimer, the privacy statement and open-source licenses.
 
 ## Data sources (all public)
 
@@ -184,7 +271,7 @@ parcel-ID fields automatically. It keeps only lines, acres and parcel IDs from t
 
 ## Privacy
 
-Cheap Hunter has no accounts, analytics or server. Everything you save stays on your phone. To work, it asks public services for data: USGS (map tiles, elevation), Esri ArcGIS Online (PAD-US public land), state and county GIS servers, some hosted by Esri ArcGIS Online, state universities or state contractors (property lines and state public land for the area on screen), the National Weather Service (forecast for your location), OpenStreetMap Nominatim (place searches), Google (only to resolve a maps.app.goo.gl short link you share or open with the app) and GitHub (the web app). Official record sites open in your browser only when you tap them. Android doesn't back up Cheap Hunter's data to the cloud or copy it to a new phone; use *Settings → Back up my data* instead.
+Cheap Hunter has no accounts, analytics or server. Everything you save stays on your phone. To work, it asks public services for data: USGS (map tiles, elevation), Esri ArcGIS Online (PAD-US public land), state and county GIS servers, some hosted by Esri ArcGIS Online, state universities or state contractors (property lines and state public land for the area on screen), the National Weather Service (forecast for your location), OpenStreetMap Nominatim (place searches), Google (only to resolve a maps.app.goo.gl short link you share or open with the app) and GitHub (the web app). Official record sites open in your browser only when you tap them. Android doesn't back up Cheap Hunter's data to the cloud or copy it to a new phone; use *Settings → Back up my data* instead, or turn on automatic backup (Android), which writes to one file you choose; if that's in a storage app, that app uploads it under its own terms. Sharing a spot sends only what you check, through your phone's share sheet, and photos go without their hidden GPS and camera data.
 
 The app never keeps or shows owner information from land records (Texas's service sends whole records, and everything but the parcel ID, county and acres is discarded before storage): from parcel data it keeps only lines, acres, parcel ID, county and the source's record link (in New Jersey, lines and acres only). Owner details stay on the government's own site, so if a county record is about you, ask that county. What you add yourself in the permission tracker (a landowner's name, phone number, notes, signed permission documents) stays on your phone, is never sent anywhere by the app (unless you share it or save a backup), and is yours to keep or delete. Data from older versions that showed owner information is erased on start-up and after restoring a backup.
 
@@ -239,7 +326,7 @@ src/views/          pages (Ionic + vue-router, see src/router.ts)
   ParcelPage.vue    parcel details, official record link, contact tracker
   DownloadsPage.vue offline areas
   ConditionsPage.vue wind, sun/moon, solunar
-  Search, Waypoints, Waypoint, Tracks, Contacts, Sources, Layers, More, Disclaimer pages
+  Search, Waypoints (Spots), Waypoint (Spot), Tracks, Contacts, Sources, Layers, More, Disclaimer pages
 src/components/     map cards, disclaimer gate, permission docs, ui/ building blocks
 src/map/            MapLibre layers and markers
 src/lib/
@@ -252,8 +339,10 @@ src/lib/
   weather.ts        NWS forecast + offline cache
   solunar.ts        sun/moon/solunar math
   tracking.ts       background GPS track recording
-  markups.ts        waypoints, shapes, landowner contacts, GPX export
+  markups.ts        waypoints ("spots" in the app), shapes, landowner contacts, GPX export
+  spotShare.ts      what a shared spot contains; photos re-saved without hidden data
   backup.ts         back up / restore user data (one .zip, merged on restore)
+  autoBackup.ts     Android automatic backup to a user-chosen file, only after changes
   platform/         thin wrappers over the Capacitor plugins (SQLite, files, HTTP, GPS, share)
 android/            the Capacitor Android project (committed; app id com.cheaphunter.app)
 docs/install/       screenshots for the install guide
@@ -264,7 +353,7 @@ docs/screenshots/   app screenshots for this README
 
 - Downloads run in the WebView. If the OS suspends the app mid-download, resume it from *Offline Areas*.
 - State hunting-unit (GMU) boundaries vary by state and aren't wired in yet. They could be added as more `public`-kind sources.
-- No accounts or cloud sync. All data lives on the device.
+- No accounts or cloud sync. All data lives on the device; keep a copy with a backup (automatic in the Android app).
 
 ## License
 

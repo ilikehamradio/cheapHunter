@@ -1,11 +1,18 @@
 <script setup lang="ts">
-defineProps<{ modelValue: boolean; label?: string }>();
-defineEmits<{ 'update:modelValue': [boolean] }>();
+import { nextTick } from 'vue';
+const props = defineProps<{ modelValue: boolean; label?: string }>();
+const emit = defineEmits<{ 'update:modelValue': [boolean] }>();
+/** Ask for the change, then show the real value: a parent that says no (or asks first) isn't overruled by the box. */
+function onChange(e: Event) {
+  const box = e.target as HTMLInputElement;
+  emit('update:modelValue', box.checked);
+  void nextTick(() => (box.checked = props.modelValue));
+}
 </script>
 
 <template>
   <label class="switch" @click.stop>
-    <input type="checkbox" :checked="modelValue" :aria-label="label" @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)" />
+    <input type="checkbox" :checked="modelValue" :aria-label="label" @change="onChange" />
     <span class="track"><span class="knob" /></span>
   </label>
 </template>

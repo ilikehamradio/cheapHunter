@@ -1,4 +1,8 @@
-/** Waypoints, saved shapes (hunt areas / lines) and landowner contact log. */
+/**
+ * Waypoints, saved shapes (hunt areas / lines) and landowner contact log.
+ * Waypoints are called "Spots" in the app; the code and the database keep the old name so
+ * backups from any version restore.
+ */
 import { getDb, uid } from './db';
 import { copyIn, deleteFile, writeText } from './platform/files';
 import { shareFile } from './platform/share';
@@ -44,18 +48,40 @@ export type Waypoint = {
   lat: number;
   lon: number;
   notes: string | null;
-  photo: string | null;
+  /** App-storage paths (photos/…), first = cover. */
+  photos: string[];
   created: number;
 };
 
+/**
+ * DB row -> Waypoint. `photos` (JSON list) is the real list; `photo` mirrors its first entry so a
+ * backup still restores into older versions of the app, which only know one photo.
+ */
+type WaypointRow = Omit<Waypoint, 'photos'> & { photo: string | null; photos: string | null };
+export function parsePhotos(photos: string | null | undefined, photo?: string | null): string[] {
+  let list: string[] = [];
+  if (photos) {
+    try {
+      const v = JSON.parse(photos);
+      if (Array.isArray(v)) list = v.filter((p): p is string => typeof p === 'string' && p !== '');
+    } catch {
+      /* damaged: fall back to the single photo */
+    }
+  }
+  // a photo set through the old column only (older version, or data from before the list) still counts
+  return photo && !list.includes(photo) ? [photo, ...list] : list;
+}
+const fromRow = ({ photo, photos, ...r }: WaypointRow): Waypoint => ({ ...r, photos: parsePhotos(photos, photo) });
+
 export async function listWaypoints() {
   const db = await getDb();
-  return db.all<Waypoint>('SELECT * FROM waypoints ORDER BY created DESC');
+  return (await db.all<WaypointRow>('SELECT * FROM waypoints ORDER BY created DESC')).map(fromRow);
 }
 
 export async function getWaypoint(id: string) {
   const db = await getDb();
-  return db.first<Waypoint>('SELECT * FROM waypoints WHERE id = ?', id);
+  const r = await db.first<WaypointRow>('SELECT * FROM waypoints WHERE id = ?', id);
+  return r ? fromRow(r) : null;
 }
 
 /** A new waypoint that isn't saved yet (the editor saves it with insertWaypoint). */
@@ -69,7 +95,7 @@ export function draftWaypoint(lon: number, lat: number, icon = 'pin', name?: str
     lat,
     lon,
     notes: null,
-    photo: null,
+    photos: [],
     created: Date.now(),
   };
 }
@@ -77,8 +103,8 @@ export function draftWaypoint(lon: number, lat: number, icon = 'pin', name?: str
 export async function insertWaypoint(w: Waypoint) {
   const db = await getDb();
   await db.run(
-    'INSERT INTO waypoints (id, name, icon, color, lat, lon, notes, photo, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    w.id, w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photo, w.created,
+    'INSERT INTO waypoints (id, name, icon, color, lat, lon, notes, photo, photos, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    w.id, w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photos[0] ?? null, JSON.stringify(w.photos), w.created,
   );
   return w.id;
 }
@@ -91,16 +117,16 @@ export async function addWaypoint(lon: number, lat: number, icon = 'pin', name?:
 export async function updateWaypoint(w: Waypoint) {
   const db = await getDb();
   await db.run(
-    'UPDATE waypoints SET name = ?, icon = ?, color = ?, lat = ?, lon = ?, notes = ?, photo = ? WHERE id = ?',
-    w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photo, w.id,
+    'UPDATE waypoints SET name = ?, icon = ?, color = ?, lat = ?, lon = ?, notes = ?, photo = ?, photos = ? WHERE id = ?',
+    w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photos[0] ?? null, JSON.stringify(w.photos), w.id,
   );
 }
 
-/** Delete a waypoint and its photo file. */
+/** Delete a waypoint and its photo files. */
 export async function deleteWaypoint(id: string) {
   const db = await getDb();
-  const row = await db.first<{ photo: string | null }>('SELECT photo FROM waypoints WHERE id = ?', id);
-  if (row?.photo) await deleteFile(row.photo);
+  const row = await db.first<{ photo: string | null; photos: string | null }>('SELECT photo, photos FROM waypoints WHERE id = ?', id);
+  for (const p of row ? parsePhotos(row.photos, row.photo) : []) await deleteFile(p);
   await db.run('DELETE FROM waypoints WHERE id = ?', id);
 }
 

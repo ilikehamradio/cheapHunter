@@ -1,6 +1,6 @@
 /**
  * Back up / restore everything the user made (not downloaded map data):
- * waypoints + photos, tracks, drawn shapes, landowner contacts, written-permission documents,
+ * waypoints ("spots") + photos, tracks, drawn shapes, landowner contacts, written-permission documents,
  * custom data sources and settings.
  *
  * The backup is one .zip, the same on Android, iPhone and in a browser:
@@ -15,7 +15,8 @@
  * nothing, and things made on this phone since are kept.
  */
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
-import { copiedFromData, getDb, purgePrivateData } from './db';
+import { copiedFromData, fillWaypointPhotos, getDb, purgePrivateData } from './db';
+import { parsePhotos } from './markups';
 import { readBytes, writeBytes } from './platform/files';
 import type { SqlValue } from './platform/sql';
 import { setSettings, settings, type SettingsData } from './settings';
@@ -66,7 +67,7 @@ function counts(b: Backup, files: number): BackupCounts {
 
 export function describeCounts(c: BackupCounts): string {
   const parts: [number, string, string][] = [
-    [c.waypoints, 'waypoint', 'waypoints'],
+    [c.waypoints, 'spot', 'spots'],
     [c.photos, 'photo', 'photos'],
     [c.tracks, 'track', 'tracks'],
     [c.shapes, 'drawn shape', 'drawn shapes'],
@@ -108,8 +109,33 @@ async function deriveKey(password: string, salt: Uint8Array, usage: KeyUsage): P
 /** Encrypt backup zip bytes with a password. */
 export async function encryptBackup(zip: Uint8Array, password: string): Promise<Uint8Array> {
   const salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+  return encryptWithKey(zip, await deriveKey(password, salt, 'encrypt'), salt);
+}
+
+/**
+ * A saved backup key, for automatic backups: the PBKDF2 result (not the password) and its salt.
+ * Files made with it are ordinary .chbk files that the password unlocks.
+ */
+export type SavedBackupKey = { salt: string; key: string };
+const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+export async function makeSavedKey(password: string): Promise<SavedBackupKey> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("This device can't encrypt backups (secure crypto isn't available).");
+  const base = await subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: PBKDF2_ITERATIONS }, base, 256);
+  return { salt: b64(salt), key: b64(new Uint8Array(bits)) };
+}
+
+export async function encryptWithSavedKey(zip: Uint8Array, saved: SavedBackupKey): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey('raw', unb64(saved.key) as BufferSource, 'AES-GCM', false, ['encrypt']);
+  return encryptWithKey(zip, key, unb64(saved.salt));
+}
+
+async function encryptWithKey(zip: Uint8Array, key: CryptoKey, salt: Uint8Array): Promise<Uint8Array> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_LEN));
-  const key = await deriveKey(password, salt, 'encrypt');
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, zip as BufferSource));
   const out = new Uint8Array(HEADER_LEN + ct.length);
   out.set(MAGIC, 0);
@@ -137,8 +163,8 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-/** Build the backup zip (or, with a non-empty password, the encrypted .chbk). */
-export async function createBackup(password = ''): Promise<{ bytes: Uint8Array; filename: string; counts: BackupCounts }> {
+/** Everything a backup holds except the files (rows + settings). */
+async function gatherBackup(): Promise<Backup> {
   const db = await getDb();
   const tables: Backup['tables'] = {};
   for (const t of TABLES) tables[t] = await db.all<Row>(`SELECT * FROM ${t}`);
@@ -147,10 +173,19 @@ export async function createBackup(password = ''): Promise<{ bytes: Uint8Array; 
   tables.features = await db.all<Row>(
     `SELECT * FROM features WHERE key IN (SELECT feature_key FROM landowner_contacts UNION SELECT feature_key FROM permission_docs)`,
   );
+  const { acceptedDisclaimerVersion: _skip, ...prefs } = settings;
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, created: Date.now(), tables, settings: prefs };
+}
 
+/** Build the backup zip; encrypted to .chbk with a non-empty password or a saved key. */
+export async function createBackup(
+  password: string | SavedBackupKey = '',
+): Promise<{ bytes: Uint8Array; filename: string; counts: BackupCounts }> {
+  const backup = await gatherBackup();
+  const tables = backup.tables;
   const zip: Zippable = {};
   const paths = [
-    ...(tables.waypoints ?? []).map((w) => w.photo),
+    ...(tables.waypoints ?? []).flatMap((w) => parsePhotos(w.photos as string | null, w.photo as string | null)),
     ...(tables.permission_docs ?? []).map((d) => d.uri),
   ].filter((p): p is string => typeof p === 'string' && SAFE_FILE.test(p));
   let fileCount = 0;
@@ -161,14 +196,13 @@ export async function createBackup(password = ''): Promise<{ bytes: Uint8Array; 
     fileCount++;
   }
 
-  const { acceptedDisclaimerVersion: _skip, ...prefs } = settings;
-  const backup: Backup = { format: BACKUP_FORMAT, version: BACKUP_VERSION, created: Date.now(), tables, settings: prefs };
   zip[MANIFEST] = strToU8(JSON.stringify(backup));
   const bytes = zipSync(zip, { level: 6 });
   const c = counts(backup, fileCount);
   const name = `cheap-hunter-backup-${today()}`;
   if (!password) return { bytes, filename: `${name}.zip`, counts: c };
-  return { bytes: await encryptBackup(bytes, password), filename: `${name}.chbk`, counts: c };
+  const enc = typeof password === 'string' ? await encryptBackup(bytes, password) : await encryptWithSavedKey(bytes, password);
+  return { bytes: enc, filename: `${name}.chbk`, counts: c };
 }
 
 /** Read and check a backup zip (already decrypted) without changing anything. */
@@ -269,6 +303,7 @@ export async function restoreBackup(bytes: Uint8Array, password = ''): Promise<B
   const db = await getDb();
   await insertRows('features', t.features ?? [], 'INSERT OR IGNORE'); // never overwrite fresher downloaded data
   await insertRows('waypoints', t.waypoints ?? [], 'INSERT OR REPLACE');
+  await fillWaypointPhotos(db); // backups from before several photos per spot
   await insertRows('tracks', t.tracks ?? [], 'INSERT OR REPLACE');
   // a restored track's points replace the ones already here (no duplicates on a second restore)
   const trackIds = (t.tracks ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string');
@@ -294,7 +329,7 @@ export async function restoreBackup(bytes: Uint8Array, password = ''): Promise<B
 }
 
 /** Save the backup (.zip, or .chbk with a password) into app storage (exports/), for sharing. Returns its path. */
-export async function writeBackupFile(password = ''): Promise<{ path: string; filename: string; counts: BackupCounts }> {
+export async function writeBackupFile(password: string | SavedBackupKey = ''): Promise<{ path: string; filename: string; counts: BackupCounts }> {
   const { bytes, filename, counts: c } = await createBackup(password);
   const path = `exports/${filename}`;
   await writeBytes(path, bytes);

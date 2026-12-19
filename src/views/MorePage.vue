@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { onIonViewWillEnter } from '@ionic/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
@@ -9,6 +9,9 @@ import UiSection from '../components/ui/UiSection.vue';
 import UiSwitch from '../components/ui/UiSwitch.vue';
 import { confirmDialog, passwordDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
+import {
+  autoBackup, autoBackupSupported, chooseBackupFile, forgetBackupFile, runAutoBackup, setAutoBackupEnabled, setAutoBackupPassword,
+} from '../lib/autoBackup';
 import { decryptBackup, describeCounts, isEncryptedBackup, readBackup, restoreBackup, writeBackupFile } from '../lib/backup';
 import { deleteAllTiles } from '../lib/basemaps';
 import { storageStats } from '../lib/db';
@@ -34,21 +37,24 @@ async function gpx() {
 const busy = ref<'backup' | 'restore' | null>(null);
 const cancelled = (e: any) => /cancel/i.test(String(e?.message ?? e));
 
-async function backUp() {
-  const password = await passwordDialog('Password (optional)', {
-    message: "Leave blank for no password. A forgotten password can't be recovered.",
-    placeholder: 'No password',
-    okText: 'Back up',
-  });
-  if (password === null) return;
+/** Optional password, typed twice. '' = none, null = cancelled or mismatched. */
+async function askPassword(okText: string, message = "Leave blank for no password. A forgotten password can't be recovered."): Promise<string | null> {
+  const password = await passwordDialog('Password (optional)', { message, placeholder: 'No password', okText });
+  if (password === null) return null;
   if (password) {
-    const again = await passwordDialog('Confirm password', { placeholder: 'Type it again', okText: 'Back up' });
-    if (again === null) return;
+    const again = await passwordDialog('Confirm password', { placeholder: 'Type it again', okText });
+    if (again === null) return null;
     if (again !== password) {
-      await showAlert("Passwords don't match", 'No backup was made. Try again.');
-      return;
+      await showAlert("Passwords don't match", 'Nothing was changed. Try again.');
+      return null;
     }
   }
+  return password;
+}
+
+async function backUp() {
+  const password = await askPassword('Back up');
+  if (password === null) return;
   busy.value = 'backup';
   try {
     const { path, filename, counts } = await writeBackupFile(password);
@@ -98,6 +104,57 @@ async function restore() {
   }
 }
 
+// ---------- automatic backup (Android) ----------
+const AUTO_PASSWORD_NOTE =
+  "Leave blank for no password. The password isn't saved: a key made from it is kept in the app's private storage so backups can run on their own. You'll need the password to restore, and a forgotten one can't be recovered.";
+const autoStatus = computed(() => {
+  if (autoBackup.running) return 'Backing up…';
+  if (autoBackup.lastError) return autoBackup.lastError;
+  if (!autoBackup.lastAt) return 'No backup yet';
+  const b = autoBackup.lastBytes;
+  const mb = b == null ? '' : b < 1048576 ? ` · ${Math.max(1, Math.round(b / 1024))} KB` : ` · ${(b / 1048576).toFixed(1)} MB`;
+  return `Last backup ${new Date(autoBackup.lastAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${mb}`;
+});
+async function guard(f: () => Promise<unknown>) {
+  try {
+    await f();
+  } catch (e: any) {
+    await showAlert('Automatic backup', String(e?.message ?? e));
+  }
+}
+function toggleAuto(on: boolean) {
+  return guard(async () => {
+    if (!on) return setAutoBackupEnabled(false);
+    if (!autoBackup.uri) {
+      const password = await askPassword('Next', AUTO_PASSWORD_NOTE);
+      if (password === null) return;
+      await showAlert(
+        'Choose where to save',
+        'Next, pick a folder and save the file: phone storage, or a storage app such as Proton Drive, Google Drive, Dropbox or Tresorit. The app replaces this one file each time.',
+      );
+      if (!(await chooseBackupFile(!!password))) return;
+      await setAutoBackupPassword(password || null);
+    }
+    await setAutoBackupEnabled(true);
+  });
+}
+const changeFile = () => guard(async () => (await chooseBackupFile()) && runAutoBackup(true));
+const changeEncryption = () =>
+  guard(async () => {
+    const password = await askPassword('Next', AUTO_PASSWORD_NOTE);
+    if (password === null) return;
+    // a new file name that says what's inside (.zip / .chbk)
+    await showAlert('Save the backup file again', 'Pick where to save the backup file, so its name matches the new setting. You can delete the old file.');
+    if (!(await chooseBackupFile(!!password))) return;
+    await setAutoBackupPassword(password || null);
+    await runAutoBackup(true);
+  });
+const backUpNow = () => guard(() => runAutoBackup(true));
+const stopAuto = () =>
+  guard(async () => {
+    if (await confirmDialog('Stop automatic backups?', 'The backup file already saved is kept.', 'Stop', true)) await forgetBackupFile();
+  });
+
 async function clearCache() {
   await clearBrowseCache(downloads.regions.map((r) => r.bbox));
   mapBus.bumpData();
@@ -105,7 +162,7 @@ async function clearCache() {
   await toast('Browsing cache cleared');
 }
 async function deleteTiles() {
-  if (await confirmDialog('Delete all map tiles?', 'Land data, waypoints and tracks are kept. Re-run your offline areas to restore imagery.', 'Delete', true)) {
+  if (await confirmDialog('Delete all map tiles?', 'Land data, spots and tracks are kept. Re-run your offline areas to restore imagery.', 'Delete', true)) {
     await deleteAllTiles();
     await toast('Map tiles deleted');
   }
@@ -116,7 +173,7 @@ async function deleteTiles() {
   <AppPage title="Settings & Tools">
     <UiSection title="Hunt tools">
       <UiRow icon="account-box-multiple-outline" label="Landowner contacts" sub="Permission requests & status" @click="push('/contacts')" />
-      <UiRow icon="map-marker-multiple-outline" label="Waypoints" @click="push('/waypoints')" />
+      <UiRow icon="map-marker-multiple-outline" label="Spots" sub="Stands, cameras, sign, photos & notes" @click="push('/spots')" />
       <UiRow icon="map-marker-path" label="Tracks" @click="push('/tracks')" />
       <UiRow icon="weather-partly-cloudy" label="Hunt conditions" sub="Wind, sun, moon & solunar" @click="push('/conditions')" />
       <UiRow icon="download-circle-outline" label="Offline areas" @click="push('/downloads')" />
@@ -126,11 +183,11 @@ async function deleteTiles() {
       <UiRow
         icon="cloud-upload-outline"
         :label="busy === 'backup' ? 'Backing up…' : 'Back up my data'"
-        sub="Waypoints, photos, tracks, contacts & permission docs in one file. Save it to Drive, iCloud, email…"
+        sub="Spots, photos, tracks, contacts & permission docs in one file. Save it to Drive, iCloud, email…"
         @click="busy || backUp()"
       />
       <div class="pad muted">
-        Backups contain your waypoints, contacts and permission documents. Add a password to protect the file, and keep it private. A
+        Backups contain your spots, contacts and permission documents. Add a password to protect the file, and keep it private. A
         forgotten password can't be recovered.
       </div>
       <UiRow
@@ -139,7 +196,31 @@ async function deleteTiles() {
         sub="From any phone, Android or iPhone. Merges with what's here."
         @click="busy || restore()"
       />
-      <UiRow icon="file-export-outline" label="Export waypoints, tracks & areas (GPX)" sub="For other map apps and GPS units" @click="gpx" />
+      <template v-if="autoBackupSupported()">
+        <UiRow icon="cloud-sync-outline" label="Automatic backup" sub="When your data changes, to a file on this phone or in a storage app">
+          <template #right><UiSwitch :model-value="autoBackup.enabled" label="Automatic backup" @update:model-value="toggleAuto" /></template>
+        </UiRow>
+        <template v-if="autoBackup.uri">
+          <UiRow label="Backup file" :value="autoBackup.fileName ?? 'Chosen'" sub="Tap to choose another" @click="changeFile" />
+          <UiRow label="Password" :value="autoBackup.key ? 'On' : 'Off'" sub="Encrypts the file (AES-256)" @click="changeEncryption" />
+          <UiRow
+            icon="cloud-upload-outline"
+            :label="autoBackup.running ? 'Backing up…' : 'Back up now'"
+            :sub="autoStatus"
+            :class="{ 'auto-err': autoBackup.lastError && !autoBackup.running }"
+            @click="autoBackup.running || backUpNow()"
+          />
+          <UiRow icon="close" label="Stop automatic backups" @click="stopAuto" />
+        </template>
+        <div class="pad muted">
+          Backs up only after you change something (a spot, track, area, contact, permission document or setting): no change, no work. It
+          checks when you open or leave the app. The file goes wherever you choose. If that's a storage app, it uploads it under that app's terms.
+        </div>
+      </template>
+      <div v-else class="pad muted">
+        Automatic backup is in the Android app. iPhones don't let web apps save files on their own, so use "Back up my data" now and then.
+      </div>
+      <UiRow icon="file-export-outline" label="Export spots, tracks & areas (GPX)" sub="For other map apps and GPS units" @click="gpx" />
     </UiSection>
 
     <UiSection title="Units & display">
@@ -203,6 +284,9 @@ async function deleteTiles() {
 </template>
 
 <style scoped>
+.auto-err :deep(.sub) {
+  color: var(--ch-danger);
+}
 .opts {
   display: flex;
   flex-direction: column;

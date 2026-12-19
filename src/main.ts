@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { IonicVue } from '@ionic/vue';
 import { createApp } from 'vue';
 import App from './App.vue';
+import { initAutoBackup } from './lib/autoBackup';
 import { getDb } from './lib/db';
 import { listenForSharedLocations } from './lib/incomingLocation';
 import { downloads } from './lib/regions';
@@ -30,6 +31,8 @@ async function boot() {
   app.mount('#app');
   // links / text other apps send to Cheap Hunter (Android "open with" and share sheet)
   listenForSharedLocations(router);
+  // Android: back up to the file the user chose when their data changed
+  void initAutoBackup();
 }
 
 // web app (iPhone home screen): cache the app so it opens without signal

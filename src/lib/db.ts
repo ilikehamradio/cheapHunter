@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS waypoints (
   lat REAL NOT NULL, lon REAL NOT NULL,
   notes TEXT,
   photo TEXT,
+  photos TEXT,
   created INTEGER NOT NULL
 );
 
@@ -141,13 +142,60 @@ export function getDb() {
       });
       const db = await openSql('cheaphunter');
       await db.exec(SCHEMA);
+      await addMissingColumns(db);
       await fixExpoUris(db);
+      await fillWaypointPhotos(db);
+      await installChangeCounter(db);
       await purgePrivateData(db);
       await clearExports();
       return db;
     })();
   }
   return dbPromise;
+}
+
+/** Columns added after a table was first made (CREATE TABLE IF NOT EXISTS doesn't add them). */
+async function addMissingColumns(db: SqlDb) {
+  const add: [string, string, string][] = [['waypoints', 'photos', 'TEXT']];
+  for (const [table, col, type] of add) {
+    const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
+    if (!cols.some((c) => c.name === col)) await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  }
+}
+
+/**
+ * kv 'userdata:rev' counts changes to what you made (spots, tracks, shapes, contacts, permission
+ * documents, custom sources), so automatic backups run only when something changed. SQLite
+ * triggers keep it, so no code path can forget. A track's distance, which grows with every GPS
+ * fix while recording, doesn't count: stopping the recording does.
+ * One line per trigger: the Android SQLite plugin splits scripts on ";\n".
+ */
+export const USERDATA_REV_KV = 'userdata:rev';
+async function installChangeCounter(db: SqlDb) {
+  await db.run('INSERT OR IGNORE INTO kv (k, v, updated) VALUES (?, ?, ?)', USERDATA_REV_KV, '0', 0);
+  const bump = `UPDATE kv SET v = CAST(v AS INTEGER) + 1, updated = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE k = '${USERDATA_REV_KV}';`;
+  const on: [string, string][] = [];
+  for (const t of ['waypoints', 'shapes', 'landowner_contacts', 'permission_docs', 'custom_sources']) {
+    on.push([`${t}_ins`, `INSERT ON ${t}`], [`${t}_upd`, `UPDATE ON ${t}`], [`${t}_del`, `DELETE ON ${t}`]);
+  }
+  on.push(['tracks_ins', 'INSERT ON tracks'], ['tracks_upd', 'UPDATE OF name, color, ended, visible ON tracks'], ['tracks_del', 'DELETE ON tracks']);
+  for (const [name, when] of on) await db.exec(`CREATE TRIGGER IF NOT EXISTS rev_${name} AFTER ${when} BEGIN ${bump} END;`);
+}
+
+/** The change count of your own data (see installChangeCounter). */
+export async function userDataRev(): Promise<number> {
+  const db = await getDb();
+  const r = await db.first<{ v: string }>('SELECT v FROM kv WHERE k = ?', USERDATA_REV_KV);
+  return Number(r?.v ?? 0);
+}
+
+/**
+ * Waypoints from before several photos (or restored from such a backup) have only `photo`:
+ * start their `photos` list with it. Runs at start-up and after a restore.
+ */
+export async function fillWaypointPhotos(db: SqlDb) {
+  const rows = await db.all<{ id: string; photo: string }>('SELECT id, photo FROM waypoints WHERE photos IS NULL AND photo IS NOT NULL');
+  for (const r of rows) await db.run('UPDATE waypoints SET photos = ? WHERE id = ?', JSON.stringify([r.photo]), r.id);
 }
 
 /**

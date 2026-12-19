@@ -26,8 +26,10 @@ describe('waypoints', () => {
   test('update and delete', async () => {
     const id = await m.addWaypoint(0, 0, 'camera');
     const w = (await m.getWaypoint(id))!;
-    await m.updateWaypoint({ ...w, name: 'Creek cam', notes: 'SD card 12/1', photo: 'photos/x.jpg', lat: 1 });
-    expect(await m.getWaypoint(id)).toMatchObject({ name: 'Creek cam', notes: 'SD card 12/1', photo: 'photos/x.jpg', lat: 1 });
+    await m.updateWaypoint({ ...w, name: 'Creek cam', notes: 'SD card 12/1', photos: ['photos/x.jpg', 'photos/y.jpg'], lat: 1 });
+    expect(await m.getWaypoint(id)).toMatchObject({ name: 'Creek cam', notes: 'SD card 12/1', photos: ['photos/x.jpg', 'photos/y.jpg'], lat: 1 });
+    // the first photo is mirrored into the old column, for older app versions restoring a backup
+    expect(await (await getDb()).first('SELECT photo FROM waypoints WHERE id = ?', id)).toEqual({ photo: 'photos/x.jpg' });
     await m.deleteWaypoint(id);
     expect(await m.getWaypoint(id)).toBeNull();
   });
@@ -154,6 +156,25 @@ describe('GPX export', () => {
     expect(gpx.trim().endsWith('</gpx>')).toBe(true);
     expect(gpx.match(/<wpt /g)).toHaveLength(1);
   });
+});
+
+test('deleting a waypoint deletes all its photos', async () => {
+  const id = await m.addWaypoint(0, 0);
+  const w = (await m.getWaypoint(id))!;
+  await m.updateWaypoint({ ...w, photos: ['photos/a1.jpg', 'photos/a2.jpg'] });
+  files.set('photos/a1.jpg', new Uint8Array([1]));
+  files.set('photos/a2.jpg', new Uint8Array([2]));
+  await m.deleteWaypoint(id);
+  expect(files.has('photos/a1.jpg')).toBe(false);
+  expect(files.has('photos/a2.jpg')).toBe(false);
+});
+
+test('a waypoint from before several photos reads its single photo', async () => {
+  const db = await getDb();
+  await db.run(`INSERT INTO waypoints (id, name, icon, color, lat, lon, photo, created) VALUES ('old', 'Old', 'pin', '#000', 0, 0, 'photos/old.jpg', 1)`);
+  expect((await m.getWaypoint('old'))!.photos).toEqual(['photos/old.jpg']);
+  expect(m.parsePhotos('not json', 'photos/p.jpg')).toEqual(['photos/p.jpg']);
+  expect(m.parsePhotos(null, null)).toEqual([]);
 });
 
 test('deleting a waypoint also deletes its photo, and only its own', async () => {

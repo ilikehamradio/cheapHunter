@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         // app-local plugins must be registered before the bridge starts
         registerPlugin(NotificationPermissionPlugin.class);
         registerPlugin(IncomingLocationPlugin.class);
+        registerPlugin(BackupTargetPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

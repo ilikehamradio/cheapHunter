@@ -18,7 +18,7 @@ const land: [BoolKey, string, string?][] = [
   ['showContacts', 'Color parcels by permission status', 'From your landowner contact log'],
 ];
 const yours: [BoolKey, string][] = [
-  ['showWaypoints', 'Waypoints'],
+  ['showWaypoints', 'Spots'],
   ['showTracks', 'Tracks'],
   ['showShapes', 'Saved areas & lines'],
 ];

@@ -8,8 +8,11 @@ const routes: RouteRecordRaw[] = [
   { path: '/search', component: () => import('./views/SearchPage.vue') },
   { path: '/downloads', component: () => import('./views/DownloadsPage.vue') },
   { path: '/parcel/:key', component: () => import('./views/ParcelPage.vue') },
-  { path: '/waypoints', component: () => import('./views/WaypointsPage.vue') },
-  { path: '/waypoint/:id', component: () => import('./views/WaypointPage.vue') },
+  // spots (called waypoints in the code); the old paths still work
+  { path: '/spots', component: () => import('./views/WaypointsPage.vue') },
+  { path: '/spot/:id', component: () => import('./views/WaypointPage.vue') },
+  { path: '/waypoints', redirect: '/spots' },
+  { path: '/waypoint/:id', redirect: (to) => ({ path: `/spot/${to.params.id}`, query: to.query }) },
   { path: '/tracks', component: () => import('./views/TracksPage.vue') },
   { path: '/conditions', component: () => import('./views/ConditionsPage.vue') },
   { path: '/contacts', component: () => import('./views/ContactsPage.vue') },

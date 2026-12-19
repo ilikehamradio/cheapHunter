@@ -1,0 +1,70 @@
+/**
+ * Sharing a spot (waypoint): you pick what goes out, from what the spot actually has. Photos are
+ * re-drawn before they're sent, which leaves out their hidden data (GPS position, camera, times).
+ * Nothing is sent by the app itself: it all goes through the phone's share sheet.
+ */
+import { coordLines } from './coordPhoto';
+import type { CoordFormat } from './geo';
+import { iconFor, type Waypoint } from './markups';
+import { readBytes } from './platform/files';
+
+export type ShareItem = 'name' | 'type' | 'coords' | 'notes' | 'date' | 'photos';
+
+/** The checklist for one spot: only things it has, all checked. */
+export function shareChoices(w: Waypoint): { label: string; value: ShareItem }[] {
+  const out: { label: string; value: ShareItem }[] = [];
+  if (w.name.trim()) out.push({ label: `Name: ${w.name.trim()}`, value: 'name' });
+  out.push({ label: `Type: ${iconFor(w.icon).label}`, value: 'type' });
+  out.push({ label: 'Coordinates and a map link', value: 'coords' });
+  if (w.notes?.trim()) out.push({ label: 'Notes', value: 'notes' });
+  out.push({ label: `Date marked: ${new Date(w.created).toLocaleDateString()}`, value: 'date' });
+  if (w.photos.length) out.push({ label: w.photos.length === 1 ? 'Photo' : `${w.photos.length} photos`, value: 'photos' });
+  return out;
+}
+
+/** Plain-text note shown above the checklist. */
+export function shareWarning(w: Waypoint): string {
+  const photos = w.photos.length
+    ? 'Photos are sent without their hidden location and camera data. '
+    : '';
+  const cam =
+    w.icon === 'camera' && w.photos.length
+      ? 'Some states restrict sharing trail-camera images or game locations, especially during the season. '
+      : 'Some states restrict sharing game locations during the season. ';
+  return `${photos}${cam}Check your state's regulations.`;
+}
+
+export function shareText(w: Waypoint, include: ShareItem[], fmt: CoordFormat): string {
+  const has = (i: ShareItem) => include.includes(i);
+  const lines: string[] = [];
+  if (has('name') && w.name.trim()) lines.push(w.name.trim());
+  if (has('type')) lines.push(iconFor(w.icon).label);
+  if (has('coords')) lines.push(coordLines(w.lon, w.lat, fmt).text);
+  if (has('notes') && w.notes?.trim()) lines.push(w.notes.trim());
+  if (has('date')) lines.push(`Marked ${new Date(w.created).toLocaleDateString([], { dateStyle: 'medium' })}`);
+  return lines.join('\n');
+}
+
+/** Re-draw a photo as a fresh JPEG: no EXIF (location, camera, times), at most 2400 px. */
+export async function cleanPhoto(img: Blob): Promise<Blob> {
+  const bmp = await createImageBitmap(img, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not prepare the photo'))), 'image/jpeg', 0.85));
+}
+
+/** The spot's photos, cleaned, named for sharing (after the spot only when its name is shared). Missing files are skipped. */
+export async function sharePhotos(w: Waypoint, withName: boolean): Promise<{ blob: Blob; filename: string }[]> {
+  const out: { blob: Blob; filename: string }[] = [];
+  const base = ((withName && w.name.trim()) || 'spot').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'spot';
+  for (const [i, p] of w.photos.entries()) {
+    const buf = await readBytes(p);
+    if (!buf) continue;
+    out.push({ blob: await cleanPhoto(new Blob([buf], { type: 'image/jpeg' })), filename: `${base}-${i + 1}.jpg` });
+  }
+  return out;
+}

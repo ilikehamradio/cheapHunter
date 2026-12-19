@@ -108,7 +108,7 @@ const featureSub = (f: LandHit) =>
             enterkeyhint="search"
             autocomplete="off"
             autocorrect="off"
-            placeholder="Place, parcel ID, waypoint or lat, lon"
+            placeholder="Place, parcel ID, spot or lat, lon"
           />
           <button v-if="q" class="clear" aria-label="Clear" @click="q = ''"><MdiIcon name="close-circle" :size="18" color="var(--ch-sub)" /></button>
         </div>
@@ -131,7 +131,7 @@ const featureSub = (f: LandHit) =>
         <div class="rb"><div class="rt">{{ featureTitle(f) }}</div><div class="muted clamp">{{ featureSub(f) }}</div></div>
       </button>
 
-      <div v-if="wps.length" class="head">Waypoints</div>
+      <div v-if="wps.length" class="head">Spots</div>
       <button v-for="w in wps" :key="w.id" class="result" @click="go(undefined, [w.lon, w.lat])">
         <MdiIcon name="map-marker" color="var(--ch-brand)" />
         <div class="rb"><div class="rt">{{ w.name }}</div><div v-if="w.notes" class="muted clamp">{{ w.notes }}</div></div>

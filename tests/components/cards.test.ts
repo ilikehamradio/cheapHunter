@@ -91,17 +91,17 @@ describe('<SearchPinCard>', () => {
   test('Save waypoint opens an unsaved waypoint at the pin (saved only from the editor)', async () => {
     const w = mount(SearchPinCard, { props: { pin } });
     await flushPromises();
-    await button(w, 'Save waypoint')!.trigger('click');
+    await button(w, 'Save spot')!.trigger('click');
     await flushPromises();
-    expect(push).toHaveBeenCalledWith({ path: '/waypoint/new', query: { lon: '-84.8600000', lat: '36.0700000' } });
+    expect(push).toHaveBeenCalledWith({ path: '/spot/new', query: { lon: '-84.8600000', lat: '36.0700000' } });
     expect(addWaypoint).not.toHaveBeenCalled();
   });
 
   test('a named search result keeps its name for the new waypoint', async () => {
     const w = mount(SearchPinCard, { props: { pin: { ...pin, label: 'Sparta' } } });
     await flushPromises();
-    await button(w, 'Save waypoint')!.trigger('click');
-    expect(push).toHaveBeenCalledWith({ path: '/waypoint/new', query: { lon: '-84.8600000', lat: '36.0700000', name: 'Sparta' } });
+    await button(w, 'Save spot')!.trigger('click');
+    expect(push).toHaveBeenCalledWith({ path: '/spot/new', query: { lon: '-84.8600000', lat: '36.0700000', name: 'Sparta' } });
   });
 });
 

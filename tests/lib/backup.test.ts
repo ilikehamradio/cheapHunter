@@ -1,7 +1,7 @@
 /** Back up → wipe the phone → restore, with real SQL and in-memory files. */
 import { strToU8, unzipSync, zipSync } from 'fflate';
-import { createBackup, decryptBackup, describeCounts, isEncryptedBackup, readBackup, restoreBackup, WRONG_PASSWORD } from '../../src/lib/backup';
-import { getDb, listCustomSources, resetDbForTests } from '../../src/lib/db';
+import { createBackup, decryptBackup, describeCounts, isEncryptedBackup, makeSavedKey, readBackup, restoreBackup, WRONG_PASSWORD } from '../../src/lib/backup';
+import { getDb, listCustomSources, resetDbForTests, userDataRev } from '../../src/lib/db';
 import { outFieldsFor } from '../../src/lib/sources';
 import { settings, setSettings } from '../../src/lib/settings';
 import { files, resetFakeFiles } from '../helpers/fakeFiles';
@@ -218,7 +218,7 @@ test('unknown columns from another app version are ignored', async () => {
 });
 
 test('describeCounts', () => {
-  expect(describeCounts({ waypoints: 1, tracks: 2, shapes: 0, contacts: 0, documents: 0, photos: 0, sources: 0 })).toBe('1 waypoint, 2 tracks');
+  expect(describeCounts({ waypoints: 1, tracks: 2, shapes: 0, contacts: 0, documents: 0, photos: 0, sources: 0 })).toBe('1 spot, 2 tracks');
   expect(describeCounts({ waypoints: 0, tracks: 0, shapes: 0, contacts: 0, documents: 0, photos: 0, sources: 0 })).toBe('nothing saved yet');
 });
 
@@ -283,5 +283,70 @@ describe('password-protected backups', () => {
     }
     expect(await (await getDb()).first('SELECT COUNT(*) n FROM waypoints')).toEqual({ n: 0 });
     expect(files.size).toBe(0);
+  });
+});
+
+describe('several photos per spot', () => {
+  test('every photo of a spot is backed up and restored', async () => {
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO waypoints (id, name, icon, color, lat, lon, photo, photos, created) VALUES ('m', 'Cam', 'camera', '#000', 1, 1, 'photos/m-1.jpg', ?, 1)`,
+      JSON.stringify(['photos/m-1.jpg', 'photos/m-2.jpg']),
+    );
+    files.set('photos/m-1.jpg', new Uint8Array([1]));
+    files.set('photos/m-2.jpg', new Uint8Array([2]));
+    const { bytes, counts } = await createBackup();
+    expect(counts.photos).toBe(2);
+    wipe();
+    await restoreBackup(bytes);
+    expect([...files.keys()].sort()).toEqual(['photos/m-1.jpg', 'photos/m-2.jpg']);
+    expect(await (await getDb()).first('SELECT photos FROM waypoints')).toEqual({ photos: '["photos/m-1.jpg","photos/m-2.jpg"]' });
+  });
+
+  test('a backup from before several photos gets its photo list on restore', async () => {
+    const backup = {
+      format: 'cheap-hunter-backup', version: 1, created: 1,
+      tables: { waypoints: [{ id: 'o', name: 'Old', icon: 'pin', color: '#000', lat: 1, lon: 2, photo: 'photos/o.jpg', created: 3 }] },
+    };
+    await restoreBackup(zipSync({ 'cheap-hunter-backup.json': strToU8(JSON.stringify(backup)), 'photos/o.jpg': new Uint8Array([9]) }));
+    expect(await (await getDb()).first('SELECT photos FROM waypoints')).toEqual({ photos: '["photos/o.jpg"]' });
+  });
+});
+
+test('a backup encrypted with a saved key opens with the password', async () => {
+  await seed();
+  const saved = await makeSavedKey('field notes');
+  expect(JSON.stringify(saved)).not.toContain('field notes');
+  const { bytes, filename } = await createBackup(saved);
+  expect(filename).toMatch(/\.chbk$/);
+  expect(isEncryptedBackup(bytes)).toBe(true);
+  wipe();
+  await expect(restoreBackup(bytes, 'nope')).rejects.toThrow(WRONG_PASSWORD);
+  await restoreBackup(bytes, 'field notes');
+  expect((await (await getDb()).all('SELECT id FROM waypoints ORDER BY id')).map((r: any) => r.id)).toEqual(['w1', 'w2']);
+});
+
+describe('change counter (automatic backups run only after a change)', () => {
+  test('counts changes to what the user made, not downloads or recording progress', async () => {
+    const db = await getDb();
+    const rev0 = await userDataRev();
+    await db.run(`INSERT INTO features (key, kind, source_id, geom, minx, miny, maxx, maxy, updated) VALUES ('tn:x', 'parcel', 'tn', '{}', 0, 0, 1, 1, 0)`);
+    expect(await userDataRev()).toBe(rev0);
+    await db.run(`INSERT INTO tracks (id, name, color, started) VALUES ('t', 'Walk', '#f00', 1)`);
+    const rev1 = await userDataRev();
+    expect(rev1).toBe(rev0 + 1);
+    await db.run(`INSERT INTO track_points (track_id, t, lat, lon) VALUES ('t', 1, 0, 0)`);
+    expect(await userDataRev()).toBe(rev1);
+    await db.run(`UPDATE tracks SET distance = distance + 5 WHERE id = 't'`); // every GPS fix while recording
+    expect(await userDataRev()).toBe(rev1);
+    await db.run(`UPDATE tracks SET ended = 2 WHERE id = 't'`); // stopping the recording
+    expect(await userDataRev()).toBe(rev1 + 1);
+    await db.run(`INSERT INTO waypoints (id, name, icon, color, lat, lon, created) VALUES ('w', 'W', 'pin', '#000', 0, 0, 1)`);
+    await db.run(`UPDATE waypoints SET notes = 'x' WHERE id = 'w'`);
+    await db.run(`DELETE FROM waypoints WHERE id = 'w'`);
+    await db.run(`INSERT INTO landowner_contacts (feature_key, status, updated) VALUES ('tn:x', 'none', 1)`);
+    await db.run(`INSERT INTO permission_docs (id, feature_key, uri, mime, name, created) VALUES ('d', 'tn:x', 'permission/d.pdf', 'application/pdf', 'd', 1)`);
+    await db.run(`INSERT INTO shapes (id, name, type, color, coords, created) VALUES ('s', 'S', 'line', '#000', '[]', 1)`);
+    expect(await userDataRev()).toBe(rev1 + 7);
   });
 });
