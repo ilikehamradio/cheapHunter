@@ -45,8 +45,10 @@ Review the changes being pushed, and the app as a whole wherever those changes t
    service is contacted. Nothing about the user leaves the device except the requests the features
    need (map tiles, land data, weather, place search, resolving a shared Google Maps short link). No analytics, accounts or server-side
    storage without a privacy review (CCPA and other state privacy laws, COPPA).
-7. **Hunting-specific laws.** Features must not transmit live game locations or trail-camera images (banned in
-   several states), or present legal shooting hours, seasons or access as authoritative. Keep the "check your
+7. **Hunting-specific laws.** Features must not transmit live game locations or trail-camera images to other
+   people (banned in several states), or present legal shooting hours, seasons or access as authoritative. The owner
+   sending their own photos to their own server (e.g. Upload photos) is fine: never to anyone else and never live.
+   Sharing images or sightings with others needs a deliberate, documented, opt-in feature that passed a legal review. Keep the "check your
    state's regulations" notes.
 8. **Impersonation and trademarks.** No other company's or agency's name, logo or branding presented as the
    app's own, and no claim of endorsement.
