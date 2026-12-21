@@ -1,0 +1,72 @@
+.wp-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.wp-pin {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  box-sizing: border-box;
+}
+.wp-label {
+  margin-top: 2px;
+  max-width: 110px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-pin {
+  background: none;
+  border: 0;
+  padding: 0;
+  height: 52px;
+  display: flex;
+  align-items: flex-end;
+}
+.my-loc {
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 0;
+  padding: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.my-loc-arrow {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+.my-loc-arrow::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 13px solid #1a73e8;
+}
+.my-loc-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #1a73e8;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  position: relative;
+}

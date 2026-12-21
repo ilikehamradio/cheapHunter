@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http has to be possible for one feature: a trail-cam forecast server you run yourself that only answers
+     over http (src/lib/forecastServer.ts). Android blocks all cleartext by default since Android 9, which made that
+     path fail with "Cleartext HTTP traffic not permitted" even after the user agreed. Which http origins may get a
+     key is decided in the app, not here: src/lib/platform/http.ts refuses any credentialed request over http unless
+     the user agreed to that exact origin, and https is always tried first. Every built-in data source uses https.
+     Certificates: the system's only, as before. Debug builds (never released) also trust CAs the tester installs
+     on the device, so https to a local test server with its own CA can be checked end to end. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

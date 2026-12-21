@@ -1,0 +1,337 @@
+/**
+ * Back up / restore everything the user made (not downloaded map data):
+ * waypoints ("spots") + photos, tracks, drawn shapes, landowner contacts, written-permission documents,
+ * custom data sources and settings.
+ *
+ * The backup is one .zip, the same on Android, iPhone and in a browser:
+ *   cheap-hunter-backup.json   the rows (see Backup below)
+ *   photos/…, permission/…     the photo / document files, under the same paths the app uses
+ *
+ * With a password, that whole .zip is encrypted into a .chbk file:
+ *   "CHBK1" (ASCII) + 16-byte salt + 12-byte IV + AES-256-GCM ciphertext,
+ *   key = PBKDF2-SHA256(password, salt, 600,000 iterations). Built-in WebCrypto only.
+ *
+ * Restoring merges: items are matched by id, so restoring the same backup twice changes
+ * nothing, and things made on this phone since are kept.
+ */
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { copiedFromData, fillWaypointPhotos, getDb, purgePrivateData } from './db';
+import { parsePhotos } from './markups';
+import { readBytes, writeBytes } from './platform/files';
+import type { SqlValue } from './platform/sql';
+import { setSettings, settings, type SettingsData } from './settings';
+import { sanitizeCustomSource } from './sources';
+
+export const BACKUP_FORMAT = 'cheap-hunter-backup';
+export const BACKUP_VERSION = 1;
+const MANIFEST = 'cheap-hunter-backup.json';
+
+/** User-made tables, in restore order (parents before children). */
+const TABLES = ['waypoints', 'tracks', 'track_points', 'shapes', 'landowner_contacts', 'permission_docs', 'custom_sources'] as const;
+type Table = (typeof TABLES)[number] | 'features';
+type Row = Record<string, SqlValue>;
+
+export type Backup = {
+  format: typeof BACKUP_FORMAT;
+  version: number;
+  created: number;
+  tables: Partial<Record<Table, Row[]>>;
+  settings?: Partial<SettingsData>;
+};
+
+export type BackupCounts = {
+  waypoints: number;
+  tracks: number;
+  shapes: number;
+  contacts: number;
+  documents: number;
+  photos: number;
+  sources: number;
+};
+
+/** Only app files may be in a backup: no "../", no absolute paths. */
+const SAFE_FILE = /^(photos|permission)\/[A-Za-z0-9._-]+$/;
+
+function counts(b: Backup, files: number): BackupCounts {
+  const t = b.tables;
+  return {
+    waypoints: t.waypoints?.length ?? 0,
+    tracks: t.tracks?.length ?? 0,
+    shapes: t.shapes?.length ?? 0,
+    contacts: t.landowner_contacts?.length ?? 0,
+    documents: t.permission_docs?.length ?? 0,
+    photos: Math.max(0, files - (t.permission_docs?.length ?? 0)),
+    sources: t.custom_sources?.length ?? 0,
+  };
+}
+
+export function describeCounts(c: BackupCounts): string {
+  const parts: [number, string, string][] = [
+    [c.waypoints, 'spot', 'spots'],
+    [c.photos, 'photo', 'photos'],
+    [c.tracks, 'track', 'tracks'],
+    [c.shapes, 'drawn shape', 'drawn shapes'],
+    [c.contacts, 'landowner contact', 'landowner contacts'],
+    [c.documents, 'permission document', 'permission documents'],
+    [c.sources, 'custom data source', 'custom data sources'],
+  ];
+  const s = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  return s.length ? s.join(', ') : 'nothing saved yet';
+}
+
+/** Encrypted backup file layout: MAGIC + salt + iv + ciphertext. */
+const MAGIC = strToU8('CHBK1');
+const SALT_LEN = 16;
+const IV_LEN = 12;
+const PBKDF2_ITERATIONS = 600_000;
+const HEADER_LEN = MAGIC.length + SALT_LEN + IV_LEN;
+const GCM_TAG_LEN = 16;
+export const WRONG_PASSWORD = 'Wrong password, or the file is damaged.';
+
+/** Is this a password-protected (.chbk) backup? */
+export function isEncryptedBackup(bytes: Uint8Array): boolean {
+  return bytes.length >= MAGIC.length && MAGIC.every((b, i) => bytes[i] === b);
+}
+
+async function deriveKey(password: string, salt: Uint8Array, usage: KeyUsage): Promise<CryptoKey> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("This device can't encrypt or decrypt backups (secure crypto isn't available).");
+  const base = await subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: PBKDF2_ITERATIONS },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    [usage],
+  );
+}
+
+/** Encrypt backup zip bytes with a password. */
+export async function encryptBackup(zip: Uint8Array, password: string): Promise<Uint8Array> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+  return encryptWithKey(zip, await deriveKey(password, salt, 'encrypt'), salt);
+}
+
+/**
+ * A saved backup key, for automatic backups: the PBKDF2 result (not the password) and its salt.
+ * Files made with it are ordinary .chbk files that the password unlocks.
+ */
+export type SavedBackupKey = { salt: string; key: string };
+const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+export async function makeSavedKey(password: string): Promise<SavedBackupKey> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("This device can't encrypt backups (secure crypto isn't available).");
+  const base = await subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: PBKDF2_ITERATIONS }, base, 256);
+  return { salt: b64(salt), key: b64(new Uint8Array(bits)) };
+}
+
+export async function encryptWithSavedKey(zip: Uint8Array, saved: SavedBackupKey): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey('raw', unb64(saved.key) as BufferSource, 'AES-GCM', false, ['encrypt']);
+  return encryptWithKey(zip, key, unb64(saved.salt));
+}
+
+async function encryptWithKey(zip: Uint8Array, key: CryptoKey, salt: Uint8Array): Promise<Uint8Array> {
+  const iv = crypto.getRandomValues(new Uint8Array(IV_LEN));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, zip as BufferSource));
+  const out = new Uint8Array(HEADER_LEN + ct.length);
+  out.set(MAGIC, 0);
+  out.set(salt, MAGIC.length);
+  out.set(iv, MAGIC.length + SALT_LEN);
+  out.set(ct, HEADER_LEN);
+  return out;
+}
+
+/** Decrypt a .chbk backup back to its zip bytes. Throws WRONG_PASSWORD on a bad password or damaged file. */
+export async function decryptBackup(bytes: Uint8Array, password: string): Promise<Uint8Array> {
+  if (!isEncryptedBackup(bytes) || bytes.length < HEADER_LEN + GCM_TAG_LEN) throw new Error(WRONG_PASSWORD);
+  const salt = bytes.slice(MAGIC.length, MAGIC.length + SALT_LEN);
+  const iv = bytes.slice(MAGIC.length + SALT_LEN, HEADER_LEN);
+  const key = await deriveKey(password, salt, 'decrypt');
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, bytes.slice(HEADER_LEN)));
+  } catch {
+    throw new Error(WRONG_PASSWORD);
+  }
+}
+
+const today = () => {
+  const d = new Date(); // local date
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Everything a backup holds except the files (rows + settings). */
+async function gatherBackup(): Promise<Backup> {
+  const db = await getDb();
+  const tables: Backup['tables'] = {};
+  for (const t of TABLES) tables[t] = await db.all<Row>(`SELECT * FROM ${t}`);
+  // parcel records behind your contacts / documents, so they show acres and outline
+  // on a phone that hasn't downloaded that area
+  tables.features = await db.all<Row>(
+    `SELECT * FROM features WHERE key IN (SELECT feature_key FROM landowner_contacts UNION SELECT feature_key FROM permission_docs)`,
+  );
+  const { acceptedDisclaimerVersion: _skip, ...prefs } = settings;
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, created: Date.now(), tables, settings: prefs };
+}
+
+/** Build the backup zip; encrypted to .chbk with a non-empty password or a saved key. */
+export async function createBackup(
+  password: string | SavedBackupKey = '',
+): Promise<{ bytes: Uint8Array; filename: string; counts: BackupCounts }> {
+  const backup = await gatherBackup();
+  const tables = backup.tables;
+  const zip: Zippable = {};
+  const paths = [
+    ...(tables.waypoints ?? []).flatMap((w) => parsePhotos(w.photos as string | null, w.photo as string | null)),
+    ...(tables.permission_docs ?? []).map((d) => d.uri),
+  ].filter((p): p is string => typeof p === 'string' && SAFE_FILE.test(p));
+  let fileCount = 0;
+  for (const p of new Set(paths)) {
+    const buf = await readBytes(p);
+    if (!buf) continue; // file went missing: keep the row, skip the file
+    zip[p] = [new Uint8Array(buf), { level: 0 }]; // photos / PDFs are already compressed
+    fileCount++;
+  }
+
+  zip[MANIFEST] = strToU8(JSON.stringify(backup));
+  const bytes = zipSync(zip, { level: 6 });
+  const c = counts(backup, fileCount);
+  const name = `cheap-hunter-backup-${today()}`;
+  if (!password) return { bytes, filename: `${name}.zip`, counts: c };
+  const enc = typeof password === 'string' ? await encryptBackup(bytes, password) : await encryptWithSavedKey(bytes, password);
+  return { bytes: enc, filename: `${name}.chbk`, counts: c };
+}
+
+/** Read and check a backup zip (already decrypted) without changing anything. */
+export function readBackup(bytes: Uint8Array): { backup: Backup; files: Record<string, Uint8Array>; counts: BackupCounts } {
+  if (isEncryptedBackup(bytes)) throw new Error('This backup is password protected.');
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(bytes);
+  } catch {
+    throw new Error("That file isn't a Cheap Hunter backup (it isn't a zip file).");
+  }
+  const raw = entries[MANIFEST];
+  if (!raw) throw new Error("That file isn't a Cheap Hunter backup.");
+  let backup: Backup;
+  try {
+    backup = JSON.parse(strFromU8(raw));
+  } catch {
+    throw new Error('The backup is damaged (its contents could not be read).');
+  }
+  if (backup?.format !== BACKUP_FORMAT || typeof backup.tables !== 'object' || !backup.tables) {
+    throw new Error("That file isn't a Cheap Hunter backup.");
+  }
+  if (backup.version > BACKUP_VERSION) throw new Error('This backup was made by a newer version of Cheap Hunter. Update the app, then try again.');
+  const files: Record<string, Uint8Array> = {};
+  for (const [name, data] of Object.entries(entries)) if (SAFE_FILE.test(name)) files[name] = data;
+  return { backup, files, counts: counts(backup, Object.keys(files).length) };
+}
+
+async function columnsOf(table: Table): Promise<Set<string>> {
+  const db = await getDb();
+  return new Set((await db.all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
+}
+
+/** Insert rows in chunks of multi-row INSERTs (fast for thousands of track points). */
+async function insertRows(table: Table, rows: Row[], verb: 'INSERT OR REPLACE' | 'INSERT OR IGNORE' | 'INSERT') {
+  if (!rows?.length) return;
+  const known = await columnsOf(table);
+  // only columns this version of the app has (ignores unknown keys from other versions)
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((c) => known.has(c));
+  if (!cols.length) return;
+  const db = await getDb();
+  const per = Math.max(1, Math.floor(900 / cols.length));
+  const stmts: [string, SqlValue[]][] = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    const ph = `(${cols.map(() => '?').join(',')})`;
+    const params = chunk.flatMap((r) => cols.map((c) => (r[c] === undefined ? null : (r[c] as SqlValue))));
+    stmts.push([`${verb} INTO ${table} (${cols.join(',')}) VALUES ${chunk.map(() => ph).join(',')}`, params]);
+  }
+  await db.batch(stmts);
+}
+
+/**
+ * Contacts with the owner name an older version copied from the parcel data cleared. Compared with
+ * the backup's own parcel rows: when this phone already has the parcel (already purged), the
+ * restore keeps that row and purgePrivateData would have nothing to compare the name with.
+ */
+function withoutCopiedOwners(contacts: Row[], features: Row[]): Row[] {
+  const owners = new Map<string, [string | null, string | null]>();
+  for (const f of features) {
+    if (typeof f.key !== 'string') continue;
+    const str = (v: SqlValue | undefined) => (typeof v === 'string' ? v : null);
+    owners.set(f.key, [str(f.owner), str(f.owner2)]);
+  }
+  return contacts.map((c) => {
+    const o = typeof c.feature_key === 'string' ? owners.get(c.feature_key) : undefined;
+    return o && typeof c.owner === 'string' && copiedFromData(c.owner, o[0], o[1]) ? { ...c, owner: null } : c;
+  });
+}
+
+/** User-added sources from a backup, as the app may use them (private parcels, safe fields only); others dropped. */
+function safeCustomSources(rows: Row[]): Row[] {
+  const out: Row[] = [];
+  for (const r of rows) {
+    let src = null;
+    try {
+      src = typeof r.json === 'string' ? sanitizeCustomSource(JSON.parse(r.json)) : null;
+    } catch {
+      /* damaged: skip */
+    }
+    if (src) out.push({ id: src.id, json: JSON.stringify(src) });
+  }
+  return out;
+}
+
+/**
+ * Merge a backup into this phone's data. Returns what was restored.
+ * A password-protected backup needs its password; it's decrypted and checked before anything changes.
+ */
+export async function restoreBackup(bytes: Uint8Array, password = ''): Promise<BackupCounts> {
+  if (isEncryptedBackup(bytes)) bytes = await decryptBackup(bytes, password);
+  const { backup, files, counts: c } = readBackup(bytes);
+  const t = backup.tables;
+
+  // files first: if this fails part-way, no rows point at missing files
+  for (const [path, data] of Object.entries(files)) await writeBytes(path, data);
+
+  const db = await getDb();
+  await insertRows('features', t.features ?? [], 'INSERT OR IGNORE'); // never overwrite fresher downloaded data
+  await insertRows('waypoints', t.waypoints ?? [], 'INSERT OR REPLACE');
+  await fillWaypointPhotos(db); // backups from before several photos per spot
+  await insertRows('tracks', t.tracks ?? [], 'INSERT OR REPLACE');
+  // a restored track's points replace the ones already here (no duplicates on a second restore)
+  const trackIds = (t.tracks ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string');
+  for (let i = 0; i < trackIds.length; i += 500) {
+    const ids = trackIds.slice(i, i + 500);
+    await db.run(`DELETE FROM track_points WHERE track_id IN (${ids.map(() => '?').join(',')})`, ...ids);
+  }
+  const restoredTracks = new Set(trackIds);
+  await insertRows('track_points', (t.track_points ?? []).filter((p) => restoredTracks.has(p.track_id as string)), 'INSERT');
+  await insertRows('shapes', t.shapes ?? [], 'INSERT OR REPLACE');
+  await insertRows('landowner_contacts', withoutCopiedOwners(t.landowner_contacts ?? [], t.features ?? []), 'INSERT OR REPLACE');
+  await insertRows('permission_docs', t.permission_docs ?? [], 'INSERT OR REPLACE');
+  await insertRows('custom_sources', safeCustomSources(t.custom_sources ?? []), 'INSERT OR REPLACE');
+  // a backup from an older version may hold owner data the app no longer keeps
+  await purgePrivateData(db, { force: true });
+
+  if (backup.settings && typeof backup.settings === 'object') {
+    const { acceptedDisclaimerVersion: _skip, ...prefs } = backup.settings as SettingsData;
+    const patch = Object.fromEntries(Object.entries(prefs).filter(([k]) => k in settings));
+    setSettings(patch as Partial<SettingsData>);
+  }
+  return c;
+}
+
+/** Save the backup (.zip, or .chbk with a password) into app storage (exports/), for sharing. Returns its path. */
+export async function writeBackupFile(password: string | SavedBackupKey = ''): Promise<{ path: string; filename: string; counts: BackupCounts }> {
+  const { bytes, filename, counts: c } = await createBackup(password);
+  const path = `exports/${filename}`;
+  await writeBytes(path, bytes);
+  return { path, filename, counts: c };
+}

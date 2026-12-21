@@ -1,0 +1,154 @@
+# Every push to master: tests → signed release APK → new GitHub Release.
+#   Android: Obtainium follows the releases and installs the APK.
+#   iPhone / iPad: no native app; they use the installable web app (web.yml).
+# The version is automatic: 1.2.<run number + 30>, so each push is a newer version.
+# Pull requests (e.g. from feature branches off master) build artifacts only (no release), signed with
+# the debug key: the release keystore is only decoded for master builds.
+#
+# Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#          (set with scripts/release/set-github-secrets.sh)
+name: Build & release
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read # the release job alone gets write access
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true # a newer push supersedes an older in-flight build
+
+env:
+  NODE_VERSION: '24'
+  RELEASE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+
+jobs:
+  test:
+    name: Typecheck, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  apk:
+    name: Build APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - run: npm ci
+
+      - name: Set version
+        id: version
+        run: |
+          VERSION="1.2.$((GITHUB_RUN_NUMBER + 30))"  # +30: run numbers restarted when the repo was recreated; stays above 1.2.25
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"   # read by android/app/build.gradle (versionName/versionCode)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building version $VERSION"
+
+      - name: Build web app and copy it into the Android project
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build release APK (unsigned)
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Sign the APK (release key on master, debug key otherwise)
+        id: sign
+        env:
+          # secrets are only exposed to the step on master builds; pull requests never see the release key
+          KEYSTORE_B64: ${{ env.RELEASE == 'true' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KS_PASS: ${{ env.RELEASE == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ env.RELEASE == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
+          KEY_PASS: ${{ env.RELEASE == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          IN=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          OUT="cheap-hunter-${{ steps.version.outputs.version }}.apk"
+          if [ "$RELEASE" = "true" ]; then
+            if [ -z "$KEYSTORE_B64" ]; then
+              echo "::error::Release signing secrets are missing; refusing to publish a debug-signed release."
+              exit 1
+            fi
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS --out "$OUT" "$IN"
+            rm -f "$RUNNER_TEMP/release.jks"
+          else
+            echo "::notice::Not a release build; APK is signed with the debug key."
+            # assembleRelease doesn't create the debug keystore; make one if the runner has none
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              mkdir -p "$HOME/.android"
+              keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android \
+                -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --out "$OUT" "$IN"
+          fi
+          # verify fails the step if the signature is bad; the print is informational
+          "$BT/apksigner" verify --print-certs "$OUT" | grep -iE "certificate (DN|SHA-256)" || true
+          "$BT/aapt2" dump badging "$OUT" | head -1
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cheap-hunter-${{ steps.version.outputs.version }}
+          path: ${{ steps.sign.outputs.apk }}
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: apk
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create releases
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cheap-hunter-*
+          path: dist-release
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="1.2.$((GITHUB_RUN_NUMBER + 30))"  # +30: run numbers restarted when the repo was recreated; stays above 1.2.25
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # re-run of the same build: replace the assets
+            gh release upload "$TAG" dist-release/* --clobber
+          else
+            gh release create "$TAG" dist-release/* \
+              --target "$GITHUB_SHA" \
+              --title "Cheap Hunter $VERSION" \
+              --generate-notes \
+              --latest
+          fi

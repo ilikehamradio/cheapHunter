@@ -1,0 +1,170 @@
+// The "Share with someone" screen (admin pairing): make a key, see it once (QR, Copy, Share sheet), the Activity
+// state-law notice and its confirm, edit and revoke with a confirm, and nothing for a share key. All made up.
+import { flushPromises, mount } from '@vue/test-utils';
+import { defineComponent, h } from 'vue';
+
+const alerts = vi.hoisted(() => [] as { header?: string; message?: string; buttons?: unknown[] }[]);
+const answer = vi.hoisted(() => ({ role: 'confirm' as string }));
+const shared = vi.hoisted(() => ({ texts: [] as string[], copied: [] as string[] }));
+vi.mock('@ionic/vue', () => ({
+  useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
+  alertController: {
+    create: vi.fn(async (o: { header?: string; message?: string; buttons?: unknown[] }) => {
+      alerts.push(o);
+      const confirm = (o.buttons ?? []).length > 1;
+      return { present: async () => {}, onDidDismiss: async () => ({ role: confirm ? answer.role : 'cancel' }) };
+    }),
+  },
+  toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
+  actionSheetController: { create: vi.fn() },
+}));
+vi.mock('../../src/components/ui/AppPage.vue', () => ({
+  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
+}));
+vi.mock('../../src/lib/platform/share', () => ({
+  shareText: vi.fn(async (t: string) => (shared.texts.push(t), 'shared')),
+  copyText: vi.fn(async (t: string) => void shared.copied.push(t)),
+}));
+
+import { ACTIVITY_NOTICE, forecastServer } from '../../src/lib/forecastServer';
+import ForecastSharePage from '../../src/views/ForecastSharePage.vue';
+
+const URL_ = 'https://forecast.example.com';
+const NEW_KEY = 'chs_made-up-share-key-for-tests';
+type Key = { key_id: number; label: string; scopes: string[]; properties: number[] | null; cameras: string[] | null; created_at: string; last_used_at: string | null };
+let keys: Key[] = [];
+const sent: { method: string; path: string; body?: any }[] = [];
+
+beforeEach(() => {
+  alerts.length = 0;
+  answer.role = 'confirm';
+  shared.texts.length = shared.copied.length = 0;
+  sent.length = 0;
+  keys = [{ key_id: 1, label: 'Hunting buddy', scopes: ['forecast'], properties: null, cameras: null, created_at: '2026-12-01T08:00:00', last_used_at: null }];
+  forecastServer.loaded = true;
+  forecastServer.blocked = null;
+  forecastServer.pairing = { url: URL_, token: 'test-admin-token', role: 'admin', pairedAt: 1 };
+  (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+    const path = new URL(url).pathname;
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    const method = init.method ?? 'GET';
+    sent.push({ method, path, body });
+    const res = (status: number, b?: any) => ({ ok: status < 400, status, json: async () => b });
+    if (path === '/api/v1/properties')
+      return res(200, [{ property_id: 1, name: 'Gila ridge', cameras: [{ camera: 'cam-a', name: 'Creek crossing' }, { camera: 'cam-b', name: 'Saddle' }] }]);
+    if (path === '/api/v1/share-keys' && method === 'GET') return res(200, { scopes: { forecast: 'F', activity: 'A' }, activity_notice: ACTIVITY_NOTICE, keys });
+    if (path === '/api/v1/share-keys' && method === 'POST') {
+      const k = { key_id: 2, ...body, created_at: '2026-12-20T08:00:00', last_used_at: null };
+      keys = [...keys, k];
+      return res(201, { ...k, token: NEW_KEY, pairing: { v: 1, kind: 'cheaphunter-forecast', url: URL_, token: NEW_KEY, role: 'share' }, qr_svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' });
+    }
+    const m = /^\/api\/v1\/share-keys\/(\d+)$/.exec(path);
+    if (m && method === 'PATCH') {
+      keys = keys.map((k) => (k.key_id === +m[1] ? { ...k, ...body } : k));
+      return res(200, keys.find((k) => k.key_id === +m[1]));
+    }
+    if (m && method === 'DELETE') {
+      keys = keys.filter((k) => k.key_id !== +m[1]);
+      return res(204);
+    }
+    return res(404, {});
+  });
+});
+
+const mounted: { unmount: () => void }[] = [];
+afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
+
+async function show() {
+  const w = mount(ForecastSharePage);
+  mounted.push(w);
+  await flushPromises();
+  return w;
+}
+type W = Awaited<ReturnType<typeof show>>;
+const button = (w: W, title: string) => w.findAll('button').find((b) => b.text() === title);
+const switchFor = (w: W, label: string, nth = 0) => w.findAll(`input[aria-label="${label}"]`)[nth];
+
+test('make a key for someone: forecast on, activity off by default; shown once with QR, Copy and Share', async () => {
+  const w = await show();
+  expect(w.text()).toContain('Hunting buddy');
+  expect(w.text()).toContain('not used yet');
+  expect((switchFor(w, 'Forecast').element as HTMLInputElement).checked).toBe(true);
+  expect((switchFor(w, 'Activity').element as HTMLInputElement).checked).toBe(false);
+  expect(button(w, 'Make share key')!.attributes('disabled')).toBeDefined(); // no label yet
+  await w.find('#new-label').setValue('Neighbor');
+  await button(w, 'Make share key')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'POST')?.body).toEqual({ label: 'Neighbor', scopes: ['forecast'], properties: null, cameras: null });
+  expect(w.text()).toContain('This key is shown only now');
+  expect(w.text()).toContain("can't be shown again");
+  expect(w.find('img.qr').attributes('src')).toMatch(/^data:image\/svg\+xml/);
+  await button(w, 'Share…')!.trigger('click');
+  await button(w, 'Copy')!.trigger('click');
+  await flushPromises();
+  expect(shared.texts[0]).toContain(NEW_KEY);
+  expect(shared.copied[0]).toBe(shared.texts[0]);
+  // Done asks, then the key is gone from the screen
+  await button(w, 'Done')!.trigger('click');
+  await flushPromises();
+  expect(w.text()).not.toContain('This key is shown only now');
+  expect(w.html()).not.toContain(NEW_KEY);
+});
+
+test('turning Activity on shows the state-law notice and needs a confirm', async () => {
+  const w = await show();
+  answer.role = 'cancel';
+  await switchFor(w, 'Activity').setValue(true);
+  await flushPromises();
+  expect(alerts.at(-1)?.message).toContain(ACTIVITY_NOTICE);
+  expect((switchFor(w, 'Activity').element as HTMLInputElement).checked).toBe(false);
+  answer.role = 'confirm';
+  await switchFor(w, 'Activity').setValue(true);
+  await flushPromises();
+  expect((switchFor(w, 'Activity').element as HTMLInputElement).checked).toBe(true);
+  expect(w.find('.law').text()).toBe(ACTIVITY_NOTICE);
+  await w.find('#new-label').setValue('Neighbor');
+  await button(w, 'Make share key')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'POST')?.body.scopes).toEqual(['forecast', 'activity']);
+});
+
+test('only chosen cameras', async () => {
+  const w = await show();
+  await w.find('#new-label').setValue('Neighbor');
+  await w.findAll('input[type="radio"]')[1].setValue(true);
+  await w.findAll('input[type="checkbox"]').find((c) => c.element.parentElement!.textContent!.includes('Saddle'))!.setValue(true);
+  await button(w, 'Make share key')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({ properties: null, cameras: ['cam-b'] });
+});
+
+test('edit what a key can see, and revoke it only after a confirm', async () => {
+  const w = await show();
+  await w.findAll('button').find((b) => b.text().includes('Hunting buddy'))!.trigger('click');
+  await w.find('#k1-label').setValue('Hunting club');
+  await button(w, 'Save changes')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'PATCH')).toMatchObject({ path: '/api/v1/share-keys/1', body: { label: 'Hunting club', scopes: ['forecast'] } });
+  expect(w.text()).toContain('Hunting club');
+
+  await w.findAll('button').find((b) => b.text().includes('Hunting club'))!.trigger('click');
+  answer.role = 'cancel';
+  await button(w, 'Revoke key')!.trigger('click');
+  await flushPromises();
+  expect(alerts.at(-1)?.header).toBe('Revoke the key for Hunting club?');
+  expect(sent.some((s) => s.method === 'DELETE')).toBe(false);
+  answer.role = 'confirm';
+  await button(w, 'Revoke key')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'DELETE')?.path).toBe('/api/v1/share-keys/1');
+  expect(w.text()).toContain('No share keys yet');
+});
+
+test('a share-key pairing sees no share tools and calls nothing', async () => {
+  forecastServer.pairing = { url: URL_, token: 'chs_guest', role: 'share', pairedAt: 1 };
+  const w = await show();
+  expect(button(w, 'Make share key')).toBeUndefined();
+  expect(w.text()).toContain("Only the server's admin can share it");
+  expect(sent).toEqual([]);
+  expect(w.text()).toContain("check your state's regulations");
+});

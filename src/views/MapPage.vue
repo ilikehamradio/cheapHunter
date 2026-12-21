@@ -1,0 +1,1077 @@
+<script setup lang="ts">
+import { Camera, MediaTypeSelection } from '@capacitor/camera';
+import { Capacitor } from '@capacitor/core';
+import { IonContent, IonPage, onIonViewDidEnter, useIonRouter } from '@ionic/vue';
+import * as maplibregl from 'maplibre-gl';
+import type { Map as MlMap, RasterTileSource } from 'maplibre-gl';
+// MapLibre finds its worker next to its own bundle by default, which Vite moves; point it at the real file.
+import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import AreaSelectPanel from '../components/AreaSelectPanel.vue';
+import CompassRose from '../components/CompassRose.vue';
+import MapToolbar from '../components/MapToolbar.vue';
+import NavBanner from '../components/NavBanner.vue';
+import NavControls from '../components/NavControls.vue';
+import ParcelCard from '../components/ParcelCard.vue';
+import SearchPinCard from '../components/SearchPinCard.vue';
+import MdiIcon from '../components/ui/MdiIcon.vue';
+import { choose, showAlert, toast } from '../composables/dialogs';
+import { useLandFeatures } from '../composables/useLandFeatures';
+import { requestCompassPermission, useHeading, useMyLocation } from '../composables/useMyLocation';
+import { BASEMAPS, buildStyle, loadTile, TILE_PROTOCOL } from '../lib/basemaps';
+import { coordLines, stampImage } from '../lib/coordPhoto';
+import { chooseFromGallery } from '../lib/platform/gallery';
+import { copyText, shareImage, shareText } from '../lib/platform/share';
+import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
+import { mapBus } from '../lib/mapBus';
+import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
+import { listShapes, listWaypoints, saveShape, type Shape, type Waypoint } from '../lib/markups';
+import { setSettings, settings } from '../lib/settings';
+import type { Bbox } from '../lib/sources';
+import { LAUNCH_ZOOM, locateOnLaunch } from '../lib/startLocation';
+import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
+import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
+import {
+  EMPTY_FC, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
+} from '../map/layers';
+import { myLocationElement, searchPinElement, waypointElement } from '../map/markers';
+import '../map/markers.css';
+
+const FORMATS: CoordFormat[] = ['dd', 'dms', 'mgrs'];
+const router = useIonRouter();
+const mapEl = ref<HTMLDivElement | null>(null);
+const map = shallowRef<MlMap | null>(null);
+const ready = ref(false);
+
+const { fc, status } = useLandFeatures();
+const { location: me, status: meStatus } = useMyLocation();
+const heading = useHeading();
+const mapBearing = ref(0);
+
+// ---------- follow mode (turns off when something asks the map to fly elsewhere) ----------
+const followSince = ref<number | null>(null);
+const follow = computed(() => followSince.value !== null && (!mapBus.flyTarget || followSince.value > mapBus.flyTarget.ts));
+const navigating = computed(() => !!mapBus.navTarget && mapBus.mode === 'browse');
+const setFollow = (on: boolean) => (followSince.value = on ? Date.now() : null);
+/**
+ * Third press of the locate button: follow AND turn the map so the way you face points up, like a
+ * car GPS. Only while following (any pan ends both).
+ */
+const headingUpOn = ref(false);
+const headingUp = computed(() => headingUpOn.value && follow.value && !navigating.value);
+// remembered for next launch (navigation's own following isn't: navigation doesn't survive a restart)
+watch([follow, headingUp], () => {
+  if (navigating.value) return;
+  setSettings({ lastFollow: headingUp.value ? 'headingUp' : follow.value ? 'follow' : 'off' });
+});
+
+function endNavigation() {
+  mapBus.setNavTarget(null);
+  setFollow(false);
+}
+
+// ---------- markups ----------
+const waypoints = ref<Waypoint[]>([]);
+const shapes = ref<Shape[]>([]);
+const tracksFc = shallowRef<GeoJSON.FeatureCollection>(EMPTY_FC);
+async function reloadMarkups() {
+  [waypoints.value, shapes.value, tracksFc.value] = await Promise.all([listWaypoints(), listShapes(), visibleTracksGeoJSON()]);
+}
+onIonViewDidEnter(() => {
+  void reloadMarkups();
+  map.value?.resize();
+  if (pendingFly) fly(pendingFly);
+});
+watch(() => tracking.version, async () => (tracksFc.value = await visibleTracksGeoJSON()));
+
+// ---------- measure ----------
+/** Measure points: tapped on the map, or a spot / your location (those keep a name for the readout). */
+type MeasurePt = { c: [number, number]; name?: string };
+const measurePts = ref<MeasurePt[]>([]);
+const measureCoords = computed(() => measurePts.value.map((p) => p.c));
+const measurePoly = ref(false);
+const saveName = ref<string | null>(null);
+const measureText = computed(() => {
+  const pts = measureCoords.value;
+  const dist = pts.reduce((sum, p, i) => (i ? sum + distanceM(pts[i - 1], p) : 0), 0);
+  if (measurePoly.value && pts.length >= 3) {
+    return `${formatArea(polygonAreaM2(pts), settings.units)} · perimeter ${formatDistance(dist + distanceM(pts[pts.length - 1], pts[0]), settings.units)}`;
+  }
+  return pts.length >= 2 ? formatDistance(dist, settings.units) : 'Tap the map or a spot to add points';
+});
+/** "Big oak → Truck": the ends of a distance, when either is a spot or you. */
+const measureEnds = computed(() => {
+  const pts = measurePts.value;
+  if (measurePoly.value || pts.length < 2) return '';
+  const a = pts[0].name;
+  const b = pts[pts.length - 1].name;
+  return a || b ? `${a ?? 'Point'} → ${b ?? 'Point'}` : '';
+});
+function addMeasurePt(p: MeasurePt) {
+  measurePts.value = [...measurePts.value, p];
+}
+/** Add a spot (nearest the map center first) or your location as the next point. */
+async function measureFromList() {
+  const opts: { text: string; value: string }[] = [];
+  if (me.value) opts.push({ text: 'My location', value: 'me' });
+  const c = mapBus.center;
+  const near = [...waypoints.value].sort((x, y) => distanceM(c, [x.lon, x.lat]) - distanceM(c, [y.lon, y.lat]));
+  for (const w of near.slice(0, 30)) opts.push({ text: `${w.name} · ${formatDistance(distanceM(c, [w.lon, w.lat]), settings.units)}`, value: w.id });
+  if (!opts.length) return toast('No spots yet. Tap the map to add points.');
+  const pick = await choose('Add a point', opts);
+  if (!pick) return;
+  if (pick === 'me' && me.value) return addMeasurePt({ c: me.value.coord, name: 'You' });
+  const w = waypoints.value.find((x) => x.id === pick);
+  if (w) addMeasurePt({ c: [w.lon, w.lat], name: w.name });
+}
+async function saveMeasure() {
+  await saveShape(saveName.value?.trim() || (measurePoly.value ? 'Hunt area' : 'Route'), measurePoly.value ? 'polygon' : 'line', measureCoords.value);
+  saveName.value = null;
+  measurePts.value = [];
+  mapBus.setMode('browse');
+  await reloadMarkups();
+}
+function endMeasure() {
+  measurePts.value = [];
+  saveName.value = null;
+  mapBus.setMode('browse');
+}
+
+// ---------- scent cone ----------
+const wind = ref<HourlyPeriod | null>(null);
+const coneOrigin = ref<[number, number] | null>(null);
+const coneFeature = computed(() =>
+  mapBus.scentCone && coneOrigin.value && wind.value?.windFromDeg != null
+    ? scentConePolygon(coneOrigin.value, wind.value.windFromDeg, settings.scentConeLengthM, wind.value.windMph)
+    : null,
+);
+watch(
+  () => mapBus.scentCone,
+  async (cone) => {
+    if (!cone) return;
+    const origin: [number, number] = cone.origin === 'user' ? (me.value?.coord ?? mapBus.center) : cone.origin;
+    try {
+      const res = await getForecast(origin[1], origin[0], true);
+      const p = res ? currentPeriod(res.forecast) : undefined;
+      if (mapBus.scentCone !== cone) return;
+      if (!p || p.windFromDeg == null) throw new Error('No wind data');
+      wind.value = p;
+      coneOrigin.value = origin;
+    } catch {
+      if (mapBus.scentCone !== cone) return;
+      mapBus.setScentCone(null);
+      await showAlert('No wind data', 'Wind comes from the National Weather Service. Open Conditions once while you have signal to cache it for this area.');
+    }
+  },
+);
+
+// ---------- location ----------
+function locationUnavailable() {
+  return showAlert(
+    'Location not available',
+    meStatus.value === 'denied'
+      ? Capacitor.getPlatform() === 'web'
+        ? 'Cheap Hunter needs location permission. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using the App. Then reopen Cheap Hunter.'
+        : 'Cheap Hunter needs location permission. Allow it in Android Settings → Apps → Cheap Hunter → Permissions.'
+      : 'Waiting for a GPS fix. Make sure location is on; outdoors works best.',
+  );
+}
+/**
+ * Locate button: off → follow you, heading up (the way you face is the top of the screen) →
+ * follow you, north up → off. While navigating it just toggles following.
+ */
+function onLocatePress() {
+  requestCompassPermission();
+  if (follow.value && !navigating.value && headingUp.value) {
+    headingUpOn.value = false; // the facing watch turns the map back to north
+    return;
+  }
+  if (follow.value) {
+    headingUpOn.value = false;
+    return setFollow(false);
+  }
+  if (!me.value) return locationUnavailable();
+  headingUpOn.value = !navigating.value;
+  if (headingUpOn.value && facingHeading.value === null) void toast('No compass reading yet — the map will turn once you start moving');
+  map.value?.flyTo({ center: me.value.coord, zoom: Math.max(mapBus.zoom, 16), duration: 700 });
+  setFollow(true);
+}
+/** Open a new (unsaved) waypoint where you're standing: pick the type / name, then Save. */
+function markMyLocation() {
+  if (!me.value) return locationUnavailable();
+  openNewWaypoint(me.value.coord[0], me.value.coord[1]);
+}
+function openNewWaypoint(lon: number, lat: number) {
+  return router.push({ path: '/spot/new', query: { lon: lon.toFixed(7), lat: lat.toFixed(7) } });
+}
+async function toggleRecord() {
+  try {
+    if (tracking.activeId) await tracking.stop();
+    else await tracking.start();
+  } catch (err: any) {
+    await showAlert('Track recording', err?.message ?? String(err));
+  }
+}
+watch(
+  () => tracking.error,
+  (e) => e && showAlert('Track recording', e),
+);
+
+const pinLandKey = ref<string | null>(null);
+const FORMAT_NAMES: Record<CoordFormat, string> = { dd: 'decimal degrees', dms: 'degrees, minutes, seconds', mgrs: 'MGRS' };
+const centerText = computed(() => formatCoord(mapBus.center[0], mapBus.center[1], settings.coordFormat));
+
+/** Tap the coordinates: share them on a photo (taken now or picked), as text, or change the format. */
+async function coordMenu() {
+  const [lon, lat] = mapBus.center; // the spot shown, fixed at the tap (you may walk on while picking)
+  const pick = await choose(centerText.value, [
+    { text: 'Take photo & share', value: 'camera' },
+    { text: 'Attach image & share', value: 'gallery' },
+    { text: 'Share coordinates', value: 'text' },
+    { text: 'Copy coordinates', value: 'copy' },
+    { text: `Show as ${FORMAT_NAMES[FORMATS[(FORMATS.indexOf(settings.coordFormat) + 1) % FORMATS.length]]}`, value: 'format' },
+  ]);
+  const { stamp, text } = coordLines(lon, lat, settings.coordFormat);
+  if (pick === 'format') return setSettings({ coordFormat: FORMATS[(FORMATS.indexOf(settings.coordFormat) + 1) % FORMATS.length] });
+  if (pick === 'copy') {
+    await copyText(text.split('\n')[0]);
+    return toast('Coordinates copied');
+  }
+  if (pick === 'text') {
+    if ((await shareText(text, 'My location')) === 'copied') await toast('Coordinates copied');
+    return;
+  }
+  if (pick !== 'camera' && pick !== 'gallery') return;
+  try {
+    const r =
+      pick === 'camera'
+        ? await Camera.takePhoto({ quality: 85, correctOrientation: true })
+        : (await chooseFromGallery({ mediaType: MediaTypeSelection.Photo, quality: 85, limit: 1 })).results[0];
+    if (!r) return;
+    const photo = await (await fetch(r.webPath ?? r.uri!)).blob();
+    const img = await stampImage(photo, stamp);
+    const res = await shareImage(img, { text, title: 'My location', filename: `location-${Date.now()}.jpg` });
+    if (res === 'downloaded') await toast('Photo saved and coordinates copied (this browser can’t share files)');
+  } catch (e: any) {
+    if (/cancel/i.test(String(e?.message ?? e))) return;
+    await showAlert(
+      pick === 'camera' ? 'Camera' : 'Photos',
+      `${e?.message ?? e}. ${Capacitor.getPlatform() === 'android' ? 'Allow camera / photo access in Android Settings → Apps → Cheap Hunter.' : ''}`,
+    );
+  }
+}
+
+// ---------- the map ----------
+let protocolAdded = false;
+let userMovedMap = false;
+let wpMarkers: maplibregl.Marker[] = [];
+let pinMarker: maplibregl.Marker | null = null;
+let meMarker: maplibregl.Marker | null = null;
+
+let viewTimer: ReturnType<typeof setTimeout> | undefined;
+let saveViewTimer: ReturnType<typeof setTimeout> | undefined;
+let lastViewAt = 0;
+function emitView(m: MlMap) {
+  clearTimeout(viewTimer);
+  viewTimer = undefined;
+  lastViewAt = performance.now();
+  const c = m.getCenter();
+  const b = m.getBounds();
+  const center: [number, number] = [c.lng, c.lat];
+  mapBus.setView(center, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as Bbox, m.getZoom());
+  // saving settings writes the whole file: not on every step while following you
+  clearTimeout(saveViewTimer);
+  saveViewTimer = setTimeout(() => setSettings({ lastCenter: center, lastZoom: m.getZoom(), lastBearing: m.getBearing() }), 1500);
+}
+/** While the map glides after you, `moveend` fires every frame; report the view a few times a second. */
+function queueView(m: MlMap) {
+  if (viewTimer) return;
+  viewTimer = setTimeout(() => emitView(m), Math.max(0, 300 - (performance.now() - lastViewAt)));
+}
+
+onMounted(() => {
+  if (!protocolAdded) {
+    maplibregl.setWorkerUrl(mapWorkerUrl);
+    maplibregl.addProtocol(TILE_PROTOCOL, async (params, ctrl) => ({ data: await loadTile(params.url, ctrl.signal) }));
+    protocolAdded = true;
+  }
+  const m = new maplibregl.Map({
+    container: mapEl.value!,
+    style: buildStyle(settings.basemap),
+    center: settings.lastCenter,
+    zoom: settings.lastZoom,
+    bearing: settings.lastBearing,
+    attributionControl: { compact: true },
+    maxPitch: 0,
+    dragRotate: true,
+  });
+  m.touchPitch.disable();
+  m.addControl(new maplibregl.ScaleControl({ unit: settings.units === 'metric' ? 'metric' : 'imperial' }), 'bottom-left');
+  map.value = m;
+  if (import.meta.env.DEV) (window as unknown as { __map: MlMap }).__map = m; // for driving the map in tests
+
+  m.on('load', () => {
+    installOverlays(m);
+    ready.value = true;
+    emitView(m);
+  });
+  m.on('moveend', (e) => {
+    mapBearing.value = m.getBearing();
+    // any gesture leaves follow mode, except zooming while navigating (that zooms around you)
+    if ((e as any).originalEvent) {
+      emitView(m);
+      userMovedMap = true;
+      if (!navigating.value) setFollow(false);
+    } else queueView(m);
+    kick(); // an animation (fly to you, re-center) just ended: carry on following
+  });
+  m.on('rotate', () => (mapBearing.value = m.getBearing()));
+  m.on('dragstart', (e) => {
+    userMovedMap = true;
+    // a two-finger pinch also starts a "drag"; while navigating that's a zoom, not scouting
+    const touches = ((e as any).originalEvent as TouchEvent | undefined)?.touches?.length ?? 0;
+    if (navigating.value && touches >= 2) return;
+    setFollow(false);
+  });
+  m.on('click', (e) => {
+    if (mapBus.mode === 'measure') {
+      addMeasurePt({ c: [e.lngLat.lng, e.lngLat.lat] });
+      return;
+    }
+    if (mapBus.mode === 'selectArea') return;
+    const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-hit'] });
+    const hit = feats.find((f) => f.properties?.kind === 'parcel') ?? feats[0];
+    mapBus.select((hit?.properties?.key as string) ?? null);
+  });
+
+  // long-press (touch) or right-click (mouse): drop a waypoint.
+  // A touch long-press ALSO fires `contextmenu` in Android's WebView, so contextmenu only counts
+  // when no touch happened recently; otherwise one press made two waypoints.
+  let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastTouch = 0;
+  let dropping = false;
+  const dropAt = async (lngLat: maplibregl.LngLat) => {
+    if (mapBus.mode !== 'browse' || dropping) return;
+    dropping = true;
+    try {
+      // nothing is saved until Save on the waypoint screen
+      await openNewWaypoint(lngLat.lng, lngLat.lat);
+    } finally {
+      dropping = false;
+    }
+  };
+  m.on('touchstart', (e) => {
+    touching = e.originalEvent.touches.length;
+    lastTouch = Date.now();
+    clearTimeout(pressTimer);
+    if (e.originalEvent.touches.length !== 1) return;
+    const at = e.lngLat;
+    pressTimer = setTimeout(() => dropAt(at), 600);
+  });
+  for (const ev of ['touchend', 'touchmove', 'touchcancel', 'movestart'] as const) {
+    m.on(ev, (e) => {
+      if (ev === 'touchend' || ev === 'touchcancel') {
+        touching = (e as maplibregl.MapTouchEvent).originalEvent.touches.length;
+        if (!touching) kick();
+      }
+      if (ev !== 'movestart') lastTouch = Date.now();
+      clearTimeout(pressTimer);
+    });
+  }
+  m.on('contextmenu', (e) => {
+    e.preventDefault();
+    if (Date.now() - lastTouch < 2000) return; // the touch long-press already handled it
+    void dropAt(e.lngLat);
+  });
+
+  // start the way the app was left: following you (and heading up) if it was
+  if (settings.lastFollow !== 'off') {
+    headingUpOn.value = settings.lastFollow === 'headingUp';
+    setFollow(true); // centers on you once there's a GPS fix
+  }
+  // otherwise center on the user at launch (unless they start moving the map first)
+  else void locateOnLaunch({
+    // a late fix (the precise one can take seconds) must not yank the map once you're following,
+    // or away from a place something asked to show (a link another app opened Cheap Hunter with)
+    userMoved: () => userMovedMap || follow.value || !!mapBus.flyTarget,
+    onFix: (center, refine) => m.flyTo({ center, zoom: LAUNCH_ZOOM, duration: refine ? 800 : 0 }),
+  });
+  void reloadMarkups();
+});
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf);
+  clearTimeout(viewTimer);
+  clearTimeout(saveViewTimer);
+  map.value?.remove();
+});
+
+// ---------- keep the map in sync with app state ----------
+const whenReady = (fn: (m: MlMap) => void) => () => {
+  if (ready.value && map.value) fn(map.value);
+};
+
+watch(() => settings.basemap, (id) => {
+  const src = map.value?.getSource('basemap') as RasterTileSource | undefined;
+  const bm = BASEMAPS.find((b) => b.id === id) ?? BASEMAPS[0];
+  src?.setTiles([`${TILE_PROTOCOL}://${bm.id}/{z}/{x}/{y}`]);
+});
+
+watch([ready, fc], whenReady((m) => setData(m, 'land', fc.value)));
+watch(
+  [ready, () => mapBus.selectedKey, () => (mapBus.searchPin ? pinLandKey.value : null), () => settings.showOwnerLabels, () => settings.parcelOpacity, () => settings.showContacts],
+  whenReady((m) =>
+    styleLand(m, {
+      selectedKey: mapBus.selectedKey ?? (mapBus.searchPin ? pinLandKey.value : null),
+      showLabels: settings.showOwnerLabels,
+      parcelOpacity: settings.parcelOpacity,
+      showContacts: settings.showContacts,
+    }),
+  ),
+);
+watch([ready, shapes, () => settings.showShapes], whenReady((m) => {
+  setData(m, 'shapes', shapesGeoJSON(shapes.value));
+  setVisible(m, GROUPS.shapes, settings.showShapes);
+}));
+watch([ready, tracksFc, () => settings.showTracks], whenReady((m) => {
+  setData(m, 'tracks', tracksFc.value);
+  setVisible(m, GROUPS.tracks, settings.showTracks);
+}));
+watch([ready, coneFeature], whenReady((m) => setData(m, 'scent', coneFeature.value ?? EMPTY_FC)));
+watch([ready, measurePts, measurePoly, () => mapBus.mode], whenReady((m) =>
+  setData(m, 'measure', mapBus.mode === 'measure' ? measureGeoJSON(measureCoords.value, measurePoly.value) : EMPTY_FC),
+));
+watch([ready, me, () => mapBus.navTarget], whenReady((m) =>
+  setData(m, 'nav', mapBus.navTarget && me.value ? navGeoJSON(me.value.coord, mapBus.navTarget.coord) : EMPTY_FC),
+));
+
+// waypoints (HTML markers)
+watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => {
+  wpMarkers.forEach((x) => x.remove());
+  wpMarkers = settings.showWaypoints
+    ? waypoints.value.map((w) =>
+        new maplibregl.Marker({ element: waypointElement(w, () =>
+          // while measuring, a spot is a point to measure to
+          mapBus.mode === 'measure' ? addMeasurePt({ c: [w.lon, w.lat], name: w.name }) : router.push(`/spot/${w.id}`),
+        ), anchor: 'bottom' }).setLngLat([w.lon, w.lat]).addTo(m),
+      )
+    : [];
+}));
+
+// search pin
+watch([ready, () => mapBus.searchPin], whenReady((m) => {
+  pinMarker?.remove();
+  pinMarker = null;
+  const p = mapBus.searchPin;
+  if (p) pinMarker = new maplibregl.Marker({ element: searchPinElement(() => mapBus.select(null)), anchor: 'bottom' }).setLngLat(p.coord).addTo(m);
+}));
+
+// you-are-here dot (moved smoothly by the camera loop below), heading arrow
+watch([ready, me], whenReady((m) => {
+  const loc = me.value;
+  if (!loc) return;
+  if (!meMarker) {
+    meMarker = new maplibregl.Marker({
+      element: myLocationElement(() => {
+        mapBus.select(null);
+        if (me.value) mapBus.setSearchPin({ coord: me.value.coord, label: 'Your location' });
+      }),
+      anchor: 'center',
+      // no rounding to whole pixels: on a 375-pt-wide iPhone the map center is x = 187.5, and as the
+      // map turns, rounding flipped between 187 and 188 every frame, so the dot hopped back and forth
+      subpixelPositioning: true,
+    })
+      .setLngLat(shown ?? loc.coord)
+      .addTo(m);
+    updateArrow();
+  }
+  onFix(loc);
+}));
+function updateArrow() {
+  const arrow = meMarker?.getElement().querySelector<HTMLElement>('.my-loc-arrow');
+  if (!arrow) return;
+  arrow.style.display = heading.value === null ? 'none' : 'block';
+  if (heading.value === null) return;
+  // heading up: the map turns so the way you face is up, so the arrow simply points up (drawing it as
+  // compass minus the map's rotation made it swing during every turn, as the map eases behind)
+  // otherwise the marker doesn't rotate with the map, so subtract the map's rotation
+  arrow.style.transform = facing.value ? 'none' : `rotate(${heading.value - mapBearing.value}deg)`;
+}
+
+// follow mode: keep the map centered on you as you move
+// Navigation orientation: "facing" turns the map so the way you face (compass, or GPS course
+// while moving) points up. Center (follow) and rotation go in ONE camera move: two separate
+// easeTo calls would keep cancelling each other.
+const facing = computed(() => (navigating.value && settings.navOrientation === 'facing') || headingUp.value);
+const facingHeading = computed(() => heading.value ?? me.value?.course ?? null);
+watch([heading, mapBearing, facing], updateArrow); // (the you-are-here arrow; needs `facing`, declared just above)
+/**
+ * While navigating, your position sits horizontally centered and low on the screen (just above the
+ * bottom controls), like a car GPS, so most of the map shows what's ahead. Done with camera padding:
+ * the map's "center" is pushed down to that spot, so zooming and turning happen around you.
+ */
+const bottomEl = ref<HTMLElement | null>(null);
+function navPadding(m: MlMap): maplibregl.PaddingOptions {
+  const box = m.getContainer().getBoundingClientRect();
+  const h = box.height;
+  // measured to the top of the nav controls (not the Re-center button, which comes and goes)
+  const controls = bottomEl.value?.querySelector<HTMLElement>('.controls');
+  const bottomUi = controls ? box.bottom - controls.getBoundingClientRect().top : 120;
+  const y = h - bottomUi - 70; // where your dot goes (room for the accuracy ring)
+  return { top: Math.max(0, Math.round(2 * y - h)), bottom: 0, left: 0, right: 0 };
+}
+/** Drop the padding without the view jumping (keep what's on screen where it is). */
+function clearNavPadding() {
+  const m = map.value;
+  if (!m || !m.getPadding().top) return;
+  const el = m.getContainer();
+  const c = m.unproject([el.clientWidth / 2, el.clientHeight / 2]);
+  m.jumpTo({ center: c, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+  // the jump cancels any running animation, e.g. turning back to north up as navigation ends
+  if (!facing.value && Math.abs(m.getBearing()) > 0.5) m.easeTo({ bearing: 0, duration: 500 });
+}
+const navFollow = computed(() => navigating.value && follow.value);
+
+/**
+ * Smooth following. GPS fixes arrive about once a second; instead of a separate eased camera move
+ * per fix (which lurches: speed up, stop, speed up), one animation loop glides the dot, and the
+ * map with it, from the last fix to the new one over the time between fixes. The compass is
+ * eased the same way, so heading-up turns steadily instead of twitching on every reading.
+ */
+let raf = 0;
+let touching = 0;
+/** Where the dot is drawn right now, and the glide it's on. */
+let shown: [number, number] | null = null;
+let glide: { from: [number, number]; to: [number, number]; t0: number; dur: number } | null = null;
+let lastFixAt = 0;
+let lastFrame = 0;
+let lastAccAt = 0;
+let accShown = '';
+/**
+ * Heading up: the map turns toward the (already smoothed) heading. Standing still it holds until
+ * you've turned 2°+, so small wobble doesn't keep nudging it; once turning it follows to within 0.3°.
+ */
+let turning = false;
+let blockedSince: number | null = null;
+let followPad: maplibregl.PaddingOptions | undefined;
+const turn = (from: number, to: number) => ((to - from + 540) % 360) - 180;
+
+function onFix(loc: NonNullable<typeof me.value>) {
+  const now = performance.now();
+  const gap = lastFixAt ? now - lastFixAt : 1000;
+  lastFixAt = now;
+  const target = glide?.to ?? shown;
+  if (!shown || !target || distanceM(target, loc.coord) > 300) {
+    shown = loc.coord; // first fix or a big jump: no glide
+    glide = null;
+    // starting out following you on a zoomed-out map (first launch): zoom in on you
+    if (follow.value && map.value && ready.value && map.value.getZoom() < 10) map.value.jumpTo({ center: loc.coord, zoom: LAUNCH_ZOOM });
+  } else {
+    // standing still, the fix wanders around inside its accuracy: keep the dot (and map) put
+    const still = (loc.speed ?? 0) < 0.4;
+    const d = distanceM(target, loc.coord);
+    if (d < 0.5 || (still && d < Math.min(Math.max((loc.accuracy ?? 10) * 0.4, 2), 6))) {
+      kick();
+      return;
+    }
+    glide = { from: shown, to: loc.coord, t0: now, dur: Math.min(Math.max(gap, 300), 1500) };
+  }
+  if (map.value && navFollow.value) followPad = navPadding(map.value);
+  kick();
+}
+
+function kick() {
+  if (!raf) raf = requestAnimationFrame(frame);
+}
+
+function frame(now: number) {
+  raf = 0;
+  const m = map.value;
+  if (!m || !ready.value) return;
+  const dt = lastFrame ? Math.min(now - lastFrame, 100) : 16;
+  lastFrame = now;
+  let more = false;
+
+  if (glide) {
+    const k = Math.min(1, (now - glide.t0) / glide.dur);
+    shown = [glide.from[0] + (glide.to[0] - glide.from[0]) * k, glide.from[1] + (glide.to[1] - glide.from[1]) * k];
+    if (k < 1) more = true;
+    else glide = null;
+  }
+  if (shown) meMarker?.setLngLat(shown);
+
+  // accuracy circle: a few times a second is plenty (it's a GeoJSON update)
+  const loc = me.value;
+  if (loc && shown && (now - lastAccAt > 150 || !more)) {
+    const acc = Math.min(loc.accuracy ?? 0, 2000);
+    const key = `${shown[0].toFixed(6)},${shown[1].toFixed(6)},${Math.round(acc)}`;
+    if (key !== accShown) {
+      accShown = key;
+      lastAccAt = now;
+      setData(m, 'my-accuracy', acc > 3 ? { type: 'Feature', properties: {}, geometry: circlePolygon(shown, acc) } : EMPTY_FC);
+    }
+  }
+
+  // leave the camera alone while a finger is on the map or another animation (fly to, re-center)
+  // runs; but while following, nothing gets to hold the camera for long
+  if (touching || m.isMoving()) {
+    blockedSince ??= now;
+    if (!touching && follow.value && now - blockedSince > 1500) m.stop();
+    else {
+      kick(); // check again next frame
+      return;
+    }
+  }
+  blockedSince = null;
+  const cam: maplibregl.JumpToOptions = {};
+  if (follow.value && shown) {
+    const c = m.getCenter();
+    if (Math.abs(c.lng - shown[0]) > 1e-7 || Math.abs(c.lat - shown[1]) > 1e-7) cam.center = shown;
+    if (navFollow.value) {
+      followPad ??= navPadding(m);
+      if (m.getPadding().top !== followPad.top) cam.padding = followPad;
+    }
+  }
+  if (facing.value && facingHeading.value !== null) {
+    const cur = m.getBearing();
+    const diff = turn(cur, facingHeading.value);
+    if (!turning && Math.abs(diff) > 2) turning = true;
+    if (turning && Math.abs(diff) < 0.3) turning = false;
+    if (turning) {
+      // ease toward it (time-based, so it's the same speed at any frame rate)
+      cam.bearing = cur + diff * (1 - Math.exp(-dt / 160));
+      more = true;
+    }
+  } else turning = false;
+  if (cam.center || cam.bearing !== undefined || cam.padding) m.jumpTo(cam);
+  if (more) kick();
+  else lastFrame = 0; // idle: the next turn starts from a normal frame step, not a jump
+}
+watch([follow, facing, facingHeading, navFollow, ready], () => {
+  followPad = undefined;
+  kick();
+});
+// back to north up when switching off "facing" or ending navigation; but not when heading up ended
+// because you panned the map (it stays turned; the compass turns it back)
+watch(facing, (on) => {
+  const panned = headingUpOn.value && !follow.value;
+  if (!follow.value) headingUpOn.value = false;
+  if (!on && !panned && map.value && Math.abs(map.value.getBearing()) > 0.5) map.value.easeTo({ bearing: 0, duration: 500 });
+});
+/** The compass shows whenever the map isn't north-up (rotated by hand), and always in heading-up / facing mode. */
+const showCompassRose = computed(() => facing.value || Math.abs(((mapBearing.value % 360) + 540) % 360 - 180) > 0.5);
+function northUp() {
+  if (headingUp.value) headingUpOn.value = false; // keeps following, north up
+  else if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
+  else map.value?.easeTo({ bearing: 0, duration: 500 });
+}
+/** Switch walking / UTV / truck mid-navigation: re-zooms for the mode and recalculates the ETA. */
+async function changeTravelMode() {
+  const t = mapBus.navTarget;
+  if (!t) return;
+  const mode = await choose(
+    'Travel mode',
+    (Object.keys(TRAVEL_MODES) as TravelMode[]).map((k) => ({ text: `${TRAVEL_MODES[k].label}${k === t.mode ? '  ✓' : ''}`, value: k })),
+  );
+  if (mode && mode !== t.mode && mapBus.navTarget?.id === t.id) mapBus.setNavTarget({ ...t, mode });
+}
+function toggleOrientation() {
+  requestCompassPermission();
+  setSettings({ navOrientation: settings.navOrientation === 'facing' ? 'north' : 'facing' });
+  if (settings.navOrientation === 'facing' && facingHeading.value === null) {
+    void toast('No compass reading yet — the map will turn once you start moving');
+  }
+}
+
+// navigation started: follow you, zoomed for the travel mode, with your dot low on the screen
+let startedNav: string | null = null;
+watch([() => mapBus.navTarget, me, ready], () => {
+  const t = mapBus.navTarget;
+  const m = map.value;
+  if (!t) {
+    if (startedNav) clearNavPadding();
+    startedNav = null;
+    return;
+  }
+  if (!me.value || !m || !ready.value || startedNav === t.id + t.mode) return;
+  startedNav = t.id + t.mode;
+  setFollow(true);
+  m.easeTo({ center: me.value.coord, zoom: TRAVEL_MODES[t.mode].zoom, padding: navPadding(m), duration: 800 });
+});
+
+// while following during navigation, pinch / wheel zoom around you instead of around your fingers
+watch(navFollow, (on) => {
+  const m = map.value;
+  if (!m) return;
+  const around = on ? { around: 'center' as const } : undefined;
+  m.touchZoomRotate.enable(around);
+  m.scrollZoom.enable(around);
+});
+
+/** "Re-center" after scouting ahead: back to you, your heading and a useful zoom. */
+function recenter() {
+  const m = map.value;
+  const t = mapBus.navTarget;
+  if (!m || !t) return;
+  if (!me.value) return locationUnavailable();
+  setFollow(true);
+  const zoom = m.getZoom() < TRAVEL_MODES[t.mode].zoom - 2 ? TRAVEL_MODES[t.mode].zoom : m.getZoom();
+  m.easeTo({
+    center: me.value.coord,
+    zoom,
+    padding: navPadding(m),
+    bearing: facing.value && facingHeading.value !== null ? facingHeading.value : facing.value ? m.getBearing() : 0,
+    duration: 600,
+  });
+}
+
+// fly requests from search / lists
+// Ionic hides the map page (display:none) while another page is open; camera moves made then are
+// computed against a 0×0 map, so hold them until the page is visible again.
+let pendingFly: typeof mapBus.flyTarget = null;
+watch(() => mapBus.flyTarget, (t) => fly(t));
+function fly(t: typeof mapBus.flyTarget) {
+  const m = map.value;
+  if (!t || !m) return;
+  if (!m.getContainer().clientWidth) {
+    pendingFly = t;
+    return;
+  }
+  pendingFly = null;
+  if (t.bbox) m.fitBounds(t.bbox, { padding: { top: 120, bottom: 220, left: 40, right: 40 }, duration: 900, maxZoom: 17 });
+  else if (t.center) m.flyTo({ center: t.center, zoom: t.zoom ?? 15, duration: 900 });
+}
+</script>
+
+<template>
+  <ion-page>
+    <ion-content :scroll-y="false">
+      <div class="wrap">
+        <div ref="mapEl" class="map" />
+
+        <div v-if="mapBus.mode === 'selectArea'" class="frame" />
+
+        <!-- top bar -->
+        <div class="top">
+          <template v-if="navigating">
+            <NavBanner
+              :me="me?.coord ?? null"
+              :target="mapBus.navTarget!"
+              :bearing="mapBearing"
+              :show-compass="showCompassRose"
+              @stop="endNavigation"
+              @north-up="northUp"
+            />
+            <!-- same layer toggles as the main map (basemap, property lines, labels, public land…) -->
+            <button class="fab nav-layers" aria-label="Map layers" @click="router.push('/layers')"><MdiIcon name="layers-outline" /></button>
+            <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
+          </template>
+          <template v-else>
+            <button class="search" @click="router.push('/search')">
+              <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
+              <span>Search places, coordinates</span>
+            </button>
+            <button class="pill coord" aria-label="Share these coordinates" @click="coordMenu">
+              <span>{{ centerText }}</span>
+              <span v-if="status.fetching" class="spin" />
+            </button>
+            <div v-if="status.message && mapBus.mode === 'browse'" class="hint">{{ status.message }}</div>
+            <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
+            <button v-if="coneFeature && wind" class="pill wind" @click="mapBus.setScentCone(null)">
+              <MdiIcon name="weather-windy" :size="16" color="#fff" />
+              Wind {{ wind.windDir }} {{ wind.windMph }} mph · scent → {{ degToCardinal((wind.windFromDeg! + 180) % 360) }}
+              <MdiIcon name="close" :size="14" color="#fff" />
+            </button>
+          </template>
+        </div>
+
+        <!-- right controls -->
+        <div v-if="!navigating" class="fabs">
+          <button class="fab" aria-label="Map layers" @click="router.push('/layers')"><MdiIcon name="layers-outline" /></button>
+          <button
+            class="fab"
+            :class="{ active: follow }"
+            :aria-label="headingUp ? 'Following you, heading up' : follow ? 'Following you, north up' : 'My location'"
+            @click="onLocatePress"
+          >
+            <MdiIcon :name="headingUp ? 'compass-outline' : follow ? 'navigation' : me ? 'crosshairs-gps' : 'crosshairs'" :color="follow ? '#fff' : undefined" />
+          </button>
+          <button class="fab" aria-label="Mark my location" @click="markMyLocation"><MdiIcon name="map-marker-plus" /></button>
+          <button
+            class="fab"
+            :class="{ active: !!mapBus.scentCone }"
+            aria-label="Scent cone"
+            @click="mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' })"
+          >
+            <MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" />
+          </button>
+          <CompassRose v-if="showCompassRose" :bearing="mapBearing" :size="46" @press="northUp" />
+        </div>
+
+        <!-- bottom -->
+        <div ref="bottomEl" class="bottom">
+          <div v-if="mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
+            <ParcelCard :feature-key="mapBus.selectedKey" @close="mapBus.select(null)" />
+          </div>
+          <div v-if="mapBus.searchPin && !mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
+            <SearchPinCard :pin="mapBus.searchPin" @land="pinLandKey = $event" @close="mapBus.setSearchPin(null)" />
+          </div>
+
+          <div v-if="mapBus.mode === 'measure'" class="measure">
+            <div class="measure-text">{{ measureText }}</div>
+            <div v-if="measureEnds" class="measure-ends">{{ measureEnds }}</div>
+            <div v-if="saveName !== null" class="measure-save">
+              <input v-model="saveName" class="ch-input" placeholder="Name this area" autofocus />
+              <button class="mini" @click="saveMeasure">Save</button>
+            </div>
+            <div v-else class="measure-btns">
+              <button class="mini" @click="measurePoly = !measurePoly">
+                <MdiIcon :name="measurePoly ? 'vector-polygon' : 'vector-line'" :size="16" color="#fff" />{{ measurePoly ? 'Area' : 'Distance' }}
+              </button>
+              <button class="mini" @click="measureFromList"><MdiIcon name="map-marker-outline" :size="16" color="#fff" />Spot</button>
+              <button class="mini" @click="measurePts = measurePts.slice(0, -1)"><MdiIcon name="undo" :size="16" color="#fff" />Undo</button>
+              <button class="mini" @click="measurePts.length >= 2 && (saveName = '')">
+                <MdiIcon name="content-save-outline" :size="16" color="#fff" />Save
+              </button>
+              <button class="mini" @click="endMeasure"><MdiIcon name="check" :size="16" color="#fff" />Done</button>
+            </div>
+          </div>
+
+          <button v-if="navigating && !follow" class="recenter" @click="recenter">
+            <MdiIcon name="navigation" :size="20" color="#fff" />Re-center
+          </button>
+          <NavControls
+            v-if="navigating"
+            :target="mapBus.navTarget!"
+            :following="follow"
+            :facing="settings.navOrientation === 'facing'"
+            @follow="onLocatePress"
+            @orientation="toggleOrientation"
+            @mode="changeTravelMode"
+            @end="endNavigation"
+          />
+
+          <MapToolbar v-if="mapBus.mode === 'browse' && !navigating" :recording="!!tracking.activeId" @record="toggleRecord" @measure="(mapBus.select(null), mapBus.setMode('measure'))" />
+        </div>
+
+        <AreaSelectPanel v-if="mapBus.mode === 'selectArea'" @done="(mapBus.setMode('browse'), router.push('/downloads'))" />
+      </div>
+    </ion-content>
+  </ion-page>
+</template>
+
+<style scoped>
+.wrap {
+  position: absolute;
+  inset: 0;
+  background: #ddd;
+}
+.map {
+  position: absolute;
+  inset: 0;
+}
+.frame {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: 6px;
+  border: 3px solid #ffeb3b;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.top {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.top > * {
+  pointer-events: auto;
+}
+.search {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ch-card);
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  color: var(--ch-sub);
+  font-size: 15px;
+  font-family: inherit;
+}
+.pill {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+}
+.coord {
+  background: var(--ch-dark);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.rec {
+  background: var(--ch-accent);
+}
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: #fff;
+}
+.wind {
+  background: #b71c1c;
+}
+.hint {
+  background: var(--ch-float);
+  font-size: 12px;
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+.spin {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fabs {
+  position: absolute;
+  right: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 110px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fab {
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  border: 0;
+  background: var(--ch-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  color: var(--ch-ink);
+}
+.fab.active {
+  background: var(--ch-brand);
+}
+.nav-layers {
+  align-self: flex-end;
+}
+.recenter {
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 24px;
+  background: #1e88e5;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+.bottom {
+  position: absolute;
+  z-index: 3; /* above MapLibre's scale bar / attribution */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  pointer-events: none;
+}
+.bottom > * {
+  pointer-events: auto;
+}
+.card-slot {
+  margin-bottom: 10px;
+  pointer-events: none;
+}
+.measure {
+  background: var(--ch-dark);
+  margin: 0 10px;
+  border-radius: 16px;
+  padding: 12px;
+}
+.measure-ends {
+  color: #fff;
+  opacity: 0.85;
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.measure-text {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+.measure-btns {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  gap: 6px;
+}
+.measure-save {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  font-family: inherit;
+}
+/* five buttons: icon over label, sharing the width, so they fit a narrow phone */
+.measure-btns .mini {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px;
+  font-size: 12px;
+}
+.map :deep(.maplibregl-ctrl-bottom-left),
+.map :deep(.maplibregl-ctrl-bottom-right) {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+}
+</style>

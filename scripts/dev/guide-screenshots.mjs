@@ -1,0 +1,798 @@
+#!/usr/bin/env node
+/**
+ * Re-take the user guide screenshots (docs/images/*.webp, used by docs/user-guide.md) from made-up demo data.
+ *
+ *   npm run build:web && node scripts/dev/guide-screenshots.mjs [OUT_DIR]      (default: docs/images)
+ *
+ * Optional forecast shots: CHFORECAST=/path/to/CheapHunterForecast (a checkout with its .venv) also starts that
+ * repo's made-up demo server (tools/demo_db.py --fake, on 127.0.0.1 only) and pairs the app with it.
+ * SHOTS_ONLY=map,spots,... runs only some groups (see GROUPS below). The storage group (Photos & storage) stands in
+ * made-up storage answers and a made-up live copy for a demo server that has no storage API yet.
+ *
+ * Works like scripts/dev/screenshots.mjs (the README shots):
+ * - Serves dist/ with `vite preview` on 127.0.0.1 and drives a headless Chromium with a fresh, throwaway profile at
+ *   a phone-sized viewport. Nothing is signed in to and nothing personal is sent.
+ * - Demo spots, a track and a hunt area are loaded through the app's own "Restore from a backup", from a backup
+ *   built in memory. All of it is made up.
+ * - Map location: deep inside Catoosa Wildlife Management Area (Cumberland County, Tennessee), state land owned
+ *   and managed by the Tennessee Wildlife Resources Agency and open to hunting. Every demo point, and the whole
+ *   visible map at the zooms used (14 and closer), lies inside VERIFIED_BBOX. That box was checked against the
+ *   app's own sources: PAD-US 4.1 (one unit only: "Catoosa Wildlife Management Area", state fish and wildlife,
+ *   covering the whole box), the TWRA WMA layer (only "Catoosa WMA - Crooked Fork") and the Tennessee property
+ *   boundaries layer (exactly one tax parcel, the large tract that spans the WMA). No private parcel is in view.
+ *   The app shows no owner for any parcel; the official-record button is shown but never pressed.
+ * - Forecast screens use the forecast server's own made-up demo (Gila Wilderness, New Mexico). The demo server
+ *   is reached as the example home address http://192.168.1.50 (and, for the strong http warning only,
+ *   http://forecast.example.com): the browser answers those addresses itself from the local demo server.
+ * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
+ *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer (the
+ *   Hunt Wx screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
+ *   scent cone always shows. One place search goes to OpenStreetMap Nominatim, as the app does when asked.
+ *
+ * Needs Node.js, npm and ImageMagick 7 (`magick`). Playwright and its headless Chromium are installed on first
+ * run into ~/.cache/cheaphunter-screenshots (override with SHOTS_TOOLS=/some/dir), never into this repo.
+ * Other settings: SHOTS_PORT (default 4175), SHOTS_FORECAST_PORT (8775), SHOTS_WIDTH (720), SHOTS_QUALITY (70).
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { strToU8, zipSync } from 'fflate';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = resolve(process.argv[2] ?? join(ROOT, 'docs/images'));
+const TOOLS = process.env.SHOTS_TOOLS ?? join(homedir(), '.cache/cheaphunter-screenshots');
+const PORT = Number(process.env.SHOTS_PORT ?? 4175);
+const APP = `http://127.0.0.1:${PORT}`;
+const FC_PORT = Number(process.env.SHOTS_FORECAST_PORT ?? 8775);
+const FC_LOCAL = `http://127.0.0.1:${FC_PORT}`;
+const FC_HOME = 'http://192.168.1.50'; // example home-network address, answered from FC_LOCAL
+const FC_PUBLIC = 'http://forecast.example.com'; // example internet address, only for the strong warning
+const FC_TOKEN = 'demo-admin-token-not-a-real-secret';
+const WIDTH = Number(process.env.SHOTS_WIDTH ?? 720);
+const QUALITY = Number(process.env.SHOTS_QUALITY ?? 70);
+const ONLY = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(',')) : null;
+const ZONE = 'America/Chicago'; // the map location's time zone
+
+/** Phone viewport (CSS px) and the status bar / gesture bar insets. */
+const VIEW = { width: 360, height: 800 };
+const INSETS = { top: 26, bottom: 16 };
+
+// ---------------------------------------------------------------------------------------------- demo data
+/** Checked public land: [west, south, east, north]. Every demo point and the visible map must stay inside. */
+const VERIFIED_BBOX = [-84.8745, 36.0623, -84.8535, 36.0977];
+/** Map view for the map shots (zoom 14: about 1.4 km across). */
+const CENTER = { lat: 36.08, lon: -84.864, zoom: 14 };
+/** Where "you" are: the blue dot, by the truck. */
+const GPS = { lat: 36.0748, lon: -84.8663 };
+
+const DAY = 86400e3;
+const T0 = Date.UTC(2026, 10, 8, 14, 0); // made-up dates in November 2026
+const SPOTS = [
+  { id: 'demo-parking', name: 'Truck parking', icon: 'parking', lat: 36.07455, lon: -84.86655, at: 0 },
+  { id: 'demo-stand', name: 'Ridge stand', icon: 'stand', lat: 36.08135, lon: -84.86225, at: 1,
+    notes: 'Works on a S or SW wind. Walk in along the creek, then up the spur.' },
+  { id: 'demo-crossing', name: 'Creek crossing', icon: 'fence', lat: 36.07865, lon: -84.86705, at: 2,
+    notes: 'Shallow, rocky bottom. Easy to cross quietly.' },
+  { id: 'demo-blind', name: 'Saddle blind', icon: 'blind', lat: 36.0861, lon: -84.8672, at: 2 },
+  { id: 'demo-scrape', name: 'Scrape line', icon: 'scrape', lat: 36.07745, lon: -84.8634, at: 3 },
+  { id: 'demo-bedding', name: 'North-face bedding', icon: 'bedding', lat: 36.0872, lon: -84.8647, at: 4 },
+  { id: 'demo-rub', name: 'Rub cluster', icon: 'rub', lat: 36.0832, lon: -84.86685, at: 5 },
+  { id: 'demo-sighting', name: 'Gobbler sighting', icon: 'sighting', lat: 36.0889, lon: -84.8612, at: 6,
+    game: 'turkey', game_subtype: 'gobbler', notes: 'Three birds strutting on the bench at first light.' },
+  { id: 'demo-harvest', name: 'Ridge buck', icon: 'harvest', lat: 36.0829, lon: -84.8645, at: 7,
+    game: 'deer', game_subtype: 'buck', weapon: 'bow', antler_points: 8, weight: 165, weight_unit: 'lb',
+    taken_at: Date.UTC(2026, 10, 15, 12, 40), notes: 'Came in on the scrape line, 20 yards. Example data.' },
+];
+const ICON_COLORS = { parking: '#455a64', stand: '#8d5524', fence: '#9e9e9e', blind: '#556b2f', scrape: '#a0522d', bedding: '#7cb342', rub: '#6d4c41', sighting: '#1e88e5', harvest: '#d32f2f' };
+const TRACK = [
+  [36.0748, -84.8663], [36.07455, -84.86655], [36.0761, -84.8669], [36.07865, -84.86705], [36.0797, -84.8655],
+  [36.0806, -84.8641], [36.0811, -84.8630], [36.08135, -84.86225],
+];
+const AREA = [[-84.8622, 36.0852], [-84.8590, 36.0860], [-84.8584, 36.0832], [-84.8611, 36.0824]];
+/** Measure: points tapped on screen (CSS px), on empty map left of the spots. */
+const MEASURE_TAPS = [[45, 190], [90, 300], [55, 420], [95, 520]];
+/** Tap here (CSS px) for a land card: empty map, no marker. */
+const LAND_TAP = [70, 230];
+/** The one tax parcel in view (the large tract the WMA is on); searched by its ID. */
+const STATE_PARCEL_ID = '018 004    00100 000 2026';
+
+function haversine([la1, lo1], [la2, lo2]) {
+  const r = Math.PI / 180;
+  const a = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(a));
+}
+
+function checkInside() {
+  const [w, s, e, n] = VERIFIED_BBOX;
+  // the visible map at CENTER (zoom 14, 512 px tiles), with margin
+  const degPerPx = 360 / (512 * 2 ** CENTER.zoom);
+  const half = [(VIEW.width / 2) * degPerPx * 1.2, (VIEW.height / 2) * degPerPx * Math.cos((CENTER.lat * Math.PI) / 180) * 1.2];
+  const pts = [
+    ...SPOTS.map((p) => [p.lat, p.lon]), ...TRACK, ...AREA.map(([lo, la]) => [la, lo]), [GPS.lat, GPS.lon],
+    [CENTER.lat - half[1], CENTER.lon - half[0]], [CENTER.lat + half[1], CENTER.lon + half[0]],
+  ];
+  for (const [la, lo] of pts) {
+    if (!(lo > w && lo < e && la > s && la < n)) throw new Error(`demo point ${la}, ${lo} is outside the checked public land`);
+  }
+}
+
+/** A Cheap Hunter backup (.zip) with the demo spots, track and hunt area (see src/lib/backup.ts). */
+function demoBackup() {
+  const waypoints = SPOTS.map((p) => ({
+    id: p.id, name: p.name, icon: p.icon, color: ICON_COLORS[p.icon], lat: p.lat, lon: p.lon,
+    notes: p.notes ?? null, photo: null, photos: '[]', created: T0 + p.at * DAY, game: p.game ?? null, game_subtype: p.game_subtype ?? null,
+    game_other: null, weapon: p.weapon ?? null, weapon_other: null, antler_points: p.antler_points ?? null, weight: p.weight ?? null,
+    weight_unit: p.weight_unit ?? null, taken_at: p.taken_at ?? null,
+  }));
+  const started = T0 + 6 * DAY + 3600e3;
+  let distance = 0;
+  for (let i = 1; i < TRACK.length; i++) distance += haversine(TRACK[i - 1], TRACK[i]);
+  const track_points = TRACK.map(([lat, lon], i) => ({ track_id: 'demo-track', t: started + i * 90e3, lat, lon, alt: null, acc: 5 }));
+  const backup = {
+    format: 'cheap-hunter-backup',
+    version: 1,
+    created: T0 + 8 * DAY,
+    tables: {
+      waypoints,
+      tracks: [{ id: 'demo-track', name: 'Walk in to the ridge stand', color: '#ff3b30', started, ended: started + TRACK.length * 90e3, distance, visible: 1 }],
+      track_points,
+      shapes: [{ id: 'demo-area', name: 'Bench hunt area', type: 'polygon', color: '#ffb300', coords: JSON.stringify(AREA), notes: null, created: T0 }],
+    },
+  };
+  return zipSync({ 'cheap-hunter-backup.json': strToU8(JSON.stringify(backup)) });
+}
+
+// ---------------------------------------------------------------------------------------------- tools
+function playwright() {
+  if (!existsSync(join(TOOLS, 'node_modules/playwright'))) {
+    console.log(`==> Installing Playwright into ${TOOLS} (once)`);
+    mkdirSync(TOOLS, { recursive: true });
+    execFileSync('npm', ['init', '-y'], { cwd: TOOLS, stdio: 'ignore' });
+    execFileSync('npm', ['install', '--silent', 'playwright'], { cwd: TOOLS, stdio: 'inherit' });
+  }
+  process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(TOOLS, 'browsers');
+  execFileSync('npx', ['playwright', 'install', 'chromium-headless-shell'], { cwd: TOOLS, stdio: 'ignore' });
+  return createRequire(join(TOOLS, 'package.json'))('playwright');
+}
+
+/** Hosts the app needs for these screens. Everything else is blocked. */
+const ALLOWED_HOSTS = new Set([
+  '127.0.0.1', 'basemap.nationalmap.gov', 'elevation.nationalmap.gov', 'api.weather.gov',
+  'services.arcgis.com', // PAD-US
+  'services1.arcgis.com', // Tennessee property boundaries
+  'services3.arcgis.com', // TWRA wildlife management areas
+  'nominatim.openstreetmap.org', // one place search
+]);
+
+/** Status bar (time, Wi-Fi, battery) and gesture bar drawn over the safe-area insets, like a phone. */
+const PHONE_CHROME = `(() => {
+  const css = \`
+    #shot-status { position: fixed; top: 0; left: 0; right: 0; height: ${INSETS.top}px; z-index: 2147483647; pointer-events: none;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+      font: 500 13px Roboto, 'Noto Sans', sans-serif; color: #1b1b1b; }
+    #shot-status svg { fill: currentColor; height: 13px; margin-left: 4px; }
+    #shot-gesture { position: fixed; bottom: 6px; left: 50%; width: 108px; margin-left: -54px; height: 4px; border-radius: 2px;
+      background: #1b1b1b; opacity: .75; z-index: 2147483647; pointer-events: none; }
+    html.ion-palette-dark #shot-status, html.dark #shot-status { color: #f2f2f2; }
+    html.ion-palette-dark #shot-gesture, html.dark #shot-gesture { background: #f2f2f2; }
+    @media (prefers-color-scheme: dark) { #shot-status { color: #f2f2f2; } #shot-gesture { background: #f2f2f2; } }\`;
+  const add = () => {
+    if (document.getElementById('shot-status')) return;
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const bar = document.createElement('div'); bar.id = 'shot-status';
+    bar.innerHTML = '<span>7:30</span><span>' +
+      '<svg viewBox="0 0 24 24"><path d="M12 21 23.6 7A17 17 0 0 0 .4 7z"/></svg>' +
+      '<svg viewBox="0 0 26 13"><rect x="0" y="0" width="22" height="13" rx="3"/><rect x="23" y="4" width="2.5" height="5" rx="1"/></svg></span>';
+    document.body.appendChild(bar);
+    const g = document.createElement('div'); g.id = 'shot-gesture'; document.body.appendChild(g);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();`;
+
+
+// ---------------------------------------------------------------------------------------------- made-up storage status
+// For the Photos & storage shots, while the forecast demo server doesn't answer /api/v1/admin/storage and
+// /api/v1/admin/imports itself (404): made-up answers from here, and a made-up live event stream inside the page.
+const MOCK_STORAGE = {
+  hardware: { model: 'Raspberry Pi 5 Model B', is_pi: true },
+  drive: { present: true, label: 'TRAILCAMS', fs: 'exfat', total_bytes: 1_000_204_886_016, free_bytes: 712_480_000_000, low_space: false },
+  sftp: { enabled: true, port: 2222, user: 'photos', fingerprint: 'SHA256:dEmO0nLy7xQ2mK9pV4sW1bN8cR5tY3uZ6aE0fG2hJ4k' },
+  auto_import: { enabled: true, supported: true, reason: null },
+};
+const MOCK_IMPORT = {
+  id: 'demo-import-2', source: 'sd', card_label: 'CAM1', camera: 'Water hole', state: 'copying', files_total: 312, files_done: 127, files_skipped: 4,
+  bytes_total: 3_410_000_000, bytes_done: 1_432_000_000, rate_bps: 21_400_000, eta_s: 95, started_at: '2026-11-20T15:02:00Z', finished_at: null,
+  error: null, safe_to_remove: false,
+};
+const MOCK_RECENT = [
+  { ...MOCK_IMPORT, id: 'demo-import-1', card_label: 'CAM2', camera: 'Trail', state: 'done', files_total: 208, files_done: 208, files_skipped: 0,
+    bytes_total: 2_150_000_000, bytes_done: 2_150_000_000, rate_bps: null, eta_s: null, started_at: '2026-11-18T13:40:00Z',
+    finished_at: '2026-11-18T13:44:00Z', safe_to_remove: true },
+  { ...MOCK_IMPORT, id: 'demo-import-0', source: 'sftp', card_label: null, camera: null, state: 'done', files_total: 36, files_done: 36,
+    files_skipped: 0, bytes_total: 410_000_000, bytes_done: 410_000_000, rate_bps: null, eta_s: null, started_at: '2026-11-15T18:05:00Z',
+    finished_at: '2026-11-15T18:06:00Z', safe_to_remove: true },
+];
+/** The server's event stream, in the page (a fetch() that stays open, with a ping every 15 s). */
+const MOCK_IMPORT_STREAM = `(() => {
+  const real = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (url.pathname !== '/api/v1/admin/imports/events') return real(input, init);
+    const enc = new TextEncoder();
+    const body = new ReadableStream({
+      start(c) {
+        c.enqueue(enc.encode('event: import\\ndata: ' + ${JSON.stringify(JSON.stringify(MOCK_IMPORT))} + '\\n\\n'));
+        const t = setInterval(() => c.enqueue(enc.encode('event: ping\\ndata: {}\\n\\n')), 15000);
+        init?.signal?.addEventListener('abort', () => { clearInterval(t); try { c.error(new DOMException('aborted', 'AbortError')); } catch {} });
+      },
+    });
+    return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+  };
+})();`;
+// ---------------------------------------------------------------------------------------------- forecast demo server
+async function startForecast(work) {
+  const repo = process.env.CHFORECAST;
+  if (!repo) return null;
+  const py = process.env.PYTHON ?? join(repo, '.venv/bin/python');
+  const data = join(work, 'fc-data');
+  console.log(`==> Forecast demo server from ${repo} on ${FC_LOCAL}`);
+  execFileSync(py, [join(repo, 'tools/demo_db.py'), data, '--fake', '--lat', '33.30', '--lon', '-108.45', '--tz', 'America/Denver'], { stdio: 'ignore' });
+  const env = {
+    ...process.env, PYTHONPATH: join(repo, 'src'), DATA_DIR: data, MODELS_DIR: join(work, 'fc-models'),
+    PHOTO_SOURCE: `local:${join(data, 'photos')}`, WEATHER_ENABLED: 'false', LAT: '33.30', LON: '-108.45', TZ: 'America/Denver',
+    PUBLIC_URL: 'https://forecast.example.com', API_TOKEN: FC_TOKEN, HOME: work, RCLONE_CONFIG: join(work, 'none.conf'),
+    ALLOWED_ORIGINS: APP,
+  };
+  mkdirSync(env.MODELS_DIR, { recursive: true });
+  const proc = spawn(py, ['-m', 'chforecast.cli', 'serve', '--host', '127.0.0.1', '--port', String(FC_PORT)], { env, stdio: 'ignore', detached: true });
+  for (let i = 0; i < 60; i++) {
+    if (await fetch(`${FC_LOCAL}/api/v1/health`).then((r) => r.ok, () => false)) return proc;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('forecast demo server did not start');
+}
+
+// ---------------------------------------------------------------------------------------------- shooting
+async function main() {
+  checkInside();
+  if (!existsSync(join(ROOT, 'dist/index.html'))) throw new Error('no dist/: run npm run build:web first');
+  execFileSync('magick', ['-version'], { stdio: 'ignore' });
+  const { chromium } = playwright();
+
+  const work = mkdtempSync(join(tmpdir(), 'ch-guide-shots-'));
+  const pngDir = join(work, 'png');
+  mkdirSync(pngDir);
+  mkdirSync(OUT, { recursive: true });
+  const backupFile = join(work, 'demo-backup.zip');
+  writeFileSync(backupFile, demoBackup());
+
+  console.log(`==> Serving dist/ on ${APP}`);
+  const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
+    cwd: ROOT, stdio: 'ignore', detached: true,
+  });
+  let fcServer = null;
+  let ctx;
+  const shots = [];
+  try {
+    for (let i = 0; i < 60; i++) {
+      if (await fetch(APP).then((r) => r.ok, () => false)) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    fcServer = await startForecast(work);
+    /** The demo server doesn't have the storage API yet: made-up answers stand in for it. */
+    const mockStorage = !!fcServer && (await fetch(`${FC_LOCAL}/api/v1/admin/storage`, { headers: { Authorization: `Bearer ${FC_TOKEN}` } }).then((r) => r.status === 404, () => false));
+    if (mockStorage) console.log('==> The demo server has no storage API: using made-up storage status');
+
+    ctx = await chromium.launchPersistentContext(join(work, 'profile'), {
+      headless: true, viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+      colorScheme: 'light', timezoneId: ZONE, locale: 'en-US', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
+    });
+    await ctx.addInitScript(PHONE_CHROME);
+    if (mockStorage) await ctx.addInitScript(MOCK_IMPORT_STREAM);
+    /** Forecast server reachable? (false = "the server is down", for the saved-copy shot) */
+    const fc = { up: true };
+    await ctx.route('**/*', async (route) => {
+      const u = new URL(route.request().url());
+      // the example forecast addresses: plain http answered from the local demo server, https never answers
+      if (u.hostname === '192.168.1.50' || u.hostname === 'forecast.example.com') {
+        if (u.protocol !== 'http:' || !fc.up || !fcServer) return route.abort('connectionrefused');
+        if (process.env.SHOTS_DEBUG) console.error('fc', route.request().method(), u.href);
+        const mockGet = mockStorage && route.request().method() === 'GET'; // preflights still go to the demo server
+        if (mockGet && u.pathname === '/api/v1/admin/storage') return route.fulfill({ json: MOCK_STORAGE, headers: { 'access-control-allow-origin': APP } });
+        if (mockGet && u.pathname === '/api/v1/admin/imports')
+          return route.fulfill({ json: { active: MOCK_IMPORT, recent: MOCK_RECENT }, headers: { 'access-control-allow-origin': APP } });
+        const res = await route.fetch({ url: FC_LOCAL + u.pathname + u.search });
+        return route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
+      }
+      if (!ALLOWED_HOSTS.has(u.hostname)) {
+        if (process.env.SHOTS_DEBUG) console.error('blocked', u.href);
+        return route.abort();
+      }
+      if (u.hostname === 'api.weather.gov' && u.pathname.startsWith('/points/')) {
+        const res = await route.fetch();
+        const body = await res.json();
+        if (body?.properties) delete body.properties.relativeLocation;
+        return route.fulfill({ response: res, json: body });
+      }
+      if (u.hostname === 'api.weather.gov' && u.pathname.includes('/forecast')) {
+        const res = await route.fetch();
+        const body = await res.json();
+        for (const p of body?.properties?.periods ?? []) Object.assign(p, { windSpeed: '6 mph', windDirection: 'SW' });
+        return route.fulfill({ response: res, json: body });
+      }
+      return route.continue();
+    });
+    const page = ctx.pages()[0] ?? (await ctx.newPage());
+    if (process.env.SHOTS_DEBUG) page.on('console', (m) => console.error('console:', m.text().slice(0, 300)));
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
+
+    let inflight = 0;
+    page.on('request', () => inflight++);
+    page.on('requestfinished', () => inflight--);
+    page.on('requestfailed', () => inflight--);
+    const settle = async (min = 1500, max = 45000) => {
+      const end = Date.now() + max;
+      await page.waitForTimeout(min);
+      let quiet = 0;
+      while (Date.now() < end && quiet < 4) {
+        quiet = inflight <= 0 && !(await page.locator('.coord .spin').count()) ? quiet + 1 : 0;
+        await page.waitForTimeout(500);
+      }
+      await page.waitForTimeout(800);
+    };
+    const shot = async (name, opts = {}) => {
+      await page.waitForTimeout(opts.wait ?? 400);
+      await page.screenshot({ path: join(pngDir, `${name}.png`), animations: 'disabled' });
+      shots.push(name);
+      console.log(`  ${name}`);
+    };
+    const setPrefs = (patch) =>
+      page.evaluate((p) => {
+        const k = 'CapacitorStorage.cheaphunter-settings';
+        localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || '{}'), ...p }));
+      }, patch);
+    const BASE = {
+      acceptedDisclaimerVersion: 4, lastCenter: [CENTER.lon, CENTER.lat], lastZoom: CENTER.zoom, lastBearing: 0,
+      lastFollow: 'off', showParcels: false, appearance: 'light', basemap: 'topo', coordFormat: 'dd', units: 'imperial',
+    };
+    /** Open the map fresh at CENTER with these settings; the GPS fix only arrives once the map is placed. */
+    const openMap = async (patch = {}) => {
+      await ctx.setGeolocation(null);
+      await page.goto(`${APP}/favicon.png`);
+      await setPrefs({ ...BASE, ...patch });
+      await page.goto(`${APP}/`);
+      await page.locator('.maplibregl-canvas').waitFor();
+      await page.waitForTimeout(4000);
+      await ctx.setGeolocation({ latitude: GPS.lat, longitude: GPS.lon, accuracy: 5 });
+      await settle(2500);
+    };
+    /** Open an app screen directly (the settings stay as last set). */
+    const open = async (path, patch = {}) => {
+      await page.goto(`${APP}/favicon.png`);
+      await setPrefs({ ...BASE, ...patch });
+      await page.goto(`${APP}${path}`);
+      await settle(1200, 20000);
+    };
+    const tapMap = (x, y) => page.touchscreen.tap(x, y);
+    /** A real one-finger long-press (the map drops a new spot after 600 ms). */
+    const longPress = async (x, y) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await page.waitForTimeout(1000);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const toolbar = (name) => page.locator('.toolbar .tool', { hasText: name }).click();
+    /** Scroll the visible page's content so this element is in view. */
+    const scrollTo = async (locator, block = 'start') => {
+      await locator.first().evaluate((el, b) => el.scrollIntoView({ block: b }), block);
+      await page.waitForTimeout(700);
+    };
+    const visible = (sel) => page.locator(sel).filter({ visible: true });
+    const alertBtn = (text) => page.locator('ion-alert button', { hasText: text });
+    const closeOverlays = async () => {
+      for (const sel of ['ion-alert', 'ion-action-sheet']) {
+        const o = page.locator(sel);
+        if (await o.count()) await o.first().evaluate((el) => el.dismiss?.(null, 'cancel')).catch(() => {});
+      }
+      await page.waitForTimeout(500);
+    };
+    const want = (g) => !ONLY || ONLY.has(g);
+
+    // ------------------------------------------------------------------------ first start
+    if (want('start')) {
+      console.log('==> First start');
+      await page.goto(`${APP}/`);
+      await page.locator('[data-testid="disclaimer-scroll"]').waitFor();
+      await page.waitForTimeout(800);
+      await shot('start-disclaimer');
+      await page.locator('[data-testid="disclaimer-scroll"]').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await page.waitForTimeout(800);
+      await shot('start-disclaimer-accept');
+    }
+
+    console.log('==> Loading the demo data through Restore from a backup');
+    await openMap();
+    await toolbar('Settings');
+    await page.getByText('Restore from a backup').waitFor();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByText('Restore from a backup').click();
+    await (await chooser).setFiles(backupFile);
+    await page.locator('ion-alert', { hasText: 'Restore this backup?' }).waitFor();
+    if (want('settings')) await shot('backup-restore-confirm', { wait: 800 });
+    await alertBtn('Restore').click();
+    await page.locator('ion-alert', { hasText: 'Backup restored' }).waitFor();
+    if (want('settings')) await shot('backup-restored', { wait: 800 });
+    await page.locator('ion-alert', { hasText: 'Backup restored' }).locator('button', { hasText: 'OK' }).click();
+    await page.waitForTimeout(800);
+
+    // ------------------------------------------------------------------------ the map
+    if (want('map')) {
+      console.log('==> The map');
+      await openMap();
+      await shot('map-overview');
+
+      await page.locator('.pill.coord').click();
+      await page.locator('ion-action-sheet').waitFor();
+      await shot('map-coordinates-menu', { wait: 900 });
+      await closeOverlays();
+
+      await page.locator('.fabs [aria-label="Map layers"]').click();
+      await page.getByText('Basemap').first().waitFor();
+      await shot('layers', { wait: 1200 });
+      await scrollTo(visible('ion-content').locator('text=Legend'));
+      await shot('layers-legend');
+
+      await openMap({ basemap: 'imagery' });
+      await shot('map-satellite');
+
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await openMap({ appearance: 'dark', basemap: 'relief' });
+      await shot('map-dark-relief');
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
+
+    // ------------------------------------------------------------------------ public land and parcels
+    if (want('land')) {
+      console.log('==> Public land and parcels');
+      await openMap({ showWaypoints: false, showTracks: false, showShapes: false });
+      await tapMap(...LAND_TAP);
+      await page.locator('.map-card').waitFor();
+      await shot('land-public-card', { wait: 1200 });
+      await page.locator('.map-card .card-act').first().click();
+      await page.waitForURL(/\/parcel\//);
+      await shot('land-public-details', { wait: 1500 });
+
+      await openMap({ showParcels: true, showWaypoints: false, showTracks: false, showShapes: false });
+      await shot('land-parcel-lines');
+      await tapMap(...LAND_TAP);
+      await page.locator('.map-card').waitFor();
+      await shot('land-parcel-card', { wait: 1200 });
+      await page.locator('.map-card .card-act').first().click();
+      await page.waitForURL(/\/parcel\//);
+      await shot('land-parcel-details', { wait: 1500 });
+      await scrollTo(visible('ion-content').getByText('Permission tracker'));
+      await shot('land-permission-tracker');
+      await scrollTo(visible('ion-content').getByText('Show on map'), 'end');
+      await shot('land-parcel-location');
+
+      await open('/contacts');
+      await shot('land-contacts-empty');
+      await open('/sources');
+      await shot('land-data-sources');
+      await scrollTo(visible('ion-content').getByText('Your county sources'));
+      await shot('land-add-county');
+    }
+
+    // ------------------------------------------------------------------------ search
+    if (want('search')) {
+      console.log('==> Search');
+      await openMap({ showParcels: true });
+      await page.locator('.top .search').click();
+      const q = visible('input.q');
+      await q.waitFor();
+      await q.fill('36.0795, -84.8652');
+      await shot('search-coordinates', { wait: 800 });
+      await visible('.result').first().click();
+      await page.locator('.map-card').waitFor();
+      await settle(1500, 15000);
+      await shot('search-pin');
+      await page.locator('.map-card [aria-label="Remove pin"]').click();
+
+      await page.locator('.top .search').click();
+      await visible('input.q').fill('stand');
+      await shot('search-spots', { wait: 1000 });
+      await visible('input.q').fill(STATE_PARCEL_ID);
+      await shot('search-parcel-id', { wait: 1200 });
+      await visible('input.q').fill('Catoosa Wildlife Management Area');
+      await visible('ion-content').getByText('Search places').click();
+      await visible('ion-content').locator('.head', { hasText: 'Places' }).waitFor({ timeout: 20000 }).catch(() => {});
+      await shot('search-places', { wait: 800 });
+    }
+
+    // ------------------------------------------------------------------------ spots
+    if (want('spots')) {
+      console.log('==> Spots');
+      await openMap();
+      // long-press empty map: a new spot
+      await longPress(...LAND_TAP);
+      await page.waitForURL(/\/spot\//);
+      await page.waitForTimeout(1200);
+      await visible('input.name').fill('Creek bottom camera');
+      await shot('spot-new');
+      await visible('.grid .cell').filter({ hasText: 'Trail Camera' }).click();
+      await scrollTo(visible('.grid'));
+      await shot('spot-type');
+      await scrollTo(visible('ion-content').getByText('Location', { exact: true }));
+      await shot('spot-location');
+      await page.goBack();
+      await page.waitForTimeout(800);
+
+      await toolbar('Spots');
+      const spotRow = (name) => page.locator('.row', { has: page.locator('.name', { hasText: name }) });
+      await spotRow('Ridge stand').waitFor();
+      await shot('spots-list', { wait: 1000 });
+      await visible('ion-content').locator('ion-chip, .chip, button', { hasText: 'Harvest' }).first().click().catch(() => {});
+      await shot('spots-list-filter', { wait: 800 });
+      await visible('ion-content').locator('ion-chip, .chip, button', { hasText: 'All' }).first().click().catch(() => {});
+      await page.waitForTimeout(600);
+
+      await spotRow('Ridge buck').click();
+      await visible('ion-content').getByText('Start navigation').waitFor();
+      await scrollTo(visible('[data-test="game"]'));
+      await shot('spot-harvest-game');
+      await scrollTo(visible('[data-test="harvest"]'));
+      await shot('spot-harvest-details');
+      await page.goBack();
+      await page.waitForTimeout(800);
+
+      await spotRow('Ridge stand').locator('[aria-label="Share Ridge stand"]').click();
+      await page.locator('ion-alert').waitFor();
+      await shot('spot-share', { wait: 900 });
+      await closeOverlays();
+      await spotRow('Ridge buck').locator('[aria-label="Share Ridge buck"]').click();
+      await page.locator('ion-alert').waitFor();
+      await shot('spot-share-harvest', { wait: 900 });
+      await closeOverlays();
+
+      await spotRow('Ridge stand').click();
+      await visible('ion-content').getByText('Start navigation').waitFor();
+      await shot('spot-stand', { wait: 800 });
+    }
+
+    // ------------------------------------------------------------------------ navigate, measure, tracks, areas
+    if (want('nav')) {
+      console.log('==> Navigate, measure, tracks, areas');
+      await openMap();
+      await toolbar('Spots');
+      const spotRow = (name) => page.locator('.row', { has: page.locator('.name', { hasText: name }) });
+      await spotRow('Ridge stand').click();
+      await visible('ion-content').getByText('Start navigation').click();
+      await page.locator('.top').getByText('Ridge stand').waitFor({ timeout: 30000 });
+      await settle(2000);
+      await page.locator('.maplibregl-canvas').focus();
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press('Minus');
+        await page.waitForTimeout(700);
+      }
+      await settle(3000);
+      await shot('navigate');
+      await page.getByText('End', { exact: true }).filter({ visible: true }).click();
+      await page.waitForTimeout(800);
+
+      await openMap();
+      await toolbar('Measure');
+      for (const [x, y] of MEASURE_TAPS) {
+        await tapMap(x, y);
+        await page.waitForTimeout(400);
+      }
+      await shot('measure-distance', { wait: 800 });
+      await page.locator('.measure .mini', { hasText: 'Distance' }).click();
+      await shot('measure-area', { wait: 800 });
+      await page.locator('.measure .mini', { hasText: 'Save' }).click();
+      await page.locator('.measure-save input').fill('Lower bench');
+      await shot('measure-save', { wait: 600 });
+      await page.locator('.measure-save .mini', { hasText: 'Save' }).click();
+      await page.waitForTimeout(800);
+      await page.locator('.measure .mini', { hasText: 'Done' }).click().catch(() => {});
+
+      await open('/areas');
+      await shot('areas');
+
+      await open('/tracks');
+      await shot('tracks');
+      await openMap();
+      await toolbar('Track');
+      await page.locator('.pill.rec').waitFor();
+      await shot('track-recording', { wait: 1200 });
+      await toolbar('Stop');
+      await page.waitForTimeout(800);
+      await closeOverlays();
+    }
+
+    // ------------------------------------------------------------------------ wind and hunt conditions
+    if (want('wind')) {
+      console.log('==> Wind and hunt conditions');
+      await openMap();
+      await page.locator('[aria-label="Scent cone"]').click();
+      await page.locator('.pill.wind').waitFor({ timeout: 30000 });
+      await settle(1500);
+      await shot('wind-scent-cone');
+      await page.locator('[aria-label="Scent cone"]').click();
+
+      await openMap();
+      await toolbar('Hunt Wx');
+      await page.getByText('Legal light starts').waitFor();
+      await page.getByText(/Wind from/).first().waitFor({ timeout: 30000 });
+      await settle(1500);
+      await shot('conditions');
+      await scrollTo(visible('ion-content').getByText('Moon & solunar'));
+      await shot('conditions-solunar');
+      await scrollTo(visible('ion-content').getByText('7-day hunt forecast'));
+      await shot('conditions-week');
+    }
+
+    // ------------------------------------------------------------------------ offline areas
+    if (want('offline')) {
+      console.log('==> Offline areas');
+      await openMap();
+      await toolbar('Settings');
+      await page.locator('[data-testid="row-offline-maps"]').filter({ visible: true }).click();
+      await page.getByRole('button', { name: 'Download a new area' }).waitFor();
+      await shot('offline-empty', { wait: 800 });
+      await page.getByRole('button', { name: 'Download a new area' }).click();
+      await page.locator('.panel').waitFor();
+      await page.locator('.panel input').fill('Catoosa ridge');
+      await page.locator('.panel .chips').first().getByText('Standard').click();
+      await shot('offline-frame', { wait: 1200 });
+      await page.locator('.panel').getByText('Download', { exact: true }).click();
+      await page.waitForURL(/\/downloads/);
+      await page.waitForTimeout(1500);
+      await page.getByText(/Ready|Complete|Done|tiles/).first().waitFor({ timeout: 180000 }).catch(() => {});
+      await settle(3000, 180000);
+      await shot('offline-done');
+    }
+
+    // ------------------------------------------------------------------------ settings
+    if (want('settings')) {
+      console.log('==> Settings');
+      await openMap();
+      await toolbar('Settings');
+      await page.getByText('Hunt tools').waitFor();
+      await shot('settings', { wait: 800 });
+      await scrollTo(visible('ion-content').getByText('Your data'));
+      await shot('settings-your-data');
+      await scrollTo(visible('ion-content').getByText('Units & display'));
+      await shot('settings-units');
+      await scrollTo(visible('ion-content').getByText('Legal', { exact: true }));
+      await shot('settings-data-legal');
+      await scrollTo(visible('ion-content').getByText('Your data'));
+      await visible('ion-content').getByText('Back up my data', { exact: true }).click();
+      await page.locator('ion-alert').waitFor();
+      await shot('backup-password', { wait: 900 });
+      await closeOverlays();
+
+      await open('/privacy');
+      await shot('privacy');
+      await open('/licenses');
+      await shot('licenses');
+      await open('/disclaimer');
+      await shot('disclaimer');
+    }
+
+    // ------------------------------------------------------------------------ trail-cam forecast
+    if (want('forecast') && fcServer) {
+      console.log('==> Trail-cam forecast');
+      await open('/forecast');
+      await page.getByText('No forecast server paired').waitFor();
+      await shot('forecast-unpaired');
+      await page.getByText('Pair a server').click();
+      await page.getByText('Pair with your server').waitFor();
+      await shot('forecast-pair', { wait: 800 });
+
+      await visible('ion-content').getByText('Enter by hand', { exact: true }).click();
+      await visible('input[aria-label="Server address"]').fill(FC_PUBLIC);
+      await visible('input[aria-label="Key"]').fill(FC_TOKEN);
+      await scrollTo(visible('input[aria-label="Server address"]'), 'center');
+      await shot('forecast-manual');
+      await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).last().click();
+      await page.locator('ion-alert', { hasText: 'not safe on the internet' }).waitFor({ timeout: 30000 });
+      await shot('forecast-http-strong-1', { wait: 900 });
+      await alertBtn('Continue').click();
+      await page.locator('ion-alert', { hasText: 'Send your key unencrypted?' }).waitFor();
+      await shot('forecast-http-strong-2', { wait: 900 });
+      await alertBtn('Cancel').click();
+      await page.waitForTimeout(800);
+
+      await open('/forecast/pair');
+      const payload = JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' });
+      await visible('textarea').fill(payload);
+      await scrollTo(visible('textarea'), 'center');
+      await shot('forecast-paste');
+      await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).first().click();
+      await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
+      await shot('forecast-http-home', { wait: 900 });
+      await alertBtn('Use http').click();
+      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      await page.locator('ion-toast').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+      await settle(1500);
+      await shot('forecast');
+      await scrollTo(visible('ion-content').getByText(/^Next \d+ days/));
+      await shot('forecast-week');
+      await scrollTo(visible('ion-content').getByText('Server', { exact: true }));
+      await shot('forecast-server');
+
+      await visible('ion-content').getByText('Recent activity', { exact: true }).click();
+      await page.getByText(/^Last \d+ days/).waitFor({ timeout: 30000 });
+      await shot('forecast-activity', { wait: 1000 });
+
+      await open('/forecast/pair');
+      await visible('ion-content').getByText('Paired', { exact: true }).waitFor();
+      await shot('forecast-paired');
+      // the admin's Share with someone screen, only looked at (no key is made)
+      await visible('ion-content').getByText('Share with someone', { exact: true }).click();
+      await page.waitForURL(/\/forecast\/share/);
+      await settle(1500, 15000);
+      await shot('forecast-share');
+
+      // the server goes down: the saved copy shows
+      fc.up = false;
+      await open('/forecast');
+      await page.locator('[data-test="saved-copy-banner"]').waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      await shot('forecast-offline');
+      fc.up = true;
+    }
+
+    // ------------------------------------------------------------------------ photos & storage (admin key)
+    if (want('storage') && fcServer) {
+      console.log('==> Photos & storage');
+      if (!want('forecast')) {
+        await open('/forecast/pair');
+        await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' }));
+        await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).first().click();
+        await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
+        await alertBtn('Use http').click();
+        await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+        await settle(3000); // lets the web build's database save the http agreement before the next page load
+      }
+      await open('/forecast');
+      await page.locator('[data-test="import-banner"]').filter({ visible: true }).waitFor({ timeout: 30000 });
+      await page.locator('ion-toast').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+      await settle(1500, 15000);
+      await shot('forecast-import-banner');
+      await page.locator('[data-test="import-banner"]').filter({ visible: true }).click();
+      await page.waitForURL(/\/forecast\/storage/);
+      await visible('[data-test="live"]').waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      await shot('storage');
+      await scrollTo(visible('ion-content').getByText('Drive', { exact: true }));
+      await shot('storage-drive');
+    }
+
+  } finally {
+    // to WebP (also after a failed run, so it keeps what it shot)
+    console.log(`==> WebP (${WIDTH} px wide) in ${OUT}`);
+    for (const name of shots) {
+      const dst = join(OUT, `${name}.webp`);
+      execFileSync('magick', [join(pngDir, `${name}.png`), '-filter', 'Lanczos', '-resize', `${WIDTH}x`, '-strip', '-quality', String(QUALITY), '-define', 'webp:method=6', dst]);
+    }
+    await ctx?.close().catch(() => {});
+    for (const p of [server, fcServer]) {
+      try {
+        if (p) process.kill(-p.pid);
+      } catch {
+        /* already gone */
+      }
+    }
+    if (process.env.SHOTS_KEEP_WORK) console.log(`kept ${work}`);
+    else rmSync(work, { recursive: true, force: true });
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

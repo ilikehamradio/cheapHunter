@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs><mask id="m"><rect width="1024" height="1024" fill="#fff"/>
+  <g transform="translate(512 512) scale(0.74) translate(-512 -530)" stroke="#000" fill="#000">
+  <circle cx="512" cy="430" r="118" fill="none" stroke-width="26"/>
+  <g stroke-width="22" stroke-linecap="round">
+    <line x1="512" y1="245" x2="512" y2="345"/><line x1="512" y1="515" x2="512" y2="615"/>
+    <line x1="327" y1="430" x2="427" y2="430"/><line x1="597" y1="430" x2="697" y2="430"/>
+  </g>
+  <circle cx="512" cy="430" r="15" stroke="none"/></g>
+</mask></defs>
+<g mask="url(#m)"><g transform="translate(512 512) scale(0.74) translate(-512 -530)">
+  <path d="M512 860 L317.6 553 A230 230 0 1 1 706.4 553 Z" fill="#fff"/></g></g>
+</svg>

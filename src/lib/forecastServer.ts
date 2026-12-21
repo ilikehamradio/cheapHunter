@@ -1,0 +1,1335 @@
+/**
+ * Your own CheapHunter Forecast server (self-hosted; see its README): pairing, the API client and the
+ * offline copy of the last forecast.
+ *
+ * Nothing here talks to any server until you pair one. A new server's first-run setup link (/setup?code=...) is
+ * recognized and opened in the browser, never fetched (see parseSetupLink). Pairing data is the JSON in the server's QR code
+ * ({v, kind, url, token, role, fp?}), or the URL and key typed by hand. The key is sent as
+ * `Authorization: Bearer <key>` (the server also takes `X-API-Token`).
+ *
+ * The server is the source of truth for what a key may do: after pairing, GET /api/v1/whoami says whether it's
+ * the admin token or a read-only share key, and the server refuses anything else anyway. The QR's role is only a
+ * hint used until whoami answers.
+ *
+ * Connections: https is always tried first, at pairing and quietly in the background once per launch for a server
+ * reached over http. Plain http is used only with the user's agreement, asked once when pairing (or when the
+ * address changes) and kept in the database for that exact origin; nothing is sent with the key over http before
+ * that. A server that has worked over https never falls back to http: if https breaks and plain http answers,
+ * the server is blocked until https works again (or you pair again).
+ *
+ * Forecast data only: the app never asks the server for photos, and the server's API doesn't serve them.
+ */
+import { Preferences } from '@capacitor/preferences';
+import { reactive } from 'vue';
+import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix } from './db';
+import { inspectUrl, riskOf } from './platform/homeNetwork';
+import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from './platform/http';
+
+export type Role = 'admin' | 'share';
+
+/** What the server's pairing QR code holds. */
+export type PairingPayload = {
+  v: 1;
+  kind: 'cheaphunter-forecast';
+  url: string;
+  token: string;
+  role?: Role;
+  /** Certificate fingerprint for self-signed servers. Not supported: https needs a real certificate. */
+  fp?: string;
+  /** The scheme written in the address, if any. An explicit https:// never falls back to http. */
+  explicit?: 'https' | 'http';
+};
+
+export type WhoAmI = {
+  role: Role;
+  key_id?: number;
+  label?: string;
+  scopes?: string[];
+  /** Share keys limited to some properties (newer servers); null: no property limit. */
+  properties?: number[] | null;
+  /** null: every camera. */
+  cameras?: string[] | null;
+};
+
+/** The pairing saved on this phone. */
+export type ServerPairing = {
+  url: string;
+  token: string;
+  role: Role;
+  /** Share keys: the label the admin gave it, and what it may read. */
+  label?: string;
+  scopes?: string[];
+  properties?: number[] | null;
+  cameras?: string[] | null;
+  pairedAt: number;
+  /** When whoami last confirmed the role. */
+  checkedAt?: number;
+  /** Plain http: the warning level shown and when the user agreed (the agreement itself is in the database). */
+  insecure?: { level: 'home' | 'public'; agreedAt: number };
+};
+
+// ---------------------------------------------------------------- the forecast response (GET /api/v1/forecast)
+
+export type ForecastWindow = {
+  start: string;
+  end: string;
+  /** Chance of at least one visit in the window, 0..1. */
+  p: number;
+  /** Multi-property servers only. */
+  property_id?: number;
+  property?: string;
+};
+
+export type Heat = 'cold' | 'usual' | 'warm' | 'hot';
+
+export type AnimalForecast = {
+  name: string;
+  n_visits?: number;
+  /** Usual hourly chance in shooting light. */
+  usual?: number;
+  season_per_day?: number;
+  recent_per_day?: number;
+  hours?: { ts: string; p: number; heat?: Heat }[];
+  windows: ForecastWindow[];
+};
+
+export type ForecastHour = {
+  ts: string;
+  light?: string;
+  shooting_light?: boolean;
+  temp_f?: number | null;
+  wind_mph?: number | null;
+  precip_in?: number | null;
+  cloud_pct?: number | null;
+  pressure_inhg?: number | null;
+  moon?: string | number | null;
+};
+
+export type PropertyForecast = {
+  property_id: number;
+  name: string;
+  location_set?: boolean;
+  cameras?: { camera: string; name: string }[];
+  notes?: string[];
+  hours?: ForecastHour[];
+  animals?: Record<string, { hours?: AnimalForecast['hours']; windows: ForecastWindow[] }>;
+};
+
+export type ForecastResponse = {
+  /** ok | building | no_data | not_enough_visits (others may come later). */
+  status?: string;
+  built_at?: string;
+  data_as_of?: string;
+  animals: Record<string, AnimalForecast>;
+  hours: ForecastHour[];
+  notes?: string[];
+  /** Newer servers: one block per property in the selection. */
+  properties?: PropertyForecast[];
+  /** Newer servers: what the forecast covers. */
+  selection?: { all?: boolean; cameras?: string[]; properties?: number[] };
+};
+
+/** GET /api/v1/properties (newer servers only). */
+export type ServerProperty = {
+  property_id: number;
+  name: string;
+  cameras: { camera: string; name: string }[];
+  default?: boolean;
+};
+
+export type ServerStatus = {
+  version?: string;
+  data_as_of?: string | null;
+  forecast_built_at?: string | null;
+  queue?: { pending?: number; done?: number; errors?: number; duplicates?: number };
+  cameras?: { camera: string; name: string; photos?: number; last_photo?: string | null }[];
+  location_set?: boolean;
+  [k: string]: unknown;
+};
+
+export type Selection = { properties?: number[]; cameras?: string[] };
+
+// ---------------------------------------------------------------- pairing payload
+
+const KIND = 'cheaphunter-forecast';
+
+export class PairingError extends Error {}
+/** The user said no to plain http, or wasn't asked: nothing was sent with the key, nothing was saved. */
+export class PairingCancelled extends Error {}
+/** The address answered, but not as a CheapHunter Forecast server. */
+export class NotForecastServer extends Error {}
+
+/** The forecast server's step-by-step setup guide (its own GitHub repo), linked from the forecast screens. */
+export const FORECAST_SETUP_GUIDE_URL = 'https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md';
+
+export const BAD_SCHEME = 'The server address must start with https:// or http://, or leave the prefix out.';
+export const MISTYPED_SCHEME =
+  'The start of the address is mistyped: write https:// (a colon and two slashes), e.g. https://forecast.example.com, or leave the prefix out.';
+
+/**
+ * Check a server address and tidy it: https:// or http:// or no prefix (read as https://, and tried that way
+ * first); no user name; no trailing slash. Disguised hosts (hex or integer IPv4, user@host, backslashes) are
+ * refused. `explicit` says which scheme was written, if any: an explicit https:// never falls back to http.
+ */
+export function parseServerAddress(raw: string): { url: string; explicit?: 'https' | 'http' } {
+  let s = String(raw ?? '').trim();
+  if (!s) throw new PairingError('Enter the server address.');
+  if (/^[^/?#]*@/.test(s.replace(/^[a-z][a-z0-9+.-]*:\/\//i, ''))) throw new PairingError('Leave the user name and password out of the address.');
+  // a colon followed by digits is a port (host:8443), not a scheme
+  const scheme = /^([a-z][a-z0-9+.-]*):(?!\d)/i.exec(s)?.[1]?.toLowerCase();
+  if (scheme !== undefined && scheme !== 'https' && scheme !== 'http') throw new PairingError(BAD_SCHEME);
+  // a mistyped prefix (http//host, https:/host, http:host) would otherwise be read as a host named "http"
+  if (scheme === undefined ? /^https?\/\/?/i.test(s) : !/^[a-z]+:\/\//i.test(s)) throw new PairingError(MISTYPED_SCHEME);
+  if (scheme === undefined) s = `https://${s}`;
+  const r = inspectUrl(s);
+  if (!r.ok) {
+    if (r.problem === 'user-info') throw new PairingError('Leave the user name and password out of the address.');
+    if (r.problem === 'disguised-host') throw new PairingError('Write the address as a name or a normal IP address (four numbers with dots).');
+    if (r.problem === 'scheme') throw new PairingError(BAD_SCHEME);
+    throw new PairingError("That isn't a web address.");
+  }
+  const url = `${r.url.origin}${r.url.pathname.replace(/\/+$/, '')}`;
+  return scheme ? { url, explicit: scheme as 'https' | 'http' } : { url };
+}
+
+/** The tidied address (see parseServerAddress). */
+export const normalizeServerUrl = (raw: string) => parseServerAddress(raw).url;
+
+function checkToken(raw: unknown): string {
+  const t = String(raw ?? '').trim();
+  if (!t) throw new PairingError('Enter the key (token).');
+  if (t.length > 512 || /\s/.test(t)) throw new PairingError("That key doesn't look right: copy it again.");
+  return t;
+}
+
+const withAddress = (p: Omit<PairingPayload, 'url' | 'explicit'>, raw: unknown): PairingPayload => {
+  const a = parseServerAddress(String(raw ?? ''));
+  return a.explicit ? { ...p, url: a.url, explicit: a.explicit } : { ...p, url: a.url };
+};
+
+/**
+ * Read pairing data: the QR code's JSON (scanned or pasted), or a pasted line with the address and key
+ * separated by a space or new line. Throws a PairingError saying what's wrong.
+ */
+export function parsePairing(text: string): PairingPayload {
+  let s = String(text ?? '').trim();
+  if (!s) throw new PairingError('Nothing to read.');
+  // a whole message from the Share sheet ("Here's a read-only key... {json}"): read the pairing data in it
+  const at = s.indexOf('{');
+  if (at > 0 && s.includes(`"${KIND}"`) && s.lastIndexOf('}') > at) s = s.slice(at, s.lastIndexOf('}') + 1);
+  if (s.startsWith('{')) {
+    let d: any;
+    try {
+      d = JSON.parse(s);
+    } catch {
+      throw new PairingError("That isn't valid pairing data: copy the whole code again.");
+    }
+    if (!d || typeof d !== 'object' || d.kind !== KIND) throw new PairingError("That isn't a CheapHunter Forecast pairing code.");
+    if (d.v !== 1) throw new PairingError('This pairing code is from a newer server version. Update Cheap Hunter.');
+    if (d.role !== undefined && d.role !== 'admin' && d.role !== 'share') throw new PairingError('Unknown key type in the pairing code.');
+    const out = withAddress({ v: 1, kind: KIND, token: checkToken(d.token) }, d.url);
+    if (d.role) out.role = d.role;
+    if (typeof d.fp === 'string' && d.fp) out.fp = d.fp;
+    return out;
+  }
+  const parts = s.split(/\s+/);
+  if (parts.length === 2 && !parts[0].startsWith('{')) return manualPairing(parts[0], parts[1]);
+  throw new PairingError("That isn't a CheapHunter Forecast pairing code.");
+}
+
+/** Pairing from an address and key typed by hand. The role comes from the server (whoami). */
+export function manualPairing(url: string, token: string): PairingPayload {
+  return withAddress({ v: 1, kind: KIND, token: checkToken(token) }, url);
+}
+
+// ---------------------------------------------------------------- first-run setup links
+
+/**
+ * A new server is unclaimed until its owner opens the one-time setup link it prints (container log, installer):
+ * `https://<host>/setup?code=XXX-XXX-XXX`. That's for the browser, not for pairing: the app only recognizes it,
+ * explains, and opens it in the system browser. It never fetches it and never sends a key to it.
+ *
+ * The code is 9 characters of Crockford's base32 (no I, L, O or U), shown in groups of three; dashes and spaces
+ * are optional, case doesn't matter, and O is read as 0, I and L as 1 (as the server does).
+ */
+export const SETUP_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+export const SETUP_MESSAGE = "This server isn't set up yet. Finish setup in your browser, then scan the pairing code it shows.";
+/** For a server whose API answers "setup not finished": the user has no link in hand. */
+export const SETUP_REQUIRED_MESSAGE = `${SETUP_MESSAGE} Open the setup link from the server's log or the installer.`;
+/**
+ * Plain-http setup links are refused, not opened. The code in the link makes whoever uses it first the server's
+ * admin, so it shouldn't cross the network unencrypted, and the app's http agreements are only for sending the
+ * pairing key to one origin: borrowing them for a browser link would blur what the user agreed to.
+ */
+export const SETUP_HTTP_MESSAGE =
+  "This setup link uses plain http, which isn't encrypted, so Cheap Hunter won't open it: anyone on the network could " +
+  'read the one-time setup code and take over the server. On your home network you can type the link into your ' +
+  "browser yourself, or set up https first (see the server's docs/reverse-proxy.md).";
+export const SETUP_PLACEHOLDER_MESSAGE = "Replace YOUR-SERVER-ADDRESS in the setup link with your server's address, then try again.";
+export const SETUP_BAD_CODE =
+  "The setup code in that link doesn't look right. It's 9 letters and numbers, like XXX-XXX-XXX: copy the link again from the server's log or the installer.";
+
+export type SetupLink = {
+  /** What gets opened: rebuilt from the parts that matter (origin, path, code), nothing else from the input. */
+  url: string;
+  host: string;
+  /** XXX-XXX-XXX; absent for a bare /setup link (the server's setup page then works only from its home network). */
+  code?: string;
+  /** Plain http: refused (SETUP_HTTP_MESSAGE). */
+  http: boolean;
+};
+
+/** A setup code in its canonical form (XXX-XXX-XXX), or null if it isn't one. */
+export function normalizeSetupCode(raw: string): string | null {
+  const s = String(raw ?? '')
+    .toUpperCase()
+    .replace(/[-\s]/g, '')
+    .replace(/O/g, '0')
+    .replace(/[IL]/g, '1');
+  if (s.length !== 9 || [...s].some((c) => !SETUP_ALPHABET.includes(c))) return null;
+  return `${s.slice(0, 3)}-${s.slice(3, 6)}-${s.slice(6)}`;
+}
+
+/** Whether the text is meant as a setup link: an address whose path ends in /setup. */
+const looksLikeSetup = (s: string) => !/\s/.test(s) && !s.startsWith('{') && /^[^?#]*[^/?#]\/setup\/?(?:[?#]|$)/i.test(s);
+
+/**
+ * Read a setup link (scanned, pasted or typed). Returns null when the text isn't one at all (so it can be read
+ * as pairing data instead); throws a PairingError when it's a setup link that can't be used (a bad address, a
+ * malformed code, the installer's placeholder address).
+ */
+export function parseSetupLink(text: string): SetupLink | null {
+  const s = String(text ?? '').trim();
+  if (!looksLikeSetup(s)) return null;
+  const scheme = /^([a-z][a-z0-9+.-]*):(?!\d)/i.exec(s)?.[1]?.toLowerCase();
+  if (scheme !== undefined && scheme !== 'https' && scheme !== 'http') return null;
+  const q = s.indexOf('?');
+  const { url: base } = parseServerAddress(q < 0 ? s.replace(/#.*$/, '') : s.slice(0, q)); // throws on a bad address
+  const u = new URL(base);
+  if (u.hostname.toLowerCase() === 'your-server-address') throw new PairingError(SETUP_PLACEHOLDER_MESSAGE);
+  const params = new URLSearchParams(q < 0 ? '' : s.slice(q + 1).replace(/#.*$/, ''));
+  let code: string | undefined;
+  if (params.has('code')) {
+    const c = normalizeSetupCode(params.get('code') ?? '');
+    if (!c) throw new PairingError(SETUP_BAD_CODE);
+    code = c;
+  }
+  return { url: `${base}${code ? `?code=${code}` : ''}`, host: u.host, http: u.protocol === 'http:', ...(code ? { code } : {}) };
+}
+
+/** What the pairing screen was given: a setup link to open in the browser, or pairing data. */
+export type PairingInput = { kind: 'setup'; link: SetupLink } | { kind: 'pairing'; payload: PairingPayload };
+
+/** A scanned or pasted text: a setup link first, else pairing data. Throws a PairingError saying what's wrong. */
+export function readPairingInput(text: string): PairingInput {
+  const link = parseSetupLink(text);
+  return link ? { kind: 'setup', link } : { kind: 'pairing', payload: parsePairing(text) };
+}
+
+/** The address and key typed by hand: a setup link in the address box is recognized too (the key is ignored). */
+export function readManualInput(url: string, token: string): PairingInput {
+  const link = parseSetupLink(url);
+  return link ? { kind: 'setup', link } : { kind: 'pairing', payload: manualPairing(url, token) };
+}
+
+/** The server's API while it's unclaimed: 503 (or 403) with {"setup_required": true}. */
+export const isSetupRequired = (e: unknown) =>
+  e instanceof HttpError && (e.status === 503 || e.status === 403) && e.body?.setup_required === true;
+
+// ---------------------------------------------------------------- replacing a pairing
+
+/** The same server, whatever the scheme: same host, port and path. */
+export function sameServer(a: string, b: string): boolean {
+  try {
+    const x = new URL(a),
+      y = new URL(b);
+    return x.host.toLowerCase() === y.host.toLowerCase() && x.pathname.replace(/\/+$/, '') === y.pathname.replace(/\/+$/, '');
+  } catch {
+    return false;
+  }
+}
+
+/** The question before pairing over an existing pairing, worded for what actually changes. */
+export function replaceQuestion(current: Pick<ServerPairing, 'url' | 'token'>, next: Pick<PairingPayload, 'url' | 'token'>): { header: string; message: string; ok: string } {
+  if (!sameServer(current.url, next.url))
+    return { header: 'Replace the paired server?', message: `Cheap Hunter is paired with ${current.url}. Pair with ${next.url} instead?`, ok: 'Replace' };
+  if (current.token !== next.token)
+    return { header: 'Use the new key?', message: `Use this new key for ${current.url}? Cheap Hunter stops using the old one on this phone.`, ok: 'Use new key' };
+  return { header: 'Pair again?', message: `Cheap Hunter is already paired with ${current.url} using this key. Check it and pair again?`, ok: 'Pair again' };
+}
+
+/** The server decides; the QR's role is a fallback; with neither, assume the least: read-only. */
+export function resolveRole(who: Partial<WhoAmI> | null | undefined, hint?: Role): Role {
+  if (who?.role === 'admin' || who?.role === 'share') return who.role;
+  return hint ?? 'share';
+}
+
+// ---------------------------------------------------------------- plain-http agreements
+
+/**
+ * The user's agreement to send the key over plain http, kept in the database and tied to one exact origin
+ * (scheme, host and port). Asked only when pairing, or when the address changes; never again for the same origin,
+ * whatever happens to the connection. The HTTP client refuses to send a key to any other http origin.
+ */
+export type HttpAgreement = { origin: string; level: Risk; agreedAt: number };
+export type Risk = 'home' | 'public';
+
+const CONSENT_PREFIX = 'forecast-http-consent:';
+
+export async function getHttpAgreement(origin: string): Promise<HttpAgreement | null> {
+  const r = await kvGet<HttpAgreement>(CONSENT_PREFIX + origin);
+  return r?.value && r.value.origin === origin ? r.value : null;
+}
+
+async function saveHttpAgreement(origin: string, level: Risk): Promise<HttpAgreement> {
+  const a = { origin, level, agreedAt: Date.now() };
+  await kvSet(CONSENT_PREFIX + origin, a);
+  return a;
+}
+
+/** Forget every agreement except the one for `keep`. */
+async function clearHttpAgreements(keep?: string) {
+  const kept = keep ? await getHttpAgreement(keep) : null;
+  await kvDeletePrefix(CONSENT_PREFIX);
+  if (kept) await kvSet(CONSENT_PREFIX + kept.origin, kept);
+}
+
+setInsecureOriginCheck(async (origin) => !!(await getHttpAgreement(origin)));
+
+/** What the warning before using plain http says: mild on a home network, strong anywhere else. */
+export type InsecurePrompt = { origin: string; host: string; level: Risk; httpsError: string };
+export type ConfirmInsecure = (p: InsecurePrompt) => Promise<boolean>;
+
+export function insecureWarning(p: InsecurePrompt): { header: string; message: string; steps: 1 | 2 } {
+  if (p.level === 'home')
+    return {
+      header: 'Use an unencrypted connection?',
+      message: `${p.host} didn't answer over https, but it does over plain http. This connection isn't encrypted. That's usually fine on your home network.`,
+      steps: 1,
+    };
+  return {
+    header: 'Unencrypted connection: not safe on the internet',
+    message:
+      `${p.host} only answers over plain http. Over http, anyone between you and the server (public Wi-Fi, ` +
+      'your carrier, the hosting network) can read your access key and your forecast data, and use the key ' +
+      "themselves. Set up https on the server instead: see the reverse-proxy guide in the server's docs " +
+      '(docs/reverse-proxy.md). Use http only if you understand and accept this.',
+    steps: 2,
+  };
+}
+
+// ---------------------------------------------------------------- saved pairing
+
+const KEY = 'cheaphunter-forecast-server';
+
+/**
+ * notice: why a saved pairing was dropped (shown once, until the next pairing).
+ * blocked: why the paired server isn't used right now (an https server that only answers over http). Cleared when
+ * https works again, or on pairing.
+ */
+export const forecastServer = reactive<{ loaded: boolean; pairing: ServerPairing | null; notice: string | null; blocked: string | null }>({
+  loaded: false,
+  pairing: null,
+  notice: null,
+  blocked: null,
+});
+
+export async function loadPairing(): Promise<ServerPairing | null> {
+  try {
+    const { value } = await Preferences.get({ key: KEY });
+    const p = value ? (JSON.parse(value) as ServerPairing) : null;
+    if (p && !inspectUrl(String(p.url)).ok) {
+      // an address no version should have saved: start over
+      await Preferences.remove({ key: KEY });
+      await clearForecastCache();
+      await clearHttpAgreements();
+      forecastServer.notice = "The saved server address couldn't be used. Pair again.";
+      forecastServer.pairing = null;
+    } else forecastServer.pairing = p && p.url && p.token ? p : null;
+  } catch {
+    forecastServer.pairing = null;
+  }
+  forecastServer.loaded = true;
+  return forecastServer.pairing;
+}
+
+async function savePairing(p: ServerPairing | null) {
+  if (p && !inspectUrl(p.url).ok) throw new PairingError("That isn't a web address.");
+  // a different address (or token: re-paired) is a fresh start
+  if (!p || p.url !== forecastServer.pairing?.url || p.token !== forecastServer.pairing?.token) forecastServer.blocked = null;
+  forecastServer.pairing = p;
+  if (p) forecastServer.notice = null;
+  forecastServer.loaded = true;
+  if (p) await Preferences.set({ key: KEY, value: JSON.stringify(p) });
+  else await Preferences.remove({ key: KEY });
+}
+
+async function current(): Promise<ServerPairing> {
+  const p = forecastServer.loaded ? forecastServer.pairing : await loadPairing();
+  if (!p) throw new Error('No forecast server is paired.');
+  return p;
+}
+
+export const isAdmin = () => forecastServer.pairing?.role === 'admin';
+export const usesHttp = (p: ServerPairing | null | undefined = forecastServer.pairing) => !!p && p.url.startsWith('http:');
+
+// ---------------------------------------------------------------- API
+
+const API = '/api/v1';
+const TIMEOUT = 20000;
+/** Pairing probes: long enough for a slow server, short enough not to hang on a firewall that drops packets. */
+const PROBE_TIMEOUT = 8000;
+/** The quiet background check whether an http server now has https. */
+const UPGRADE_TIMEOUT = 2500;
+/** Asking plain http (no key) whether an unreachable https server is still there. */
+const DOWNGRADE_TIMEOUT = 3000;
+
+/** The API address for a server (disguised or non-http(s) addresses are refused). */
+export function apiBase(url: string): string {
+  if (!inspectUrl(url).ok) throw new PairingError("That isn't a web address.");
+  return url + API;
+}
+
+/** Turn an HTTP failure into something a person can act on. */
+export function explainError(e: unknown): string {
+  if (isSetupRequired(e)) return SETUP_REQUIRED_MESSAGE;
+  if (e instanceof HttpError) {
+    if (e.status === 401) return "The server didn't accept this key. It may have been changed or revoked: pair again.";
+    if (e.status === 403) return e.detail ? `Not allowed: ${e.detail}.` : "This key isn't allowed to do that.";
+    if (e.status === 404) return e.detail ?? 'The server has no such page. Is this a CheapHunter Forecast server?';
+    if (e.status >= 500) return `The server had a problem (HTTP ${e.status}).`;
+    return e.detail ? `${e.detail} (HTTP ${e.status})` : `The server said HTTP ${e.status}.`;
+  }
+  const m = String((e as any)?.message ?? e);
+  if (/abort|timeout|timed out/i.test(m)) return "The server didn't answer in time.";
+  if (/failed to fetch|network|load failed|unable to resolve|connect|certificate|ssl|tls/i.test(m)) return "Couldn't reach the server. Check your signal and the address.";
+  return m;
+}
+
+/** Couldn't connect at all (refused, TLS failure, timeout, no network), as opposed to an answer we didn't like. */
+export function isConnectionFailure(e: unknown): boolean {
+  return !(
+    e instanceof HttpError ||
+    e instanceof NotForecastServer ||
+    e instanceof PairingError ||
+    e instanceof InsecureRefused ||
+    e instanceof PairingCancelled ||
+    e instanceof DowngradeBlocked
+  );
+}
+
+const authHeaders = (token: string) => ({ Authorization: `Bearer ${token}`, Accept: 'application/json' });
+
+/** While the server is blocked (an https server answering only over http), nothing is sent with the key until https answers again. */
+async function unlessBlocked(p: ServerPairing) {
+  if (!forecastServer.blocked || forecastServer.pairing?.url !== p.url) return;
+  try {
+    await checkHealth(p.url, DOWNGRADE_TIMEOUT); // https, no key
+    forecastServer.blocked = null;
+  } catch {
+    throw new DowngradeBlocked(DOWNGRADE_MESSAGE);
+  }
+}
+
+async function apiGet<T>(path: string, p?: ServerPairing, timeoutMs = TIMEOUT): Promise<T> {
+  const pr = p ?? (await current());
+  await unlessBlocked(pr);
+  return getJson(apiBase(pr.url) + path, { headers: authHeaders(pr.token), timeoutMs });
+}
+
+/** GET /api/v1/health: no key sent. Checks the address answers as a CheapHunter Forecast server. */
+export async function checkHealth(url: string, timeoutMs = TIMEOUT): Promise<{ ok: true; version?: string; api_version: number }> {
+  const r = await getJson(apiBase(url) + '/health', { headers: { Accept: 'application/json' }, timeoutMs });
+  if (!r || r.ok !== true || typeof r.api_version !== 'number') throw new NotForecastServer("That address answered, but it isn't a CheapHunter Forecast server.");
+  return r;
+}
+
+export function whoami(p?: ServerPairing, timeoutMs?: number): Promise<WhoAmI> {
+  return apiGet<WhoAmI>('/whoami', p, timeoutMs);
+}
+
+const fromWho = (who: WhoAmI, hint?: Role) => ({
+  role: resolveRole(who, hint),
+  label: who.label,
+  scopes: who.scopes,
+  properties: who.properties,
+  cameras: who.cameras,
+  checkedAt: Date.now(),
+});
+
+const withScheme = (url: string, scheme: 'https' | 'http') => `${scheme}${url.slice(url.indexOf(':'))}`;
+
+export type Probe =
+  | { scheme: 'https'; url: string; health: { api_version: number } }
+  | { scheme: 'http'; url: string; health: { api_version: number }; prompt: InsecurePrompt };
+
+/**
+ * Find how to reach a server, sending no key: https first; plain http only if https couldn't connect at all and
+ * https wasn't asked for explicitly, and only if http answers as a real forecast server.
+ */
+export async function probeServer(url: string, explicit?: 'https' | 'http'): Promise<Probe> {
+  const httpsUrl = withScheme(url, 'https');
+  let httpsError: unknown;
+  try {
+    return { scheme: 'https', url: httpsUrl, health: await checkHealth(httpsUrl, PROBE_TIMEOUT) };
+  } catch (e) {
+    if (explicit === 'https' || !isConnectionFailure(e)) throw e;
+    httpsError = e;
+  }
+  const httpUrl = withScheme(url, 'http');
+  let health;
+  try {
+    health = await checkHealth(httpUrl, PROBE_TIMEOUT);
+  } catch (e) {
+    if (e instanceof NotForecastServer) throw e;
+    throw new Error(`Couldn't reach the server over https (${explainError(httpsError)}) or http (${explainError(e)}).`);
+  }
+  const u = new URL(httpUrl);
+  return { scheme: 'http', url: httpUrl, health, prompt: { origin: u.origin, host: u.host, level: riskOf(u.hostname), httpsError: explainError(httpsError) } };
+}
+
+/** Ask before plain http. Returns the agreement, or throws PairingCancelled. */
+async function agree(prompt: InsecurePrompt, confirm?: ConfirmInsecure): Promise<HttpAgreement> {
+  if (!confirm || !(await confirm(prompt))) throw new PairingCancelled('Not paired: the connection would not be encrypted.');
+  return saveHttpAgreement(prompt.origin, prompt.level);
+}
+
+/**
+ * Pair with a server: find how to reach it (https first; plain http only with the user's agreement, asked through
+ * `confirmInsecure`), confirm the key with whoami, save it. The key is sent only after that. Returns the saved
+ * pairing and any warnings to show.
+ */
+export async function pair(payload: PairingPayload, opts: { confirmInsecure?: ConfirmInsecure } = {}): Promise<{ pairing: ServerPairing; warnings: string[] }> {
+  const warnings: string[] = [];
+  if (payload.fp)
+    warnings.push(
+      "The pairing code includes a certificate fingerprint for a self-signed certificate. Cheap Hunter doesn't use it: the server needs a real (free) certificate to be reached over https.",
+    );
+  const found = await probeServer(payload.url, payload.explicit);
+  if (found.health.api_version > 1) warnings.push('This server is newer than this version of Cheap Hunter. Some things may not show.');
+  const before = forecastServer.pairing;
+  // asked every time you pair, even with the same server: re-pairing voids an earlier agreement
+  const agreement = found.scheme === 'http' ? await agree(found.prompt, opts.confirmInsecure) : null;
+  const base: ServerPairing = {
+    url: found.url,
+    token: payload.token,
+    role: payload.role ?? 'share',
+    pairedAt: Date.now(),
+    ...(agreement ? { insecure: { level: agreement.level, agreedAt: agreement.agreedAt } } : {}),
+  };
+  let who: WhoAmI;
+  try {
+    who = await whoami(base);
+  } catch (e) {
+    // not paired: drop the new agreement, unless the current pairing uses that same origin
+    if (agreement && (!before || new URL(before.url).origin !== agreement.origin)) await kvDeletePrefix(CONSENT_PREFIX + agreement.origin);
+    throw e;
+  }
+  const pairing: ServerPairing = { ...base, ...fromWho(who, payload.role) };
+  if (payload.role && payload.role !== pairing.role) warnings.push(`The code said ${payload.role}, but the server says this is ${pairing.role === 'admin' ? 'the admin key' : 'a read-only share key'}.`);
+  await savePairing(pairing);
+  await clearHttpAgreements(agreement?.origin);
+  await clearForecastCache();
+  upgradeRun = null;
+  return { pairing, warnings };
+}
+
+/**
+ * Look at the connection again (the Re-check button).
+ * - A server saved as https: https only, ever. If https can't connect but the host answers over plain http, the
+ *   server is blocked (see checkDowngrade): no option to use http. Otherwise it's an ordinary offline error.
+ * - A server saved as http (or an older pairing) with an agreement for its origin: just checks it, never asks.
+ * - A server saved as http with no agreement for that origin (an older version's pairing): https if it has it
+ *   now, else the usual first-setup question.
+ */
+export async function recheckConnection(opts: { confirmInsecure?: ConfirmInsecure } = {}): Promise<ServerPairing> {
+  const p = await current();
+  let next: ServerPairing;
+  if (!usesHttp(p)) {
+    try {
+      await checkHealth(p.url, PROBE_TIMEOUT);
+    } catch (e) {
+      if (isConnectionFailure(e) && (await checkDowngrade(p))) throw new DowngradeBlocked(DOWNGRADE_MESSAGE);
+      throw e;
+    }
+    next = p;
+  } else if (await getHttpAgreement(new URL(p.url).origin)) {
+    next = p;
+  } else {
+    const found = await probeServer(p.url);
+    if (found.scheme === 'https') {
+      const { insecure: _drop, ...rest } = p;
+      next = { ...rest, url: found.url };
+    } else {
+      const a = await agree(found.prompt, opts.confirmInsecure);
+      next = { ...p, url: found.url, insecure: { level: a.level, agreedAt: a.agreedAt } };
+    }
+  }
+  const who = await whoami(next);
+  next = { ...next, ...fromWho(who, p.role) };
+  await savePairing(next);
+  if (!usesHttp(next)) forecastServer.blocked = null;
+  await clearHttpAgreements(usesHttp(next) ? new URL(next.url).origin : undefined);
+  return next;
+}
+
+/** An https server that now only answers over plain http. */
+export class DowngradeBlocked extends Error {}
+
+export const DOWNGRADE_MESSAGE =
+  'This server used to work over a secure (https) connection, but now only answers over plain http. Its https ' +
+  "setup may be broken, or someone may be interfering with the connection. Cheap Hunter won't use it until https " +
+  'works again.';
+
+/**
+ * https to a server saved as https couldn't connect: does the same address answer over plain http (asked without
+ * the key)? If so, block the server and say why. Returns whether it's blocked. http answering is never used.
+ */
+export async function checkDowngrade(p: ServerPairing | null = forecastServer.pairing): Promise<boolean> {
+  if (!p || usesHttp(p)) return false;
+  try {
+    await checkHealth(withScheme(p.url, 'http'), DOWNGRADE_TIMEOUT);
+  } catch {
+    return false; // http down too: just offline
+  }
+  if (forecastServer.pairing?.url === p.url) forecastServer.blocked = DOWNGRADE_MESSAGE;
+  return true;
+}
+/**
+ * Stop using plain http: forget the agreement, then use https if the server has it now, else unpair.
+ */
+export async function withdrawHttp(): Promise<'https' | 'unpaired'> {
+  const p = await current();
+  await clearHttpAgreements();
+  try {
+    const httpsUrl = withScheme(p.url, 'https');
+    await checkHealth(httpsUrl, PROBE_TIMEOUT);
+    const who = await whoami({ ...p, url: httpsUrl });
+    const { insecure: _drop, ...rest } = p;
+    await savePairing({ ...rest, url: httpsUrl, ...fromWho(who, p.role) });
+    return 'https';
+  } catch {
+    await unpair();
+    return 'unpaired';
+  }
+}
+
+let upgradeRun: Promise<boolean> | null = null;
+
+/**
+ * At most once per app launch, in the background: if a server reached over plain http now answers over https as
+ * the same server (it accepts this key there), switch to https quietly and forget the http agreement. Never
+ * blocks or slows normal requests: callers don't wait for it, and it gives up after a couple of seconds.
+ */
+export function upgradeToHttpsInBackground(): Promise<boolean> {
+  if (upgradeRun) return upgradeRun;
+  const p = forecastServer.pairing;
+  if (!p || !usesHttp(p)) return Promise.resolve(false);
+  upgradeRun = (async () => {
+    try {
+      const httpsUrl = withScheme(p.url, 'https');
+      await checkHealth(httpsUrl, UPGRADE_TIMEOUT);
+      const who = await whoami({ ...p, url: httpsUrl }, UPGRADE_TIMEOUT);
+      const now = forecastServer.pairing;
+      if (!now || now.url !== p.url || now.token !== p.token) return false; // re-paired meanwhile
+      const { insecure: _drop, ...rest } = now;
+      await savePairing({ ...rest, url: httpsUrl, ...fromWho(who, now.role) });
+      await clearHttpAgreements();
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  return upgradeRun;
+}
+
+/** Tests: act as a fresh app launch. */
+export function resetLaunchStateForTests() {
+  upgradeRun = null;
+  legacyAdopted = false;
+}
+
+/** Ask the server again which kind of key this is (keys can be changed or revoked on the server). */
+export async function refreshRole(): Promise<ServerPairing> {
+  const p = await current();
+  const who = await whoami(p);
+  const next = { ...p, ...fromWho(who, p.role) };
+  await savePairing(next);
+  return next;
+}
+
+export async function unpair() {
+  await savePairing(null);
+  await clearForecastCache();
+  await clearHttpAgreements();
+  upgradeRun = null;
+}
+
+/** Query string for a forecast selection; empty = what the server shows by default. */
+export function selectionQuery(sel?: Selection): string {
+  const q = new URLSearchParams();
+  if (sel?.properties?.length) q.set('properties', sel.properties.join(','));
+  if (sel?.cameras?.length) q.set('cameras', sel.cameras.join(','));
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
+/** Check the shape enough that the screen can't break; extra fields are kept, missing optional ones are fine. */
+export function normalizeForecast(raw: any): ForecastResponse {
+  if (!raw || typeof raw !== 'object') throw new Error('The server sent something that isn\'t a forecast.');
+  const animals: Record<string, AnimalForecast> = {};
+  for (const [k, a] of Object.entries<any>(raw.animals && typeof raw.animals === 'object' ? raw.animals : {})) {
+    if (!a || typeof a !== 'object') continue;
+    animals[k] = { ...a, name: String(a.name ?? k), windows: Array.isArray(a.windows) ? a.windows.filter(isWindow) : [] };
+  }
+  const out: ForecastResponse = { ...raw, animals, hours: Array.isArray(raw.hours) ? raw.hours : [] };
+  if (raw.properties !== undefined) out.properties = Array.isArray(raw.properties) ? raw.properties.filter((p: any) => p && typeof p === 'object') : undefined;
+  if (raw.selection !== undefined && (typeof raw.selection !== 'object' || raw.selection === null)) delete out.selection;
+  if (raw.notes !== undefined && !Array.isArray(raw.notes)) delete out.notes;
+  return out;
+}
+
+const isWindow = (w: any): w is ForecastWindow => !!w && typeof w.start === 'string' && typeof w.end === 'string' && typeof w.p === 'number';
+
+export async function getForecast(sel?: Selection, p?: ServerPairing): Promise<ForecastResponse> {
+  return normalizeForecast(await apiGet('/forecast' + selectionQuery(sel), p));
+}
+
+/** Properties this key can see, or null on a server without properties (older than the multi-property release). */
+export async function getProperties(): Promise<ServerProperty[] | null> {
+  const p = await current();
+  let out: ServerProperty[] | null;
+  try {
+    const r = await apiGet<unknown>('/properties', p);
+    out = Array.isArray(r) ? (r as ServerProperty[]).filter((p) => p && typeof p.property_id === 'number') : null;
+  } catch (e) {
+    if (e instanceof HttpError && (e.status === 404 || e.status === 405)) out = null;
+    else {
+      await forgetIfRefused(e, p);
+      throw e;
+    }
+  }
+  // kept with the offline forecast, so the property and camera pickers still show offline (null: no properties)
+  if (stillPaired(p)) await kvSet(propertiesKey(p), out);
+  return out;
+}
+
+/** The last property list the server sent (names and camera names only), for showing the pickers offline. */
+export async function cachedProperties(): Promise<ServerProperty[] | null> {
+  const p = forecastServer.loaded ? forecastServer.pairing : await loadPairing();
+  if (!p) return null;
+  await adoptLegacyCopies(p);
+  const r = await kvGet<ServerProperty[] | null>(propertiesKey(p));
+  return Array.isArray(r?.value) ? r.value.filter((p) => p && typeof p.property_id === 'number') : null;
+}
+
+/** Admin only. */
+export function getStatus(): Promise<ServerStatus> {
+  return apiGet<ServerStatus>('/status');
+}
+
+/**
+ * Admin only: the address and headers for an admin API call (path under /api/v1), after the same checks as every
+ * other call (no pairing, a share key, or a server answering only over http: nothing is sent).
+ */
+export async function adminRequest(path: string): Promise<{ url: string; headers: Record<string, string> }> {
+  const p = await current();
+  if (p.role !== 'admin') throw new PairingError('This needs the admin key.');
+  await unlessBlocked(p);
+  return { url: apiBase(p.url) + path, headers: authHeaders(p.token) };
+}
+
+/** Admin only: log a visit to the spot (a feed refill or check), which the forecast uses. ts is local time. */
+export async function logVisit(ts: string, note = '', propertyId?: number) {
+  const p = await current();
+  await unlessBlocked(p);
+  const body: Record<string, unknown> = { ts, note };
+  if (propertyId !== undefined) body.property_id = propertyId;
+  return postJson(apiBase(p.url) + '/refills', body, { headers: authHeaders(p.token), timeoutMs: TIMEOUT });
+}
+
+/** Local time as the server's ISO form (YYYY-MM-DDTHH:MM:SS, no zone). */
+export function localIso(d = new Date()): string {
+  const z = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+}
+
+// ---------------------------------------------------------------- share keys (admin only)
+//
+// The admin can make a read-only key for someone else (GET/POST/PATCH/DELETE /api/v1/share-keys). The server
+// enforces it: a share key gets 403 on all of these. The server keeps only a hash of each key, so the key itself
+// is in the POST answer only: it's shown once on screen and never saved on this phone.
+
+export type ShareScope = 'forecast' | 'activity';
+
+/** A share key as listed: never the key itself (the server can't show it again). */
+export type ShareKey = {
+  key_id: number;
+  label: string;
+  /** The key's last 4 characters, to tell keys apart. */
+  hint?: string;
+  scopes: string[];
+  /** null: no limit (with cameras null too: every camera). */
+  properties: number[] | null;
+  cameras: string[] | null;
+  created_at: string;
+  last_used_at: string | null;
+};
+
+export type ShareKeyList = { keys: ShareKey[]; scopes: Record<string, string>; activity_notice?: string };
+
+/** What a key may read. properties and cameras both null: every camera, including ones added later. */
+export type ShareKeyDraft = { label: string; scopes: ShareScope[]; properties: number[] | null; cameras: string[] | null };
+
+/** Just made: the only time the key exists outside the server. */
+export type NewShareKey = ShareKey & {
+  token: string;
+  /** The pairing data for the QR code; null when the server has no public address set. */
+  pairing: PairingPayload | null;
+  /** The server's QR code of `pairing`, as SVG. */
+  qr_svg: string | null;
+  pairing_error?: string | null;
+  pairing_warning?: string | null;
+};
+
+async function adminCall<T>(f: (base: string, opts: { headers: Record<string, string>; timeoutMs: number }) => Promise<T>): Promise<T> {
+  const p = await current();
+  await unlessBlocked(p);
+  return f(apiBase(p.url) + '/share-keys', { headers: authHeaders(p.token), timeoutMs: TIMEOUT });
+}
+
+export async function listShareKeys(): Promise<ShareKeyList> {
+  const r = await adminCall((u, o) => getJson(u, o));
+  return {
+    keys: Array.isArray(r?.keys) ? r.keys.filter((k: any) => k && typeof k.key_id === 'number').map(scrubKey) : [],
+    scopes: r?.scopes && typeof r.scopes === 'object' ? r.scopes : {},
+    activity_notice: typeof r?.activity_notice === 'string' ? r.activity_notice : undefined,
+  };
+}
+
+/** A listed key without anything secret, whatever a server sends. */
+function scrubKey(k: any): ShareKey {
+  const { token: _t, pairing: _p, qr_svg: _q, ...rest } = k;
+  return rest as ShareKey;
+}
+
+/** The body the server takes: a trimmed label, known scopes, and limits only when something is picked. */
+export function shareKeyBody(d: ShareKeyDraft): ShareKeyDraft {
+  const label = d.label.trim();
+  if (!label) throw new PairingError('Say who the key is for, e.g. Hunting buddy.');
+  const scopes = [...new Set(d.scopes)].filter((s) => s === 'forecast' || s === 'activity');
+  if (!scopes.length) throw new PairingError('Tick at least one thing they can see.');
+  const props = d.properties?.length ? [...new Set(d.properties)] : null;
+  const cams = d.cameras?.length ? [...new Set(d.cameras)] : null;
+  if ((d.properties !== null || d.cameras !== null) && !props && !cams) throw new PairingError('Pick at least one property or camera, or choose All cameras.');
+  return { label: label.slice(0, 80), scopes, properties: props, cameras: cams };
+}
+
+export async function createShareKey(d: ShareKeyDraft): Promise<NewShareKey> {
+  const body = shareKeyBody(d);
+  return adminCall((u, o) => postJson(u, body, o));
+}
+
+export async function updateShareKey(keyId: number, d: ShareKeyDraft): Promise<ShareKey> {
+  const body = shareKeyBody(d);
+  return scrubKey(await adminCall((u, o) => patchJson(`${u}/${encodeURIComponent(keyId)}`, body, o)));
+}
+
+export async function revokeShareKey(keyId: number): Promise<void> {
+  await adminCall((u, o) => deleteJson(`${u}/${encodeURIComponent(keyId)}`, o));
+}
+
+/**
+ * The pairing data to hand over: the server's own (its public address), or, when the server has no public address
+ * set, this phone's address for it.
+ */
+export function sharePairing(k: Pick<NewShareKey, 'token' | 'pairing'>, serverUrl: string): PairingPayload {
+  if (k.pairing && k.pairing.kind === KIND && k.pairing.token === k.token) return k.pairing;
+  return { v: 1, kind: KIND, url: serverUrl, token: k.token, role: 'share' };
+}
+
+/** The message for the phone's Share sheet: plain steps, then the pairing data the guest pastes. */
+export function shareMessage(p: PairingPayload): string {
+  return (
+    "Here's a read-only key for my CheapHunter Forecast server. In the Cheap Hunter app, open Settings, then Trail-cam forecast, tap the " +
+    'gear, then paste this whole message under "Or paste the key someone sent you" and tap Pair. Keep it to yourself: ' +
+    'anyone who has it can read what I shared.\n\n' +
+    JSON.stringify(p)
+  );
+}
+
+/** The server's QR code as an image source. An <img> never runs scripts, so the SVG can't do anything but show. */
+export function qrImageSrc(svg: string | null | undefined): string | null {
+  const s = String(svg ?? '').trim();
+  if (!/^(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(s)) return null;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
+}
+
+/** What a key can see, in plain words. */
+export function describeShareKey(k: Pick<ShareKey, 'scopes' | 'properties' | 'cameras'>, props?: ServerProperty[] | null): string {
+  const what = [k.scopes.includes('forecast') ? 'Forecast' : '', k.scopes.includes('activity') ? 'Activity' : ''].filter(Boolean).join(' and ') || 'Nothing';
+  if (k.properties === null && k.cameras === null) return `${what} · all cameras`;
+  const pname = (id: number) => props?.find((p) => p.property_id === id)?.name ?? `property ${id}`;
+  const cname = (c: string) => camerasIn(props).find((x) => x.camera === c)?.name ?? c;
+  const parts = [...(k.properties ?? []).map(pname), ...(k.cameras ?? []).map(cname)];
+  return `${what} · ${parts.join(', ')}`;
+}
+
+// ---------------------------------------------------------------- offline copy
+//
+// The last good forecast for each selection (all, a property, a camera) and the last property list are kept in
+// the app's database, under the paired server's address (host, port and path: the same server over http or https),
+// so one server's copy can never show for another. Only the forecast text and numbers the server sent: no key, no
+// photos. Bounded to the newest MAX_SAVED_FORECASTS selections. Cleared on unpair, on pairing again, and when the
+// server refuses the key (401/403) or has been reset to first-run setup.
+
+const CACHE_PREFIX = 'forecast-server:';
+/** Saved selections kept per server; the oldest go first. */
+export const MAX_SAVED_FORECASTS = 12;
+
+/** The server part of a cache key: host, port and path, any scheme. */
+export function serverCacheId(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.host.toLowerCase()}${u.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return url;
+  }
+}
+
+const serverPrefix = (p: Pick<ServerPairing, 'url'>) => `${CACHE_PREFIX}${serverCacheId(p.url)}|`;
+const forecastPrefix = (p: Pick<ServerPairing, 'url'>) => `${serverPrefix(p)}forecast|`;
+const cacheKey = (p: Pick<ServerPairing, 'url'>, sel?: Selection) => `${forecastPrefix(p)}${selectionQuery(sel)}`;
+const propertiesKey = (p: Pick<ServerPairing, 'url'>) => `${serverPrefix(p)}properties`;
+
+/** Still the paired server? (A pairing can change while a request is out.) */
+const stillPaired = (p: ServerPairing) => !!forecastServer.pairing && serverCacheId(forecastServer.pairing.url) === serverCacheId(p.url);
+
+/** Copies saved by v1.2.18 and older, before keys had the server in them: moved under the current server, once per launch. */
+let legacyAdopted = false;
+async function adoptLegacyCopies(p: ServerPairing) {
+  if (legacyAdopted) return;
+  legacyAdopted = true;
+  for (const k of await kvKeys(CACHE_PREFIX)) {
+    if (k.includes('|')) continue;
+    const rest = k.slice(CACHE_PREFIX.length);
+    if (rest === 'properties') await kvRename(k, propertiesKey(p));
+    else if (rest === 'default') await kvRename(k, forecastPrefix(p));
+    else if (rest.startsWith('?')) await kvRename(k, `${forecastPrefix(p)}${rest}`);
+  }
+}
+
+/** Refused (a changed or revoked key), or a server reset to first-run setup: its saved data mustn't show as if fine. */
+export const isRefused = (e: unknown) => (e instanceof HttpError && (e.status === 401 || e.status === 403)) || isSetupRequired(e);
+
+async function forgetIfRefused(e: unknown, p: ServerPairing) {
+  if (isRefused(e)) await kvDeletePrefix(serverPrefix(p));
+}
+
+async function saveCopy(p: ServerPairing, sel: Selection | undefined, forecast: ForecastResponse) {
+  if (!stillPaired(p)) return;
+  await kvSet(cacheKey(p, sel), forecast);
+  await kvTrimPrefix(forecastPrefix(p), MAX_SAVED_FORECASTS);
+}
+
+export type ForecastResult = {
+  forecast: ForecastResponse;
+  /** Shown from the saved copy because the server couldn't be reached. */
+  stale: boolean;
+  /** When the copy was fetched (ms). */
+  fetched: number;
+  /** Why the server couldn't be reached, when stale. */
+  error?: string;
+  /** The error itself (DowngradeBlocked, InsecureRefused, a connection failure...). */
+  cause?: unknown;
+};
+
+/**
+ * The forecast, saving every good answer so the last one still shows offline: no signal, a timeout, the server
+ * down or erroring, or blocked (https broken). Throws only when there's nothing saved, or when the key was refused
+ * (401/403) or the server was reset: then that server's saved copies are deleted too, so a revoked key never keeps
+ * showing old data as if fine.
+ */
+export async function loadForecast(sel?: Selection): Promise<ForecastResult> {
+  const p = await current();
+  try {
+    const forecast = await getForecast(sel, p);
+    await saveCopy(p, sel, forecast);
+    forecastServer.blocked = null; // https works (again)
+    return { forecast, stale: false, fetched: Date.now() };
+  } catch (e) {
+    if (isRefused(e)) {
+      await forgetIfRefused(e, p);
+      throw e;
+    }
+    // an https server that can't connect: is it answering over plain http instead? (asked without the key)
+    let err: unknown = e;
+    if (isConnectionFailure(e) && (await checkDowngrade(p))) err = new DowngradeBlocked(DOWNGRADE_MESSAGE);
+    const cached = await savedCopy(p, sel);
+    if (cached) return { ...cached, error: explainError(err), cause: err };
+    throw err;
+  }
+}
+
+async function savedCopy(p: ServerPairing, sel?: Selection): Promise<ForecastResult | null> {
+  await adoptLegacyCopies(p);
+  const cached = await kvGet<ForecastResponse>(cacheKey(p, sel));
+  if (!cached) return null;
+  try {
+    return { forecast: normalizeForecast(cached.value), stale: true, fetched: cached.updated };
+  } catch {
+    return null; // a damaged copy: as if none
+  }
+}
+
+/** The saved copy for a selection on the paired server, if any (shown at once while the fresh one loads). */
+export async function cachedForecast(sel?: Selection): Promise<ForecastResult | null> {
+  const p = forecastServer.loaded ? forecastServer.pairing : await loadPairing();
+  return p ? savedCopy(p, sel) : null;
+}
+
+/** Forget saved forecasts and property lists, for every server (on unpair or pairing another server). */
+function clearForecastCache() {
+  return kvDeletePrefix(CACHE_PREFIX);
+}
+
+// ---------------------------------------------------------------- display helpers
+
+/** Every animal's best windows, best first. Groups the server didn't model are simply absent. */
+export function bestWindows(fc: ForecastResponse, animal: string, propertyId?: number): ForecastWindow[] {
+  const a = fc.animals[animal];
+  if (!a) return [];
+  let ws = a.windows;
+  if (propertyId !== undefined) {
+    const prop = fc.properties?.find((p) => p.property_id === propertyId);
+    const per = prop?.animals?.[animal]?.windows;
+    ws = per ?? ws.filter((w) => w.property_id === undefined || w.property_id === propertyId);
+  }
+  return [...ws].sort((x, y) => y.p - x.p);
+}
+
+/** Animals in a sensible order: any deer first, then the rest as the server lists them. */
+export function animalOrder(fc: ForecastResponse): string[] {
+  const pref = ['deer_all', 'buck', 'doe', 'fawn'];
+  const keys = Object.keys(fc.animals);
+  return [...pref.filter((k) => keys.includes(k)), ...keys.filter((k) => !pref.includes(k))];
+}
+
+export function statusMessage(status?: string): string | null {
+  switch (status) {
+    case undefined:
+    case 'ok':
+      return null;
+    case 'building':
+      return 'The server is still building its first forecast. Check back in a few minutes.';
+    case 'no_data':
+      return "The server hasn't processed any photos yet.";
+    case 'not_enough_visits':
+      return 'Not enough visits on camera yet to forecast any animal. It needs at least a dozen.';
+    default:
+      return `Server status: ${status}`;
+  }
+}
+
+/**
+ * The server's times are wall-clock times at the camera, with no zone (YYYY-MM-DDTHH:MM[:SS]). Read them as
+ * this phone's local wall clock so they show exactly as the server wrote them.
+ */
+export function parseLocal(ts: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(ts);
+  if (!m) return new Date(NaN);
+  return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+}
+
+export const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+export function fmtWindow(w: ForecastWindow): { day: string; time: string } {
+  const a = parseLocal(w.start),
+    b = parseLocal(w.end);
+  const t = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
+  return { day: a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), time: `${t(a)} – ${t(b)}` };
+}
+
+export type DayRow = { date: string; label: string; hours: { hour: number; p: number; heat?: Heat; past?: boolean }[]; best: number };
+
+/**
+ * An animal's hourly odds grouped by day, for the 7-day grid. Given `now`, days before today are left out and
+ * hours that have passed are marked `past` (greyed out), so an old saved copy never reads as still to come.
+ */
+export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): DayRow[] {
+  const by = new Map<string, DayRow>();
+  const today = now ? localIso(now).slice(0, 10) : '';
+  for (const h of hours ?? []) {
+    if (!h || typeof h.ts !== 'string' || typeof h.p !== 'number') continue;
+    const date = h.ts.slice(0, 10);
+    if (now && date < today) continue;
+    let row = by.get(date);
+    if (!row) {
+      if (by.size >= days) continue;
+      row = { date, label: parseLocal(date).toLocaleDateString([], { weekday: 'short', day: 'numeric' }), hours: [], best: 0 };
+      by.set(date, row);
+    }
+    const start = parseLocal(h.ts);
+    const past = !!now && start.getTime() + 3600e3 <= now.getTime();
+    row.hours.push({ hour: start.getHours(), p: h.p, heat: h.heat, ...(past ? { past } : {}) });
+    row.best = Math.max(row.best, h.p);
+  }
+  return [...by.values()];
+}
+
+/** Windows that haven't ended yet (an old saved copy can hold some that have). */
+export function upcomingWindows(ws: ForecastWindow[], now = new Date()): ForecastWindow[] {
+  return ws.filter((w) => parseLocal(w.end).getTime() > now.getTime());
+}
+
+/** The hourly odds for an animal, for one property when the server gives per-property blocks. */
+export function animalHours(fc: ForecastResponse, animal: string, propertyId?: number): AnimalForecast['hours'] {
+  if (propertyId !== undefined) {
+    const per = fc.properties?.find((p) => p.property_id === propertyId)?.animals?.[animal]?.hours;
+    if (per) return per;
+  }
+  return fc.animals[animal]?.hours ?? [];
+}
+
+/**
+ * A camera's photo time as a day only: "Today", "Yesterday" or a date. Never a time of day or "minutes ago": a
+ * per-camera last-photo time would work as a live game-location alert (see the app's legal rules).
+ */
+export function dayOnly(ts: string | null | undefined, now = new Date()): string {
+  if (!ts) return '—';
+  const d = parseLocal(ts);
+  if (Number.isNaN(d.getTime())) return '—';
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86400e3);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return d.toLocaleDateString([], { year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric', month: 'short', day: 'numeric' });
+}
+
+// ---------------------------------------------------------------- camera picker
+
+export type CameraChoice = { camera: string; name: string; property_id: number };
+
+/**
+ * The cameras in a selection, for the camera picker: every camera on the chosen property, or on every property
+ * when none is chosen. Only what GET /properties returned, so a share key's camera limits apply as the server set
+ * them. The picker is shown only when this has two or more.
+ */
+export function camerasIn(props: ServerProperty[] | null | undefined, propertyId?: number): CameraChoice[] {
+  const out: CameraChoice[] = [];
+  for (const p of props ?? []) {
+    if (propertyId !== undefined && p.property_id !== propertyId) continue;
+    for (const c of Array.isArray(p.cameras) ? p.cameras : []) {
+      if (c && typeof c.camera === 'string') out.push({ camera: c.camera, name: String(c.name || c.camera), property_id: p.property_id });
+    }
+  }
+  return out;
+}
+
+/** What the forecast screen asks for: one camera, else one property, else everything the key can see. */
+export function selectionFor(propertyId?: number, camera?: string): Selection | undefined {
+  if (camera) return { cameras: [camera] };
+  if (propertyId !== undefined) return { properties: [propertyId] };
+  return undefined;
+}
+
+// ---------------------------------------------------------------- recent activity (GET /visits, /sightings)
+
+/**
+ * The server's own notice for keys with the activity scope (chforecast access.ACTIVITY_NOTICE), shown every time
+ * activity is on screen.
+ */
+export const ACTIVITY_NOTICE =
+  "Some states restrict sharing recent game sightings or trail-camera data during hunting season. You're responsible for following your state's laws.";
+
+/** Admins, and share keys the server owner gave the activity scope. The server enforces it anyway (403). */
+export const canSeeActivity = (p: ServerPairing | null | undefined = forecastServer.pairing) =>
+  !!p && (p.role === 'admin' || (Array.isArray(p.scopes) && p.scopes.includes('activity')));
+
+/** One visit to the spot, text and counts only. */
+export type Visit = {
+  visit_id: number;
+  property_id?: number;
+  start_ts: string;
+  end_ts: string;
+  photos?: number;
+  /** Most of each animal seen at once, e.g. {deer: 3}. */
+  animals: Record<string, number>;
+  bucks?: number;
+  does?: number;
+  cameras: string[];
+};
+
+export type Activity = {
+  visits: Visit[];
+  /** Sightings per label over the period, most first. */
+  labels: { label: string; sightings: number }[];
+  from: string;
+  days: number;
+};
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+/**
+ * Only the fields shown are kept: times, counts, labels and camera ids. Anything else a server sends (a photo path
+ * or link, now or in a later version) is dropped here, so no trail-camera image can reach the screen.
+ */
+export function normalizeVisit(raw: any): Visit | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.start_ts !== 'string') return null;
+  const animals: Record<string, number> = {};
+  if (raw.animals_max && typeof raw.animals_max === 'object')
+    for (const [k, v] of Object.entries(raw.animals_max)) if (num(v) !== undefined && (v as number) > 0) animals[String(k)] = v as number;
+  return {
+    visit_id: Number(raw.visit_id),
+    property_id: num(raw.property_id),
+    start_ts: raw.start_ts,
+    end_ts: typeof raw.end_ts === 'string' ? raw.end_ts : raw.start_ts,
+    photos: num(raw.photos),
+    animals,
+    bucks: num(raw.bucks),
+    does: num(raw.does),
+    cameras: Array.isArray(raw.cameras) ? raw.cameras.filter((c: unknown) => typeof c === 'string') : [],
+  };
+}
+
+export function labelCounts(sightings: unknown): Activity['labels'] {
+  const by = new Map<string, number>();
+  for (const s of Array.isArray(sightings) ? sightings : []) {
+    if (!s || typeof s.label !== 'string') continue;
+    by.set(s.label, (by.get(s.label) ?? 0) + 1);
+  }
+  return [...by].map(([label, sightings]) => ({ label, sightings })).sort((a, b) => b.sightings - a.sightings || a.label.localeCompare(b.label));
+}
+
+/**
+ * Recent visits and a sighting count per label for a selection, fetched only when asked (opening the screen or
+ * pulling to refresh): no background polling and no notifications. Not saved on the phone.
+ */
+export async function getActivity(sel?: Selection, days = 14, now = new Date()): Promise<Activity> {
+  const from = localIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days)).slice(0, 10) + 'T00:00:00';
+  const q = selectionQuery(sel);
+  const extra = `${q ? '&' : '?'}from=${encodeURIComponent(from)}`;
+  const [visits, sightings] = await Promise.all([
+    apiGet<unknown>(`/visits${q}${extra}&limit=100`),
+    apiGet<unknown>(`/sightings${q}${extra}&limit=5000`),
+  ]);
+  return {
+    visits: (Array.isArray(visits) ? visits : []).map(normalizeVisit).filter((v): v is Visit => !!v),
+    labels: labelCounts(sightings),
+    from,
+    days,
+  };
+}
+
+/** "2 doe, 1 buck" or "3 deer (2 bucks, 1 doe)": what a visit saw, as text. Buck and doe counts are added only
+ * when the labels don't already say so. */
+export function visitSummary(v: Visit): string {
+  const parts = Object.entries(v.animals)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([k, n]) => `${n} ${k}`);
+  const named = 'buck' in v.animals || 'doe' in v.animals;
+  const sex = named ? [] : [v.bucks ? `${v.bucks} buck${v.bucks === 1 ? '' : 's'}` : '', v.does ? `${v.does} doe${v.does === 1 ? '' : 's'}` : ''].filter(Boolean);
+  const main = parts.join(', ') || 'Animals';
+  return sex.length ? `${main} (${sex.join(', ')})` : main;
+}

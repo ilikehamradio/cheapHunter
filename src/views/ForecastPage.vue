@@ -1,0 +1,577 @@
+<script setup lang="ts">
+import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
+import ForecastSetupGuideLink from '../components/ForecastSetupGuideLink.vue';
+import SavedCopyBanner from '../components/SavedCopyBanner.vue';
+import AppPage from '../components/ui/AppPage.vue';
+import WeatherCredit from '../components/WeatherCredit.vue';
+import MdiIcon from '../components/ui/MdiIcon.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiChip from '../components/ui/UiChip.vue';
+import UiEmpty from '../components/ui/UiEmpty.vue';
+import UiRow from '../components/ui/UiRow.vue';
+import UiSection from '../components/ui/UiSection.vue';
+import { confirmDialog, promptDialog, showAlert, toast } from '../composables/dialogs';
+import { confirmInsecure } from '../composables/insecurePrompt';
+import { useNav } from '../composables/nav';
+import { useRetryWhenBack } from '../composables/useRetryWhenBack';
+import {
+  animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
+  isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCancelled, parseLocal, pct, recheckConnection, refreshRole,
+  DowngradeBlocked, statusMessage, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
+  type ServerStatus,
+} from '../lib/forecastServer';
+import { HttpError, InsecureRefused } from '../lib/platform/http';
+import { openExternal } from '../lib/platform/share';
+import { savedAtLabel } from '../lib/savedCopy';
+import { percent } from '../lib/serverStorage';
+import { useImportWatcher } from '../composables/importWatch';
+
+const { push } = useNav();
+const pairing = computed(() => forecastServer.pairing);
+const admin = computed(() => pairing.value?.role === 'admin');
+/** A photo copy on the server right now (admin only, while this screen is open), for the banner. */
+const imports = useImportWatcher({ withStorage: false }).state;
+const importLabel = computed(() => {
+  const p = imports.active ? percent(imports.active) : null;
+  return p ? `Importing photos: ${p}` : 'Importing photos…';
+});
+
+const result = ref<ForecastResult | null>(null);
+const loading = ref(false);
+const err = ref<string | null>(null);
+const keyRefused = ref(false);
+const properties = ref<ServerProperty[] | null>(null);
+const propertyId = ref<number | undefined>(undefined);
+/** One camera picked within the property (or all properties); undefined: all of them. */
+const cameraId = ref<string | undefined>(undefined);
+const animal = ref<string>('');
+const status = ref<ServerStatus | null>(null);
+const logging = ref(false);
+/** The last failure (or the reason a saved copy is shown), to offer the right action. */
+const cause = ref<unknown>(null);
+const rechecking = ref(false);
+
+const selection = computed<Selection | undefined>(() => selectionFor(propertyId.value, cameraId.value));
+/** The cameras of the chosen property (or of all), as the server lets this key see them: the picker needs two. */
+const cameraChoices = computed(() => camerasIn(properties.value, propertyId.value));
+const showActivity = computed(() => canSeeActivity(pairing.value));
+const fc = computed(() => result.value?.forecast ?? null);
+const animals = computed(() => (fc.value ? animalOrder(fc.value) : []));
+const multiProperty = computed(() => (fc.value?.properties?.length ?? 0) > 1);
+/** The phone's clock as of the last load: hours and windows before it are greyed out or left out. */
+const now = ref(new Date());
+const windows = computed(() => (fc.value && animal.value ? upcomingWindows(bestWindows(fc.value, animal.value), now.value).slice(0, 5) : []));
+const grid = computed(() => (fc.value && animal.value ? dayRows(animalHours(fc.value, animal.value), 7, now.value) : []));
+/** The saved copy is shown because the server answered with an error (rather than not at all). */
+const serverTrouble = computed(() => cause.value instanceof HttpError);
+const gridProperty = computed(() => (multiProperty.value && propertyId.value === undefined ? fc.value?.properties?.[0]?.name : undefined));
+const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
+const statusNote = computed(() => statusMessage(fc.value?.status));
+const notes = computed(() => fc.value?.notes ?? []);
+
+function pickAnimal() {
+  const list = animals.value;
+  if (!list.includes(animal.value)) animal.value = list[0] ?? '';
+}
+
+async function load() {
+  if (!pairing.value) return;
+  loading.value = true;
+  err.value = null;
+  now.value = new Date();
+  try {
+    result.value = await loadForecast(selection.value);
+    cause.value = result.value.cause ?? null;
+    keyRefused.value = false;
+  } catch (e) {
+    // a property that was deleted, or that this key may no longer see: back to everything
+    if (e instanceof HttpError && (e.status === 403 || e.status === 404) && (propertyId.value !== undefined || cameraId.value !== undefined)) {
+      propertyId.value = undefined;
+      cameraId.value = undefined;
+      loading.value = false;
+      return load();
+    }
+    cause.value = e;
+    err.value = explainError(e);
+    // a refused key (401/403), or a server reset to first-run setup: old data shouldn't show as if fine (its saved
+    // copies are deleted too, in loadForecast)
+    keyRefused.value = isRefused(e);
+    if (keyRefused.value) result.value = null;
+  } finally {
+    loading.value = false;
+    pickAnimal();
+  }
+}
+
+/** Things that can fail quietly: the server is the source of truth for the role, and admins see its status. */
+async function sideLoads() {
+  try {
+    await refreshRole();
+  } catch {
+    // offline, or refused (the forecast load says so)
+  }
+  try {
+    properties.value = await getProperties();
+    // a camera this key can no longer see (or that was removed): back to the whole property
+    if (cameraId.value && !camerasIn(properties.value, propertyId.value).some((c) => c.camera === cameraId.value)) await chooseCamera(undefined);
+  } catch {
+    // keep what we had
+  }
+  if (admin.value) {
+    try {
+      status.value = await getStatus();
+    } catch {
+      status.value = null;
+    }
+  } else status.value = null;
+}
+
+/**
+ * Offer "Re-check connection" only where it helps: an older pairing that needs the http question answered, or an
+ * https server that can't be reached. Never for a server you agreed to use over http (offline is just offline),
+ * and never while blocked (https broken, http answering): there's nothing to agree to, only https coming back.
+ */
+const recheckable = computed(
+  () => !forecastServer.blocked && (cause.value instanceof InsecureRefused || (!usesHttp(pairing.value) && cause.value != null && isConnectionFailure(cause.value))),
+);
+
+// showing a saved copy (or nothing, after a failure): try again when there's signal or the server is back
+useRetryWhenBack(
+  () => !!pairing.value && !keyRefused.value && !forecastServer.blocked && (!!result.value?.stale || (!!err.value && !result.value)),
+  () => Promise.all([load(), sideLoads()]),
+);
+
+async function recheck() {
+  rechecking.value = true;
+  try {
+    await recheckConnection({ confirmInsecure });
+    await Promise.all([load(), sideLoads()]);
+  } catch (e) {
+    if (e instanceof DowngradeBlocked) return; // the alert comes from the watcher
+    if (!(e instanceof PairingCancelled)) await showAlert('Re-check failed', explainError(e));
+  } finally {
+    rechecking.value = false;
+  }
+}
+
+// An https server that now only answers over http: say so clearly, once each time it happens, and keep checking
+// (https, no key) so the block clears on its own when https is back.
+let blockTimer: ReturnType<typeof setInterval> | null = null;
+const stopBlockTimer = () => {
+  if (blockTimer) clearInterval(blockTimer);
+  blockTimer = null;
+};
+watch(
+  () => forecastServer.blocked,
+  (msg, before) => {
+    stopBlockTimer();
+    if (!msg) return;
+    if (!before) void showAlert('Something is wrong with the connection', msg);
+    blockTimer = setInterval(() => void load(), 60_000);
+  },
+);
+onIonViewDidLeave(stopBlockTimer);
+onUnmounted(stopBlockTimer);
+
+/** Which server and key the shown data came from: another pairing starts from a clean slate. */
+let shownFor = '';
+
+onIonViewWillEnter(async () => {
+  if (!forecastServer.loaded) await loadPairing();
+  const who = pairing.value ? `${pairing.value.url} ${pairing.value.token}` : '';
+  if (who !== shownFor) {
+    shownFor = who;
+    result.value = null;
+    properties.value = null;
+    propertyId.value = undefined;
+    cameraId.value = undefined;
+    status.value = null;
+    err.value = null;
+  }
+  if (!pairing.value) return;
+  // quietly, at most once per launch, never waited for
+  void upgradeToHttpsInBackground();
+  // the saved copy first, so something shows at once (and offline), with the property and camera pickers
+  if (!properties.value) properties.value = await cachedProperties();
+  if (!result.value) {
+    result.value = await cachedForecast(selection.value);
+    pickAnimal();
+  }
+  await Promise.all([load(), sideLoads()]);
+});
+
+async function refresh(ev: CustomEvent) {
+  await Promise.all([load(), sideLoads()]);
+  (ev.target as any)?.complete?.();
+}
+
+async function chooseProperty(id: number | undefined) {
+  if (propertyId.value === id && cameraId.value === undefined) return;
+  propertyId.value = id;
+  cameraId.value = undefined;
+  result.value = await cachedForecast(selection.value);
+  pickAnimal();
+  await load();
+}
+
+async function chooseCamera(id: string | undefined) {
+  if (cameraId.value === id) return;
+  cameraId.value = id;
+  result.value = await cachedForecast(selection.value);
+  pickAnimal();
+  await load();
+}
+
+function openActivity() {
+  const q = new URLSearchParams();
+  if (propertyId.value !== undefined) q.set('property', String(propertyId.value));
+  if (cameraId.value) q.set('camera', cameraId.value);
+  const s = q.toString();
+  push(`/forecast/activity${s ? `?${s}` : ''}`);
+}
+
+async function addVisit() {
+  const note = await promptDialog('Log a visit now?', { placeholder: 'Note (optional), e.g. filled the feeder', okText: 'Log visit' });
+  if (note === null) return;
+  logging.value = true;
+  try {
+    await logVisit(localIso(), note.trim().slice(0, 200), propertyId.value);
+    await toast('Visit logged. The forecast updates shortly.');
+  } catch (e) {
+    await showAlert("Couldn't log the visit", explainError(e));
+  } finally {
+    logging.value = false;
+  }
+}
+
+async function openPanel() {
+  if (!pairing.value) return;
+  if (await confirmDialog('Open the web control panel?', `Opens ${pairing.value.url} in your browser. Sign in there with the admin key.`, 'Open'))
+    await openExternal(`${pairing.value.url}/`);
+}
+
+const HEAT: Record<Heat, string> = { cold: '#5b8fd1', usual: '#9e9e95', warm: '#f39c34', hot: '#d84315' };
+const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEAT[h.heat] : `rgba(47, 93, 58, ${best ? Math.max(0.15, h.p / best) : 0.15})`);
+</script>
+
+<template>
+  <AppPage title="Trail-cam forecast">
+    <template #actions>
+      <button class="icon-btn" aria-label="Forecast server" @click="push('/forecast/pair')"><MdiIcon name="cog-outline" /></button>
+    </template>
+    <ion-refresher v-if="pairing" slot="fixed" @ion-refresh="refresh">
+      <ion-refresher-content />
+    </ion-refresher>
+
+    <div v-if="forecastServer.notice && !pairing" class="banner warn">{{ forecastServer.notice }}</div>
+    <UiEmpty
+      v-if="forecastServer.loaded && !pairing"
+      icon="paw"
+      title="No forecast server paired"
+      body="CheapHunter Forecast is a server you run yourself for your trail cameras. Pair it to see the best times to sit, by animal."
+    >
+      <UiButton title="Pair a server" icon="qrcode-scan" @click="push('/forecast/pair')" />
+      <ForecastSetupGuideLink class="setup-guide-note" />
+    </UiEmpty>
+
+    <template v-else-if="pairing">
+      <div v-if="usesHttp(pairing)" class="conn">Not encrypted (http)</div>
+      <button v-if="admin && imports.active" class="banner import" data-test="import-banner" @click="push('/forecast/storage')">
+        <span><MdiIcon name="sd" :size="18" /> {{ importLabel }}</span>
+        <MdiIcon name="chevron-right" :size="18" />
+      </button>
+      <div v-if="forecastServer.blocked" class="banner bad">
+        {{ forecastServer.blocked }}
+        <span v-if="result?.stale" class="sub">Showing the forecast saved at {{ savedAtLabel(result.fetched) }}.</span>
+      </div>
+      <!-- not while the saved copy is only standing in for the fresh one being loaded -->
+      <SavedCopyBanner v-else-if="result?.stale && (result.cause !== undefined || !loading)" :fetched="result.fetched" what="server" :server-trouble="serverTrouble">
+        <span v-if="result.error" class="sub">{{ result.error }}</span>
+        <UiButton v-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
+      </SavedCopyBanner>
+      <div v-else-if="err" class="banner bad">
+        {{ err }}
+        <UiButton v-if="keyRefused" title="Pair again" kind="secondary" icon="qrcode-scan" @click="push('/forecast/pair')" />
+        <UiButton v-else-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
+      </div>
+
+      <!-- outside the forecast block: offline, a selection with no saved copy can still switch back -->
+      <template v-if="!keyRefused">
+        <div v-if="properties && properties.length > 1" class="pad chips">
+          <UiChip label="All properties" :active="propertyId === undefined" @click="chooseProperty(undefined)" />
+          <UiChip v-for="p in properties" :key="p.property_id" :label="p.name" :active="propertyId === p.property_id" @click="chooseProperty(p.property_id)" />
+        </div>
+        <div v-if="cameraChoices.length > 1" class="pad chips cams" aria-label="Cameras">
+          <UiChip label="All cameras" :active="cameraId === undefined" @click="chooseCamera(undefined)" />
+          <UiChip v-for="c in cameraChoices" :key="c.camera" :label="c.name" :active="cameraId === c.camera" @click="chooseCamera(c.camera)" />
+        </div>
+      </template>
+
+      <div v-if="loading && !fc" class="loading"><span class="spinner" /> Loading forecast…</div>
+
+      <template v-if="fc">
+        <div v-if="statusNote" class="banner">{{ statusNote }}</div>
+
+        <template v-if="animals.length">
+          <div class="pad chips">
+            <UiChip v-for="k in animals" :key="k" :label="fc.animals[k].name" :active="animal === k" @click="animal = k" />
+          </div>
+
+          <UiSection :title="`Best sits · ${current?.name ?? ''}`">
+            <div v-for="(w, i) in windows" :key="`${w.start}-${w.property_id ?? ''}`" class="win">
+              <span class="rank">{{ i + 1 }}</span>
+              <div class="win-body">
+                <div class="win-day">{{ fmtWindow(w).day }}</div>
+                <div class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></div>
+              </div>
+              <span class="win-p">{{ pct(w.p) }}</span>
+            </div>
+            <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
+            <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
+            <div v-if="current?.usual" class="pad muted small">
+              Chance of at least one visit in the 2 hours. A usual hour in shooting light: {{ pct(current.usual) }}.
+              <template v-if="current.recent_per_day !== undefined"> Lately {{ current.recent_per_day }} visits a day.</template>
+            </div>
+          </UiSection>
+
+          <UiSection v-if="grid.length" :title="`Next ${grid.length} days${gridProperty ? ' · ' + gridProperty : ''}`">
+            <div class="grid">
+              <div v-for="d in grid" :key="d.date" class="grid-row">
+                <span class="grid-day">{{ d.label }}</span>
+                <div class="cells">
+                  <span
+                    v-for="h in d.hours"
+                    :key="h.hour"
+                    class="cell"
+                    :class="{ past: h.past }"
+                    :style="{ background: cellColor(h, d.best), gridColumn: h.hour + 1 }"
+                    :title="`${h.hour}:00 · ${pct(h.p)}${h.past ? ' (passed)' : ''}`"
+                  />
+                </div>
+              </div>
+              <div class="grid-row axis">
+                <span class="grid-day" />
+                <div class="cells">
+                  <span v-for="h in [0, 6, 12, 18]" :key="h" class="tick" :style="{ gridColumn: `${h + 1} / span 6` }">{{ h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p` }}</span>
+                </div>
+              </div>
+              <div class="legend muted small">
+                <span><i :style="{ background: HEAT.cold }" /> quiet</span>
+                <span><i :style="{ background: HEAT.usual }" /> usual</span>
+                <span><i :style="{ background: HEAT.warm }" /> busy</span>
+                <span><i :style="{ background: HEAT.hot }" /> best</span>
+              </div>
+            </div>
+          </UiSection>
+        </template>
+
+        <UiSection v-if="showActivity" title="Activity">
+          <UiRow icon="history" label="Recent activity" sub="Visits and sightings, text only (no photos)" @click="openActivity" />
+        </UiSection>
+
+        <UiSection v-if="notes.length" title="Notes">
+          <p v-for="(n, i) in notes" :key="i" class="pad note-line">{{ n }}</p>
+        </UiSection>
+      </template>
+
+      <template v-if="admin">
+        <UiSection title="Server">
+          <template v-if="status">
+            <UiRow label="Photos up to" :value="dayOnly(status.data_as_of)" />
+            <UiRow label="Forecast built" :value="dayOnly(status.forecast_built_at)" />
+            <UiRow
+              v-if="status.queue"
+              label="Photo queue"
+              :value="`${status.queue.pending ?? 0} waiting${status.queue.errors ? ` · ${status.queue.errors} failed` : ''}`"
+            />
+            <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no weather forecast" />
+            <UiRow v-for="c in status.cameras ?? []" :key="c.camera" icon="cctv" :label="c.name || c.camera" :value="`${c.photos ?? 0} photos`" :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined" />
+          </template>
+          <UiRow icon="calendar-check-outline" :label="logging ? 'Logging…' : 'Log a visit'" sub="Feed refill or check: people at the spot change the odds" @click="logging || forecastServer.blocked || addVisit()" />
+          <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="push('/forecast/share')" />
+          <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="push('/forecast/storage')" />
+          <UiRow icon="open-in-new" label="Open web control panel" sub="Cameras, share keys and settings, in your browser" @click="openPanel" />
+        </UiSection>
+      </template>
+
+      <p class="muted foot">
+        Forecast from your CheapHunter Forecast server ({{ pairing.url }}), based on your own camera history and the weather. It's a guess,
+        not a promise. Shooting hours are approximate: check your state's regulations.
+        <template v-if="!admin"> Read-only share key.</template>
+        <br /><WeatherCredit source="open-meteo" />, via your server.
+      </p>
+    </template>
+  </AppPage>
+</template>
+
+<style scoped>
+.setup-guide-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ch-sub);
+}
+/* right under the property chips; on its own (a guest key with one property) it keeps its padding */
+.chips + .cams {
+  padding-top: 0;
+}
+.conn {
+  margin: 8px 16px 0;
+  font-size: 12px;
+  color: var(--ch-sub);
+}
+.banner {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ch-soft);
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.banner.import {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 32px);
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  background: #e3efe5;
+  color: var(--ch-brand);
+}
+.banner.import > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.banner .sub {
+  font-size: 12px;
+  color: var(--ch-sub);
+}
+.warn {
+  background: #fff4d6;
+  color: #5b4500;
+}
+.bad {
+  background: var(--ch-danger-soft);
+  color: var(--ch-danger);
+}
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px;
+  color: var(--ch-sub);
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.win {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ch-line);
+}
+.rank {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--ch-brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.win-body {
+  flex: 1;
+  min-width: 0;
+}
+.win-day {
+  font-size: 15px;
+  font-weight: 600;
+}
+.win-p {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ch-brand);
+}
+.small {
+  font-size: 12px;
+}
+.grid {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.grid-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grid-day {
+  width: 52px;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.cells {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 1px;
+}
+.cell {
+  height: 16px;
+  border-radius: 2px;
+}
+/* an hour that has passed (an older saved copy): greyed out */
+.cell.past {
+  opacity: 0.2;
+  filter: grayscale(1);
+}
+.axis .tick {
+  font-size: 10px;
+  color: var(--ch-sub);
+}
+.legend {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.note-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.foot {
+  margin: 16px;
+  font-size: 11px;
+}
+</style>

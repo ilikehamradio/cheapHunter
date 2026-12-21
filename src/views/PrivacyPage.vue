@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import AppPage from '../components/ui/AppPage.vue';
+import UiRow from '../components/ui/UiRow.vue';
+import UiSection from '../components/ui/UiSection.vue';
+import { copyText, openExternal } from '../lib/platform/share';
+import { PRIVACY_EMAIL } from '../lib/privacy';
+import { toast } from '../composables/dialogs';
+
+const subject = encodeURIComponent('Cheap Hunter privacy question');
+async function copyEmail() {
+  await copyText(PRIVACY_EMAIL);
+  await toast('Email address copied');
+}
+</script>
+
+<template>
+  <AppPage title="Privacy">
+    <UiSection title="Your data">
+      <p class="t">
+        Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Everything you save (spots, tracks, contacts, notes, photos,
+        downloaded maps and property lines) stays on your phone, or in your browser for the web app, until you delete it or share it yourself.
+      </p>
+      <p class="t">To work, the app asks these public services for data, and they see the request and your internet address:</p>
+      <ul>
+        <li>USGS: map tiles and elevation for the area on screen.</li>
+        <li>Esri ArcGIS Online: PAD-US public land (published by USGS) for the area on screen.</li>
+        <li>
+          State and county GIS servers (some hosted by Esri ArcGIS Online, state universities or state contractors): property lines and state public
+          land for the area on screen.
+        </li>
+        <li>National Weather Service: the forecast for your location. The last forecast for the last few areas you looked at is kept on your phone, so it still shows when you have no signal.</li>
+        <li>OpenStreetMap Nominatim: the words you type into place search.</li>
+        <li>Google: only when you share or open a Google Maps short link (maps.app.goo.gl) with Cheap Hunter, the app asks Google where it points.</li>
+        <li>GitHub: the web app’s files.</li>
+        <li>
+          Your own CheapHunter Forecast server, only if you pair one (off unless you do): the app asks it for its forecast, over https, or over plain http only if you agreed to that when pairing, with the key you
+          scanned, and, if you use an admin key, its status, the visits you log and the share keys you make, change or revoke. A new share key is shown once so you can send it yourself (QR code, Copy or your phone’s share sheet); the app doesn’t keep it or send it anywhere else. When you open Recent activity (admin keys, and share keys the
+          server's owner allowed it), the app also asks it for recent visits and sightings as text and counts; that list isn't saved on the phone. When you open Photos &amp; storage (admin keys only), the app asks it about its photo drive, its SFTP inbox (never its password) and SD-card copies, and follows copies in progress live while that screen is open (it stops when you leave it or the app goes to the background); that is text and numbers only and isn't saved on the phone either. The app never asks it for photos. That server is yours; Cheap
+          Hunter’s authors don’t run it and see nothing from it. The server gets its weather from Open-Meteo itself; the app sends Open-Meteo nothing (its credit link only opens open-meteo.com in your browser when you tap it). The key, and the last forecast for each property and camera you looked at (kept so it still shows when you’re out of signal or the server is down) with its list of properties and cameras, stay on your phone and aren’t included in backups. The saved forecast is text and numbers only (no photos, no key) and is deleted when you unpair, pair again, or the server stops accepting the key. A new server’s setup link, if you scan it here, opens in your browser (https links only); the app itself doesn’t contact it or send it a key.
+        </li>
+      </ul>
+      <p class="t">Android doesn’t back up Cheap Hunter’s data to the cloud or copy it to a new phone; use “Back up my data” in Settings instead.</p>
+      <p class="t">
+        “Support the project” in Settings only opens the optional tip page (ko-fi.com) in your browser. The app loads nothing from Ko-fi, sends it
+        nothing and has no in-app payment; what you do on that page is between you and Ko-fi.
+      </p>
+      <p class="t">
+        Automatic backup (Android, off unless you turn it on) writes your backup to the one file you choose. If you choose a storage app (Proton
+        Drive, Google Drive, Dropbox, Tresorit…), that app uploads it under its own terms; Cheap Hunter itself sends it nowhere. Add a password to
+        encrypt the file first. Only a key made from the password is kept on your phone, never the password itself.
+      </p>
+      <p class="t">
+        Sharing a spot sends only what you check, through your phone’s share sheet. Photos are re-saved first, so their hidden data (GPS position,
+        camera, times) isn’t sent.
+      </p>
+    </UiSection>
+
+    <UiSection title="Landowners">
+      <p class="t">
+        Cheap Hunter never keeps or shows who owns private land from land records. The “official record” button opens the official county or state record
+        site (some are run by the office’s vendor) in your browser; what you do there is between you and that site.
+      </p>
+      <p class="t">
+        What you add yourself in the permission tracker (a landowner’s name, phone number, notes or signed permission documents) stays on your phone
+        and is never sent anywhere by the app, unless you share it or make a backup yourself (a backup can be protected with a password). Treat it like your phone’s contacts.
+      </p>
+    </UiSection>
+
+    <UiSection title="Questions">
+      <p class="t">Questions about privacy in Cheap Hunter:</p>
+      <UiRow icon="email-outline" label="Email us" :sub="PRIVACY_EMAIL" @click="openExternal(`mailto:${PRIVACY_EMAIL}?subject=${subject}`)" />
+      <UiRow icon="content-copy" label="Copy email address" @click="copyEmail" />
+    </UiSection>
+  </AppPage>
+</template>
+
+<style scoped>
+.t {
+  margin: 0;
+  padding: 10px 14px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+ul {
+  margin: 6px 0 0;
+  padding: 0 14px 0 34px;
+  font-size: 14px;
+  line-height: 20px;
+}
+ul + .t,
+.t:last-of-type {
+  padding-bottom: 12px;
+}
+</style>

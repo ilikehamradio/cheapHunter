@@ -1,0 +1,104 @@
+/** The spot editor's harvest time: defaults on new spots, kept values, "not set" on older spots. Real SQL. */
+import { flushPromises, mount } from '@vue/test-utils';
+
+// ---- boundaries ----
+const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), navigate: vi.fn(), canGoBack: () => true }));
+vi.mock('@ionic/vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  const slot = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', slots.default?.()) });
+  return {
+    IonBackButton: slot('IonBackButton'), IonButtons: slot('IonButtons'), IonContent: slot('IonContent'), IonHeader: slot('IonHeader'),
+    IonPage: slot('IonPage'), IonTitle: slot('IonTitle'), IonToolbar: slot('IonToolbar'),
+    useIonRouter: () => router,
+  };
+});
+const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string>, query: {} as Record<string, string> }));
+vi.mock('vue-router', () => ({ useRoute: () => route }));
+vi.mock('@capacitor/camera', () => ({ Camera: {}, MediaTypeSelection: { Photo: 'photo' } }));
+vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => null) }));
+vi.mock('../../src/composables/dialogs', () => ({ confirmDialog: vi.fn(async () => true), showAlert: vi.fn(), toast: vi.fn() }));
+vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
+vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
+
+import WaypointPage from '../../src/views/WaypointPage.vue';
+import { getDb } from '../../src/lib/db';
+import { fromLocalInput, takenDate, toLocalInput } from '../../src/lib/game';
+import { draftWaypoint, getWaypoint, insertWaypoint } from '../../src/lib/markups';
+
+async function open(id: string, query: Record<string, string> = {}) {
+  route.params = { id };
+  route.query = query;
+  const w = mount(WaypointPage);
+  await flushPromises();
+  return w;
+}
+const typeCell = (w: ReturnType<typeof mount>, label: string) => w.findAll('button.cell').find((b) => b.text() === label)!;
+const takenInput = (w: ReturnType<typeof mount>) => w.find('input[aria-label="Date and time taken"]');
+const save = async (w: ReturnType<typeof mount>) => {
+  await w.findAll('button').find((b) => b.text().includes('Save'))!.trigger('click');
+  await flushPromises();
+};
+
+beforeEach(() => router.back.mockClear());
+
+test('a new spot switched to Harvest gets "now"; a time the user set is kept through type changes and saved', async () => {
+  const before = Date.now();
+  const w = await open('new', { lon: '-89.8', lat: '39.9' });
+  expect(takenInput(w).exists()).toBe(false); // a Pin has no harvest details
+  await typeCell(w, 'Harvest').trigger('click');
+  const shown = fromLocalInput((takenInput(w).element as HTMLInputElement).value)!;
+  expect(shown).toBeGreaterThanOrEqual(before - 60e3); // the input shows minutes
+  expect(shown).toBeLessThanOrEqual(Date.now());
+  expect(w.find('[data-test=taken-unset]').exists()).toBe(false);
+
+  const picked = new Date(2026, 10, 14, 6, 42).getTime();
+  await takenInput(w).setValue(toLocalInput(picked));
+  await typeCell(w, 'Sighting').trigger('click');
+  expect(takenInput(w).exists()).toBe(false);
+  await typeCell(w, 'Harvest').trigger('click');
+  expect((takenInput(w).element as HTMLInputElement).value).toBe('2026-11-14T06:42'); // not overwritten
+  await save(w);
+  const rows = await (await getDb()).all<{ icon: string; taken_at: number | null }>('SELECT icon, taken_at FROM waypoints');
+  expect(rows).toEqual([{ icon: 'harvest', taken_at: picked }]);
+});
+
+test('a new harvest whose time is cleared saves with none ("not set")', async () => {
+  const w = await open('new', { lon: '-89.8', lat: '39.9' });
+  await typeCell(w, 'Harvest').trigger('click');
+  await takenInput(w).setValue('');
+  expect(w.find('[data-test=taken-unset]').text()).toContain('Not set');
+  // a new spot has no "date marked" to offer: only "Now"
+  expect(w.find('[data-test=taken-unset]').text()).not.toContain('Use date marked');
+  await save(w);
+  expect(await (await getDb()).first('SELECT taken_at FROM waypoints')).toEqual({ taken_at: null });
+});
+
+test('an older harvest shows "Not set" and is not filled in until the user taps "Use date marked"', async () => {
+  const created = new Date(2026, 10, 15, 7, 30).getTime();
+  await insertWaypoint({ ...draftWaypoint(-89.8, 39.9, 'harvest', 'Old buck'), id: 'old', created, game: 'deer', takenAt: null });
+  const w = await open('old');
+  expect((takenInput(w).element as HTMLInputElement).value).toBe('');
+  const unset = w.find('[data-test=taken-unset]');
+  expect(unset.text()).toContain('Not set');
+  const use = unset.findAll('button').find((b) => b.text() === `Use date marked (${takenDate(created)})`)!;
+  expect(use.exists()).toBe(true);
+
+  // saving without touching it keeps it empty: no silent backfill
+  await save(w);
+  expect((await getWaypoint('old'))!.takenAt).toBeNull();
+
+  const again = await open('old');
+  await again.find('[data-test=taken-unset]').findAll('button').find((b) => b.text().startsWith('Use date marked'))!.trigger('click');
+  expect((takenInput(again).element as HTMLInputElement).value).toBe('2026-11-15T07:30');
+  expect(again.find('[data-test=taken-unset]').exists()).toBe(false);
+  await save(again);
+  expect((await getWaypoint('old'))!.takenAt).toBe(created);
+});
+
+test('a saved spot changed to Harvest is not given a time automatically', async () => {
+  await insertWaypoint({ ...draftWaypoint(-89.8, 39.9, 'pin', 'P'), id: 'p' });
+  const w = await open('p');
+  await typeCell(w, 'Harvest').trigger('click');
+  expect((takenInput(w).element as HTMLInputElement).value).toBe('');
+  expect(w.find('[data-test=taken-unset]').text()).toContain('Use date marked');
+});
