@@ -26,13 +26,15 @@ export type ImportState = 'detected' | 'copying' | 'verifying' | 'done' | 'faile
 
 export type Import = {
   id: string;
-  source: 'sd' | 'sftp';
+  source: 'sd' | 'sftp' | 'upload';
   card_label: string | null;
   camera: string | null;
   state: ImportState;
   files_total: number | null;
   files_done: number;
   files_skipped: number;
+  /** uploads only: not a photo, too big, or not saved (newer servers) */
+  files_failed: number;
   bytes_total: number | null;
   bytes_done: number;
   rate_bps: number | null;
@@ -77,13 +79,14 @@ export function normalizeImport(raw: any): Import | null {
   if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id || !STATES.includes(raw.state)) return null;
   return {
     id: raw.id.slice(0, 100),
-    source: raw.source === 'sftp' ? 'sftp' : 'sd',
+    source: raw.source === 'sftp' || raw.source === 'upload' ? raw.source : 'sd',
     card_label: str(raw.card_label, 60),
     camera: str(raw.camera, 100),
     state: raw.state,
     files_total: num(raw.files_total),
     files_done: num(raw.files_done) ?? 0,
     files_skipped: num(raw.files_skipped) ?? 0,
+    files_failed: num(raw.files_failed) ?? 0,
     bytes_total: num(raw.bytes_total),
     bytes_done: num(raw.bytes_done) ?? 0,
     rate_bps: num(raw.rate_bps),
@@ -142,6 +145,7 @@ export function stateText(i: Import): string {
     case 'detected':
       return sd ? `Found ${card(i)}. Getting ready…` : 'New photos in the SFTP inbox. Getting ready…';
     case 'copying':
+      if (i.source === 'upload') return 'Receiving uploaded photos…';
       return sd ? `Copying photos from ${card(i)}…` : 'Moving photos from the SFTP inbox…';
     case 'verifying':
       return 'Checking copies…';

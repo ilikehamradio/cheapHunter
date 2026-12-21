@@ -1,0 +1,158 @@
+// Upload photos to the paired server (src/lib/serverUpload.ts): the plain-words helpers, and a whole batch against
+// made-up senders: two at a time, retries on a dropped connection, a new batch when the server closed the old one,
+// a full stop on read-only storage or a revoked key, and a "try again" list. No network; names and sizes made up.
+import { HttpError } from '../../src/lib/platform/http';
+import {
+  AT_ONCE, cameraProblem, normalizeInfo, normalizeWarning, retryList, runUpload, sortPicked, summaryText, TRIES,
+  type PickedPhoto, type UploadResult,
+} from '../../src/lib/serverUpload';
+
+const photo = (n: number, size = 1000): PickedPhoto => ({ name: `IMG_${String(n).padStart(4, '0')}.JPG`, size, mimeType: 'image/jpeg' });
+const WARNING = { version: 1, title: 'Read this first', points: ['The server will write.', 'Keep a backup.'], accept: 'I accept.' };
+
+describe('plain words and checks', () => {
+  test('summary', () => {
+    expect(summaryText({ added: 42, already: 3, not_photo: 1 })).toBe('42 added, 3 already there, 1 not a photo');
+    expect(summaryText({ not_photo: 2, too_big: 1, failed: 4 })).toBe("2 not photos, 1 too big, 4 didn't upload");
+    expect(summaryText({})).toBe('Nothing uploaded');
+  });
+
+  test('camera names follow the server rule', () => {
+    expect(cameraProblem('North feeder')).toBeNull();
+    expect(cameraProblem('  ')).toMatch(/Pick the camera/);
+    for (const bad of ['../etc', 'a/b', '.hidden', 'x'.repeat(65), 'ends.']) expect(cameraProblem(bad)).toMatch(/letters, numbers/);
+    expect(cameraProblem('2026-10-03')).toMatch(/date/);
+  });
+
+  test('picked files: JPEGs are sent, the rest are left out before anything is sent', () => {
+    const s = sortPicked([photo(1, 100), { name: 'clip.MP4', size: 10 }, { name: 'big.jpg', size: 600 }, { name: 'x', size: 1, mimeType: 'image/jpeg' }, { name: 'notes.txt', size: 3 }], 500);
+    expect(s.send.map((f) => f.name)).toEqual(['IMG_0001.JPG', 'x']);
+    expect([s.notPhoto, s.tooBig]).toEqual([2, 1]);
+  });
+
+  test('server answers are kept to the fields used, of the right types', () => {
+    const i = normalizeInfo({
+      target: { ok: true, where: 'the photo library on this server\'s own disk', problem: null, becomes_source: true, key: 'library', secret: 'x' },
+      accepted: false, warning: WARNING, reminder: 'Uploads write to this storage.',
+      limits: { max_file_bytes: 64_000_000, max_files: 5000 }, cameras: [{ camera: 'creek', name: 'Creek' }, { nope: 1 }, null],
+    });
+    expect(i).toEqual({
+      ok: true, where: "the photo library on this server's own disk", problem: null, becomesSource: true, accepted: false, acceptedAt: null,
+      warning: WARNING, reminder: 'Uploads write to this storage.', limits: { maxFileBytes: 64_000_000, maxFiles: 5000 },
+      cameras: [{ camera: 'creek', name: 'Creek' }],
+    });
+    expect(normalizeInfo({ target: { ok: false } }).problem).toMatch(/can't be saved/);
+    expect(normalizeInfo({ target: { ok: false, problem: 'Your photo storage is read-only.' } }).problem).toBe('Your photo storage is read-only.');
+    expect(normalizeWarning({ version: 1, points: [], accept: 'x' })).toBeNull();
+    expect(normalizeWarning(null)).toBeNull();
+  });
+});
+
+type Plan = (name: string, attempt: number) => UploadResult | Error;
+function fake(plan: Plan) {
+  const sent: string[] = [];
+  const tries = new Map<string, number>();
+  let inFlight = 0,
+    most = 0;
+  const begun: number[] = [];
+  const deps = {
+    begin: vi.fn(async (_c: string, files: PickedPhoto[]) => (begun.push(files.length), `upl_${begun.length + 1}`)),
+    send: vi.fn(async (id: string, f: PickedPhoto, onProgress: (p: number) => void) => {
+      inFlight++;
+      most = Math.max(most, inFlight);
+      const n = (tries.get(f.name) ?? 0) + 1;
+      tries.set(f.name, n);
+      await Promise.resolve();
+      onProgress(0.5);
+      inFlight--;
+      const r = plan(f.name, n);
+      if (r instanceof Error) throw r;
+      sent.push(`${id}:${f.name}`);
+      return { result: r };
+    }),
+    finish: vi.fn(async () => {}),
+    wait: vi.fn(async (_ms: number) => {}),
+  };
+  return { deps, sent, tries, begun, most: () => most };
+}
+
+describe('a whole batch', () => {
+  test('two at a time; added, already there and not a photo are counted; the batch is finished', async () => {
+    const f = fake((name) => (name.endsWith('3.JPG') ? 'already' : name.endsWith('5.JPG') ? 'not_photo' : 'added'));
+    const files = Array.from({ length: 7 }, (_, i) => photo(i + 1));
+    const states: number[] = [];
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps, skipped: { not_photo: 1 }, onChange: (x) => states.push(x.done) });
+    expect(s.counts).toEqual({ added: 5, already: 1, not_photo: 2, too_big: 0, failed: 0 });
+    expect(summaryText(s.counts)).toBe('5 added, 1 already there, 2 not photos');
+    expect(f.most()).toBeLessThanOrEqual(AT_ONCE);
+    expect(f.deps.finish).toHaveBeenCalledWith('upl_1');
+    expect(states.at(-1)).toBe(7);
+    expect(retryList(s)).toEqual([]);
+  });
+
+  test('a dropped connection is tried again, waiting longer each time; a photo that never gets through goes on the try-again list', async () => {
+    const f = fake((name, n) => (name === 'IMG_0002.JPG' && n < 3 ? new Error('The connection dropped') : name === 'IMG_0004.JPG' ? new Error('The connection dropped') : 'added'));
+    const files = [1, 2, 3, 4].map((n) => photo(n));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(f.tries.get('IMG_0002.JPG')).toBe(3);
+    expect(f.tries.get('IMG_0004.JPG')).toBe(TRIES);
+    expect(f.deps.wait.mock.calls.map((c: unknown[]) => c[0])).toEqual(expect.arrayContaining([1000, 2000, 4000]));
+    expect(s.counts.added).toBe(3);
+    expect(s.counts.failed).toBe(1);
+    expect(retryList(s).map((x) => x.name)).toEqual(['IMG_0004.JPG']);
+    expect(s.failed[0].why).toBe('The connection dropped');
+  });
+
+  test('the server closed the batch meanwhile: a new one is begun and the rest go there', async () => {
+    let closed = false;
+    const f = fake((name) => {
+      if (name === 'IMG_0003.JPG' && !closed) {
+        closed = true;
+        return new HttpError(409, 'This upload has finished. Start a new one to send more photos.', { finished: true });
+      }
+      return 'added';
+    });
+    const files = [1, 2, 3, 4, 5].map((n) => photo(n));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(f.deps.begin).toHaveBeenCalledTimes(1);
+    expect(s.id).toBe('upl_2');
+    expect(f.sent).toContain('upl_2:IMG_0003.JPG');
+    expect(s.counts.added).toBe(5);
+    expect(f.deps.finish).toHaveBeenCalledWith('upl_2');
+  });
+
+  test('read-only storage: everything stops with the server\'s own words, and nothing is tried again', async () => {
+    const ro = "Your photo storage is read-only, so uploads can't be saved there.";
+    const f = fake((name) => (name === 'IMG_0001.JPG' ? 'added' : new HttpError(409, ro, { read_only: true })));
+    const files = Array.from({ length: 6 }, (_, i) => photo(i + 1));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(s.fatal).toBe(ro);
+    expect(f.deps.wait).not.toHaveBeenCalled();
+    expect(f.deps.finish).not.toHaveBeenCalled();
+    expect(s.counts.added).toBe(1);
+    expect(s.done + s.left.length).toBe(6);
+    expect(retryList(s).length).toBe(5);
+  });
+
+  test('a key that stops working (403) stops it too; too big (413) is counted, not tried again', async () => {
+    const f = fake((name) => (name === 'IMG_0001.JPG' ? new HttpError(413, 'That photo is bigger than 64 MB.', { result: 'too_big' }) : new HttpError(403, 'this is a read-only share key: it can\'t do that')));
+    const s = await runUpload('upl_1', 'creek', [photo(1), photo(2), photo(3)], { deps: { ...f.deps } });
+    expect(s.counts.too_big).toBe(1);
+    expect(s.fatal).toMatch(/share key/);
+    expect(f.tries.get('IMG_0001.JPG')).toBe(1);
+  });
+
+  test('Stop: the photos being sent finish, the rest are left for later', async () => {
+    const ctrl = new AbortController();
+    const f = fake((name) => {
+      if (name === 'IMG_0002.JPG') ctrl.abort();
+      return 'added';
+    });
+    const files = Array.from({ length: 10 }, (_, i) => photo(i + 1));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps, signal: ctrl.signal });
+    expect(s.stopped).toBe(true);
+    expect(s.counts.added).toBeLessThanOrEqual(3);
+    expect(s.counts.added + s.left.length).toBe(10);
+    expect(f.deps.finish).not.toHaveBeenCalled();
+  });
+});

@@ -187,6 +187,13 @@ const cameras = computed(() => {
       />
       <UiRow
         v-if="paired.role === 'admin'"
+        icon="upload"
+        label="Upload photos"
+        sub="Send trail-camera photos from this phone to your server"
+        @click="router.push('/forecast/upload')"
+      />
+      <UiRow
+        v-if="paired.role === 'admin'"
         icon="harddisk"
         label="Photos & storage"
         sub="Drive space, SFTP inbox and SD card copies"

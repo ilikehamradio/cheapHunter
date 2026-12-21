@@ -1,0 +1,376 @@
+<script setup lang="ts">
+// Upload photos to the paired forecast server (admin key only): pick photos on the phone, pick the camera, and the
+// server saves them with the other photos and checks them for animals. Before the first upload to a storage the
+// server's own write warning is shown word for word and must be ticked. A share key sees a note and nothing is
+// asked of the server. Nothing is kept on the phone.
+import { FilePicker } from '@capawesome/capacitor-file-picker';
+import { computed, onMounted, ref } from 'vue';
+import AppPage from '../components/ui/AppPage.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiSection from '../components/ui/UiSection.vue';
+import { confirmDialog, showAlert } from '../composables/dialogs';
+import { explainError, forecastServer, loadPairing } from '../lib/forecastServer';
+import { HttpError } from '../lib/platform/http';
+import {
+  beginUpload, cameraProblem, cancelUpload, getUploadInfo, retryList, runUpload, sortPicked, summaryText,
+  type PickedPhoto, type RunState, type UploadInfo,
+} from '../lib/serverUpload';
+import { fmtBytes } from '../lib/serverStorage';
+
+const pairing = computed(() => forecastServer.pairing);
+const admin = computed(() => pairing.value?.role === 'admin');
+
+const info = ref<UploadInfo | null>(null);
+const loadError = ref<string | null>(null);
+const camera = ref('');
+const newName = ref('');
+const picked = ref<PickedPhoto[]>([]);
+const leftOut = ref({ notPhoto: 0, tooBig: 0 });
+const ticked = ref(false);
+const askWarning = ref(false);
+const run = ref<RunState | null>(null);
+const last = ref<RunState | null>(null);
+const busy = ref(false);
+const message = ref<string | null>(null);
+let ctrl: AbortController | null = null;
+
+const NEW = '__new__';
+const camName = computed(() => (camera.value === NEW || !camera.value ? newName.value : camera.value).replace(/\s+/g, ' ').trim());
+const pickedBytes = computed(() => picked.value.reduce((a, f) => a + f.size, 0));
+const share = computed(() => {
+  const r = run.value;
+  if (!r || !r.total) return 0;
+  return Math.min(1, (r.done + r.active.reduce((a, x) => a + x.share, 0)) / r.total);
+});
+
+async function load() {
+  loadError.value = null;
+  try {
+    info.value = await getUploadInfo();
+    if (!camera.value) camera.value = info.value.cameras[0]?.camera ?? NEW;
+  } catch (e) {
+    loadError.value = e instanceof HttpError && e.status === 404 ? "Your server doesn't support uploads yet: update it." : explainError(e);
+  }
+}
+
+onMounted(async () => {
+  if (!forecastServer.loaded) await loadPairing();
+  if (admin.value) await load();
+});
+
+async function choose() {
+  if (!info.value) return;
+  message.value = null;
+  try {
+    const { files } = await FilePicker.pickFiles({ types: ['image/jpeg'], limit: 0, readData: false });
+    const all: PickedPhoto[] = files.map((f) => ({ name: f.name, size: f.size, mimeType: f.mimeType, path: f.path, blob: f.blob }));
+    const s = sortPicked(all, info.value.limits.maxFileBytes);
+    if (s.send.length > info.value.limits.maxFiles) {
+      message.value = `That's ${s.send.length.toLocaleString()} photos: upload at most ${info.value.limits.maxFiles.toLocaleString()} at a time.`;
+      return;
+    }
+    picked.value = s.send;
+    leftOut.value = { notPhoto: s.notPhoto, tooBig: s.tooBig };
+    last.value = null;
+  } catch (e: any) {
+    if (!/cancel/i.test(String(e?.message ?? e))) message.value = explainError(e);
+  }
+}
+
+async function upload() {
+  const i = info.value;
+  if (!i || !picked.value.length || busy.value) return;
+  const name = camName.value;
+  const bad = cameraProblem(name);
+  if (bad) {
+    message.value = bad;
+    return;
+  }
+  if (!i.accepted && !askWarning.value) {
+    askWarning.value = true;
+    ticked.value = false;
+    return;
+  }
+  if (!i.accepted && !ticked.value) return;
+  message.value = null;
+  busy.value = true;
+  const files = picked.value;
+  let id: string;
+  try {
+    id = await beginUpload(name, files, i.accepted ? undefined : i.warning?.version);
+  } catch (e) {
+    busy.value = false;
+    if (e instanceof HttpError && e.body?.needs_ack) {
+      await load(); // the warning changed: show the new one
+      askWarning.value = true;
+      ticked.value = false;
+      return;
+    }
+    message.value = explainError(e);
+    return;
+  }
+  i.accepted = true;
+  askWarning.value = false;
+  picked.value = [];
+  ctrl = new AbortController();
+  const skipped = { not_photo: leftOut.value.notPhoto, too_big: leftOut.value.tooBig };
+  leftOut.value = { notPhoto: 0, tooBig: 0 };
+  try {
+    last.value = await runUpload(id, name, files, { skipped, signal: ctrl.signal, onChange: (s) => (run.value = s) });
+  } finally {
+    run.value = null;
+    busy.value = false;
+    ctrl = null;
+  }
+  await load(); // a new camera is in the list now
+  camera.value = info.value?.cameras.some((c) => c.camera === name) ? name : camera.value;
+}
+
+async function stop() {
+  const r = run.value;
+  if (!r || !ctrl) return;
+  if (!(await confirmDialog('Stop uploading?', 'Photos already sent stay on the server. You can send the rest later.', 'Stop', true))) return;
+  ctrl.abort();
+  try {
+    await cancelUpload(r.id);
+  } catch (e) {
+    if (!(e instanceof HttpError && e.status === 409)) await showAlert("Couldn't stop it", explainError(e));
+  }
+}
+
+function again() {
+  if (!last.value) return;
+  picked.value = retryList(last.value);
+  leftOut.value = { notPhoto: 0, tooBig: 0 };
+  last.value = null;
+}
+</script>
+
+<template>
+  <AppPage title="Upload photos">
+    <div v-if="!pairing" class="pad muted">No forecast server paired.</div>
+    <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's admin key can upload photos. Ask the server's owner.</div>
+    <template v-else>
+      <div v-if="loadError" class="banner bad" data-test="load-error">
+        {{ loadError }}
+        <UiButton title="Try again" kind="secondary" icon="refresh" @click="load" />
+      </div>
+      <div v-else-if="!info" class="loading"><span class="spinner" /> Asking your server…</div>
+      <div v-else-if="!info.ok" class="banner bad" data-test="problem">{{ info.problem }}</div>
+      <template v-else>
+        <UiSection title="Where they go">
+          <div class="pad col">
+            <p class="where" data-test="where">Saved to <b>{{ info.where }}</b>, in a folder for each camera. Nothing there is ever overwritten or deleted.</p>
+            <p v-if="info.becomesSource" class="muted small">Nothing is set up to hold photos yet, so they're kept on the server, and it reads photos from there from now on.</p>
+            <p class="muted small" data-test="reminder">
+              {{ info.accepted ? 'You accepted the warning about the server writing here. Keep your own backup.' : info.reminder }}
+            </p>
+          </div>
+        </UiSection>
+
+        <UiSection title="Which camera are they from?">
+          <div class="pad col">
+            <select v-model="camera" class="field" aria-label="Camera" data-test="camera" :disabled="busy">
+              <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ c.name }}</option>
+              <option :value="NEW">New camera…</option>
+            </select>
+            <input
+              v-if="camera === NEW"
+              v-model="newName"
+              class="field"
+              type="text"
+              maxlength="64"
+              placeholder="New camera's name, e.g. North feeder"
+              aria-label="New camera's name"
+              data-test="new-camera"
+              :disabled="busy"
+            />
+          </div>
+        </UiSection>
+
+        <UiSection title="Photos">
+          <div class="pad col">
+            <UiButton title="Choose photos" icon="image-multiple-outline" kind="secondary" :disabled="busy" data-test="choose" @click="choose" />
+            <p class="muted small">JPEG photos, up to {{ fmtBytes(info.limits.maxFileBytes) }} each. Select as many as you like.</p>
+            <p v-if="picked.length || leftOut.notPhoto || leftOut.tooBig" data-test="picked">
+              <template v-if="picked.length"><b>{{ picked.length.toLocaleString() }} {{ picked.length === 1 ? 'photo' : 'photos' }}</b> picked ({{ fmtBytes(pickedBytes) }}).</template>
+              <template v-else>No JPEG photos in what you picked.</template>
+              <template v-if="leftOut.notPhoto"> {{ leftOut.notPhoto }} {{ leftOut.notPhoto === 1 ? "file isn't a photo" : "files aren't photos" }} (left out).</template>
+              <template v-if="leftOut.tooBig"> {{ leftOut.tooBig }} too big (left out).</template>
+            </p>
+
+            <div v-if="askWarning && info.warning" class="warning" role="group" aria-labelledby="wtitle" data-test="warning">
+              <h3 id="wtitle">{{ info.warning.title }}</h3>
+              <ul>
+                <li v-for="(p, n) in info.warning.points" :key="n">{{ p }}</li>
+              </ul>
+              <label class="accept"><input v-model="ticked" type="checkbox" data-test="accept" /> {{ info.warning.accept }}</label>
+            </div>
+
+            <UiButton
+              v-if="picked.length && !run"
+              :title="`Upload ${picked.length.toLocaleString()} ${picked.length === 1 ? 'photo' : 'photos'}`"
+              icon="upload"
+              :disabled="busy || (askWarning && !ticked)"
+              :loading="busy && !run"
+              data-test="upload"
+              @click="upload"
+            />
+            <UiButton v-if="askWarning" title="Cancel" kind="ghost" data-test="cancel-warning" @click="askWarning = false" />
+            <p v-if="message" class="err small" data-test="message">{{ message }}</p>
+          </div>
+        </UiSection>
+
+        <UiSection v-if="run" title="Uploading">
+          <div class="pad col" data-test="running">
+            <div>{{ run.done.toLocaleString() }} of {{ run.total.toLocaleString() }} · {{ summaryText(run.counts) }}</div>
+            <div class="bar" role="progressbar" aria-label="All photos" :aria-valuenow="Math.round(share * 100)" aria-valuemin="0" aria-valuemax="100">
+              <div class="fill" :style="{ width: `${share * 100}%` }" />
+            </div>
+            <div v-for="a in run.active" :key="a.name" class="file">
+              <div class="small name">{{ a.name }}</div>
+              <div class="bar thin" role="progressbar" :aria-label="a.name" :aria-valuenow="Math.round(a.share * 100)" aria-valuemin="0" aria-valuemax="100">
+                <div class="fill" :style="{ width: `${a.share * 100}%` }" />
+              </div>
+            </div>
+            <p class="muted small">Keep this screen open. If the signal drops, each photo is tried again.</p>
+            <UiButton title="Stop" kind="secondary" icon="cancel" data-test="stop" @click="stop" />
+          </div>
+        </UiSection>
+
+        <UiSection v-if="last" title="Done">
+          <div class="pad col" data-test="summary">
+            <b>{{ summaryText(last.counts) }}.</b>
+            <span v-if="last.left.length" class="small">{{ last.left.length.toLocaleString() }} {{ last.left.length === 1 ? "photo wasn't" : "photos weren't" }} sent.</span>
+            <span v-if="last.fatal" class="err small" data-test="fatal">{{ last.fatal }}</span>
+            <span v-if="last.counts.added && !last.fatal" class="muted small">The new photos are being checked for animals now.</span>
+            <UiButton
+              v-if="retryList(last).length"
+              :title="`Try those ${retryList(last).length.toLocaleString()} again`"
+              icon="refresh"
+              kind="secondary"
+              data-test="again"
+              @click="again"
+            />
+          </div>
+        </UiSection>
+      </template>
+
+      <p class="muted foot">
+        Photos go only to your own CheapHunter Forecast server ({{ pairing.url }}), over its encrypted connection unless you agreed to http. Photos
+        already there are skipped, so sending the same photos again is safe. Some states restrict trail cameras or using their photos for hunting:
+        check your state's regulations.
+      </p>
+    </template>
+  </AppPage>
+</template>
+
+<style scoped>
+.banner {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bad {
+  background: var(--ch-danger-soft);
+  color: var(--ch-danger);
+}
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px;
+  color: var(--ch-sub);
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.where {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.small {
+  font-size: 13px;
+  margin: 0;
+}
+.err {
+  color: var(--ch-danger);
+}
+.field {
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-bg, transparent);
+  color: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+.warning {
+  border-left: 4px solid var(--ch-danger);
+  background: var(--ch-danger-soft);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.warning h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.warning ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.warning li {
+  margin: 4px 0;
+}
+.accept {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 600;
+}
+.bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ch-line);
+  overflow: hidden;
+}
+.bar.thin {
+  height: 6px;
+}
+.fill {
+  height: 100%;
+  background: var(--ch-brand);
+  border-radius: 5px;
+  transition: width 0.3s ease;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.foot {
+  margin: 16px;
+  font-size: 11px;
+}
+</style>

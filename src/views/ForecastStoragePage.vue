@@ -45,6 +45,7 @@ const cancelling = ref(false);
 
 function source(i: Import): string {
   if (i.source === 'sftp') return 'SFTP inbox';
+  if (i.source === 'upload') return ['Uploaded photos', i.camera].filter(Boolean).join(' · ');
   return [i.card_label ? `Card ${i.card_label}` : 'SD card', i.camera].filter(Boolean).join(' · ');
 }
 function when(ts: string | null): string {
@@ -97,6 +98,10 @@ async function cancel() {
       <template v-else>
         <div v-if="state.phase === 'offline'" class="banner bad" data-test="offline">{{ state.error }}</div>
         <div v-if="state.phase === 'loading' && !storage" class="loading"><span class="spinner" /> Asking your server…</div>
+
+        <UiSection>
+          <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="push('/forecast/upload')" />
+        </UiSection>
 
         <UiSection title="Copying now">
           <template #right>

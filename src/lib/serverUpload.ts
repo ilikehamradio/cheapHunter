@@ -1,0 +1,353 @@
+/**
+ * Upload photos to the paired forecast server (admin key only): pick photos on the phone, pick the camera, and the
+ * server saves them into its photo storage and checks them like every other photo (CheapHunterForecast docs/api.md,
+ * "Upload photos").
+ *
+ *   GET  /api/v1/admin/uploads                    where they go, the write warning, limits, cameras
+ *   POST /api/v1/admin/uploads                    start a batch {camera, files, bytes[, warning]} -> Import
+ *   PUT  /api/v1/admin/uploads/{id}/files?name=   one photo, the file itself as the body -> {result}
+ *   POST /api/v1/admin/uploads/{id}/finish        the batch is complete
+ *
+ * A share key never calls any of it: adminRequest refuses before anything is sent, and the server refuses a share key
+ * on every one of these routes as well. Keys only go out over https, or http the user agreed to (assertSafeToSend).
+ * Photos go only to the paired server, the one the user set up; nothing is kept on the phone. Big batches and a weak
+ * signal: two photos at a time, each tried again a few times, and a photo already on the server is just skipped, so
+ * sending the same photos again is always safe.
+ */
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { FileTransfer } from '@capacitor/file-transfer';
+import { adminRequest } from './forecastServer';
+import { assertSafeToSend, getJson, HttpError, postJson } from './platform/http';
+
+export type UploadResult = 'added' | 'already' | 'not_photo' | 'too_big' | 'failed';
+export type Counts = Record<UploadResult, number>;
+
+export type WriteWarning = { version: number; title: string; points: string[]; accept: string };
+
+export type UploadInfo = {
+  ok: boolean;
+  where: string;
+  problem: string | null;
+  becomesSource: boolean;
+  accepted: boolean;
+  acceptedAt: string | null;
+  warning: WriteWarning | null;
+  reminder: string;
+  limits: { maxFileBytes: number; maxFiles: number };
+  cameras: { camera: string; name: string }[];
+};
+
+/** A photo the user picked: a native path on a phone, or a Blob in a browser. */
+export type PickedPhoto = { name: string; size: number; mimeType?: string; path?: string; blob?: Blob };
+
+const str = (v: unknown, max = 500): string => (typeof v === 'string' ? v.slice(0, max) : '');
+const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : dflt);
+
+export const DEFAULT_MAX_FILE = 64_000_000;
+export const DEFAULT_MAX_FILES = 5000;
+
+export function normalizeWarning(raw: any): WriteWarning | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.version !== 'number' || !Array.isArray(raw.points)) return null;
+  const points = raw.points.filter((p: unknown) => typeof p === 'string' && p).map((p: string) => p.slice(0, 1000));
+  if (!points.length || !str(raw.accept)) return null;
+  return { version: raw.version, title: str(raw.title, 200) || 'Read this first', points, accept: str(raw.accept) };
+}
+
+/** Only the fields the screen uses, of the right types, whatever the server sends. */
+export function normalizeInfo(raw: any): UploadInfo {
+  const t = raw?.target ?? {};
+  const cams = Array.isArray(raw?.cameras) ? raw.cameras : [];
+  return {
+    ok: t.ok === true,
+    where: str(t.where, 300),
+    problem: t.ok === true ? null : str(t.problem) || "Uploads can't be saved anywhere on your server right now.",
+    becomesSource: t.becomes_source === true,
+    accepted: raw?.accepted === true,
+    acceptedAt: str(raw?.accepted_at, 40) || null,
+    warning: normalizeWarning(raw?.warning),
+    reminder: str(raw?.reminder),
+    limits: { maxFileBytes: num(raw?.limits?.max_file_bytes, DEFAULT_MAX_FILE), maxFiles: num(raw?.limits?.max_files, DEFAULT_MAX_FILES) },
+    cameras: cams
+      .filter((c: any) => c && typeof c.camera === 'string' && c.camera)
+      .map((c: any) => ({ camera: c.camera.slice(0, 64), name: str(c.name, 100) || c.camera.slice(0, 64) })),
+  };
+}
+
+/** The same rule as the server (imports.clean_camera): what a camera's folder may be called. */
+export function cameraProblem(name: string): string | null {
+  const n = name.replace(/\s+/g, ' ').trim();
+  if (!n) return "Pick the camera, or type a new camera's name.";
+  if (!/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/.test(n) || n.endsWith('.'))
+    return 'A camera name is letters, numbers, spaces, dots, dashes or underscores (up to 64), starting with a letter or number.';
+  if (/^\d{1,4}[-_.]\d{1,2}[-_.]\d{1,4}$/.test(n)) return "A camera name can't look like a date.";
+  return null;
+}
+
+export const isJpeg = (f: { name: string; mimeType?: string }) => /\.jpe?g$/i.test(f.name) || f.mimeType === 'image/jpeg';
+
+/** What gets sent, and what's left out before sending (not photos, too big). */
+export function sortPicked(files: PickedPhoto[], maxFileBytes: number) {
+  const send: PickedPhoto[] = [];
+  let notPhoto = 0,
+    tooBig = 0;
+  for (const f of files) {
+    if (!isJpeg(f)) notPhoto++;
+    else if (f.size > maxFileBytes) tooBig++;
+    else send.push(f);
+  }
+  return { send, notPhoto, tooBig };
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** "42 added, 3 already there, 1 not a photo" */
+export function summaryText(c: Partial<Counts>): string {
+  const parts: string[] = [];
+  if (c.added) parts.push(`${c.added.toLocaleString()} added`);
+  if (c.already) parts.push(`${c.already.toLocaleString()} already there`);
+  if (c.not_photo) parts.push(plural(c.not_photo, 'not a photo', 'not photos'));
+  if (c.too_big) parts.push(`${c.too_big.toLocaleString()} too big`);
+  if (c.failed) parts.push(`${c.failed.toLocaleString()} didn't upload`);
+  return parts.join(', ') || 'Nothing uploaded';
+}
+
+// ---------------------------------------------------------------- API (admin only)
+
+const TIMEOUT = 20000;
+const FILE_TIMEOUT = 10 * 60_000;
+
+export async function getUploadInfo(): Promise<UploadInfo> {
+  const r = await adminRequest('/admin/uploads');
+  return normalizeInfo(await getJson(r.url, { headers: r.headers, timeoutMs: TIMEOUT }));
+}
+
+/** Start a batch. With the warning accepted (its version), the first time for this storage. */
+export async function beginUpload(camera: string, files: PickedPhoto[], warningVersion?: number): Promise<string> {
+  const r = await adminRequest('/admin/uploads');
+  const body: Record<string, unknown> = { camera, files: files.length, bytes: files.reduce((a, f) => a + f.size, 0) };
+  if (warningVersion !== undefined) body.warning = { accept: true, version: warningVersion };
+  const imp = await postJson(r.url, body, { headers: r.headers, timeoutMs: TIMEOUT });
+  if (!imp || typeof imp.id !== 'string') throw new Error('The server answered in a way this app doesn\'t understand. Update the server.');
+  return imp.id;
+}
+
+export async function finishUpload(id: string): Promise<void> {
+  const r = await adminRequest(`/admin/uploads/${encodeURIComponent(id)}/finish`);
+  await postJson(r.url, {}, { headers: r.headers, timeoutMs: TIMEOUT });
+}
+
+export async function cancelUpload(id: string): Promise<void> {
+  const r = await adminRequest(`/admin/imports/${encodeURIComponent(id)}/cancel`);
+  await postJson(r.url, {}, { headers: r.headers, timeoutMs: TIMEOUT });
+}
+
+const parse = (text: unknown): any => {
+  if (typeof text !== 'string') return text && typeof text === 'object' ? text : null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+let progressHooked = false;
+const progressFns = new Map<string, (share: number) => void>();
+async function hookProgress() {
+  if (progressHooked) return;
+  progressHooked = true;
+  await FileTransfer.addListener('progress', (p: any) => {
+    const fn = progressFns.get(p?.url);
+    if (fn && p.lengthComputable && p.contentLength) fn(Math.min(1, p.bytes / p.contentLength));
+  });
+}
+
+/**
+ * One photo, the file itself as the body. A phone streams it from its own storage (FileTransfer, with progress,
+ * nothing read into memory); a browser sends the picked Blob. Resolves to the server's answer; rejects with an
+ * HttpError (with the server's own words) for an HTTP error, or an Error when the connection dropped.
+ */
+export async function sendPhoto(id: string, f: PickedPhoto, onProgress: (share: number) => void = () => {}): Promise<{ result: UploadResult; message?: string }> {
+  const r = await adminRequest(`/admin/uploads/${encodeURIComponent(id)}/files`);
+  const url = `${r.url}?name=${encodeURIComponent(f.name)}`;
+  const headers = { ...r.headers, 'Content-Type': 'application/octet-stream' };
+  await assertSafeToSend(url, headers);
+  if (Capacitor.isNativePlatform() && f.path) {
+    await hookProgress();
+    progressFns.set(url, onProgress);
+    try {
+      const res = await FileTransfer.uploadFile({ url, path: f.path, method: 'PUT', headers, chunkedMode: false, progress: true,
+        connectTimeout: TIMEOUT, readTimeout: FILE_TIMEOUT } as any);
+      return parse(res.response) ?? { result: 'failed' };
+    } catch (e: any) {
+      const d = e?.data ?? e;
+      if (typeof d?.httpStatus === 'number' && d.httpStatus >= 400) {
+        const body = parse(d.body);
+        throw new HttpError(d.httpStatus, typeof body?.detail === 'string' ? body.detail : undefined, body ?? undefined);
+      }
+      throw new Error(e?.message || 'The connection dropped');
+    } finally {
+      progressFns.delete(url);
+    }
+  }
+  const blob = f.blob ?? (f.path ? await (await fetch(Capacitor.convertFileSrc(f.path))).blob() : null);
+  if (!blob) throw new Error("Couldn't read that photo on this phone");
+  if (Capacitor.isNativePlatform()) {
+    // a picked photo without a path the native uploader takes: the native HTTP stack, as raw bytes
+    const data = await blobBase64(blob);
+    const res = await CapacitorHttp.request({ method: 'PUT', url, headers, data, dataType: 'file', connectTimeout: TIMEOUT, readTimeout: FILE_TIMEOUT } as any);
+    const body = parse(res.data);
+    if (res.status >= 400) throw new HttpError(res.status, typeof body?.detail === 'string' ? body.detail : undefined, body ?? undefined);
+    onProgress(1);
+    return body ?? { result: 'failed' };
+  }
+  const res = await fetch(url, { method: 'PUT', headers, body: blob });
+  let body: any = null;
+  try {
+    body = await res.json();
+  } catch {
+    // not JSON
+  }
+  if (!res.ok) throw new HttpError(res.status, typeof body?.detail === 'string' ? body.detail : undefined, body ?? undefined);
+  onProgress(1);
+  return body ?? { result: 'failed' };
+}
+
+async function blobBase64(b: Blob): Promise<string> {
+  const bytes = new Uint8Array(await b.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+// ---------------------------------------------------------------- a whole batch
+
+export const AT_ONCE = 2;
+export const TRIES = 4;
+
+export type RunState = {
+  id: string;
+  total: number;
+  done: number;
+  counts: Counts;
+  active: { name: string; share: number }[];
+  failed: { file: PickedPhoto; why: string }[];
+  left: PickedPhoto[];
+  fatal: string | null;
+  stopped: boolean;
+};
+
+export type RunDeps = {
+  begin: (camera: string, files: PickedPhoto[]) => Promise<string>;
+  send: (id: string, f: PickedPhoto, onProgress: (share: number) => void) => Promise<{ result: UploadResult; message?: string }>;
+  finish: (id: string) => Promise<void>;
+  wait: (ms: number) => Promise<void>;
+};
+
+const realDeps: RunDeps = {
+  begin: (camera, files) => beginUpload(camera, files),
+  send: sendPhoto,
+  finish: finishUpload,
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+};
+
+const statusOf = (e: unknown) => (e instanceof HttpError ? e.status : 0);
+const words = (e: unknown) => (e instanceof HttpError ? e.detail || `The server said ${e.status}` : e instanceof Error ? e.message : String(e));
+
+/**
+ * Send every photo of a batch already begun (id), AT_ONCE at a time. A dropped connection: the photo is tried again,
+ * up to TRIES times, waiting longer each time. A batch the server closed meanwhile: a new one is begun and the rest
+ * go there. Read-only or full storage, or a key that no longer works: everything stops with the server's words.
+ * `onChange` gets the state after every change; `stop` (an AbortSignal) stops after the photos being sent.
+ */
+export async function runUpload(
+  id: string,
+  camera: string,
+  files: PickedPhoto[],
+  opts: { skipped?: Partial<Counts>; onChange?: (s: RunState) => void; signal?: AbortSignal; deps?: Partial<RunDeps> } = {},
+): Promise<RunState> {
+  const deps = { ...realDeps, ...opts.deps };
+  const s: RunState = {
+    id,
+    total: files.length,
+    done: 0,
+    counts: { added: 0, already: 0, not_photo: 0, too_big: 0, failed: 0, ...opts.skipped },
+    active: [],
+    failed: [],
+    left: [],
+    fatal: null,
+    stopped: false,
+  };
+  const changed = () => opts.onChange?.({ ...s, active: [...s.active], counts: { ...s.counts } });
+  let next = 0;
+  const stop = () => s.stopped || s.fatal !== null || !!opts.signal?.aborted;
+
+  async function one(f: PickedPhoto) {
+    const row = { name: f.name, share: 0 };
+    s.active.push(row);
+    changed();
+    let res: { result: UploadResult; message?: string } | null = null,
+      err: unknown = null;
+    for (let i = 0; i < TRIES && !stop(); i++) {
+      try {
+        res = await deps.send(s.id, f, (p) => {
+          row.share = p;
+          changed();
+        });
+        err = null;
+        break;
+      } catch (e) {
+        err = e;
+        const st = statusOf(e);
+        const body = e instanceof HttpError ? e.body : undefined;
+        if (st === 409 && body?.finished) {
+          try {
+            s.id = await deps.begin(camera, files.slice(next - 1));
+            continue;
+          } catch (e2) {
+            err = e2;
+          }
+        }
+        if (st === 413) {
+          res = { result: 'too_big' };
+          err = null;
+          break;
+        }
+        if ([401, 403, 404, 409, 507].includes(st)) {
+          s.fatal = words(err);
+          break;
+        }
+        if (st >= 400 && st < 500) break; // the server refused this one photo: no point trying again
+        await deps.wait(1000 * 2 ** i);
+      }
+    }
+    s.active = s.active.filter((r) => r !== row);
+    if (res === null && (s.fatal !== null || opts.signal?.aborted)) {
+      s.left.push(f); // not sent: it goes in the "try again" list
+    } else {
+      s.done++;
+      const kind: UploadResult = res && res.result in s.counts ? res.result : 'failed';
+      s.counts[kind]++;
+      if (kind === 'failed') s.failed.push({ file: f, why: res?.message || (err ? words(err) : '') });
+    }
+    changed();
+  }
+
+  async function worker() {
+    while (next < files.length && !stop()) await one(files[next++]);
+  }
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, files.length) }, worker));
+  s.left.push(...files.slice(next));
+  if (opts.signal?.aborted) s.stopped = true;
+  if (!s.fatal && !s.stopped) {
+    try {
+      await deps.finish(s.id);
+    } catch {
+      // closed already: the counts here stand
+    }
+  }
+  changed();
+  return s;
+}
+
+/** What to send again after a run: the ones that didn't upload, and the ones never sent. */
+export const retryList = (s: RunState) => [...s.failed.map((x) => x.file), ...s.left];

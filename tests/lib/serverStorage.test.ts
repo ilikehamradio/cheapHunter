@@ -10,7 +10,7 @@ import {
 } from '../../src/lib/serverStorage';
 
 const base: Import = {
-  id: 'imp-1', source: 'sd', card_label: 'CAM1', camera: 'Water hole', state: 'copying', files_total: 300, files_done: 120, files_skipped: 6,
+  id: 'imp-1', source: 'sd', card_label: 'CAM1', camera: 'Water hole', state: 'copying', files_total: 300, files_done: 120, files_skipped: 6, files_failed: 0,
   bytes_total: 4_000_000_000, bytes_done: 1_000_000_000, rate_bps: 25_000_000, eta_s: 125, started_at: '2026-11-20T10:00:00Z', finished_at: null,
   error: null, safe_to_remove: false,
 };

@@ -1,0 +1,180 @@
+// The Upload photos screen against a made-up server: owner only (a share key sees a note and nothing is asked of
+// the server), the server's write warning shown word for word and ticked before the first upload, photos sent one
+// request each with the file as the body, and the summary. Ionic's page plumbing and the file picker are stubbed.
+import { Preferences } from '@capacitor/preferences';
+import { flushPromises, mount } from '@vue/test-utils';
+import { defineComponent, h } from 'vue';
+
+const dialogs = vi.hoisted(() => ({ answer: 'confirm', headers: [] as string[] }));
+const picker = vi.hoisted(() => ({ files: [] as any[] }));
+vi.mock('@ionic/vue', () => ({
+  useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
+  alertController: {
+    create: vi.fn(async (o: any) => {
+      dialogs.headers.push(o.header);
+      return { present: async () => {}, onDidDismiss: async () => ({ role: (o.buttons ?? []).length > 1 ? dialogs.answer : 'cancel' }) };
+    }),
+  },
+  toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
+  actionSheetController: { create: vi.fn() },
+}));
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
+vi.mock('../../src/components/ui/AppPage.vue', () => ({
+  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
+}));
+vi.mock('@capawesome/capacitor-file-picker', () => ({ FilePicker: { pickFiles: vi.fn(async () => ({ files: picker.files })) } }));
+
+import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import ForecastUploadPage from '../../src/views/ForecastUploadPage.vue';
+
+const URL_ = 'https://forecast.example.com';
+const WARNING = {
+  version: 1,
+  title: 'Read this first: the server will write to your storage',
+  points: ['Uploading saves photos into your storage (the photo library on this server\'s own disk), in a folder for each camera.', 'Keep your own backup.'],
+  accept: "I've read this. I have a backup, and I'm responsible for my storage and files.",
+};
+let calls: { method: string; path: string; body?: any; headers?: any; query?: string }[] = [];
+let server: { ok: boolean; accepted: boolean; old: boolean };
+
+beforeEach(async () => {
+  await Preferences.clear();
+  forecastServer.loaded = false;
+  forecastServer.pairing = null;
+  forecastServer.blocked = null;
+  resetLaunchStateForTests();
+  calls = [];
+  dialogs.headers.length = 0;
+  server = { ok: true, accepted: false, old: false };
+  picker.files = [
+    { name: 'IMG_0001.JPG', size: 3000, mimeType: 'image/jpeg', blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])]) },
+    { name: 'IMG_0002.JPG', size: 3000, mimeType: 'image/jpeg', blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 2])]) },
+    { name: 'clip.MP4', size: 9000, mimeType: 'video/mp4', blob: new Blob([new Uint8Array([0])]) },
+  ];
+  (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+    const u = new URL(url);
+    const method = init.method ?? 'GET';
+    calls.push({ method, path: u.pathname, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body, headers: init.headers, query: u.search });
+    const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
+    if (u.pathname === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
+    const auth = init.headers?.Authorization;
+    const role = auth === 'Bearer test-token' ? 'admin' : auth === 'Bearer chs_share' ? 'share' : null;
+    if (!role) return res(401, {});
+    if (u.pathname === '/api/v1/whoami') return res(200, { role, scopes: ['forecast'], properties: null, cameras: null });
+    if (u.pathname.startsWith('/api/v1/admin/')) {
+      if (role !== 'admin') return res(403, { detail: "this is a read-only share key: it can't do that" });
+      if (server.old) return res(404, { detail: 'Not Found' });
+    }
+    if (u.pathname === '/api/v1/admin/uploads' && method === 'GET')
+      return res(200, {
+        target: server.ok
+          ? { ok: true, kind: 'library', where: "the photo library on this server's own disk", problem: null, becomes_source: false }
+          : { ok: false, kind: null, where: 'Google Drive · folder Trailcams', problem: "Your photo storage (Google Drive) is connected read-only, so uploads can't be saved there." },
+        accepted: server.accepted, accepted_at: null, warning: WARNING, reminder: 'Uploads write to this storage. Keep your own backup.',
+        limits: { max_file_bytes: 64_000_000, max_files: 5000, max_batch_bytes: 50_000_000_000, types: ['image/jpeg'] },
+        cameras: [{ camera: 'creek', name: 'Creek crossing' }], connections: [],
+      });
+    if (u.pathname === '/api/v1/admin/uploads' && method === 'POST') {
+      const b = JSON.parse(init.body);
+      if (!server.accepted && !(b.warning?.accept === true && b.warning?.version === 1)) return res(409, { detail: 'accept the warning', needs_ack: true, warning: WARNING });
+      server.accepted = true;
+      return res(201, { id: 'upl_1', source: 'upload', state: 'copying', camera: b.camera });
+    }
+    if (u.pathname === '/api/v1/admin/uploads/upl_1/files' && method === 'PUT') return res(200, { name: 'x', result: 'added', saved_as: 'x' });
+    if (u.pathname === '/api/v1/admin/uploads/upl_1/finish') return res(200, { id: 'upl_1', state: 'done' });
+    return res(404, {});
+  });
+});
+
+const mounted: { unmount: () => void }[] = [];
+afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
+async function show() {
+  const w = mount(ForecastUploadPage);
+  mounted.push(w);
+  for (let i = 0; i < 8; i++) await flushPromises();
+  return w;
+}
+const settle = async () => {
+  for (let i = 0; i < 12; i++) await flushPromises();
+};
+const btn = (w: any, test: string) => w.find(`[data-test="${test}"]`);
+
+describe('Upload photos screen', () => {
+  test('first upload: the server\'s warning word for word, ticked first; each photo is its own request; the summary', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(btn(w, 'where').text()).toContain("the photo library on this server's own disk");
+    expect(btn(w, 'reminder').text()).toBe('Uploads write to this storage. Keep your own backup.');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    expect(btn(w, 'picked').text()).toContain('2 photos');
+    expect(btn(w, 'picked').text()).toContain("1 file isn't a photo");
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    const warn = btn(w, 'warning');
+    expect(warn.exists()).toBe(true);
+    expect(warn.find('h3').text()).toBe(WARNING.title);
+    expect(warn.findAll('li').map((l: any) => l.text())).toEqual(WARNING.points);
+    expect(warn.text()).toContain(WARNING.accept);
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    expect(btn(w, 'upload').attributes('disabled')).toBeDefined();
+    await btn(w, 'accept').setValue(true);
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    const begin = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/admin/uploads')!;
+    expect(begin.body).toEqual({ camera: 'creek', files: 2, bytes: 6000, warning: { accept: true, version: 1 } });
+    const puts = calls.filter((c) => c.method === 'PUT');
+    expect(puts.map((c) => c.query)).toEqual(['?name=IMG_0001.JPG', '?name=IMG_0002.JPG']);
+    for (const p of puts) {
+      expect(p.headers['Content-Type']).toBe('application/octet-stream');
+      expect(p.headers.Authorization).toBe('Bearer test-token');
+      expect(p.body).toBeInstanceOf(Blob);
+    }
+    expect(calls.some((c) => c.path === '/api/v1/admin/uploads/upl_1/finish')).toBe(true);
+    expect(btn(w, 'summary').text()).toContain('2 added, 1 not a photo.');
+    expect(btn(w, 'again').exists()).toBe(false);
+  });
+
+  test('accepted before: no warning, straight to uploading, a new camera by name', async () => {
+    server.accepted = true;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(btn(w, 'reminder').text()).toMatch(/You accepted the warning/);
+    await btn(w, 'camera').setValue('__new__');
+    await btn(w, 'new-camera').setValue('../etc');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(btn(w, 'message').text()).toMatch(/letters, numbers/);
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    await btn(w, 'new-camera').setValue('North feeder');
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(btn(w, 'warning').exists()).toBe(false);
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ camera: 'North feeder', files: 2, bytes: 6000 });
+  });
+
+  test('read-only storage: the plain reason, and no way to pick photos', async () => {
+    server.ok = false;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(btn(w, 'problem').text()).toMatch(/read-only, so uploads can't be saved there/);
+    expect(btn(w, 'choose').exists()).toBe(false);
+  });
+
+  test('a share key: a note, and nothing is asked of the server', async () => {
+    await pair(manualPairing(URL_, 'chs_share'));
+    const w = await show();
+    expect(btn(w, 'not-admin').exists()).toBe(true);
+    expect(btn(w, 'choose').exists()).toBe(false);
+    expect(calls.filter((c) => c.path.includes('/admin/'))).toEqual([]);
+  });
+
+  test('an older server: asks to update it', async () => {
+    server.old = true;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(btn(w, 'load-error').text()).toContain("Your server doesn't support uploads yet: update it.");
+  });
+});

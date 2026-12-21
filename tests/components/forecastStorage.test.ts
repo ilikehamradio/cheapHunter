@@ -142,6 +142,8 @@ describe('Photos & storage screen', () => {
     await flushPromises();
     expect(copied).toEqual(['forecast.example.com', '2222', 'photos', 'SHA256:made-up-fingerprint-for-tests']);
     expect(w.findAll('img').length).toBe(0);
+    await w.find('[data-test="upload-row"]').trigger('click');
+    expect(nav.pushed).toContain('/forecast/upload');
   });
 
   test('live: the active copy updates from the stream, then finishes into the recent list', async () => {

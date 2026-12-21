@@ -21,6 +21,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/forecast/activity', component: () => import('./views/ForecastActivityPage.vue') },
   { path: '/forecast/share', component: () => import('./views/ForecastSharePage.vue') },
   { path: '/forecast/storage', component: () => import('./views/ForecastStoragePage.vue') },
+  { path: '/forecast/upload', component: () => import('./views/ForecastUploadPage.vue') },
   { path: '/contacts', component: () => import('./views/ContactsPage.vue') },
   { path: '/sources', component: () => import('./views/SourcesPage.vue') },
   { path: '/more', component: () => import('./views/MorePage.vue') },
