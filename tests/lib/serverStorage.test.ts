@@ -5,7 +5,7 @@ import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '.
 import { HttpError } from '../../src/lib/platform/http';
 import {
   autoImportText, cancelImport, emptyState, filesText, fmtBytes, fmtEta, getImports, getStorage, ImportWatcher, normalizeImport, normalizeImports,
-  normalizeStorage, OFFLINE_MESSAGE, openImportStream, percent, POLL_MS, speedText, STALE_MS, stateText, UNSUPPORTED_MESSAGE, usedShare, type Import,
+  normalizeStorage, OFFLINE_MESSAGE, openImportStream, percent, POLL_MS, recentFilesText, speedText, STALE_MS, stateText, UNSUPPORTED_MESSAGE, usedShare, type Import,
   type ImportList, type WatchDeps,
 } from '../../src/lib/serverStorage';
 
@@ -45,6 +45,11 @@ describe('plain words', () => {
     expect(percent(mk({ state: 'done' }))).toBe('100%');
     expect(filesText(mk())).toBe('Files: 120 of 300 · 6 already on the drive');
     expect(filesText(mk({ files_total: null, files_skipped: 0 }))).toBe('Files: 120');
+    // the Recent copies line: "files" right after the count, never after the skipped part
+    // (it read "0 of 40 · 40 already on the drive files")
+    expect(recentFilesText(mk({ state: 'done', files_done: 0, files_total: 40, files_skipped: 40 }))).toBe('0 of 40 files · 40 already on the drive');
+    expect(recentFilesText(mk({ state: 'done', files_done: 1, files_total: 1, files_skipped: 0 }))).toBe('1 of 1 file');
+    expect(recentFilesText(mk({ files_total: null, files_skipped: 0 }))).toBe('120 files');
     expect(speedText(mk())).toBe('25.0 MB/s · about 2 min left');
     expect(speedText(mk({ state: 'done' }))).toBeNull();
     expect(fmtEta(30)).toBe('less than a minute left');

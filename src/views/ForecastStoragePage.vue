@@ -14,7 +14,7 @@ import { useNav } from '../composables/nav';
 import { explainError, forecastServer, loadPairing } from '../lib/forecastServer';
 import { copyText } from '../lib/platform/share';
 import {
-  autoImportText, cancelImport, canCancel, filesText, fmtBytes, percent, progress, speedText, stateText, usedShare, type Import,
+  autoImportText, cancelImport, canCancel, filesText, fmtBytes, recentFilesText, percent, progress, speedText, stateText, usedShare, type Import,
 } from '../lib/serverStorage';
 
 const { push } = useNav();
@@ -53,7 +53,7 @@ function when(ts: string | null): string {
   return Number.isNaN(d.getTime()) ? ts : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 function recentSub(i: Import): string {
-  return [source(i), when(i.finished_at ?? i.started_at), filesText(i).replace('Files: ', '') + ' files'].filter(Boolean).join(' · ');
+  return [source(i), when(i.finished_at ?? i.started_at), recentFilesText(i)].filter(Boolean).join(' · ');
 }
 
 async function copy(what: string, text: string | number | null | undefined) {

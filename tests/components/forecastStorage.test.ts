@@ -161,6 +161,8 @@ describe('Photos & storage screen', () => {
     expect(box().exists()).toBe(false);
     expect(w.find('[data-test="idle"]').exists()).toBe(true);
     expect(w.text()).toContain('Done — safe to remove the card');
+    expect(w.text()).toContain('120 of 300 files · 6 already on the drive');
+    expect(w.text()).not.toContain('already on the drive files');
     await send({ id: 'imp-2', state: 'failed', error: 'The card could not be read' });
     expect(w.text()).toContain('Failed: The card could not be read');
   });

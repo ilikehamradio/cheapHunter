@@ -195,6 +195,13 @@ export function filesText(i: Import): string {
   return `Files: ${i.files_done}${of}${i.files_skipped ? ` · ${i.files_skipped} already on the drive` : ''}`;
 }
 
+/** A finished copy in the Recent list: "12 of 40 files · 28 already on the drive", "1 of 1 file". */
+export function recentFilesText(i: Import): string {
+  const n = i.files_total ?? i.files_done;
+  const of = i.files_total !== null ? ` of ${i.files_total}` : '';
+  return `${i.files_done}${of} ${n === 1 ? 'file' : 'files'}${i.files_skipped ? ` · ${i.files_skipped} already on the drive` : ''}`;
+}
+
 /** "12.3 MB/s · about 3 min left", or null when the server hasn't said. */
 export function speedText(i: Import): string | null {
   if (isFinished(i.state)) return null;
