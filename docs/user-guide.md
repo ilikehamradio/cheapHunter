@@ -825,7 +825,9 @@ choose.
    pick. Nothing is sent by itself.
 5. Your partner pairs with it the same way as above ("Someone sent you a share key?").
 
-The same screen lists your keys. Tap one to change what it can see, or to **revoke** it: it stops working right away.
+The same screen lists your keys. Tap one to change what it can see, to **revoke** it (it stops working right away
+and stays in the list, greyed, with **Restore** and **Delete**), or, if they lost it, **Make a new key**: same name
+and access, shown once like a new key, and the old one stops working at once.
 
 <img src="images/forecast-share.webp" width="260" alt="Share with someone: who it is for, Forecast on and Activity off, all cameras or only the ones you pick, and the Make share key button">
 

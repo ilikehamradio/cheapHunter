@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Share with someone (admin key only): make a read-only share key for another person, show it once (QR code,
- * Copy, the phone's Share sheet), and list, edit and revoke keys. The key itself is never saved on this phone and
+ * Copy, the phone's Share sheet), and list, edit, remake (a lost key), revoke, restore and delete keys. The key itself is never saved on this phone and
  * can't be shown again: the server keeps only a hash of it. Nothing is sent to anyone automatically.
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -12,7 +12,8 @@ import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import {
-  createShareKey, dayOnly, describeShareKey, explainError, forecastServer, getProperties, listShareKeys, loadPairing, PairingError, qrImageSrc, revokeShareKey,
+  createShareKey, dayOnly, deleteShareKey, describeShareKey, explainError, forecastServer, getProperties, listShareKeys, loadPairing, PairingError, qrImageSrc,
+  restoreShareKey, revokeShareKey, rotateShareKey,
   shareMessage, sharePairing, updateShareKey, type NewShareKey, type ServerProperty, type ShareKey, type ShareKeyDraft, type ShareScope,
 } from '../lib/forecastServer';
 import { copyText, shareText } from '../lib/platform/share';
@@ -26,9 +27,11 @@ const keys = ref<ShareKey[] | null>(null);
 const notice = ref<string | undefined>();
 const properties = ref<ServerProperty[] | null>(null);
 const loadError = ref<string | null>(null);
-const busy = ref<'make' | 'save' | 'revoke' | null>(null);
+const busy = ref<'make' | 'save' | 'revoke' | 'rotate' | 'restore' | 'delete' | null>(null);
 /** The key just made: on screen until Done or leaving this screen, never saved. */
 const created = ref<NewShareKey | null>(null);
+/** "Key made for …": says plainly that it worked, and for whom. */
+const createdHeading = ref('');
 const editing = ref<number | null>(null);
 const editForm = ref<ShareForm>(blank());
 
@@ -72,6 +75,7 @@ async function make() {
   busy.value = 'make';
   try {
     created.value = await createShareKey(toDraft(form.value));
+    createdHeading.value = `Key made for ${created.value.label}`;
     form.value = blank();
     await load();
   } catch (e) {
@@ -126,7 +130,7 @@ async function revoke(k: ShareKey) {
   if (
     !(await confirmDialog(
       `Revoke the key for ${k.label}?`,
-      "It stops working right away: their app can't read anything from your server any more. You can make them a new key later.",
+      "It stops working right away: their app can't read anything from your server any more. You can restore or delete it afterwards.",
       'Revoke',
       true,
     ))
@@ -145,6 +149,59 @@ async function revoke(k: ShareKey) {
   }
 }
 
+async function rotate(k: ShareKey) {
+  if (
+    !(await confirmDialog(
+      `Make a new key for ${k.label}?`,
+      "For a lost key. The key they have now stops working at once; then send them the new one. It keeps the same name and access.",
+      'Make new key',
+      true,
+    ))
+  )
+    return;
+  busy.value = 'rotate';
+  try {
+    created.value = await rotateShareKey(k.key_id);
+    createdHeading.value = `New key made for ${created.value.label}: the old one no longer works`;
+    editing.value = null;
+    await load();
+  } catch (e) {
+    await showAlert("Couldn't make a new key", problem(e));
+  } finally {
+    busy.value = null;
+  }
+}
+
+async function restore(k: ShareKey) {
+  if (!(await confirmDialog(`Restore the key for ${k.label}?`, 'The key they already have works again right away.', 'Restore'))) return;
+  busy.value = 'restore';
+  try {
+    await restoreShareKey(k.key_id);
+    editing.value = null;
+    await toast('Restored');
+    await load();
+  } catch (e) {
+    await showAlert("Couldn't restore", problem(e));
+  } finally {
+    busy.value = null;
+  }
+}
+
+async function remove(k: ShareKey) {
+  if (!(await confirmDialog(`Delete the key for ${k.label}?`, "It's already revoked; this removes it from the list for good.", 'Delete', true))) return;
+  busy.value = 'delete';
+  try {
+    await deleteShareKey(k.key_id);
+    editing.value = null;
+    await toast('Deleted');
+    await load();
+  } catch (e) {
+    await showAlert("Couldn't delete", problem(e));
+  } finally {
+    busy.value = null;
+  }
+}
+
 /** The server's warning about a plain-http public address, in plain words. */
 const httpWarning = (w: string) =>
   /internet/i.test(w)
@@ -153,7 +210,7 @@ const httpWarning = (w: string) =>
 
 const scopeWords = computed(() => describeShareKey({ scopes: created.value?.scopes ?? [], properties: created.value?.properties ?? null, cameras: created.value?.cameras ?? null }, properties.value));
 const keySub = (k: ShareKey) =>
-  `${describeShareKey(k, properties.value)}\nMade ${dayOnly(k.created_at)} · ${k.last_used_at ? `last used ${dayOnly(k.last_used_at).toLowerCase()}` : 'not used yet'}`;
+  `${k.revoked_at ? 'Revoked · ' : ''}${describeShareKey(k, properties.value)}\nMade ${dayOnly(k.created_at)} · ${k.last_used_at ? `last used ${dayOnly(k.last_used_at).toLowerCase()}` : 'not used yet'}`;
 </script>
 
 <template>
@@ -168,6 +225,7 @@ const keySub = (k: ShareKey) =>
     <template v-else>
       <UiSection v-if="created && shown" title="Send this key">
         <div class="pad once">
+          <h3 class="made">{{ createdHeading }}</h3>
           <p class="warn" role="alert">
             <b>This key is shown only now.</b> Once you tap Done or leave this screen, it can't be shown again. Anyone who has it can read what you ticked
             ({{ scopeWords }}), so send it only to {{ created.label }}.
@@ -203,11 +261,24 @@ const keySub = (k: ShareKey) =>
         <p v-if="loadError" class="pad t bad">{{ loadError }}</p>
         <p v-else-if="keys && !keys.length" class="pad t muted">No share keys yet.</p>
         <template v-for="k in keys ?? []" :key="k.key_id">
-          <UiRow icon="shield-account-outline" :label="k.label" :sub="keySub(k)" class="keyrow" @click="edit(k)" />
-          <div v-if="editing === k.key_id" class="pad stack edit">
+          <UiRow
+            :icon="k.revoked_at ? 'cancel' : 'shield-account-outline'"
+            :label="k.label"
+            :sub="keySub(k)"
+            :class="['keyrow', { revoked: !!k.revoked_at }]"
+            @click="edit(k)"
+          />
+          <div v-if="editing === k.key_id && k.revoked_at" class="pad stack edit">
+            <p class="muted small">Revoked: this key no longer works. Restore it to let the same key work again, or delete it.</p>
+            <UiButton title="Restore" icon="history" :loading="busy === 'restore'" :disabled="!!busy" @click="restore(k)" />
+            <UiButton title="Delete" kind="danger" icon="trash-can-outline" :loading="busy === 'delete'" :disabled="!!busy" @click="remove(k)" />
+          </div>
+          <div v-else-if="editing === k.key_id" class="pad stack edit">
             <ShareKeyForm v-model="editForm" :properties="properties" :notice="notice" :id-prefix="`k${k.key_id}`" />
             <UiButton title="Save changes" icon="content-save-outline" :loading="busy === 'save'" :disabled="!!busy" @click="save(k)" />
-            <UiButton title="Revoke key" kind="danger" icon="trash-can-outline" :loading="busy === 'revoke'" :disabled="!!busy" @click="revoke(k)" />
+            <UiButton title="Make a new key" kind="secondary" icon="key-outline" :loading="busy === 'rotate'" :disabled="!!busy || !!created" @click="rotate(k)" />
+            <p class="muted small">Lost the key? Make a new one: same name and access, and the old key stops working at once.</p>
+            <UiButton title="Revoke key" kind="danger" icon="cancel" :loading="busy === 'revoke'" :disabled="!!busy" @click="revoke(k)" />
           </div>
         </template>
       </UiSection>
@@ -265,6 +336,13 @@ const keySub = (k: ShareKey) =>
 }
 .keyrow :deep(.sub) {
   white-space: pre-line;
+}
+.keyrow.revoked {
+  opacity: 0.6;
+}
+.made {
+  margin: 0;
+  font-size: 17px;
 }
 .edit {
   border-bottom: 1px solid var(--ch-line);

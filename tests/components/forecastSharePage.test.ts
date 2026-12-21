@@ -1,5 +1,6 @@
 // The "Share with someone" screen (admin pairing): make a key, see it once (QR, Copy, Share sheet), the Activity
-// state-law notice and its confirm, edit and revoke with a confirm, and nothing for a share key. All made up.
+// state-law notice and its confirm, edit, remake (a lost key), revoke, restore and delete with a confirm, and nothing
+// for a share key. All made up.
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
 
@@ -31,7 +32,7 @@ import ForecastSharePage from '../../src/views/ForecastSharePage.vue';
 
 const URL_ = 'https://forecast.example.com';
 const NEW_KEY = 'chs_made-up-share-key-for-tests';
-type Key = { key_id: number; label: string; scopes: string[]; properties: number[] | null; cameras: string[] | null; created_at: string; last_used_at: string | null };
+type Key = { key_id: number; label: string; scopes: string[]; properties: number[] | null; cameras: string[] | null; created_at: string; last_used_at: string | null; revoked_at?: string | null };
 let keys: Key[] = [];
 const sent: { method: string; path: string; body?: any }[] = [];
 
@@ -62,6 +63,16 @@ beforeEach(() => {
     if (m && method === 'PATCH') {
       keys = keys.map((k) => (k.key_id === +m[1] ? { ...k, ...body } : k));
       return res(200, keys.find((k) => k.key_id === +m[1]));
+    }
+    const a = /^\/api\/v1\/share-keys\/(\d+)\/(revoke|restore|rotate)$/.exec(path);
+    if (a && method === 'POST') {
+      const id = +a[1];
+      if (a[2] === 'rotate') {
+        const k = keys.find((x) => x.key_id === id)!;
+        return res(200, { ...k, token: 'chs_remade-key-for-tests', pairing: { v: 1, kind: 'cheaphunter-forecast', url: URL_, token: 'chs_remade-key-for-tests', role: 'share' }, qr_svg: null });
+      }
+      keys = keys.map((k) => (k.key_id === id ? { ...k, revoked_at: a[2] === 'revoke' ? '2026-12-21T08:00:00' : null } : k));
+      return res(200, keys.find((k) => k.key_id === id));
     }
     if (m && method === 'DELETE') {
       keys = keys.filter((k) => k.key_id !== +m[1]);
@@ -138,7 +149,7 @@ test('only chosen cameras', async () => {
   expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({ properties: null, cameras: ['cam-b'] });
 });
 
-test('edit what a key can see, and revoke it only after a confirm', async () => {
+test('edit what a key can see; revoke keeps it listed, then restore or delete, each only after a confirm', async () => {
   const w = await show();
   await w.findAll('button').find((b) => b.text().includes('Hunting buddy'))!.trigger('click');
   await w.find('#k1-label').setValue('Hunting club');
@@ -152,12 +163,62 @@ test('edit what a key can see, and revoke it only after a confirm', async () => 
   await button(w, 'Revoke key')!.trigger('click');
   await flushPromises();
   expect(alerts.at(-1)?.header).toBe('Revoke the key for Hunting club?');
-  expect(sent.some((s) => s.method === 'DELETE')).toBe(false);
+  expect(sent.some((s) => s.path.endsWith('/revoke'))).toBe(false);
   answer.role = 'confirm';
   await button(w, 'Revoke key')!.trigger('click');
   await flushPromises();
+  expect(sent.find((s) => s.path.endsWith('/revoke'))).toMatchObject({ method: 'POST', path: '/api/v1/share-keys/1/revoke' });
+  expect(w.text()).toContain('Revoked · Forecast');                    // still listed, greyed
+  expect(w.find('.keyrow.revoked').exists()).toBe(true);
+
+  await w.findAll('button').find((b) => b.text().includes('Hunting club'))!.trigger('click');
+  expect(button(w, 'Save changes')).toBeUndefined();
+  await button(w, 'Restore')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.path.endsWith('/restore'))?.method).toBe('POST');
+  expect(w.find('.keyrow.revoked').exists()).toBe(false);
+
+  await w.findAll('button').find((b) => b.text().includes('Hunting club'))!.trigger('click');
+  await button(w, 'Revoke key')!.trigger('click');
+  await flushPromises();
+  await w.findAll('button').find((b) => b.text().includes('Hunting club'))!.trigger('click');
+  answer.role = 'cancel';
+  await button(w, 'Delete')!.trigger('click');
+  await flushPromises();
+  expect(sent.some((s) => s.method === 'DELETE')).toBe(false);
+  answer.role = 'confirm';
+  await button(w, 'Delete')!.trigger('click');
+  await flushPromises();
   expect(sent.find((s) => s.method === 'DELETE')?.path).toBe('/api/v1/share-keys/1');
   expect(w.text()).toContain('No share keys yet');
+});
+
+test('a lost key: Make a new key asks first, then shows the new key once with Copy', async () => {
+  const w = await show();
+  await w.findAll('button').find((b) => b.text().includes('Hunting buddy'))!.trigger('click');
+  answer.role = 'cancel';
+  await button(w, 'Make a new key')!.trigger('click');
+  await flushPromises();
+  expect(alerts.at(-1)?.header).toBe('Make a new key for Hunting buddy?');
+  expect(alerts.at(-1)?.message).toContain('stops working at once');
+  expect(sent.some((s) => s.path.endsWith('/rotate'))).toBe(false);
+  answer.role = 'confirm';
+  await button(w, 'Make a new key')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.path.endsWith('/rotate'))).toMatchObject({ method: 'POST', path: '/api/v1/share-keys/1/rotate' });
+  expect(w.find('h3.made').text()).toBe('New key made for Hunting buddy: the old one no longer works');
+  expect(w.text()).toContain('This key is shown only now');
+  await button(w, 'Copy')!.trigger('click');
+  await flushPromises();
+  expect(shared.copied[0]).toContain('chs_remade-key-for-tests');
+});
+
+test('a new key says plainly it was made, and for whom', async () => {
+  const w = await show();
+  await w.find('#new-label').setValue('Neighbor');
+  await button(w, 'Make share key')!.trigger('click');
+  await flushPromises();
+  expect(w.find('h3.made').text()).toBe('Key made for Neighbor');
 });
 
 test('a share-key pairing sees no share tools and calls nothing', async () => {

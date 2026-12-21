@@ -857,7 +857,8 @@ export function localIso(d = new Date()): string {
 
 // ---------------------------------------------------------------- share keys (admin only)
 //
-// The admin can make a read-only key for someone else (GET/POST/PATCH/DELETE /api/v1/share-keys). The server
+// The admin can make a read-only key for someone else (GET/POST/PATCH/DELETE /api/v1/share-keys, and POST
+// .../{id}/revoke, /restore and /rotate on newer servers). The server
 // enforces it: a share key gets 403 on all of these. The server keeps only a hash of each key, so the key itself
 // is in the POST answer only: it's shown once on screen and never saved on this phone.
 
@@ -875,6 +876,8 @@ export type ShareKey = {
   cameras: string[] | null;
   created_at: string;
   last_used_at: string | null;
+  /** Set: revoked (it no longer works) but kept, to restore or delete. Older servers delete on revoke instead. */
+  revoked_at?: string | null;
 };
 
 export type ShareKeyList = { keys: ShareKey[]; scopes: Record<string, string>; activity_notice?: string };
@@ -936,8 +939,43 @@ export async function updateShareKey(keyId: number, d: ShareKeyDraft): Promise<S
   return scrubKey(await adminCall((u, o) => patchJson(`${u}/${encodeURIComponent(keyId)}`, body, o)));
 }
 
+/** Not on this server (an older one): 404 without the server's own "no such share key", or 405. */
+const missingRoute = (e: unknown) => e instanceof HttpError && (e.status === 405 || (e.status === 404 && !/share key/i.test(e.detail ?? '')));
+
+/**
+ * Cut a key off at once. Newer servers keep it listed (revoked_at set) to restore or delete; older ones have no
+ * revoke and delete it instead.
+ */
 export async function revokeShareKey(keyId: number): Promise<void> {
+  try {
+    await adminCall((u, o) => postJson(`${u}/${encodeURIComponent(keyId)}/revoke`, {}, o));
+  } catch (e) {
+    if (!missingRoute(e)) throw e;
+    await deleteShareKey(keyId);
+  }
+}
+
+/** A revoked key works again: the same key the person already has. */
+export async function restoreShareKey(keyId: number): Promise<ShareKey> {
+  return scrubKey(await adminCall((u, o) => postJson(`${u}/${encodeURIComponent(keyId)}/restore`, {}, o)));
+}
+
+/** Remove a key for good. */
+export async function deleteShareKey(keyId: number): Promise<void> {
   await adminCall((u, o) => deleteJson(`${u}/${encodeURIComponent(keyId)}`, o));
+}
+
+/**
+ * A lost key: a new key for the same person, label and access; the old one stops working at once. Like a new key,
+ * it's in this answer only (shown once, never saved here).
+ */
+export async function rotateShareKey(keyId: number): Promise<NewShareKey> {
+  try {
+    return await adminCall((u, o) => postJson(`${u}/${encodeURIComponent(keyId)}/rotate`, {}, o));
+  } catch (e) {
+    if (missingRoute(e)) throw new PairingError('This forecast server is too old to make a new key for someone. Update it, or revoke this key and make a new one.');
+    throw e;
+  }
 }
 
 /**

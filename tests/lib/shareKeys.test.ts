@@ -1,7 +1,7 @@
 // Share keys made from the app (admin pairing only): the API calls, what's sent, what's never kept, the Share
 // sheet message and the guest pasting it. The server, keys and labels are made up.
 import {
-  createShareKey, describeShareKey, forecastServer, listShareKeys, PairingError, parsePairing, qrImageSrc, readPairingInput, revokeShareKey, shareKeyBody,
+  createShareKey, deleteShareKey, describeShareKey, forecastServer, listShareKeys, PairingError, parsePairing, qrImageSrc, readPairingInput, restoreShareKey, revokeShareKey, rotateShareKey, shareKeyBody,
   shareMessage, sharePairing, updateShareKey, type ShareKeyDraft,
 } from '../../src/lib/forecastServer';
 import { HttpError } from '../../src/lib/platform/http';
@@ -11,12 +11,14 @@ const ADMIN = 'test-admin-token';
 const NEW_KEY = 'chs_made-up-share-key-for-tests';
 const calls: { method: string; path: string; body?: any; auth?: string }[] = [];
 let status = 200;
+let oldServer = false;
 
 const row = { key_id: 3, label: 'Hunting buddy', hint: 'ests', scopes: ['forecast'], properties: null, cameras: null, created_at: '2026-12-20T08:00:00', last_used_at: null };
 
 beforeEach(() => {
   calls.length = 0;
   status = 200;
+  oldServer = false;
   forecastServer.loaded = true;
   forecastServer.blocked = null;
   forecastServer.pairing = { url: URL_, token: ADMIN, role: 'admin', pairedAt: 1 };
@@ -29,6 +31,9 @@ beforeEach(() => {
     if (init.method === 'GET')
       // a server that (wrongly) sent a key in the list: the app drops it anyway
       return res(200, { scopes: { forecast: 'Forecast', activity: 'Activity' }, activity_notice: 'Check your state laws.', keys: [{ ...row, token: 'chs_leak' }, { nope: 1 }] });
+    if (init.method === 'POST' && /\/(revoke|restore)$/.test(u.pathname)) return oldServer ? res(404, { detail: 'Not Found' }) : res(200, { ...row, revoked_at: null });
+    if (init.method === 'POST' && u.pathname.endsWith('/rotate'))
+      return oldServer ? res(404, { detail: 'Not Found' }) : res(200, { ...row, token: 'chs_remade', pairing: null, qr_svg: null });
     if (init.method === 'POST') return res(201, { ...row, ...body, token: NEW_KEY, pairing: { v: 1, kind: 'cheaphunter-forecast', url: URL_, token: NEW_KEY, role: 'share' }, qr_svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' });
     if (init.method === 'PATCH') return res(200, { ...row, ...body });
     if (init.method === 'DELETE') return res(204);
@@ -51,7 +56,7 @@ test('list, make, edit and revoke call the admin share-key API with the admin ke
     'GET /api/v1/share-keys',
     'POST /api/v1/share-keys',
     'PATCH /api/v1/share-keys/3',
-    'DELETE /api/v1/share-keys/3',
+    'POST /api/v1/share-keys/3/revoke',
   ]);
   expect(calls.every((c) => c.auth === `Bearer ${ADMIN}`)).toBe(true);
   expect(calls[1].body).toEqual({ label: 'Hunting buddy', scopes: ['forecast'], properties: null, cameras: null });
@@ -114,4 +119,28 @@ test('what a key can see, in plain words', () => {
   const props = [{ property_id: 1, name: 'Gila ridge', cameras: [{ camera: 'cam-a', name: 'Creek crossing' }] }];
   expect(describeShareKey({ scopes: ['forecast'], properties: null, cameras: null })).toBe('Forecast · all cameras');
   expect(describeShareKey({ scopes: ['forecast', 'activity'], properties: [1], cameras: ['cam-a'] }, props)).toBe('Forecast and Activity · Gila ridge, Creek crossing');
+});
+
+test('restore, delete and a new key for a lost one; an older server deletes on revoke and says it is too old to remake', async () => {
+  await restoreShareKey(3);
+  await deleteShareKey(3);
+  const remade = await rotateShareKey(3);
+  expect(remade.token).toBe('chs_remade');
+  expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/share-keys/3/restore', 'DELETE /api/v1/share-keys/3', 'POST /api/v1/share-keys/3/rotate']);
+  expect(calls.every((c) => c.auth === `Bearer ${ADMIN}`)).toBe(true);
+  calls.length = 0;
+  oldServer = true;
+  await revokeShareKey(3);
+  expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/share-keys/3/revoke', 'DELETE /api/v1/share-keys/3']);
+  await expect(rotateShareKey(3)).rejects.toThrow(/too old/);
+});
+
+test('a missing key is not mistaken for an older server', async () => {
+  (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+    calls.push({ method: init.method, path: new URL(url).pathname });
+    return { ok: false, status: 404, json: async () => ({ detail: 'no such share key' }) };
+  });
+  calls.length = 0;
+  await expect(revokeShareKey(9)).rejects.toBeInstanceOf(HttpError);
+  expect(calls.map((c) => c.method)).toEqual(['POST']);
 });
