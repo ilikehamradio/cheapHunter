@@ -135,6 +135,8 @@ public class ServerPageActivity extends AppCompatActivity {
         line.setBackgroundColor(dark ? Color.parseColor("#2a302a") : Color.parseColor("#dcdad2"));
         root.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1) / 2)));
 
+        // same process as MainActivity, so this is normally set already; again in case Android restarted the app here
+        WebViewAutofillBlock.apply();
         web = new WebView(this);
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);

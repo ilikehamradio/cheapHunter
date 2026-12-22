@@ -39,6 +39,14 @@ async function copyEmail() {
           Hunter’s authors don’t run it and see nothing from it. The server gets its weather from Open-Meteo itself; the app sends Open-Meteo nothing (its credit link only opens open-meteo.com in your browser when you tap it). The key, and the last forecast for each property and camera you looked at (kept so it still shows when you’re out of signal or the server is down) with its list of properties and cameras, stay on your phone and aren’t included in backups. The saved forecast is text and numbers only (no photos, no key) and is deleted when you unpair, pair again, or the server stops accepting the key. A new server’s setup link, if you scan it here, opens in your browser (https links only); the app itself doesn’t contact it or send it a key.
         </li>
       </ul>
+      <p class="t">
+        Text boxes (Android): Android System WebView, the part of Android that draws the app’s screens, would on its own contact Google’s autofill
+        server (content-autofill.googleapis.com) when you use a text box, such as place search. Turning autofill off in Android’s settings doesn’t stop
+        it. Cheap Hunter blocks that request on the phone, so it isn’t sent. Only if your Android System WebView is too old for that (update it from
+        the Play Store) does it still go to Google, with your internet address. It is encrypted, so we can’t see inside it; Android System WebView’s
+        published source code says it holds coded summaries of the page’s text boxes, not what you type. In the web app, your browser’s own autofill
+        settings apply.
+      </p>
       <p class="t">Android doesn’t back up Cheap Hunter’s data to the cloud or copy it to a new phone; use “Back up my data” in Settings instead.</p>
       <p class="t">
         “Support the project” in Settings only opens the optional tip page (ko-fi.com) in your browser. The app loads nothing from Ko-fi, sends it
