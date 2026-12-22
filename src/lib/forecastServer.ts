@@ -514,6 +514,9 @@ export function explainError(e: unknown): string {
   }
   const m = String((e as any)?.message ?? e);
   if (/abort|timeout|timed out/i.test(m)) return "The server didn't answer in time.";
+  // Android's certificate check: a self-signed certificate, or one for another name
+  if (/trust anchor|certpath|certification path|self.signed|hostname .* not verified|SSLHandshake|SSLPeerUnverified|ERR_CERT/i.test(m))
+    return "The server's https certificate isn't one this phone trusts (self-signed, expired or for another name). Cheap Hunter needs a real certificate: see the server's setup guide.";
   // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …")
   if (/failed to fetch|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return "Couldn't reach the server. Check your signal and the address.";
   return m;

@@ -384,6 +384,13 @@ describe('API client', () => {
   });
 
   test('explainError', () => {
+    // a self-signed server (Android's own words), never shown raw
+    for (const m of [
+      'java.security.cert.CertPathValidatorException: Trust anchor for certification path not found.',
+      'javax.net.ssl.SSLPeerUnverifiedException: Hostname 127.0.0.1 not verified',
+      'net::ERR_CERT_AUTHORITY_INVALID',
+    ])
+      expect(explainError(new Error(m))).toMatch(/certificate isn't one this phone trusts/);
     expect(explainError(new HttpError(500))).toMatch(/problem/);
     expect(explainError(new HttpError(404, "no forecast for 'elk'"))).toBe("no forecast for 'elk'");
     expect(explainError(new TypeError('Failed to fetch'))).toMatch(/Couldn't reach/);
