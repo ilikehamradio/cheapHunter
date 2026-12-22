@@ -37,6 +37,17 @@ async function startWatch() {
   );
 }
 
+/**
+ * Location was refused: ask again (from a tap). Android shows its prompt again unless the user refused it for good,
+ * and then answers at once. True when location may be read now (the watch is started).
+ */
+export async function retryLocation(): Promise<boolean> {
+  if (status.value !== 'denied') return true;
+  status.value = 'pending';
+  await startWatch();
+  return (status.value as MyLocationStatus) !== 'denied'; // startWatch may have changed it
+}
+
 export function useMyLocation() {
   if (users++ === 0) void startWatch();
   onScopeDispose(() => {

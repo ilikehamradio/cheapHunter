@@ -17,7 +17,7 @@ import SearchPinCard from '../components/SearchPinCard.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
-import { requestCompassPermission, useHeading, useMyLocation } from '../composables/useMyLocation';
+import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, loadTile, TILE_PROTOCOL } from '../lib/basemaps';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -180,8 +180,10 @@ function locationUnavailable() {
  * Locate button: off → follow you, heading up (the way you face is the top of the screen) →
  * follow you, north up → off. While navigating it just toggles following.
  */
-function onLocatePress() {
+async function onLocatePress() {
   requestCompassPermission();
+  // refused before (perhaps by mistake at first start): ask again, and say so if it's still no
+  if (!me.value && meStatus.value === 'denied' && !(await retryLocation())) return locationUnavailable();
   if (follow.value && !navigating.value && headingUp.value) {
     headingUpOn.value = false; // the facing watch turns the map back to north
     return;
@@ -197,7 +199,8 @@ function onLocatePress() {
   setFollow(true);
 }
 /** Open a new (unsaved) waypoint where you're standing: pick the type / name, then Save. */
-function markMyLocation() {
+async function markMyLocation() {
+  if (!me.value && meStatus.value === 'denied') await retryLocation();
   if (!me.value) return locationUnavailable();
   openNewWaypoint(me.value.coord[0], me.value.coord[1]);
 }
