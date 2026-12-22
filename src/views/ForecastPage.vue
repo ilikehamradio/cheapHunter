@@ -18,7 +18,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCancelled, parseLocal, pct, recheckConnection, refreshRole,
-  DowngradeBlocked, statusMessage, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
+  DowngradeBlocked, openServerSettings, statusMessage, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
   type ServerStatus,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -245,6 +245,19 @@ async function addVisit() {
   }
 }
 
+const opening = ref(false);
+/** The server's own web Settings inside the app, signed in with a one-time code (never the key). Admin only. */
+async function openSettings() {
+  opening.value = true;
+  try {
+    await openServerSettings();
+  } catch (e) {
+    await showAlert("Couldn't open the server's settings", explainError(e));
+  } finally {
+    opening.value = false;
+  }
+}
+
 async function openPanel() {
   if (!pairing.value) return;
   if (await confirmDialog('Open the web control panel?', `Opens ${pairing.value.url} in your browser. Sign in there with the admin key.`, 'Open'))
@@ -392,6 +405,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
           <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="push('/forecast/share')" />
           <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="push('/forecast/upload')" />
           <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="push('/forecast/storage')" />
+          <UiRow icon="cog-outline" :label="opening ? 'Opening…' : 'Server settings'" sub="The server's own settings page, signed in as admin" data-test="server-settings" @click="opening || openSettings()" />
           <UiRow icon="open-in-new" label="Open web control panel" sub="Cameras, share keys and settings, in your browser" @click="openPanel" />
         </UiSection>
       </template>

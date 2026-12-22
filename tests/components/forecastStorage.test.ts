@@ -238,6 +238,10 @@ describe('share keys never see or call any of it', () => {
     const b = await show(ForecastPairPage);
     expect(a.text()).not.toContain('Photos & storage');
     expect(b.text()).not.toContain('Photos & storage');
+    // nor the server's own Settings page, on either screen
+    expect(a.find('[data-test="server-settings"]').exists()).toBe(false);
+    expect(b.find('[data-test="server-settings"]').exists()).toBe(false);
+    expect(a.text() + b.text()).not.toContain('Server settings');
     expect(a.find('[data-test="import-banner"]').exists()).toBe(false);
     expect(admin()).toEqual([]);
   });
@@ -250,6 +254,7 @@ describe('forecast screen (admin)', () => {
     const banner = () => w.find('[data-test="import-banner"]');
     expect(banner().text()).toBe('Importing photos: 25%');
     expect(w.text()).toContain('Photos & storage');
+    expect(w.find('[data-test="server-settings"]').exists()).toBe(true);
     expect(calls).not.toContain('GET /api/v1/admin/storage');
     await send({ bytes_done: 2_000_000_000 });
     expect(banner().text()).toBe('Importing photos: 50%');
