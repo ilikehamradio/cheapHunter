@@ -167,6 +167,16 @@ describe('a whole batch', () => {
     expect(retryList(s)).toEqual([]);
   });
 
+  test("an answer the app doesn't know (even toString or __proto__) counts as didn't upload, never as a new kind", async () => {
+    const f = fake((name) => (name.endsWith('1.JPG') ? 'toString' : name.endsWith('2.JPG') ? '__proto__' : name.endsWith('3.JPG') ? 'hasOwnProperty' : 'added') as any);
+    const files = [1, 2, 3, 4].map((n) => photo(n));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(s.counts).toEqual({ added: 1, already: 0, not_photo: 0, too_big: 0, failed: 3 });
+    expect(Object.keys(s.counts).sort()).toEqual(['added', 'already', 'failed', 'not_photo', 'too_big']);
+    expect(s.done).toBe(4);
+    expect(retryList(s).map((x) => x.name)).toEqual(['IMG_0001.JPG', 'IMG_0002.JPG', 'IMG_0003.JPG']);
+  });
+
   test('a dropped connection is tried again, waiting longer each time; a photo that never gets through goes on the try-again list', async () => {
     const f = fake((name, n) => (name === 'IMG_0002.JPG' && n < 3 ? new Error('The connection dropped') : name === 'IMG_0004.JPG' ? new Error('The connection dropped') : 'added'));
     const files = [1, 2, 3, 4].map((n) => photo(n));

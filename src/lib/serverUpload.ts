@@ -439,7 +439,7 @@ export async function runUpload(
       s.left.push(f); // not sent: it goes in the "try again" list
     } else {
       s.done++;
-      const kind: UploadResult = res && res.result in s.counts ? res.result : 'failed';
+      const kind: UploadResult = res && typeof res.result === 'string' && Object.prototype.hasOwnProperty.call(s.counts, res.result) ? res.result : 'failed';
       s.counts[kind]++;
       if (kind === 'failed') s.failed.push({ file: f, why: res?.message || (err ? words(err) : '') });
     }
