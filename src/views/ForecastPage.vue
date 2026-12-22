@@ -25,6 +25,7 @@ import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { openExternal } from '../lib/platform/share';
 import { savedAtLabel } from '../lib/savedCopy';
 import { percent } from '../lib/serverStorage';
+import { cameraLabels } from '../lib/serverUpload';
 import { useImportWatcher } from '../composables/importWatch';
 
 const { push } = useNav();
@@ -55,6 +56,9 @@ const rechecking = ref(false);
 const selection = computed<Selection | undefined>(() => selectionFor(propertyId.value, cameraId.value));
 /** The cameras of the chosen property (or of all), as the server lets this key see them: the picker needs two. */
 const cameraChoices = computed(() => camerasIn(properties.value, propertyId.value));
+/** Camera names as shown: two cameras with the same name also show their folder, so they never look like one. */
+const chipLabels = computed(() => cameraLabels(cameraChoices.value));
+const statusLabels = computed(() => cameraLabels(status.value?.cameras ?? []));
 const showActivity = computed(() => canSeeActivity(pairing.value));
 const fc = computed(() => result.value?.forecast ?? null);
 const animals = computed(() => (fc.value ? animalOrder(fc.value) : []));
@@ -264,6 +268,11 @@ async function openPanel() {
     await openExternal(`${pairing.value.url}/`);
 }
 
+/** "about 1.9 visits", "1 visit": the server sends the raw average (1.8846…). */
+const perDay = (n: number) => {
+  const r = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
+  return `${r.toLocaleString()} ${r === 1 ? 'visit' : 'visits'}`;
+};
 const HEAT: Record<Heat, string> = { cold: '#5b8fd1', usual: '#9e9e95', warm: '#f39c34', hot: '#d84315' };
 const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEAT[h.heat] : `rgba(47, 93, 58, ${best ? Math.max(0.15, h.p / best) : 0.15})`);
 </script>
@@ -317,7 +326,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
         </div>
         <div v-if="cameraChoices.length > 1" class="pad chips cams" aria-label="Cameras">
           <UiChip label="All cameras" :active="cameraId === undefined" @click="chooseCamera(undefined)" />
-          <UiChip v-for="c in cameraChoices" :key="c.camera" :label="c.name" :active="cameraId === c.camera" @click="chooseCamera(c.camera)" />
+          <UiChip v-for="c in cameraChoices" :key="c.camera" :label="chipLabels.get(c.camera) ?? c.name" :active="cameraId === c.camera" @click="chooseCamera(c.camera)" />
         </div>
       </template>
 
@@ -344,7 +353,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <div v-if="current?.usual" class="pad muted small">
               Chance of at least one visit in the 2 hours. A usual hour in shooting light: {{ pct(current.usual) }}.
-              <template v-if="current.recent_per_day !== undefined"> Lately {{ current.recent_per_day }} visits a day.</template>
+              <template v-if="typeof current.recent_per_day === 'number'"> Lately {{ perDay(current.recent_per_day) }} a day.</template>
             </div>
           </UiSection>
 
@@ -399,7 +408,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
               :value="`${status.queue.pending ?? 0} waiting${status.queue.errors ? ` · ${status.queue.errors} failed` : ''}`"
             />
             <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no weather forecast" />
-            <UiRow v-for="c in status.cameras ?? []" :key="c.camera" icon="cctv" :label="c.name || c.camera" :value="`${c.photos ?? 0} photos`" :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined" />
+            <UiRow v-for="c in status.cameras ?? []" :key="c.camera" icon="cctv" :label="statusLabels.get(c.camera) ?? (c.name || c.camera)" :value="`${(c.photos ?? 0).toLocaleString()} ${c.photos === 1 ? 'photo' : 'photos'}`" :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined" />
           </template>
           <UiRow icon="calendar-check-outline" :label="logging ? 'Logging…' : 'Log a visit'" sub="Feed refill or check: people at the spot change the odds" @click="logging || forecastServer.blocked || addVisit()" />
           <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="push('/forecast/share')" />

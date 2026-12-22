@@ -56,10 +56,12 @@ const forecast = {
   hours: [],
   notes: ["Shooting hours shown are approximate: check your state's regulations."],
   animals: {
-    deer_all: { name: 'Any deer', usual: 0.05, windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.42 }], hours: [{ ts: `${TOMORROW}T16:00:00`, p: 0.2, heat: 'hot' }] },
+    deer_all: { name: 'Any deer', usual: 0.05, recent_per_day: 1.8846153846, windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.42 }], hours: [{ ts: `${TOMORROW}T16:00:00`, p: 0.2, heat: 'hot' }] },
   },
 };
 let properties: { status: number; body: any } = { status: 404, body: { detail: 'Not Found' } };
+/** The cameras GET /status lists (null: the one default camera). */
+let statusCameras: any[] | null = null;
 /** Schemes the fake server doesn't answer on. */
 let down = new Set<string>();
 /** A server reset to first-run setup: everything but health answers 503 setup_required. */
@@ -80,6 +82,7 @@ beforeEach(async () => {
   forecastServer.loaded = false;
   forecastServer.pairing = null;
   properties = { status: 404, body: { detail: 'Not Found' } };
+  statusCameras = null;
   down = new Set();
   alerts.length = 0;
   unclaimed = false;
@@ -97,7 +100,7 @@ beforeEach(async () => {
     if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
     if (path === '/api/v1/forecast') return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
     if (path === '/api/v1/properties') return res(properties.status, properties.body);
-    if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }] }) : res(403, {});
+    if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }] }) : res(403, {});
     return res(404, {});
   });
 });
@@ -142,6 +145,9 @@ test('admin: best sits plus server tools', async () => {
   expect(w.text()).toContain('Log a visit');
   expect(w.text()).toContain('Open web control panel');
   expect(w.text()).toContain('2 waiting');
+  // the server's raw average, rounded for people
+  expect(w.text()).toContain('Lately 1.9 visits a day.');
+  expect(w.text()).not.toContain('1.884');
   // photo times: the day only, never a time of day or minutes (not a live game alert)
   expect(w.text()).toContain('3 photos');
   expect(w.text()).toContain('Last photo: Today');

@@ -262,7 +262,7 @@ const cameras = computed(() => {
     </UiSection>
 
     <p class="muted note">
-      Cheap Hunter talks only to the server you pair, and only to read its forecast and, when you open it, recent activity (admins can also log a visit, make, change or revoke share keys, and see the server's photo drive and copies in progress, or open its own Settings page, which can show your photos). It never asks for
+      Cheap Hunter talks only to the server you pair, and only to read its forecast and, when you open it, recent activity (admins can also log a visit, make, change or revoke share keys, send it photos they pick with Upload photos, and see the server's photo drive and copies in progress, or open its own Settings page, which can show your photos). It never asks for
       photos itself. The app always tries https:// first. If the server only answers over plain http://, it asks you before using it, with a strong warning for anything outside your home network. The key is kept on this phone and
       is not included in backups.
     </p>
