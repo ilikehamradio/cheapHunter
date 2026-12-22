@@ -4,6 +4,9 @@ const config: CapacitorConfig = {
   appId: 'com.cheaphunter.app',
   appName: 'Cheap Hunter',
   webDir: 'dist',
+  // Capacitor's debug logging writes every plugin call and answer to the log (logcat), which would include the
+  // forecast server's key in the HTTP headers and its one-time Server settings code. Off in every build.
+  loggingBehavior: 'none',
   android: {
     // Only for the live-reload dev build (plain-http Vite server, set by scripts/dev/android-run.sh).
     // Release builds (CI runs `cap sync` without CAP_SERVER_URL) keep mixed content blocked.

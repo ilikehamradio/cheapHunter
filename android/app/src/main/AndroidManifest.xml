@@ -63,6 +63,12 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!-- Server settings: the forecast server's own web Settings, signed in with a one-time code (ServerPagePlugin) -->
+        <activity
+            android:name=".ServerPageActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation|density" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

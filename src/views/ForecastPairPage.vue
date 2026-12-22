@@ -11,13 +11,13 @@ import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
   DowngradeBlocked, explainError, forecastServer, isSetupRequired, loadPairing, pair, PairingCancelled, PairingError, readManualInput, readPairingInput,
-  recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
+  openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { openExternal } from '../lib/platform/share';
 import { scanQrWithCamera } from '../lib/qrDecode';
 
 const { router } = useNav();
-const busy = ref<'scan' | 'pair' | 'check' | null>(null);
+const busy = ref<'scan' | 'pair' | 'check' | 'settings' | null>(null);
 const pasted = ref('');
 const url = ref('');
 const token = ref('');
@@ -121,6 +121,19 @@ async function check() {
   }
 }
 
+/** The server's own web Settings, inside the app, signed in with a one-time code (never the key). Admin only. */
+async function settings() {
+  busy.value = 'settings';
+  try {
+    await openServerSettings();
+  } catch (e) {
+    if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
+    else await showAlert("Couldn't open the server's settings", explainError(e));
+  } finally {
+    busy.value = null;
+  }
+}
+
 async function forget() {
   if (!(await confirmDialog('Unpair this server?', 'Cheap Hunter forgets the address, the key and the saved forecast. The server itself is not changed.', 'Unpair', true)))
     return;
@@ -199,6 +212,14 @@ const cameras = computed(() => {
         sub="Drive space, SFTP inbox and SD card copies"
         @click="router.push('/forecast/storage')"
       />
+      <UiRow
+        v-if="paired.role === 'admin'"
+        icon="cog-outline"
+        :label="busy === 'settings' ? 'Opening…' : 'Server settings'"
+        sub="The server's own settings page, signed in as admin"
+        data-test="server-settings"
+        @click="busy || settings()"
+      />
       <UiRow icon="refresh" :label="busy === 'check' ? 'Checking…' : 'Re-check connection and key'" @click="busy || check()" />
       <UiRow v-if="usesHttp(paired)" icon="link-variant-off" label="Stop using http" sub="Use https if the server has it, else unpair" @click="stopHttp" />
       <UiRow icon="link-variant-off" label="Unpair" @click="forget" />
@@ -241,8 +262,8 @@ const cameras = computed(() => {
     </UiSection>
 
     <p class="muted note">
-      Cheap Hunter talks only to the server you pair, and only to read its forecast and, when you open it, recent activity (admins can also log a visit, make, change or revoke share keys, and see the server's photo drive and copies in progress). It never asks for
-      photos. The app always tries https:// first. If the server only answers over plain http://, it asks you before using it, with a strong warning for anything outside your home network. The key is kept on this phone and
+      Cheap Hunter talks only to the server you pair, and only to read its forecast and, when you open it, recent activity (admins can also log a visit, make, change or revoke share keys, and see the server's photo drive and copies in progress, or open its own Settings page, which can show your photos). It never asks for
+      photos itself. The app always tries https:// first. If the server only answers over plain http://, it asks you before using it, with a strong warning for anything outside your home network. The key is kept on this phone and
       is not included in backups.
     </p>
   </AppPage>

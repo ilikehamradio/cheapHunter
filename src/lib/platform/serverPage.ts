@@ -1,0 +1,52 @@
+/**
+ * Show a page of your own forecast server inside the app, signed in with a one-time code (Server settings).
+ *
+ * The code goes in the body of a POST, never in a web address, so it isn't kept in any history or server log; the
+ * server swaps it for a short session cookie and moves on to a clean address. The admin key itself never goes to
+ * the page.
+ *
+ * Android: a screen of its own (native ServerPagePlugin, the system WebView: no new library). It resolves when that
+ * screen closes, and clears the server's sign-in cookies then. In a browser (the web build): a new tab, sent the
+ * same way (a form POST), which stays signed in until the app ends the session (unpairing, pairing again).
+ */
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+type ServerPagePlugin = {
+  open(o: { url: string; code: string; title: string }): Promise<void>;
+  clear(o: { url: string }): Promise<void>;
+};
+
+const ServerPage = registerPlugin<ServerPagePlugin>('ServerPage');
+
+const native = () => Capacitor.getPlatform() === 'android';
+
+/** Opens `url` (a POST of `code=<code>`). Resolves true once the in-app screen closes, false when it was a new tab. */
+export async function openServerPage(url: string, code: string, title: string): Promise<boolean> {
+  if (native()) {
+    await ServerPage.open({ url, code, title });
+    return true;
+  }
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = url;
+  form.target = '_blank';
+  form.rel = 'noopener';
+  form.style.display = 'none';
+  const field = document.createElement('input');
+  field.type = 'hidden';
+  field.name = 'code';
+  field.value = code;
+  form.appendChild(field);
+  document.body.appendChild(form);
+  try {
+    form.submit();
+  } finally {
+    form.remove();
+  }
+  return false;
+}
+
+/** Forget the server's sign-in cookies in the in-app web view (Android). */
+export async function clearServerPage(url: string): Promise<void> {
+  if (native()) await ServerPage.clear({ url }).catch(() => {});
+}

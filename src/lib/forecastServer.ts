@@ -24,6 +24,7 @@ import { reactive } from 'vue';
 import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix } from './db';
 import { inspectUrl, riskOf } from './platform/homeNetwork';
 import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from './platform/http';
+import { clearServerPage, openServerPage } from './platform/serverPage';
 
 export type Role = 'admin' | 'share';
 
@@ -456,6 +457,11 @@ export async function loadPairing(): Promise<ServerPairing | null> {
 
 async function savePairing(p: ServerPairing | null) {
   if (p && !inspectUrl(p.url).ok) throw new PairingError("That isn't a web address.");
+  const old = forecastServer.pairing;
+  // unpairing or pairing another key ends the old one's in-app Settings session (the same key at a new address, such
+  // as the quiet move from http to https, only forgets the old address's cookies: nothing more goes over http)
+  if (old && (!p || p.token !== old.token)) await endServerSettings(old);
+  else if (old && p && p.url !== old.url) await clearServerPage(old.url);
   // a different address (or token: re-paired) is a fresh start
   if (!p || p.url !== forecastServer.pairing?.url || p.token !== forecastServer.pairing?.token) forecastServer.blocked = null;
   forecastServer.pairing = p;
@@ -838,6 +844,52 @@ export async function adminRequest(path: string): Promise<{ url: string; headers
   if (p.role !== 'admin') throw new PairingError('This needs the admin key.');
   await unlessBlocked(p);
   return { url: apiBase(p.url) + path, headers: authHeaders(p.token) };
+}
+
+// ---------------------------------------------------------------- Server settings (admin)
+
+const SIGNIN = '/admin/web-signin';
+
+/** Thrown when this phone can't show the server's Settings (a server older than this feature). */
+export class ServerSettingsUnavailable extends Error {}
+
+/**
+ * Admin only: show the server's own web Settings inside the app, already signed in. The app asks the server for a
+ * one-time code (the key goes in the Authorization header of that request, as for every other call, and under the
+ * same https and http-agreement rules); the page gets only the code, in a POST body, never in a web address. The key
+ * is never given to the page, and the server doesn't show it there. When the in-app screen closes, its session is
+ * ended on the server and its cookie is cleared on the phone.
+ */
+export async function openServerSettings(): Promise<void> {
+  const { url, headers } = await adminRequest(SIGNIN);
+  const p = await current();
+  let r: any;
+  try {
+    r = await postJson(url, {}, { headers, timeoutMs: TIMEOUT });
+  } catch (e) {
+    if (e instanceof HttpError && (e.status === 404 || e.status === 405))
+      throw new ServerSettingsUnavailable('This server is too old to open its settings here. Update it, or open Settings in a browser.');
+    throw e;
+  }
+  const code = typeof r?.code === 'string' ? r.code : '';
+  if (!code) throw new Error("The server didn't send a sign-in code.");
+  const closed = await openServerPage(p.url + '/app-signin', code, 'Server settings');
+  if (closed) await endServerSettings(p);
+}
+
+/**
+ * End the server's in-app Settings sessions for this pairing and forget the page's cookies. Best effort, quickly:
+ * called when the screen closes, on unpairing and when another key or server is paired.
+ */
+export async function endServerSettings(p: ServerPairing | null | undefined = forecastServer.pairing): Promise<void> {
+  if (!p) return;
+  await clearServerPage(p.url);
+  if (p.role !== 'admin') return;
+  try {
+    await deleteJson(apiBase(p.url) + SIGNIN, { headers: authHeaders(p.token), timeoutMs: 4000 });
+  } catch {
+    // offline or an older server: the session runs out on its own within the hour
+  }
 }
 
 /** Admin only: log a visit to the spot (a feed refill or check), which the forecast uses. ts is local time. */
