@@ -3,7 +3,7 @@
 // a full stop on read-only storage or a revoked key, and a "try again" list. No network; names and sizes made up.
 import { HttpError } from '../../src/lib/platform/http';
 import {
-  AT_ONCE, cameraProblem, normalizeInfo, normalizeWarning, retryList, runUpload, sortPicked, summaryText, TRIES,
+  AT_ONCE, cameraLabels, cameraProblem, existingCamera, normalizeInfo, normalizeWarning, retryList, runUpload, sortPicked, summaryText, TRIES,
   type PickedPhoto, type UploadResult,
 } from '../../src/lib/serverUpload';
 
@@ -22,6 +22,25 @@ describe('plain words and checks', () => {
     expect(cameraProblem('  ')).toMatch(/Pick the camera/);
     for (const bad of ['../etc', 'a/b', '.hidden', 'x'.repeat(65), 'ends.']) expect(cameraProblem(bad)).toMatch(/letters, numbers/);
     expect(cameraProblem('2026-10-03')).toMatch(/date/);
+  });
+
+  test('a typed new camera that is already there, however it is typed, is found (no second camera with its name)', () => {
+    const cams = [{ camera: 'north_feeder', name: 'North Feeder' }, { camera: 'Ridge Cam (2)', name: 'Ridge Cam (2)' }, { camera: 'CAM1', name: 'Creek' }];
+    expect(existingCamera('North Feeder', cams)?.camera).toBe('north_feeder');
+    expect(existingCamera('  north   feeder ', cams)?.camera).toBe('north_feeder');
+    expect(existingCamera('NORTH_FEEDER', cams)?.camera).toBe('north_feeder');
+    expect(existingCamera('cam1', cams)?.camera).toBe('CAM1');
+    expect(existingCamera('creek', cams)?.camera).toBe('CAM1');
+    expect(existingCamera('South feeder', cams)).toBeNull();
+    expect(existingCamera('  ', cams)).toBeNull();
+  });
+
+  test('two cameras with the same name show their folders, so they never look like one', () => {
+    const l = cameraLabels([{ camera: 'north_feeder', name: 'North Feeder' }, { camera: 'North Feeder', name: 'North Feeder' }, { camera: 'creek', name: 'Creek' }, { camera: 'x' }]);
+    expect(l.get('north_feeder')).toBe('North Feeder (north_feeder)');
+    expect(l.get('North Feeder')).toBe('North Feeder');
+    expect(l.get('creek')).toBe('Creek');
+    expect(l.get('x')).toBe('x');
   });
 
   test('picked files: JPEGs are sent, the rest are left out before anything is sent', () => {
@@ -119,6 +138,32 @@ describe('a whole batch', () => {
     expect(f.sent).toContain('upl_2:IMG_0003.JPG');
     expect(s.counts.added).toBe(5);
     expect(f.deps.finish).toHaveBeenCalledWith('upl_2');
+  });
+
+  test('both photos in flight find the batch closed: one new batch, not two, and every photo goes there', async () => {
+    const f = fake(() => 'added');
+    let gate!: () => void;
+    const opened = new Promise<void>((r) => (gate = r));
+    let first = true;
+    f.deps.send.mockImplementation(async (id: string, p: PickedPhoto) => {
+      if (id === 'upl_1') {
+        // both photos are out when the server says the batch is closed
+        if (first) {
+          first = false;
+          await opened;
+        } else gate();
+        throw new HttpError(409, 'This upload has finished. Start a new one to send more photos.', { finished: true });
+      }
+      f.sent.push(`${id}:${p.name}`);
+      return { result: 'added' as UploadResult };
+    });
+    const files = [1, 2, 3, 4].map((n) => photo(n));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(f.deps.begin).toHaveBeenCalledTimes(1);
+    expect(f.begun).toEqual([4]);
+    expect(s.id).toBe('upl_2');
+    expect(f.sent.sort()).toEqual(files.map((x) => `upl_2:${x.name}`));
+    expect(s.counts.added).toBe(4);
   });
 
   test('read-only storage: everything stops with the server\'s own words, and nothing is tried again', async () => {

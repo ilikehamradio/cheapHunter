@@ -83,6 +83,30 @@ export function cameraProblem(name: string): string | null {
   return null;
 }
 
+/** How a camera name compares: case, spaces and underscores don't matter ("north_feeder" is "North Feeder"). */
+const cameraKey = (s: string) => s.replace(/[\s_]+/g, ' ').trim().toLowerCase();
+
+/**
+ * A camera already on the server that a typed "new camera" name means: the same folder name or the same shown name,
+ * however it's typed. Uploading under the typed name instead would make a second camera with the same name.
+ */
+export function existingCamera<C extends { camera: string; name: string }>(typed: string, cams: C[]): C | null {
+  const k = cameraKey(typed);
+  if (!k) return null;
+  return cams.find((c) => cameraKey(c.camera) === k) ?? cams.find((c) => cameraKey(c.name) === k) ?? null;
+}
+
+/**
+ * What to call each camera in a list: its name, with its folder (id) added when another camera in the list has the
+ * same name, so two cameras never look like one.
+ */
+export function cameraLabels(cams: { camera: string; name?: string | null }[]): Map<string, string> {
+  const name = (c: { camera: string; name?: string | null }) => String(c.name || c.camera);
+  const seen = new Map<string, number>();
+  for (const c of cams) seen.set(cameraKey(name(c)), (seen.get(cameraKey(name(c))) ?? 0) + 1);
+  return new Map(cams.map((c) => [c.camera, (seen.get(cameraKey(name(c))) ?? 0) > 1 && name(c) !== c.camera ? `${name(c)} (${c.camera})` : name(c)]));
+}
+
 export const isJpeg = (f: { name: string; mimeType?: string }) => /\.jpe?g$/i.test(f.name) || f.mimeType === 'image/jpeg';
 
 /** What gets sent, and what's left out before sending (not photos, too big). */
@@ -279,6 +303,18 @@ export async function runUpload(
   };
   const changed = () => opts.onChange?.({ ...s, active: [...s.active], counts: { ...s.counts } });
   let next = 0;
+  // the server closed the batch (no photo for a long while): one new batch for the photos not sent yet, shared by
+  // both photos in flight (each finding the old batch closed must not begin one of its own)
+  let reopening: { from: string; done: Promise<void> } | null = null;
+  const again = (closed: string): Promise<void> => {
+    if (s.id !== closed) return Promise.resolve(); // the other photo has begun the new one already
+    if (reopening?.from !== closed) {
+      // the photos not done yet: this one, the one beside it and the ones not started
+      reopening = { from: closed, done: deps.begin(camera, files.slice(s.done)).then((id) => void (s.id = id)) };
+      reopening.done.catch(() => (reopening = null));
+    }
+    return reopening.done;
+  };
   const stop = () => s.stopped || s.fatal !== null || !!opts.signal?.aborted;
 
   async function one(f: PickedPhoto) {
@@ -288,8 +324,9 @@ export async function runUpload(
     let res: { result: UploadResult; message?: string } | null = null,
       err: unknown = null;
     for (let i = 0; i < TRIES && !stop(); i++) {
+      const sentTo = s.id;
       try {
-        res = await deps.send(s.id, f, (p) => {
+        res = await deps.send(sentTo, f, (p) => {
           row.share = p;
           changed();
         });
@@ -301,7 +338,7 @@ export async function runUpload(
         const body = e instanceof HttpError ? e.body : undefined;
         if (st === 409 && body?.finished) {
           try {
-            s.id = await deps.begin(camera, files.slice(next - 1));
+            await again(sentTo);
             continue;
           } catch (e2) {
             err = e2;

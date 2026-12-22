@@ -12,7 +12,7 @@ import { confirmDialog, showAlert } from '../composables/dialogs';
 import { explainError, forecastServer, loadPairing } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
-  beginUpload, cameraProblem, cancelUpload, getUploadInfo, retryList, runUpload, sortPicked, summaryText,
+  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, getUploadInfo, retryList, runUpload, sortPicked, summaryText,
   type PickedPhoto, type RunState, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
@@ -36,6 +36,8 @@ let ctrl: AbortController | null = null;
 
 const NEW = '__new__';
 const camName = computed(() => (camera.value === NEW || !camera.value ? newName.value : camera.value).replace(/\s+/g, ' ').trim());
+/** Each camera's name in the picker; two with the same name also show their folder. */
+const labels = computed(() => cameraLabels(info.value?.cameras ?? []));
 const pickedBytes = computed(() => picked.value.reduce((a, f) => a + f.size, 0));
 const share = computed(() => {
   const r = run.value;
@@ -43,12 +45,14 @@ const share = computed(() => {
   return Math.min(1, (r.done + r.active.reduce((a, x) => a + x.share, 0)) / r.total);
 });
 
-async function load() {
-  loadError.value = null;
+/** quiet: a refresh after an upload; if it fails (the signal is still gone) the screen and its summary stay as they are. */
+async function load(quiet = false) {
+  if (!quiet) loadError.value = null;
   try {
     info.value = await getUploadInfo();
     if (!camera.value) camera.value = info.value.cameras[0]?.camera ?? NEW;
   } catch (e) {
+    if (quiet && info.value) return;
     loadError.value = e instanceof HttpError && e.status === 404 ? "Your server doesn't support uploads yet: update it." : explainError(e);
   }
 }
@@ -80,8 +84,18 @@ async function choose() {
 async function upload() {
   const i = info.value;
   if (!i || !picked.value.length || busy.value) return;
-  const name = camName.value;
-  const bad = cameraProblem(name);
+  let name = camName.value;
+  const typed = camera.value === NEW || !camera.value;
+  // a typed name that is a camera already there: add to that camera rather than making a second one with its name
+  const same = typed ? existingCamera(name, i.cameras) : null;
+  // an existing camera is sent as the server listed it; only a new name is checked here
+  const bad = typed && !same ? cameraProblem(name) : null;
+  if (same) {
+    const label = labels.value.get(same.camera) ?? same.name;
+    if (!(await confirmDialog('That camera is already here', `You already have a camera called “${label}”. Add these photos to it?`, 'Add to it'))) return;
+    camera.value = same.camera;
+    name = same.camera;
+  }
   if (bad) {
     message.value = bad;
     return;
@@ -106,7 +120,11 @@ async function upload() {
       ticked.value = false;
       return;
     }
-    message.value = explainError(e);
+    // an existing camera whose folder name the server won't take uploads for (it reads any folder name)
+    message.value =
+      (!typed || same) && e instanceof HttpError && e.status === 422 && cameraProblem(name)
+        ? `Your server can't take uploads for “${labels.value.get(name) ?? name}” yet: its folder name has characters uploads don't allow. Pick another camera, or “New camera…”.`
+        : explainError(e);
     return;
   }
   i.accepted = true;
@@ -122,7 +140,7 @@ async function upload() {
     busy.value = false;
     ctrl = null;
   }
-  await load(); // a new camera is in the list now
+  await load(true); // a new camera is in the list now
   camera.value = info.value?.cameras.some((c) => c.camera === name) ? name : camera.value;
 }
 
@@ -153,7 +171,7 @@ function again() {
     <template v-else>
       <div v-if="loadError" class="banner bad" data-test="load-error">
         {{ loadError }}
-        <UiButton title="Try again" kind="secondary" icon="refresh" @click="load" />
+        <UiButton title="Try again" kind="secondary" icon="refresh" @click="load()" />
       </div>
       <div v-else-if="!info" class="loading"><span class="spinner" /> Asking your server…</div>
       <div v-else-if="!info.ok" class="banner bad" data-test="problem">{{ info.problem }}</div>
@@ -171,7 +189,7 @@ function again() {
         <UiSection title="Which camera are they from?">
           <div class="pad col">
             <select v-model="camera" class="field" aria-label="Camera" data-test="camera" :disabled="busy">
-              <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ c.name }}</option>
+              <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}</option>
               <option :value="NEW">New camera…</option>
             </select>
             <input

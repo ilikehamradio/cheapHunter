@@ -35,7 +35,7 @@ const WARNING = {
   accept: "I've read this. I have a backup, and I'm responsible for my storage and files.",
 };
 let calls: { method: string; path: string; body?: any; headers?: any; query?: string }[] = [];
-let server: { ok: boolean; accepted: boolean; old: boolean };
+let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string }[]; down?: boolean };
 
 beforeEach(async () => {
   await Preferences.clear();
@@ -45,6 +45,7 @@ beforeEach(async () => {
   resetLaunchStateForTests();
   calls = [];
   dialogs.headers.length = 0;
+  dialogs.answer = 'confirm';
   server = { ok: true, accepted: false, old: false };
   picker.files = [
     { name: 'IMG_0001.JPG', size: 3000, mimeType: 'image/jpeg', blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])]) },
@@ -54,6 +55,7 @@ beforeEach(async () => {
   (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
     const u = new URL(url);
     const method = init.method ?? 'GET';
+    if (server.down) throw new Error('unexpected end of stream on com.android.okhttp.Address@1a69a5b6');
     calls.push({ method, path: u.pathname, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body, headers: init.headers, query: u.search });
     const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
     if (u.pathname === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
@@ -72,15 +74,21 @@ beforeEach(async () => {
           : { ok: false, kind: null, where: 'Google Drive · folder Trailcams', problem: "Your photo storage (Google Drive) is connected read-only, so uploads can't be saved there." },
         accepted: server.accepted, accepted_at: null, warning: WARNING, reminder: 'Uploads write to this storage. Keep your own backup.',
         limits: { max_file_bytes: 64_000_000, max_files: 5000, max_batch_bytes: 50_000_000_000, types: ['image/jpeg'] },
-        cameras: [{ camera: 'creek', name: 'Creek crossing' }], connections: [],
+        cameras: server.cameras ?? [{ camera: 'creek', name: 'Creek crossing' }], connections: [],
       });
     if (u.pathname === '/api/v1/admin/uploads' && method === 'POST') {
       const b = JSON.parse(init.body);
       if (!server.accepted && !(b.warning?.accept === true && b.warning?.version === 1)) return res(409, { detail: 'accept the warning', needs_ack: true, warning: WARNING });
       server.accepted = true;
+      // the server's own rule for upload folders (imports.clean_camera), which a folder it reads can break
+      if (!/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/.test(b.camera)) return res(422, { detail: 'a camera name is letters, numbers, spaces, dots, dashes or underscores (up to 64), starting with a letter or number' });
       return res(201, { id: 'upl_1', source: 'upload', state: 'copying', camera: b.camera });
     }
-    if (u.pathname === '/api/v1/admin/uploads/upl_1/files' && method === 'PUT') return res(200, { name: 'x', result: 'added', saved_as: 'x' });
+    if (u.pathname === '/api/v1/admin/uploads/upl_1/files' && method === 'PUT') {
+      // the signal goes for good after the first photo
+      if (server.down === false) server.down = true;
+      return res(200, { name: 'x', result: 'added', saved_as: 'x' });
+    }
     if (u.pathname === '/api/v1/admin/uploads/upl_1/finish') return res(200, { id: 'upl_1', state: 'done' });
     return res(404, {});
   });
@@ -153,6 +161,88 @@ describe('Upload photos screen', () => {
     await settle();
     expect(btn(w, 'warning').exists()).toBe(false);
     expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ camera: 'North feeder', files: 2, bytes: 6000 });
+  });
+
+  test('a typed new camera that is already there: asks, then adds to that camera (no second camera with the same name)', async () => {
+    server.accepted = true;
+    server.cameras = [{ camera: 'north_feeder', name: 'North Feeder' }, { camera: 'creek', name: 'Creek crossing' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'camera').setValue('__new__');
+    await btn(w, 'new-camera').setValue('north feeder');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    dialogs.answer = 'cancel';
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(dialogs.headers).toContain('That camera is already here');
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    dialogs.answer = 'confirm';
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ camera: 'north_feeder', files: 2, bytes: 6000 });
+    expect((btn(w, 'camera').element as HTMLSelectElement).value).toBe('north_feeder');
+  });
+
+  test('an existing camera with an odd folder name is sent as listed, and a refusal says why in plain words', async () => {
+    server.accepted = true;
+    server.cameras = [{ camera: 'Ridge Cam (2)', name: 'Ridge Cam (2)' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect((btn(w, 'camera').element as HTMLSelectElement).value).toBe('Ridge Cam (2)');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    // not blocked on the phone (a newer server may take it): the server is asked
+    expect(calls.find((c) => c.method === 'POST')!.body.camera).toBe('Ridge Cam (2)');
+    expect(btn(w, 'message').text()).toContain("Your server can't take uploads for “Ridge Cam (2)” yet");
+    expect(btn(w, 'message').text()).not.toContain('HTTP 422');
+  });
+
+  test('typing the name of an existing camera with an odd folder name finds that camera (not the new-name rule)', async () => {
+    server.accepted = true;
+    server.cameras = [{ camera: 'Ridge Cam (2)', name: 'Ridge Cam (2)' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'camera').setValue('__new__');
+    await btn(w, 'new-camera').setValue('ridge cam (2)');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(dialogs.headers).toContain('That camera is already here');
+    expect(calls.find((c) => c.method === 'POST')!.body.camera).toBe('Ridge Cam (2)');
+    expect(btn(w, 'message').text()).toContain("Your server can't take uploads for “Ridge Cam (2)” yet");
+  });
+
+  test('two cameras with the same name: the picker shows their folders', async () => {
+    server.cameras = [{ camera: 'north_feeder', name: 'North Feeder' }, { camera: 'North Feeder', name: 'North Feeder' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(btn(w, 'camera').findAll('option').map((o: any) => o.text())).toEqual(['North Feeder (north_feeder)', 'North Feeder', 'New camera…']);
+  });
+
+  test('the signal goes mid-upload and stays gone: the summary and "Try those again" stay on screen', async () => {
+    server.accepted = true;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    server.down = false; // armed: down after the first photo
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await btn(w, 'upload').trigger('click');
+      for (let i = 0; i < 10; i++) {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await settle();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(btn(w, 'load-error').exists()).toBe(false);
+    expect(btn(w, 'summary').text()).toContain('1 added');
+    expect(btn(w, 'again').exists()).toBe(true);
   });
 
   test('read-only storage: the plain reason, and no way to pick photos', async () => {

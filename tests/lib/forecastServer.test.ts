@@ -1161,3 +1161,8 @@ describe('past hours in a saved copy', () => {
     expect(upcomingWindows(ws, new Date(2026, 11, 21))).toEqual([]);
   });
 });
+
+test("Android's own words for a dropped connection read as a connection problem, not as code", () => {
+  for (const m of ['unexpected end of stream on com.android.okhttp.Address@1a69a5b6', 'Connection reset', 'Broken pipe', 'Software caused connection abort'])
+    expect(explainError(new Error(m))).toMatch(/Couldn't reach the server|didn't answer in time/);
+});
