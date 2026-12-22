@@ -3,7 +3,7 @@
 # Run once (and again only if you rotate the key — which breaks updates for installed apps).
 #   bash scripts/release/set-github-secrets.sh [owner/repo]
 set -euo pipefail
-REPO="${1:-ilikehamradio/cheapHunter}"
+REPO="${1:-ilikehamradio/CheapHunter}"
 DIR="${CHEAPHUNTER_KEY_DIR:-$HOME/.config/cheaphunter-release}"
 [ -f "$DIR/cheaphunter-release.jks" ] && [ -f "$DIR/credentials.env" ] || { echo "Missing $DIR/cheaphunter-release.jks or credentials.env"; exit 1; }
 

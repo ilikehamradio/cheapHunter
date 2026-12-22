@@ -175,6 +175,6 @@ describe('attributions and User-Agent', () => {
   });
 
   test('identifies the app and where to reach its maintainers', () => {
-    expect(USER_AGENT).toMatch(/^CheapHunter\/\d+\.\d+ \(.*https:\/\/github\.com\/ilikehamradio\/cheapHunter\)$/);
+    expect(USER_AGENT).toMatch(/^CheapHunter\/\d+\.\d+ \(.*https:\/\/github\.com\/ilikehamradio\/CheapHunter\)$/);
   });
 });

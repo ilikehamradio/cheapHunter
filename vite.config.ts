@@ -64,7 +64,7 @@ self.addEventListener('fetch', (e) => {
 }
 
 export default defineConfig({
-  // WEB_BASE=/cheapHunter/ for the GitHub Pages web app; the phone apps load from the root
+  // WEB_BASE=/CheapHunter/ for the GitHub Pages web app; the phone apps load from the root
   base: process.env.WEB_BASE || '/',
   plugins: [
     vue(),

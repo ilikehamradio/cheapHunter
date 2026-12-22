@@ -54,7 +54,7 @@ d.each(BUILTIN_SOURCES.map((s) => [s.id, s] as const))('%s (live)', (id, src) =>
   });
 
   test('layer is reachable, polygon, and has every mapped field', async () => {
-    const res = await fetch(`${src.url}?f=json`, { headers: { 'User-Agent': 'CheapHunter/1.2 (tests; https://github.com/ilikehamradio/cheapHunter)' } });
+    const res = await fetch(`${src.url}?f=json`, { headers: { 'User-Agent': 'CheapHunter/1.2 (tests; https://github.com/ilikehamradio/CheapHunter)' } });
     const info = await res.json();
     expect(info.error).toBeUndefined();
     expect(info.geometryType).toBe('esriGeometryPolygon');

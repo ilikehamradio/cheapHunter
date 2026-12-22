@@ -38,7 +38,7 @@ const credits = [
 <template>
   <AppPage title="Open-source licenses">
     <p class="muted pad" style="margin: 0">
-      Cheap Hunter is free software under the GNU General Public License v3 or later; its source code is at github.com/ilikehamradio/cheapHunter. It is built
+      Cheap Hunter is free software under the GNU General Public License v3 or later; its source code is at github.com/ilikehamradio/CheapHunter. It is built
       on the open-source libraries below, which are used under their own licenses.
     </p>
     <UiSection title="Data credits">
