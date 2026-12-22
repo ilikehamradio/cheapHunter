@@ -48,7 +48,7 @@ message, you can do all of this.
 Cheap Hunter isn't in the Play Store or App Store. You have two choices:
 
 - **Any phone (iPhone, iPad or Android):** the web app. Open
-  **https://ilikehamradio.github.io/CheapHunter/** and add it to your home screen. The README has
+  **https://ilikehamradio.github.io/cheapHunter/** and add it to your home screen. The README has
   [step-by-step pictures for iPhone and Android](../README.md#web-app-any-phone).
 - **Android only:** the full app, installed and kept up to date with Obtainium. See
   [Android (Obtainium)](../README.md#android-obtainium) in the README, with pictures for every step.

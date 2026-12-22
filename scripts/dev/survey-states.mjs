@@ -40,7 +40,7 @@ export const STATES = {
   WY: ['Wyoming', [-111.06, 40.99, -104.05, 45.01]],
 };
 
-const UA = { 'User-Agent': 'CheapHunter/1.2 (state parcel coverage survey; https://github.com/ilikehamradio/CheapHunter)' };
+const UA = { 'User-Agent': 'CheapHunter/1.2 (state parcel coverage survey; https://github.com/ilikehamradio/cheapHunter)' };
 
 async function getJson(url, ms = 20000) {
   const ctrl = new AbortController();

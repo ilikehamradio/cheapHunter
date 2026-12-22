@@ -1,5 +1,5 @@
 # Every push to master: the installable web app on GitHub Pages (the only way to run Cheap Hunter on iPhone / iPad).
-#   https://ilikehamradio.github.io/CheapHunter/  →  Safari → Share → Add to Home Screen.
+#   https://ilikehamradio.github.io/cheapHunter/  →  Safari → Share → Add to Home Screen.
 # One-time setup: repo Settings → Pages → Source: "GitHub Actions".
 name: Web app (GitHub Pages)
 

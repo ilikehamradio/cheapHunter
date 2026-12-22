@@ -28,7 +28,7 @@ feature, from installing and the map to spots, offline areas, Hunt Wx, backups a
 Cheap Hunter isn't in the Play Store or App Store. There are two ways to get it:
 
 - **The web app**: open a link, add it to your home screen, done. Works on **any phone**, nothing to install.
-- **The full app (Android only)**: installed from this page's [Releases](https://github.com/ilikehamradio/CheapHunter/releases),
+- **The full app (Android only)**: installed from this page's [Releases](https://github.com/ilikehamradio/cheapHunter/releases),
   kept up to date by a free helper app. Adds track recording with the screen off, and
   "open with Cheap Hunter" for coordinates other apps send you.
 
@@ -47,14 +47,7 @@ To move to a new phone (Android app ↔ iPhone web app works too), use *Settings
 
 Cheap Hunter also runs in the phone's browser and installs to the home screen like an app:
 
-**https://ilikehamradio.github.io/CheapHunter/**
-
-> **Moved:** the web app used to be at `ilikehamradio.github.io/cheapHunter/` (small **c**). That old address no
-> longer opens and doesn't forward. If you added it to your home screen before, it won't update any more:
-> 1. Turn on **Airplane Mode**, open the old icon (it still opens without signal), and use
->    *Settings → Back up my data*. Turn Airplane Mode off.
-> 2. Add the new address above to your home screen (steps below) and remove the old icon.
-> 3. Open the new one. If your spots aren't there (always the case on iPhone), use *Settings → Restore from a backup*.
+**https://ilikehamradio.github.io/cheapHunter/**
 
 **iPhone** (Safari):
 
@@ -106,7 +99,7 @@ and open it. Android asks you to allow your browser to install apps: tap **Setti
 **2. Add Cheap Hunter.** Tap **+ Add**. In **App source URL** enter
 
 ```
-https://github.com/ilikehamradio/CheapHunter
+https://github.com/ilikehamradio/cheapHunter
 ```
 
 and tap the **+** next to it.

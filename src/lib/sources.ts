@@ -13,7 +13,7 @@
  */
 
 /** Identifying User-Agent sent to every data, weather and place-search service (their usage policies ask for one). */
-export const USER_AGENT = 'CheapHunter/1.2 (offline hunting map; https://github.com/ilikehamradio/CheapHunter)';
+export const USER_AGENT = 'CheapHunter/1.2 (offline hunting map; https://github.com/ilikehamradio/cheapHunter)';
 
 export type Bbox = [west: number, south: number, east: number, north: number];
 
