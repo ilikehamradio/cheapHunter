@@ -285,6 +285,20 @@ describe('Upload photos screen', () => {
     expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/admin/uploads').length).toBe(1);
   });
 
+  test('the note says how photos travel: encrypted over https, or plainly over http when that was agreed', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    expect(URL_.startsWith('https:')).toBe(true);
+    expect(btn(w, 'foot').text()).toContain('over its encrypted connection (https)');
+    expect(btn(w, 'foot').text()).not.toMatch(/plain http/);
+    w.unmount();
+    mounted.length = 0;
+    forecastServer.pairing = { ...forecastServer.pairing!, url: 'http://forecast.example.com:8080' };
+    w = await show();
+    expect(btn(w, 'foot').text()).toContain("over plain http, which isn't encrypted (you agreed to it)");
+    expect(btn(w, 'foot').text()).not.toMatch(/encrypted connection/);
+  });
+
   test('an older server: asks to update it', async () => {
     server.old = true;
     await pair(manualPairing(URL_, 'test-token'));

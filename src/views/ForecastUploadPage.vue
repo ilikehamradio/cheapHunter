@@ -11,7 +11,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert } from '../composables/dialogs';
-import { explainError, forecastServer, loadPairing } from '../lib/forecastServer';
+import { explainError, forecastServer, loadPairing, usesHttp } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { keepScreenOn } from '../lib/platform/keepAwake';
 import {
@@ -355,9 +355,10 @@ function again() {
         </UiSection>
       </template>
 
-      <p class="muted foot">
-        Photos go only to your own CheapHunter Forecast server ({{ pairing.url }}), over its encrypted connection unless you agreed to http. Photos
-        already there are skipped, so sending the same photos again is safe. Some states restrict trail cameras or using their photos for hunting:
+      <p class="muted foot" data-test="foot">
+        Photos go only to your own CheapHunter Forecast server ({{ pairing.url }}),
+        <template v-if="usesHttp(pairing)">over plain http, which isn't encrypted (you agreed to it).</template>
+        <template v-else>over its encrypted connection (https).</template> Photos already there are skipped, so sending the same photos again is safe. Some states restrict trail cameras or using their photos for hunting:
         check your state's regulations.
       </p>
     </template>
