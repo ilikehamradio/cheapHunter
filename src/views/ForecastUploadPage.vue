@@ -56,13 +56,13 @@ const share = computed(() => {
 });
 
 /** quiet: a refresh after an upload; if it fails (the signal is still gone) the screen and its summary stay as they are. */
-async function load(quiet = false) {
+async function load(quiet = false, followed = 0) {
   if (!quiet) loadError.value = null;
   try {
     info.value = await getUploadInfo(storeArg());
     if (!camera.value) camera.value = info.value.cameras[0]?.camera ?? NEW;
     if (store.value === null) store.value = info.value.defaultStorage;
-    if (followCamera()) return load(quiet);
+    if (followed < 2 && followCamera()) return load(quiet, followed + 1); // at most twice, whatever the server answers
   } catch (e) {
     if (quiet && info.value) return;
     loadError.value = e instanceof HttpError && e.status === 404 ? "Your server doesn't support uploads yet: update it." : explainError(e);
@@ -70,12 +70,13 @@ async function load(quiet = false) {
 }
 
 /**
- * Until the user picks a storage, Save to follows the camera: the storage its photos are on already, else the
+ * Until the user picks a storage, it follows the camera: the storage its photos are on already, else the
  * default one (like the server's web page). True when that changed it, and the screen needs asking again.
  */
 function followCamera(): boolean {
   const i = info.value;
-  if (!i || storePicked.value || !showSaveTo(i)) return false;
+  // without Save to (one storage can take uploads) it still moves off a default that can't take any to the one that can
+  if (!i || storePicked.value || !i.storages.some((x) => x.ok)) return false;
   const want = storageFor(i, camera.value === NEW ? '' : camera.value);
   if (want === store.value) return false;
   store.value = want;

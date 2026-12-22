@@ -79,7 +79,8 @@ beforeEach(async () => {
     }
     if (u.pathname === '/api/v1/admin/uploads' && method === 'GET')
       return res(200, {
-        target: server.ok
+        // Save to's ?storage=: that storage's own answer
+        target: (u.searchParams.get('storage') && server.choices ? server.choices.storages.find((x: any) => String(x.id) === u.searchParams.get('storage'))?.ok : server.ok)
           ? { ok: true, kind: 'library', where: "the photo library on this server's own disk", problem: null, becomes_source: false }
           : { ok: false, kind: null, where: 'Google Drive · folder Trailcams', problem: "Your photo storage (Google Drive) is connected read-only, so uploads can't be saved there." },
         accepted: server.accepted, accepted_at: null, warning: WARNING, reminder: 'Uploads write to this storage. Keep your own backup.',
@@ -448,6 +449,29 @@ describe('Upload photos screen', () => {
     await btn(w, 'upload').trigger('click');
     await settle();
     expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ camera: 'creek', files: 2, bytes: 6000 });
+  });
+
+  test("the default storage can't take uploads but one other can: that one is used (no Save to to pick it from)", async () => {
+    server.accepted = true;
+    server.ok = false;
+    server.choices = {
+      storages: [
+        { id: 1, short: 'Folder', where: 'On this server', name: 'Folder', default: true, ok: false, problem: 'read-only folder' },
+        { id: 2, short: 'This server', where: 'On this server', name: 'Photo library', default: false, ok: true, problem: null },
+      ],
+      camera_storage: {},
+      default: 1,
+    };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(btn(w, 'problem').exists()).toBe(false);
+    expect(btn(w, 'save-to').exists()).toBe(false);
+    expect(btn(w, 'where').text()).toContain('photo library');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ camera: 'creek', files: 2, bytes: 6000, storage: 2 });
   });
 
   test('Save to: hidden with one storage that can take uploads, or from a server without choices', async () => {
