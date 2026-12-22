@@ -229,3 +229,32 @@ test('a share-key pairing sees no share tools and calls nothing', async () => {
   expect(sent).toEqual([]);
   expect(w.text()).toContain("check your state's regulations");
 });
+
+test('the screen kept open while another key is paired: an admin key now loads the keys; a guest key sees none', async () => {
+  forecastServer.pairing = { url: URL_, token: 'chs_guest', role: 'share', pairedAt: 1 };
+  const w = await show();
+  expect(w.text()).toContain("Only the server's admin can share it");
+  forecastServer.pairing = { url: URL_, token: 'test-admin-token', role: 'admin', pairedAt: 2 };
+  await flushPromises();
+  await flushPromises();
+  expect(w.text()).toContain('Hunting buddy');
+  expect(sent.filter((s) => s.method === 'GET' && s.path === '/api/v1/share-keys')).toHaveLength(1);
+});
+
+test("another server paired while a new key is on screen: that server's key and list are gone, the new server's asked for", async () => {
+  const w = await show();
+  await w.find('#new-label').setValue('Neighbor');
+  await button(w, 'Make share key')!.trigger('click');
+  await flushPromises();
+  expect(w.text()).toContain('This key is shown only now');
+  const asked = sent.filter((s) => s.method === 'GET' && s.path === '/api/v1/share-keys').length;
+  keys = [];
+  forecastServer.pairing = { url: 'https://other-forecast.example.com', token: 'other-admin-token', role: 'admin', pairedAt: 2 };
+  await flushPromises();
+  await flushPromises();
+  expect(w.text()).not.toContain('This key is shown only now');
+  expect(w.html()).not.toContain(NEW_KEY);
+  expect(w.text()).not.toContain('Hunting buddy');
+  expect(w.text()).not.toContain('Neighbor');
+  expect(sent.filter((s) => s.method === 'GET' && s.path === '/api/v1/share-keys')).toHaveLength(asked + 1);
+});

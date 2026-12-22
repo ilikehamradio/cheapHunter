@@ -4,7 +4,7 @@
  * Copy, the phone's Share sheet), and list, edit, remake (a lost key), revoke, restore and delete keys. The key itself is never saved on this phone and
  * can't be shown again: the server keeps only a hash of it. Nothing is sent to anyone automatically.
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import ShareKeyForm, { type ShareForm } from '../components/ShareKeyForm.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -66,6 +66,23 @@ onMounted(async () => {
   if (!forecastServer.loaded) await loadPairing();
   if (admin.value) await load();
 });
+// the app keeps this screen while another server or key is paired: forget the old server's keys (and a key just made
+// there) and ask the new one
+watch(
+  () => `${pairing.value?.url ?? ''} ${pairing.value?.role ?? ''}`,
+  (now, before) => {
+    if (now === before) return;
+    created.value = null;
+    createdHeading.value = '';
+    keys.value = null;
+    properties.value = null;
+    notice.value = undefined;
+    loadError.value = null;
+    editing.value = null;
+    form.value = blank();
+    if (admin.value) void load();
+  },
+);
 // the key is gone for good once you leave: nothing keeps it
 onUnmounted(() => (created.value = null));
 
