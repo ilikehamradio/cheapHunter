@@ -49,6 +49,24 @@ const httpError = (status: number, data: any) => {
   return new HttpError(status, typeof body?.detail === 'string' ? body.detail : undefined, body);
 };
 
+/**
+ * A 200 answer that isn't JSON: a Wi-Fi sign-in page, a proxy's error page or the wrong address. Said in plain words,
+ * not as the parser's "Unexpected token '<'".
+ */
+export class NotJson extends Error {
+  constructor() {
+    super("The server's answer wasn't readable: a web page came back instead of data. On public Wi-Fi, sign in to it in your browser first; otherwise check the address.");
+  }
+}
+
+const parseJson = (text: string) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new NotJson();
+  }
+};
+
 /** Header names that carry a key or password. */
 const CREDENTIAL_HEADERS = ['authorization', 'x-api-token', 'cookie'];
 
@@ -88,7 +106,7 @@ async function requestJson(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: str
     );
     if (res.status >= 400) throw httpError(res.status, res.data);
     if (res.data === '' || res.data == null) return null;
-    return typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+    return typeof res.data === 'string' ? parseJson(res.data) : res.data;
   }
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
@@ -111,7 +129,12 @@ async function requestJson(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: str
       throw httpError(res.status, data);
     }
     if (res.status === 204) return null;
-    return await res.json();
+    try {
+      return await res.json();
+    } catch (e) {
+      if (opts.signal?.aborted || (e as Error)?.name === 'AbortError') throw e;
+      throw new NotJson();
+    }
   } catch (e) {
     if (opts.signal?.aborted) throw new Error('Cancelled');
     throw e;

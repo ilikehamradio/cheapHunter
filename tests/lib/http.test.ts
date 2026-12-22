@@ -9,7 +9,7 @@ vi.mock('@capacitor/core', async (orig) => {
   };
 });
 
-import { assertSafeToSend, deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from '../../src/lib/platform/http';
+import { assertSafeToSend, deleteJson, NotJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from '../../src/lib/platform/http';
 
 const reply = (status: number, body?: unknown) => ({
   ok: status < 400,
@@ -72,6 +72,14 @@ describe('browser (fetch)', () => {
     expect((await getJson('https://api.example.com/x').catch((x) => x)).body).toBeUndefined();
   });
 
+  test("a web page instead of JSON (Wi-Fi sign-in, proxy error page) is said in plain words", async () => {
+    (globalThis as any).fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => JSON.parse('<html>sign in</html>') }));
+    const e = await getJson('https://api.example.com/x').catch((x) => x);
+    expect(e).toBeInstanceOf(NotJson);
+    expect(e.message).not.toMatch(/Unexpected token/);
+    expect(e.message).toMatch(/web page came back/);
+  });
+
   test('a cancelled request says so', async () => {
     const ctrl = new AbortController();
     (globalThis as any).fetch = vi.fn(async () => {
@@ -108,6 +116,11 @@ describe('phone (CapacitorHttp)', () => {
     expect(await getJson('https://api.example.com/x')).toEqual({ a: 2 });
     native.request.mockResolvedValue({ status: 204, data: '' });
     expect(await postJson('https://api.example.com/x', {})).toBeNull();
+  });
+
+  test('a web page instead of JSON is said in plain words on a phone too', async () => {
+    native.request.mockResolvedValue({ status: 200, data: '<html>captive portal</html>' });
+    await expect(getJson('https://api.example.com/x')).rejects.toBeInstanceOf(NotJson);
   });
 
   test('errors carry the detail, from an object or a JSON string', async () => {
