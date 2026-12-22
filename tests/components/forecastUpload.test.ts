@@ -274,6 +274,17 @@ describe('Upload photos screen', () => {
     expect(calls.filter((c) => c.path.includes('/admin/'))).toEqual([]);
   });
 
+  test('the screen open (kept by the app) while the pairing changes: it asks the new server, never stays on "Asking"', async () => {
+    await pair(manualPairing(URL_, 'chs_share'));
+    const w = await show();
+    expect(btn(w, 'not-admin').exists()).toBe(true);
+    await pair(manualPairing(URL_, 'test-token'));
+    await settle();
+    expect(btn(w, 'not-admin').exists()).toBe(false);
+    expect(btn(w, 'where').text()).toContain("the photo library on this server's own disk");
+    expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/admin/uploads').length).toBe(1);
+  });
+
   test('an older server: asks to update it', async () => {
     server.old = true;
     await pair(manualPairing(URL_, 'test-token'));

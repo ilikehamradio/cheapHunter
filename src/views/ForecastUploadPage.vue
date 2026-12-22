@@ -102,6 +102,27 @@ onMounted(async () => {
   if (admin.value) await load();
 });
 
+// the app keeps this screen while another server or key is paired: start over with the new one (its storages,
+// cameras and warning), rather than staying on "Asking your server…" or showing the old server's
+watch(
+  () => `${pairing.value?.url ?? ''} ${pairing.value?.role ?? ''}`,
+  (now, before) => {
+    if (now === before || busy.value) return;
+    info.value = null;
+    loadError.value = null;
+    camera.value = '';
+    store.value = null;
+    storePicked.value = false;
+    picked.value = [];
+    leftOut.value = { notPhoto: 0, tooBig: 0 };
+    askWarning.value = false;
+    ticked.value = false;
+    last.value = null;
+    message.value = null;
+    if (admin.value) void load();
+  },
+);
+
 // the screen stays on only while photos upload, and only while this screen is showing
 onIonViewWillLeave(() => void keepScreenOn(false));
 onIonViewDidEnter(() => {
