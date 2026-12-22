@@ -12,7 +12,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * Server settings: shows a page of the user's own forecast server in a screen of its own (ServerPageActivity), signed in
  * with a one-time code that src/lib/forecastServer.ts got from the server. The code is handed to the screen in memory
  * (never in the Intent, which Android may keep in its task records) and sent in the body of a POST, never in a web
- * address. open() resolves when the screen closes; the screen has cleared the server's sign-in cookies by then.
+ * address. open() resolves when the screen closes; the screen has cleared the server's sign-in cookies and the page's
+ * saved data by then. clear() does the same for a server (unpairing, another server paired).
  */
 @CapacitorPlugin(name = "ServerPage")
 public class ServerPagePlugin extends Plugin {
@@ -39,7 +40,13 @@ public class ServerPagePlugin extends Plugin {
     @PluginMethod
     public void clear(PluginCall call) {
         String url = call.getString("url", "");
-        if (ServerPageActivity.isWebAddress(url)) ServerPageActivity.clearCookies(url);
-        call.resolve();
+        if (!ServerPageActivity.isWebAddress(url)) {
+            call.resolve();
+            return;
+        }
+        getBridge().executeOnMainThread(() -> {
+            ServerPageData.clear(getContext(), url);
+            call.resolve();
+        });
     }
 }

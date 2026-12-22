@@ -7,6 +7,8 @@ import { defineComponent, h } from 'vue';
 
 const dialogs = vi.hoisted(() => ({ answer: 'confirm', headers: [] as string[] }));
 const picker = vi.hoisted(() => ({ files: [] as any[] }));
+const life = vi.hoisted(() => ({ leave: [] as (() => void)[], enter: [] as (() => void)[] }));
+const awake = vi.hoisted(() => ({ log: [] as string[] }));
 vi.mock('@ionic/vue', () => ({
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: {
@@ -17,6 +19,11 @@ vi.mock('@ionic/vue', () => ({
   },
   toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
   actionSheetController: { create: vi.fn() },
+  onIonViewWillLeave: (f: () => void) => life.leave.push(f),
+  onIonViewDidEnter: (f: () => void) => life.enter.push(f),
+}));
+vi.mock('@capacitor-community/keep-awake', () => ({
+  KeepAwake: { keepAwake: vi.fn(async () => void awake.log.push('on')), allowSleep: vi.fn(async () => void awake.log.push('off')) },
 }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
@@ -35,7 +42,7 @@ const WARNING = {
   accept: "I've read this. I have a backup, and I'm responsible for my storage and files.",
 };
 let calls: { method: string; path: string; body?: any; headers?: any; query?: string }[] = [];
-let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string }[]; down?: boolean };
+let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string }[]; down?: boolean; choices?: any; full?: boolean };
 
 beforeEach(async () => {
   await Preferences.clear();
@@ -46,6 +53,9 @@ beforeEach(async () => {
   calls = [];
   dialogs.headers.length = 0;
   dialogs.answer = 'confirm';
+  life.leave.length = 0;
+  life.enter.length = 0;
+  awake.log.length = 0;
   server = { ok: true, accepted: false, old: false };
   picker.files = [
     { name: 'IMG_0001.JPG', size: 3000, mimeType: 'image/jpeg', blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])]) },
@@ -75,6 +85,7 @@ beforeEach(async () => {
         accepted: server.accepted, accepted_at: null, warning: WARNING, reminder: 'Uploads write to this storage. Keep your own backup.',
         limits: { max_file_bytes: 64_000_000, max_files: 5000, max_batch_bytes: 50_000_000_000, types: ['image/jpeg'] },
         cameras: server.cameras ?? [{ camera: 'creek', name: 'Creek crossing' }], connections: [],
+        ...(server.choices ? { choices: server.choices } : {}),
       });
     if (u.pathname === '/api/v1/admin/uploads' && method === 'POST') {
       const b = JSON.parse(init.body);
@@ -87,6 +98,7 @@ beforeEach(async () => {
     if (u.pathname === '/api/v1/admin/uploads/upl_1/files' && method === 'PUT') {
       // the signal goes for good after the first photo
       if (server.down === false) server.down = true;
+      if (server.full) return res(507, { detail: 'The storage is full.' });
       return res(200, { name: 'x', result: 'added', saved_as: 'x' });
     }
     if (u.pathname === '/api/v1/admin/uploads/upl_1/finish') return res(200, { id: 'upl_1', state: 'done' });
@@ -116,7 +128,7 @@ describe('Upload photos screen', () => {
     await btn(w, 'choose').trigger('click');
     await settle();
     expect(btn(w, 'picked').text()).toContain('2 photos');
-    expect(btn(w, 'picked').text()).toContain("1 file isn't a photo");
+    expect(btn(w, 'picked').text()).toContain("picked (6.0 KB). 1 file isn't a JPEG photo (left out: only JPEG photos are sent)");
     await btn(w, 'upload').trigger('click');
     await settle();
     const warn = btn(w, 'warning');
@@ -266,5 +278,188 @@ describe('Upload photos screen', () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
     expect(btn(w, 'load-error').text()).toContain("Your server doesn't support uploads yet: update it.");
+  });
+  test("Android's Files picker, not the photo picker: real names, several at once, only JPEGs sent", async () => {
+    const { FilePicker } = await import('@capawesome/capacitor-file-picker');
+    server.accepted = true;
+    picker.files = [
+      { name: 'DSCF0042.JPG', size: 3000, mimeType: 'image/jpeg', blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])]) },
+      { name: 'IMG_0007.jpeg', size: 3000, mimeType: 'application/octet-stream', blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 2])]) },
+      { name: 'notes.txt', size: 10, mimeType: 'text/plain', blob: new Blob(['x']) },
+      { name: 'IMG_0008.MOV', size: 10, mimeType: 'video/quicktime', blob: new Blob(['x']) },
+    ];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    const opts = (FilePicker.pickFiles as any).mock.calls.at(-1)[0];
+    expect(opts.limit).toBe(0); // several at once
+    expect(opts.types).toContain('image/jpeg');
+    // one type that isn't a picture: Android opens its Files picker, which keeps the camera's own file names
+    expect(opts.types.some((t: string) => !t.startsWith('image/') && !t.startsWith('video/'))).toBe(true);
+    expect(btn(w, 'pick-hint').text()).toMatch(/DCIM/);
+    expect(btn(w, 'picked').text()).toContain('2 photos');
+    expect(btn(w, 'picked').text()).toContain("2 files aren't JPEG photos (left out: only JPEG photos are sent)");
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.query)).toEqual(['?name=DSCF0042.JPG', '?name=IMG_0007.jpeg']);
+  });
+
+  test('the screen stays on only while photos upload: on before the first photo, off when it ends', async () => {
+    server.accepted = true;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    expect(awake.log).toEqual([]);
+    const at: string[] = [];
+    const f = (globalThis as any).fetch;
+    (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+      if (init.method === 'PUT') at.push(awake.log.at(-1) ?? 'none');
+      return f(url, init);
+    });
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(at).toEqual(['on', 'on']);
+    expect(awake.log).toEqual(['on', 'off']);
+    expect(btn(w, 'summary').text()).toContain('2 added');
+  });
+
+  test('the screen may sleep again when the upload fails, and when the screen is left mid-upload', async () => {
+    server.accepted = true;
+    server.full = true;
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(btn(w, 'fatal').text()).toContain('The storage is full.');
+    expect(awake.log).toEqual(['on', 'off']);
+
+    // left mid-upload (another tab), then back, then the screen closed
+    server.full = false;
+    awake.log.length = 0;
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const f = (globalThis as any).fetch;
+    (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+      if (init.method === 'PUT') await hold;
+      return f(url, init);
+    });
+    w.unmount();
+    mounted.length = 0;
+    life.leave.length = 0;
+    life.enter.length = 0;
+    w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(btn(w, 'running').exists()).toBe(true);
+    expect(awake.log).toEqual(['on']);
+    life.leave.forEach((x) => x());
+    await settle();
+    expect(awake.log).toEqual(['on', 'off']);
+    life.enter.forEach((x) => x());
+    await settle();
+    expect(awake.log).toEqual(['on', 'off', 'on']);
+    w.unmount();
+    mounted.length = 0;
+    await settle();
+    expect(awake.log).toEqual(['on', 'off', 'on', 'off']);
+    release();
+    await settle();
+    expect(awake.log.at(-1)).toBe('off');
+  });
+
+  test('Stop: the screen may sleep again', async () => {
+    server.accepted = true;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const f = (globalThis as any).fetch;
+    (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+      if (init.method === 'PUT') await hold;
+      if (url.endsWith('/cancel')) return { ok: true, status: 200, json: async () => ({ state: 'cancelled' }) };
+      return f(url, init);
+    });
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(awake.log).toEqual(['on']);
+    await btn(w, 'stop').trigger('click');
+    await settle();
+    release();
+    await settle();
+    expect(btn(w, 'summary').exists()).toBe(true);
+    expect(awake.log).toEqual(['on', 'off']);
+  });
+
+  const CHOICES = {
+    storages: [
+      { id: 1, short: 'This server', where: 'On this server', name: 'Photo library', default: true, ok: true, problem: null },
+      { id: 2, short: 'NAS', where: 'On your NAS (SMB)', name: 'SMB', default: false, ok: true, problem: null },
+      { id: 3, short: 'Drive', where: 'On Google Drive', name: 'Google Drive', default: false, ok: false, problem: 'read-only' },
+    ],
+    camera_storage: { creek: 1 },
+    default: 1,
+  };
+
+  test('Save to: several storages can take uploads; named like the web page, the default picked, the choice sent', async () => {
+    server.accepted = true;
+    server.choices = CHOICES;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const sel = btn(w, 'save-to');
+    expect(sel.findAll('option').map((o: any) => o.text())).toEqual([
+      'On this server (default storage)',
+      'On your NAS (SMB)',
+      "On Google Drive: can't take uploads",
+    ]);
+    expect((sel.element as HTMLSelectElement).value).toBe('1');
+    expect(sel.findAll('option')[2].attributes('disabled')).toBeDefined();
+    await sel.setValue('2');
+    await settle();
+    expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/admin/uploads').at(-1)!.query).toBe('?storage=2');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ camera: 'creek', files: 2, bytes: 6000, storage: 2 });
+  });
+
+  test('Save to: the default storage sends no storage (as before), and follows a camera already on another storage', async () => {
+    server.accepted = true;
+    server.choices = { ...CHOICES, camera_storage: { creek: 1, ridge: 2 } };
+    server.cameras = [{ camera: 'creek', name: 'Creek crossing' }, { camera: 'ridge', name: 'Ridge' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'camera').setValue('ridge');
+    await settle();
+    expect((btn(w, 'save-to').element as HTMLSelectElement).value).toBe('2');
+    await btn(w, 'camera').setValue('creek');
+    await settle();
+    expect((btn(w, 'save-to').element as HTMLSelectElement).value).toBe('1');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ camera: 'creek', files: 2, bytes: 6000 });
+  });
+
+  test('Save to: hidden with one storage that can take uploads, or from a server without choices', async () => {
+    server.choices = { ...CHOICES, storages: [CHOICES.storages[0], CHOICES.storages[2]] };
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    expect(btn(w, 'save-to').exists()).toBe(false);
+    expect(btn(w, 'where').exists()).toBe(true);
+    w.unmount();
+    mounted.length = 0;
+    server.choices = undefined;
+    w = await show();
+    expect(btn(w, 'save-to').exists()).toBe(false);
   });
 });

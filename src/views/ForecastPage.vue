@@ -18,7 +18,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCancelled, parseLocal, pct, recheckConnection, refreshRole,
-  DowngradeBlocked, openServerSettings, statusMessage, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
+  DowngradeBlocked, openServerSettings, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
   type ServerStatus,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -72,6 +72,8 @@ const serverTrouble = computed(() => cause.value instanceof HttpError);
 const gridProperty = computed(() => (multiProperty.value && propertyId.value === undefined ? fc.value?.properties?.[0]?.name : undefined));
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 const statusNote = computed(() => statusMessage(fc.value?.status));
+/** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
+const waitingNote = computed(() => waitingForCameraNote(status.value));
 const notes = computed(() => fc.value?.notes ?? []);
 
 function pickAnimal() {
@@ -255,6 +257,7 @@ async function openSettings() {
   opening.value = true;
   try {
     await openServerSettings();
+    void sideLoads(); // back from Server settings: e.g. photos waiting for a camera have one now
   } catch (e) {
     await showAlert("Couldn't open the server's settings", explainError(e));
   } finally {
@@ -408,6 +411,14 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
               :value="`${status.queue.pending ?? 0} waiting${status.queue.errors ? ` · ${status.queue.errors} failed` : ''}`"
             />
             <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no weather forecast" />
+            <UiRow
+              v-if="waitingNote"
+              icon="alert-outline"
+              :label="waitingNote"
+              sub="Pick one in Server settings → Folders & cameras."
+              data-test="waiting-for-camera"
+              @click="opening || openSettings()"
+            />
             <UiRow v-for="c in status.cameras ?? []" :key="c.camera" icon="cctv" :label="statusLabels.get(c.camera) ?? (c.name || c.camera)" :value="`${(c.photos ?? 0).toLocaleString()} ${c.photos === 1 ? 'photo' : 'photos'}`" :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined" />
           </template>
           <UiRow icon="calendar-check-outline" :label="logging ? 'Logging…' : 'Log a visit'" sub="Feed refill or check: people at the spot change the odds" @click="logging || forecastServer.blocked || addVisit()" />

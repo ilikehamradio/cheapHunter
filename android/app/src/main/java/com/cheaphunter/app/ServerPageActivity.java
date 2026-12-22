@@ -38,13 +38,11 @@ import java.nio.charset.StandardCharsets;
 /**
  * The forecast server's own web Settings, inside the app (ServerPagePlugin). Only the server's own address stays in
  * this screen: any other link opens in the browser. Plain system WebView, no JavaScript bridge to the app, no file
- * access. Leaving the screen clears the server's sign-in cookies; the app then ends the session on the server too.
+ * access. Leaving the screen clears the server's sign-in cookies and the page's own saved data (its web storage: last
+ * camera, selection, theme); the app then ends the session on the server too.
  */
 public class ServerPageActivity extends AppCompatActivity {
     static final String EXTRA_TITLE = "title";
-    /** The web app's cookies: the app session (appsignin.py) and the browser sign-in, if someone typed the key in. */
-    static final String[] COOKIES = { "chf_app", "chf_token" };
-
     private static String pendingUrl;
     private static String pendingCode;
 
@@ -68,14 +66,7 @@ public class ServerPageActivity extends AppCompatActivity {
     }
 
     static String origin(Uri u) {
-        return u.getScheme() + "://" + u.getHost() + (u.getPort() == -1 ? "" : ":" + u.getPort());
-    }
-
-    static void clearCookies(String url) {
-        CookieManager cm = CookieManager.getInstance();
-        String o = origin(Uri.parse(url));
-        for (String name : COOKIES) cm.setCookie(o + "/", name + "=; Max-Age=0; Path=/");
-        cm.flush();
+        return ServerPageData.origin(u);
     }
 
     private WebView web;
@@ -227,7 +218,8 @@ public class ServerPageActivity extends AppCompatActivity {
     private void clearOnce() {
         if (cleared || pageUrl == null) return;
         cleared = true;
-        clearCookies(pageUrl);
+        if (web != null) web.loadUrl("about:blank"); // the page is left first, so it saves nothing after the wipe
+        ServerPageData.clear(this, pageUrl); // cookies and the page's saved data (ServerPageData)
     }
 
     @Override

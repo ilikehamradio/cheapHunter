@@ -3,8 +3,8 @@
  * server saves them into its photo storage and checks them like every other photo (CheapHunterForecast docs/api.md,
  * "Upload photos").
  *
- *   GET  /api/v1/admin/uploads                    where they go, the write warning, limits, cameras
- *   POST /api/v1/admin/uploads                    start a batch {camera, files, bytes[, warning]} -> Import
+ *   GET  /api/v1/admin/uploads[?storage=id]       where they go, the write warning, limits, cameras, storages
+ *   POST /api/v1/admin/uploads                    start a batch {camera, files, bytes[, warning][, storage]} -> Import
  *   PUT  /api/v1/admin/uploads/{id}/files?name=   one photo, the file itself as the body -> {result}
  *   POST /api/v1/admin/uploads/{id}/finish        the batch is complete
  *
@@ -35,7 +35,15 @@ export type UploadInfo = {
   reminder: string;
   limits: { maxFileBytes: number; maxFiles: number };
   cameras: { camera: string; name: string }[];
+  /** Save to: every storage the server reads, with whether it can take uploads (none from an older server). */
+  storages: StorageChoice[];
+  /** The server's default storage (where photos go without a choice). */
+  defaultStorage: number | null;
+  /** Each camera's storage: where most of its photos are already, when that one can take uploads. */
+  cameraStorage: Record<string, number>;
 };
+
+export type StorageChoice = { id: number; where: string; short: string; isDefault: boolean; ok: boolean; problem: string | null };
 
 /** A photo the user picked: a native path on a phone, or a Blob in a browser. */
 export type PickedPhoto = { name: string; size: number; mimeType?: string; path?: string; blob?: Blob };
@@ -53,11 +61,35 @@ export function normalizeWarning(raw: any): WriteWarning | null {
   return { version: raw.version, title: str(raw.title, 200) || 'Read this first', points, accept: str(raw.accept) };
 }
 
+const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/** Save to's storages (the server's `choices`), of the right types; an older server sends none. */
+export function normalizeChoices(raw: any): Pick<UploadInfo, 'storages' | 'defaultStorage' | 'cameraStorage'> {
+  const list = Array.isArray(raw?.storages) ? raw.storages : [];
+  const storages: StorageChoice[] = list
+    .filter((x: any) => x && isId(x.id))
+    .map((x: any) => ({
+      id: x.id,
+      where: str(x.where, 200) || str(x.name, 200) || `Storage ${x.id}`,
+      short: str(x.short, 60),
+      isDefault: x.default === true,
+      ok: x.ok === true,
+      problem: x.ok === true ? null : str(x.problem) || null,
+    }));
+  const defaultStorage = isId(raw?.default) ? raw.default : (storages.find((x) => x.isDefault)?.id ?? null);
+  const cameraStorage: Record<string, number> = {};
+  const cs = raw?.camera_storage;
+  if (cs && typeof cs === 'object' && !Array.isArray(cs))
+    for (const [cam, id] of Object.entries(cs)) if (isId(id) && storages.some((x) => x.id === id && x.ok)) cameraStorage[cam] = id;
+  return { storages, defaultStorage, cameraStorage };
+}
+
 /** Only the fields the screen uses, of the right types, whatever the server sends. */
 export function normalizeInfo(raw: any): UploadInfo {
   const t = raw?.target ?? {};
   const cams = Array.isArray(raw?.cameras) ? raw.cameras : [];
   return {
+    ...normalizeChoices(raw?.choices),
     ok: t.ok === true,
     where: str(t.where, 300),
     problem: t.ok === true ? null : str(t.problem) || "Uploads can't be saved anywhere on your server right now.",
@@ -72,6 +104,45 @@ export function normalizeInfo(raw: any): UploadInfo {
       .map((c: any) => ({ camera: c.camera.slice(0, 64), name: str(c.name, 100) || c.camera.slice(0, 64) })),
   };
 }
+
+/** Save to is offered only when more than one storage can take uploads. */
+export const showSaveTo = (i: Pick<UploadInfo, 'storages'>) => i.storages.filter((x) => x.ok).length > 1;
+
+/**
+ * What to call each storage in Save to, like the server's web page: "On your NAS (SMB)", "(default storage)" after
+ * the default one, and ": can't take uploads" after one that can't. Two with the same words also show their short
+ * name ("NAS 2"), so they never look like one.
+ */
+export function storageLabels(list: StorageChoice[]): Map<number, string> {
+  const n = new Map<string, number>();
+  for (const x of list) n.set(x.where, (n.get(x.where) ?? 0) + 1);
+  return new Map(
+    list.map((x) => [
+      x.id,
+      x.where + ((n.get(x.where) ?? 0) > 1 && x.short ? ` · ${x.short}` : '') + (x.isDefault ? ' (default storage)' : '') + (x.ok ? '' : ": can't take uploads"),
+    ]),
+  );
+}
+
+/**
+ * The storage Save to starts on for a camera: the one its photos are on already (when that one can take uploads),
+ * else the default storage. Once the user picks a storage, it stays.
+ */
+export function storageFor(i: Pick<UploadInfo, 'storages' | 'defaultStorage' | 'cameraStorage'>, camera: string): number | null {
+  const ok = (id: number | null | undefined) => id != null && i.storages.some((x) => x.id === id && x.ok);
+  const own = i.cameraStorage[camera];
+  if (ok(own)) return own;
+  if (ok(i.defaultStorage)) return i.defaultStorage;
+  return i.storages.find((x) => x.ok)?.id ?? i.defaultStorage;
+}
+
+/**
+ * The file picker's types. Android hands a picker that asks only for pictures to its photo picker, which renames
+ * every file (IMG_0001.JPG arrives as 1000012345.jpg) and can't browse an SD card's folders. Asking for one type
+ * that isn't a picture as well opens the Files picker instead: the camera's own file names, every folder (DCIM on
+ * the SD card) and multi-select. What isn't a JPEG is left out after picking (sortPicked), and the screen says so.
+ */
+export const PICK_TYPES = ['image/jpeg', 'application/octet-stream'];
 
 /** The same rule as the server (imports.clean_camera): what a camera's folder may be called. */
 export function cameraProblem(name: string): string | null {
@@ -140,16 +211,22 @@ export function summaryText(c: Partial<Counts>): string {
 const TIMEOUT = 20000;
 const FILE_TIMEOUT = 10 * 60_000;
 
-export async function getUploadInfo(): Promise<UploadInfo> {
+/** Where uploads go and what's needed: for the default storage, or for storage `storage` (Save to). */
+export async function getUploadInfo(storage?: number | null): Promise<UploadInfo> {
   const r = await adminRequest('/admin/uploads');
-  return normalizeInfo(await getJson(r.url, { headers: r.headers, timeoutMs: TIMEOUT }));
+  const url = storage != null ? `${r.url}?storage=${encodeURIComponent(String(storage))}` : r.url;
+  return normalizeInfo(await getJson(url, { headers: r.headers, timeoutMs: TIMEOUT }));
 }
 
-/** Start a batch. With the warning accepted (its version), the first time for this storage. */
-export async function beginUpload(camera: string, files: PickedPhoto[], warningVersion?: number): Promise<string> {
+/**
+ * Start a batch. With the warning accepted (its version), the first time for this storage. `storage`: Save to's
+ * choice; without it (or on a server with one storage) photos go to the default storage.
+ */
+export async function beginUpload(camera: string, files: PickedPhoto[], warningVersion?: number, storage?: number | null): Promise<string> {
   const r = await adminRequest('/admin/uploads');
   const body: Record<string, unknown> = { camera, files: files.length, bytes: files.reduce((a, f) => a + f.size, 0) };
   if (warningVersion !== undefined) body.warning = { accept: true, version: warningVersion };
+  if (storage != null) body.storage = storage;
   const imp = await postJson(r.url, body, { headers: r.headers, timeoutMs: TIMEOUT });
   if (!imp || typeof imp.id !== 'string') throw new Error('The server answered in a way this app doesn\'t understand. Update the server.');
   return imp.id;
@@ -261,14 +338,14 @@ export type RunState = {
 };
 
 export type RunDeps = {
-  begin: (camera: string, files: PickedPhoto[]) => Promise<string>;
+  begin: (camera: string, files: PickedPhoto[], storage?: number | null) => Promise<string>;
   send: (id: string, f: PickedPhoto, onProgress: (share: number) => void) => Promise<{ result: UploadResult; message?: string }>;
   finish: (id: string) => Promise<void>;
   wait: (ms: number) => Promise<void>;
 };
 
 const realDeps: RunDeps = {
-  begin: (camera, files) => beginUpload(camera, files),
+  begin: (camera, files, storage) => beginUpload(camera, files, undefined, storage),
   send: sendPhoto,
   finish: finishUpload,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -287,7 +364,7 @@ export async function runUpload(
   id: string,
   camera: string,
   files: PickedPhoto[],
-  opts: { skipped?: Partial<Counts>; onChange?: (s: RunState) => void; signal?: AbortSignal; deps?: Partial<RunDeps> } = {},
+  opts: { skipped?: Partial<Counts>; onChange?: (s: RunState) => void; signal?: AbortSignal; deps?: Partial<RunDeps>; storage?: number | null } = {},
 ): Promise<RunState> {
   const deps = { ...realDeps, ...opts.deps };
   const s: RunState = {
@@ -310,7 +387,7 @@ export async function runUpload(
     if (s.id !== closed) return Promise.resolve(); // the other photo has begun the new one already
     if (reopening?.from !== closed) {
       // the photos not done yet: this one, the one beside it and the ones not started
-      reopening = { from: closed, done: deps.begin(camera, files.slice(s.done)).then((id) => void (s.id = id)) };
+      reopening = { from: closed, done: deps.begin(camera, files.slice(s.done), opts.storage).then((id) => void (s.id = id)) };
       reopening.done.catch(() => (reopening = null));
     }
     return reopening.done;

@@ -46,7 +46,7 @@ export async function openServerPage(url: string, code: string, title: string): 
   return false;
 }
 
-/** Forget the server's sign-in cookies in the in-app web view (Android). */
+/** Forget the server page in the in-app web view (Android): its sign-in cookies and the data it saved there. */
 export async function clearServerPage(url: string): Promise<void> {
   if (native()) await ServerPage.clear({ url }).catch(() => {});
 }

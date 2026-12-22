@@ -2,18 +2,21 @@
 // Upload photos to the paired forecast server (admin key only): pick photos on the phone, pick the camera, and the
 // server saves them with the other photos and checks them for animals. Before the first upload to a storage the
 // server's own write warning is shown word for word and must be ticked. A share key sees a note and nothing is
-// asked of the server. Nothing is kept on the phone.
+// asked of the server. Nothing is kept on the phone. Photos are picked with Android's Files picker (their own names,
+// any folder or SD card), the screen stays on while they upload, and with several storages, Save to picks one.
 import { FilePicker } from '@capawesome/capacitor-file-picker';
-import { computed, onMounted, ref } from 'vue';
+import { onIonViewDidEnter, onIonViewWillLeave } from '@ionic/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert } from '../composables/dialogs';
 import { explainError, forecastServer, loadPairing } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
+import { keepScreenOn } from '../lib/platform/keepAwake';
 import {
-  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, getUploadInfo, retryList, runUpload, sortPicked, summaryText,
-  type PickedPhoto, type RunState, type UploadInfo,
+  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, getUploadInfo, PICK_TYPES, retryList, runUpload, showSaveTo, sortPicked,
+  storageFor, storageLabels, summaryText, type PickedPhoto, type RunState, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
 
@@ -33,11 +36,18 @@ const last = ref<RunState | null>(null);
 const busy = ref(false);
 const message = ref<string | null>(null);
 let ctrl: AbortController | null = null;
+/** Save to: the storage picked (null: the default storage), and whether the user picked it rather than the camera. */
+const store = ref<number | null>(null);
+const storePicked = ref(false);
 
 const NEW = '__new__';
 const camName = computed(() => (camera.value === NEW || !camera.value ? newName.value : camera.value).replace(/\s+/g, ' ').trim());
 /** Each camera's name in the picker; two with the same name also show their folder. */
 const labels = computed(() => cameraLabels(info.value?.cameras ?? []));
+const saveTo = computed(() => (info.value ? showSaveTo(info.value) : false));
+const storeNames = computed(() => storageLabels(info.value?.storages ?? []));
+/** The storage to ask about and send to: none for the default one (as an older server expects). */
+const storeArg = () => (store.value != null && store.value !== info.value?.defaultStorage ? store.value : null);
 const pickedBytes = computed(() => picked.value.reduce((a, f) => a + f.size, 0));
 const share = computed(() => {
   const r = run.value;
@@ -49,12 +59,41 @@ const share = computed(() => {
 async function load(quiet = false) {
   if (!quiet) loadError.value = null;
   try {
-    info.value = await getUploadInfo();
+    info.value = await getUploadInfo(storeArg());
     if (!camera.value) camera.value = info.value.cameras[0]?.camera ?? NEW;
+    if (store.value === null) store.value = info.value.defaultStorage;
+    if (followCamera()) return load(quiet);
   } catch (e) {
     if (quiet && info.value) return;
     loadError.value = e instanceof HttpError && e.status === 404 ? "Your server doesn't support uploads yet: update it." : explainError(e);
   }
+}
+
+/**
+ * Until the user picks a storage, Save to follows the camera: the storage its photos are on already, else the
+ * default one (like the server's web page). True when that changed it, and the screen needs asking again.
+ */
+function followCamera(): boolean {
+  const i = info.value;
+  if (!i || storePicked.value || !showSaveTo(i)) return false;
+  const want = storageFor(i, camera.value === NEW ? '' : camera.value);
+  if (want === store.value) return false;
+  store.value = want;
+  return true;
+}
+
+watch(camera, () => {
+  if (!busy.value && followCamera()) void load();
+});
+
+async function pickStore(ev: Event) {
+  const id = Number((ev.target as HTMLSelectElement).value);
+  if (!Number.isInteger(id) || id === store.value) return;
+  storePicked.value = true;
+  store.value = id;
+  askWarning.value = false; // each storage has its own warning: asked again for this one if needed
+  ticked.value = false;
+  await load();
 }
 
 onMounted(async () => {
@@ -62,11 +101,18 @@ onMounted(async () => {
   if (admin.value) await load();
 });
 
+// the screen stays on only while photos upload, and only while this screen is showing
+onIonViewWillLeave(() => void keepScreenOn(false));
+onIonViewDidEnter(() => {
+  if (run.value) void keepScreenOn(true);
+});
+onBeforeUnmount(() => void keepScreenOn(false));
+
 async function choose() {
   if (!info.value) return;
   message.value = null;
   try {
-    const { files } = await FilePicker.pickFiles({ types: ['image/jpeg'], limit: 0, readData: false });
+    const { files } = await FilePicker.pickFiles({ types: PICK_TYPES, limit: 0, readData: false });
     const all: PickedPhoto[] = files.map((f) => ({ name: f.name, size: f.size, mimeType: f.mimeType, path: f.path, blob: f.blob }));
     const s = sortPicked(all, info.value.limits.maxFileBytes);
     if (s.send.length > info.value.limits.maxFiles) {
@@ -111,7 +157,7 @@ async function upload() {
   const files = picked.value;
   let id: string;
   try {
-    id = await beginUpload(name, files, i.accepted ? undefined : i.warning?.version);
+    id = await beginUpload(name, files, i.accepted ? undefined : i.warning?.version, storeArg());
   } catch (e) {
     busy.value = false;
     if (e instanceof HttpError && e.body?.needs_ack) {
@@ -133,9 +179,12 @@ async function upload() {
   ctrl = new AbortController();
   const skipped = { not_photo: leftOut.value.notPhoto, too_big: leftOut.value.tooBig };
   leftOut.value = { notPhoto: 0, tooBig: 0 };
+  await keepScreenOn(true);
   try {
-    last.value = await runUpload(id, name, files, { skipped, signal: ctrl.signal, onChange: (s) => (run.value = s) });
+    last.value = await runUpload(id, name, files, { skipped, signal: ctrl.signal, storage: storeArg(), onChange: (s) => (run.value = s) });
   } finally {
+    // done, failed or stopped: the screen may sleep again
+    void keepScreenOn(false);
     run.value = null;
     busy.value = false;
     ctrl = null;
@@ -178,6 +227,13 @@ function again() {
       <template v-else>
         <UiSection title="Where they go">
           <div class="pad col">
+            <template v-if="saveTo">
+              <label class="label" for="savestore">Save to</label>
+              <select id="savestore" class="field" :value="store ?? undefined" data-test="save-to" :disabled="busy" @change="pickStore">
+                <option v-for="x in info.storages" :key="x.id" :value="x.id" :disabled="!x.ok">{{ storeNames.get(x.id) }}</option>
+              </select>
+              <p class="muted small">Each camera's photos go to the storage that already has them, unless you pick another here.</p>
+            </template>
             <p class="where" data-test="where">Saved to <b>{{ info.where }}</b>, in a folder for each camera. Nothing there is ever overwritten or deleted.</p>
             <p v-if="info.becomesSource" class="muted small">Nothing is set up to hold photos yet, so they're kept on the server, and it reads photos from there from now on.</p>
             <p class="muted small" data-test="reminder">
@@ -209,11 +265,14 @@ function again() {
         <UiSection title="Photos">
           <div class="pad col">
             <UiButton title="Choose photos" icon="image-multiple-outline" kind="secondary" :disabled="busy" data-test="choose" @click="choose" />
-            <p class="muted small">JPEG photos, up to {{ fmtBytes(info.limits.maxFileBytes) }} each. Select as many as you like.</p>
+            <p class="muted small" data-test="pick-hint">
+              JPEG photos (.JPG), up to {{ fmtBytes(info.limits.maxFileBytes) }} each, with their own file names. Open the phone or its SD card (DCIM
+              folder) in the list; touch and hold a photo to select several.
+            </p>
             <p v-if="picked.length || leftOut.notPhoto || leftOut.tooBig" data-test="picked">
               <template v-if="picked.length"><b>{{ picked.length.toLocaleString() }} {{ picked.length === 1 ? 'photo' : 'photos' }}</b> picked ({{ fmtBytes(pickedBytes) }}).</template>
               <template v-else>No JPEG photos in what you picked.</template>
-              <template v-if="leftOut.notPhoto"> {{ leftOut.notPhoto }} {{ leftOut.notPhoto === 1 ? "file isn't a photo" : "files aren't photos" }} (left out).</template>
+              <template v-if="leftOut.notPhoto">{{ ' ' }}{{ leftOut.notPhoto }} {{ leftOut.notPhoto === 1 ? "file isn't a JPEG photo" : "files aren't JPEG photos" }} (left out: only JPEG photos are sent).</template>
               <template v-if="leftOut.tooBig"> {{ leftOut.tooBig }} too big (left out).</template>
             </p>
 
@@ -251,7 +310,7 @@ function again() {
                 <div class="fill" :style="{ width: `${a.share * 100}%` }" />
               </div>
             </div>
-            <p class="muted small">Keep this screen open. If the signal drops, each photo is tried again.</p>
+            <p class="muted small">Keep this screen open: it stays on until the upload ends. If the signal drops, each photo is tried again.</p>
             <UiButton title="Stop" kind="secondary" icon="cancel" data-test="stop" @click="stop" />
           </div>
         </UiSection>
@@ -322,6 +381,10 @@ function again() {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.label {
+  font-size: 13px;
+  font-weight: 600;
 }
 .where {
   margin: 0;

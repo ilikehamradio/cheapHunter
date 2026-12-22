@@ -8,6 +8,7 @@ import {
   recheckConnection, upgradeToHttpsInBackground, withdrawHttp, insecureWarning, PairingCancelled, DowngradeBlocked, DOWNGRADE_MESSAGE,
   type InsecurePrompt, parseSetupLink, normalizeSetupCode, readPairingInput, readManualInput, isSetupRequired, replaceQuestion, sameServer,
   SETUP_REQUIRED_MESSAGE, SETUP_BAD_CODE, MISTYPED_SCHEME, cachedProperties, isRefused, MAX_SAVED_FORECASTS, serverCacheId, upcomingWindows,
+  waitingForCameraNote,
 } from '../../src/lib/forecastServer';
 import { getDb } from '../../src/lib/db';
 import { HttpError, InsecureRefused } from '../../src/lib/platform/http';
@@ -1165,4 +1166,19 @@ describe('past hours in a saved copy', () => {
 test("Android's own words for a dropped connection read as a connection problem, not as code", () => {
   for (const m of ['unexpected end of stream on com.android.okhttp.Address@1a69a5b6', 'Connection reset', 'Broken pipe', 'Software caused connection abort'])
     expect(explainError(new Error(m))).toMatch(/Couldn't reach the server|didn't answer in time/);
+});
+
+describe('photos waiting for a camera (GET /status waiting_for_camera)', () => {
+  test('a plain note for one or more; nothing for none, a missing field or junk', () => {
+    expect(waitingForCameraNote({ waiting_for_camera: { total: 1, storages: [{ storage: 2, photos: 1 }] } })).toBe(
+      '1 photo at the top of a storage is waiting for a camera.',
+    );
+    const many = { total: 2400, storages: [{ storage: 1, photos: 400 }, { storage: 2, photos: 2000 }] };
+    expect(waitingForCameraNote({ waiting_for_camera: many })).toBe(`${(2400).toLocaleString()} photos at the top of a storage are waiting for a camera.`);
+    expect(waitingForCameraNote({ waiting_for_camera: 3 })).toBe('3 photos at the top of a storage are waiting for a camera.');
+    for (const v of [0, -3, NaN, '5', null, undefined, {}, { total: 0, storages: [] }, { total: '4' }])
+      expect(waitingForCameraNote({ waiting_for_camera: v })).toBeNull();
+    expect(waitingForCameraNote({})).toBeNull();
+    expect(waitingForCameraNote(null)).toBeNull();
+  });
 });

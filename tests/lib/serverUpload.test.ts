@@ -3,7 +3,8 @@
 // a full stop on read-only storage or a revoked key, and a "try again" list. No network; names and sizes made up.
 import { HttpError } from '../../src/lib/platform/http';
 import {
-  AT_ONCE, cameraLabels, cameraProblem, existingCamera, normalizeInfo, normalizeWarning, retryList, runUpload, sortPicked, summaryText, TRIES,
+  AT_ONCE, cameraLabels, cameraProblem, existingCamera, normalizeChoices, normalizeInfo, normalizeWarning, PICK_TYPES, retryList, runUpload, showSaveTo,
+  sortPicked, storageFor, storageLabels, summaryText, TRIES,
   type PickedPhoto, type UploadResult,
 } from '../../src/lib/serverUpload';
 
@@ -58,12 +59,69 @@ describe('plain words and checks', () => {
     expect(i).toEqual({
       ok: true, where: "the photo library on this server's own disk", problem: null, becomesSource: true, accepted: false, acceptedAt: null,
       warning: WARNING, reminder: 'Uploads write to this storage.', limits: { maxFileBytes: 64_000_000, maxFiles: 5000 },
-      cameras: [{ camera: 'creek', name: 'Creek' }],
+      cameras: [{ camera: 'creek', name: 'Creek' }], storages: [], defaultStorage: null, cameraStorage: {},
     });
     expect(normalizeInfo({ target: { ok: false } }).problem).toMatch(/can't be saved/);
     expect(normalizeInfo({ target: { ok: false, problem: 'Your photo storage is read-only.' } }).problem).toBe('Your photo storage is read-only.');
     expect(normalizeWarning({ version: 1, points: [], accept: 'x' })).toBeNull();
     expect(normalizeWarning(null)).toBeNull();
+  });
+});
+
+describe('Save to and the picker', () => {
+  const RAW = {
+    storages: [
+      { id: 1, short: 'This server', where: 'On this server', name: 'Photo library', default: true, ok: true, problem: null, secret: 'x' },
+      { id: 2, short: 'NAS', where: 'On your NAS (SMB)', default: false, ok: true, problem: null },
+      { id: 3, short: 'NAS 2', where: 'On your NAS (SMB)', default: false, ok: false, problem: 'read-only' },
+      { id: 'x', where: 'bad' },
+      null,
+    ],
+    camera_storage: { creek: 2, ridge: 3, odd: 'x', gone: 9 },
+    default: 1,
+  };
+
+  test("the server's choices are kept to the fields used; a camera only follows a storage that can take uploads", () => {
+    const c = normalizeChoices(RAW);
+    expect(c.storages).toEqual([
+      { id: 1, where: 'On this server', short: 'This server', isDefault: true, ok: true, problem: null },
+      { id: 2, where: 'On your NAS (SMB)', short: 'NAS', isDefault: false, ok: true, problem: null },
+      { id: 3, where: 'On your NAS (SMB)', short: 'NAS 2', isDefault: false, ok: false, problem: 'read-only' },
+    ]);
+    expect(c.defaultStorage).toBe(1);
+    expect(c.cameraStorage).toEqual({ creek: 2 });
+    expect(normalizeChoices(undefined)).toEqual({ storages: [], defaultStorage: null, cameraStorage: {} });
+    expect(normalizeInfo({ target: { ok: true }, choices: RAW }).storages).toHaveLength(3);
+  });
+
+  test('named like the web page; two with the same words also show their short name', () => {
+    const names = storageLabels(normalizeChoices(RAW).storages);
+    expect([...names.values()]).toEqual(['On this server (default storage)', 'On your NAS (SMB) · NAS', "On your NAS (SMB) · NAS 2: can't take uploads"]);
+  });
+
+  test('offered only when more than one storage can take uploads', () => {
+    const c = normalizeChoices(RAW);
+    expect(showSaveTo(c)).toBe(true);
+    expect(showSaveTo({ storages: c.storages.filter((x) => x.id !== 2) })).toBe(false);
+    expect(showSaveTo({ storages: [] })).toBe(false);
+  });
+
+  test("starts on the camera's own storage, else the default, else the first that can take uploads", () => {
+    const c = normalizeChoices(RAW);
+    expect(storageFor(c, 'creek')).toBe(2);
+    expect(storageFor(c, 'ridge')).toBe(1);
+    expect(storageFor(c, '')).toBe(1);
+    const noDefault = { ...c, storages: c.storages.map((x) => (x.id === 1 ? { ...x, ok: false } : x)) };
+    expect(storageFor(noDefault, 'ridge')).toBe(2);
+  });
+
+  test("the picker asks for a type that isn't a picture too, so Android opens its Files picker (real file names)", () => {
+    expect(PICK_TYPES).toContain('image/jpeg');
+    expect(PICK_TYPES.some((t) => !/^(image|video)\//.test(t))).toBe(true);
+    // what the Files picker lets through that isn't a JPEG is left out before sending
+    const s = sortPicked([{ name: 'IMG_0001.JPG', size: 1, mimeType: 'application/octet-stream' }, { name: 'a.bin', size: 1, mimeType: 'application/octet-stream' }], 10);
+    expect(s.send.map((f) => f.name)).toEqual(['IMG_0001.JPG']);
+    expect(s.notPhoto).toBe(1);
   });
 });
 
@@ -75,7 +133,7 @@ function fake(plan: Plan) {
     most = 0;
   const begun: number[] = [];
   const deps = {
-    begin: vi.fn(async (_c: string, files: PickedPhoto[]) => (begun.push(files.length), `upl_${begun.length + 1}`)),
+    begin: vi.fn(async (_c: string, files: PickedPhoto[], _storage?: number | null) => (begun.push(files.length), `upl_${begun.length + 1}`)),
     send: vi.fn(async (id: string, f: PickedPhoto, onProgress: (p: number) => void) => {
       inFlight++;
       most = Math.max(most, inFlight);
@@ -138,6 +196,20 @@ describe('a whole batch', () => {
     expect(f.sent).toContain('upl_2:IMG_0003.JPG');
     expect(s.counts.added).toBe(5);
     expect(f.deps.finish).toHaveBeenCalledWith('upl_2');
+  });
+
+  test('a new batch after the server closed one goes to the same Save to storage', async () => {
+    let closed = false;
+    const f = fake((name) => {
+      if (name === 'IMG_0002.JPG' && !closed) {
+        closed = true;
+        return new HttpError(409, 'This upload has finished.', { finished: true });
+      }
+      return 'added';
+    });
+    await runUpload('upl_1', 'creek', [1, 2, 3].map((n) => photo(n)), { deps: f.deps, storage: 2 });
+    expect(f.deps.begin).toHaveBeenCalledTimes(1);
+    expect(f.deps.begin.mock.calls[0][2]).toBe(2);
   });
 
   test('both photos in flight find the batch closed: one new batch, not two, and every photo goes there', async () => {

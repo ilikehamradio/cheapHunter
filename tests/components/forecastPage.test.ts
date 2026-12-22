@@ -62,6 +62,8 @@ const forecast = {
 let properties: { status: number; body: any } = { status: 404, body: { detail: 'Not Found' } };
 /** The cameras GET /status lists (null: the one default camera). */
 let statusCameras: any[] | null = null;
+/** More fields GET /status answers with (e.g. waiting_for_camera). */
+let statusExtra: Record<string, unknown> = {};
 /** Schemes the fake server doesn't answer on. */
 let down = new Set<string>();
 /** A server reset to first-run setup: everything but health answers 503 setup_required. */
@@ -83,6 +85,7 @@ beforeEach(async () => {
   forecastServer.pairing = null;
   properties = { status: 404, body: { detail: 'Not Found' } };
   statusCameras = null;
+  statusExtra = {};
   down = new Set();
   alerts.length = 0;
   unclaimed = false;
@@ -100,7 +103,7 @@ beforeEach(async () => {
     if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
     if (path === '/api/v1/forecast') return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
     if (path === '/api/v1/properties') return res(properties.status, properties.body);
-    if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }] }) : res(403, {});
+    if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }], ...statusExtra }) : res(403, {});
     return res(404, {});
   });
 });
@@ -153,6 +156,36 @@ test('admin: best sits plus server tools', async () => {
   expect(w.text()).toContain('Last photo: Today');
   expect(w.text()).not.toMatch(/ago|minutes?|d{1,2}:d{2}/);
   expect(w.text()).toMatch(/check your state's regulations/);
+});
+
+test('photos waiting for a camera: the Server section says so and leads to Server settings (admin only)', async () => {
+  statusExtra = { waiting_for_camera: { total: 12, storages: [{ storage: 2, photos: 12 }] } };
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const row = w.find('[data-test="waiting-for-camera"]');
+  expect(row.exists()).toBe(true);
+  expect(row.text()).toContain('12 photos at the top of a storage are waiting for a camera.');
+  expect(row.text()).toContain('Pick one in Server settings → Folders & cameras.');
+  expect(row.element.tagName).toBe('BUTTON');
+  const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+  await row.trigger('click');
+  await flushPromises();
+  const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).pathname);
+  expect(paths).toContain('/api/v1/admin/web-signin');
+  submit.mockRestore();
+  w.unmount();
+});
+
+test('photos waiting for a camera: nothing shown for none, or from a server that does not say', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  let w = await show();
+  expect(w.text()).toContain('Photo queue');
+  expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
+  w.unmount();
+  statusExtra = { waiting_for_camera: { total: 0, storages: [] } };
+  w = await show();
+  expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
+  w.unmount();
 });
 
 test('share key: forecast only, no edit controls or admin links', async () => {

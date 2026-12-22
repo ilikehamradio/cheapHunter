@@ -145,6 +145,11 @@ export type ServerStatus = {
   queue?: { pending?: number; done?: number; errors?: number; duplicates?: number };
   cameras?: { camera: string; name: string; photos?: number; last_photo?: string | null }[];
   location_set?: boolean;
+  /**
+   * Photos at the top of a storage (no camera folder) the server won't read until the owner picks their camera:
+   * {total, storages: [{storage, photos}]}. Newer servers only.
+   */
+  waiting_for_camera?: { total?: number; storages?: { storage: number; photos: number }[] } | number;
   [k: string]: unknown;
 };
 
@@ -1205,6 +1210,18 @@ export function animalOrder(fc: ForecastResponse): string[] {
   const pref = ['deer_all', 'buck', 'doe', 'fawn'];
   const keys = Object.keys(fc.animals);
   return [...pref.filter((k) => keys.includes(k)), ...keys.filter((k) => !pref.includes(k))];
+}
+
+/**
+ * The Server section's note for photos at the top of a storage that wait for a camera, or null when there are none
+ * (or the server is older and doesn't say).
+ */
+export function waitingForCameraNote(st?: { waiting_for_camera?: unknown } | null): string | null {
+  const w = st?.waiting_for_camera;
+  const n = w && typeof w === 'object' ? (w as { total?: unknown }).total : w;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 1) return null;
+  const k = Math.floor(n);
+  return `${k.toLocaleString()} ${k === 1 ? 'photo at the top of a storage is' : 'photos at the top of a storage are'} waiting for a camera.`;
 }
 
 export function statusMessage(status?: string): string | null {
