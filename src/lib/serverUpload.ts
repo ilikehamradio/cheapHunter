@@ -419,6 +419,14 @@ export async function runUpload(
             continue;
           } catch (e2) {
             err = e2;
+            // the signal dropped (or the server hiccuped) while starting the new batch: wait and try again
+            const st2 = statusOf(e2);
+            if (st2 === 0 || st2 >= 500) {
+              await deps.wait(1000 * 2 ** i);
+              continue;
+            }
+            s.fatal = words(e2);
+            break;
           }
         }
         if (st === 413) {
@@ -446,8 +454,21 @@ export async function runUpload(
     changed();
   }
 
+  // two photos with the same name (100MEDIA/IMG_0001.JPG and 101MEDIA/IMG_0001.JPG) never go at once: they share
+  // one address on the server, its progress and the row on the screen
+  const sending = new Map<string, Promise<void>>();
   async function worker() {
-    while (next < files.length && !stop()) await one(files[next++]);
+    while (next < files.length && !stop()) {
+      const f = files[next++];
+      while (sending.has(f.name)) await sending.get(f.name);
+      const p = one(f);
+      sending.set(f.name, p);
+      try {
+        await p;
+      } finally {
+        if (sending.get(f.name) === p) sending.delete(f.name);
+      }
+    }
   }
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, files.length) }, worker));
   s.left.push(...files.slice(next));

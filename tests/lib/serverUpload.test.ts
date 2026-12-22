@@ -177,6 +177,28 @@ describe('a whole batch', () => {
     expect(retryList(s).map((x) => x.name)).toEqual(['IMG_0001.JPG', 'IMG_0002.JPG', 'IMG_0003.JPG']);
   });
 
+  test('two photos with the same name (from two folders) are never sent at once', async () => {
+    const f = fake(() => 'added');
+    const send = f.deps.send;
+    const now = new Map<string, number>();
+    let overlap = false;
+    f.deps.send = vi.fn(async (id: string, p: PickedPhoto, on: (x: number) => void) => {
+      now.set(p.name, (now.get(p.name) ?? 0) + 1);
+      if (now.get(p.name)! > 1) overlap = true;
+      await new Promise((r) => setTimeout(r, 5));
+      try {
+        return await send(id, p, on);
+      } finally {
+        now.set(p.name, now.get(p.name)! - 1);
+      }
+    });
+    const files = [photo(1), photo(1), photo(2), photo(1), photo(3)];
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(overlap).toBe(false);
+    expect(s.counts.added).toBe(5);
+    expect(s.done).toBe(5);
+  });
+
   test('a dropped connection is tried again, waiting longer each time; a photo that never gets through goes on the try-again list', async () => {
     const f = fake((name, n) => (name === 'IMG_0002.JPG' && n < 3 ? new Error('The connection dropped') : name === 'IMG_0004.JPG' ? new Error('The connection dropped') : 'added'));
     const files = [1, 2, 3, 4].map((n) => photo(n));
@@ -206,6 +228,34 @@ describe('a whole batch', () => {
     expect(f.sent).toContain('upl_2:IMG_0003.JPG');
     expect(s.counts.added).toBe(5);
     expect(f.deps.finish).toHaveBeenCalledWith('upl_2');
+  });
+
+  test('the server closed the batch and the signal drops while starting a new one: tried again, not the end of the run', async () => {
+    // the old batch stays closed: IMG_0003 is refused there until a new batch is begun
+    const f = fake((name, n) =>
+      name === 'IMG_0003.JPG' && n <= 2 ? new HttpError(409, 'This upload has finished. Start a new one to send more photos.', { finished: true }) : 'added',
+    );
+    const begin = f.deps.begin;
+    let drops = 1;
+    f.deps.begin = vi.fn(async (c: string, files: PickedPhoto[], st?: number | null) => {
+      if (drops-- > 0) throw new Error('The connection dropped');
+      return begin(c, files, st);
+    });
+    const files = [1, 2, 3, 4, 5].map((n) => photo(n));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(s.fatal).toBeNull();
+    expect(f.deps.begin).toHaveBeenCalledTimes(2);
+    expect(s.counts.added).toBe(5);
+    expect(s.id).toBe('upl_2');
+  });
+
+  test('a new batch the server refuses (the key no longer works) still ends the run with its words', async () => {
+    const f = fake((name) => (name === 'IMG_0002.JPG' ? new HttpError(409, 'finished', { finished: true }) : 'added'));
+    f.deps.begin = vi.fn(async () => {
+      throw new HttpError(401, 'That key no longer works.');
+    });
+    const s = await runUpload('upl_1', 'creek', [1, 2, 3].map((n) => photo(n)), { deps: f.deps });
+    expect(s.fatal).toBe('That key no longer works.');
   });
 
   test('a new batch after the server closed one goes to the same Save to storage', async () => {
