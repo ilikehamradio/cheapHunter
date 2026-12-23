@@ -95,7 +95,7 @@ What's on the screen:
   much to trust it, e.g. "±26 ft · Good". **Good** is within 33 ft (10 m), **Fair** within 100 ft (30 m), **Poor**
   is further off, and **No fix** means no new position for 15 seconds (2 minutes in the web app, where the browser may only update when you move). The light-blue circle around the blue dot
   is the same distance. Under heavy cover GPS drifts: stand still for a moment or step into an opening before
-  you mark a spot. Tap the pill for a tip. It shows only while the app is using your location, and uses no extra
+  you mark a spot. Tap the pill for the **GPS page**: the rating, your coordinates (Copy), altitude, speed and the last 5 minutes of accuracy, live while it's open. The pill shows only while the app is using your location, and uses no extra
   battery.
 - **Round buttons** (right side), from the top:
   - **Layers**: basemaps and what's shown on the map.

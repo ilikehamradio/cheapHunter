@@ -20,6 +20,8 @@ vi.mock('../../src/lib/platform/location', () => ({
 }));
 const toasts = vi.hoisted(() => [] as string[]);
 vi.mock('../../src/composables/dialogs', () => ({ toast: vi.fn(async (m: string) => void toasts.push(m)) }));
+const pushed = vi.hoisted(() => [] as string[]);
+vi.mock('@ionic/vue', () => ({ useIonRouter: () => ({ push: (p: string) => void pushed.push(p) }) }));
 
 import GpsMeter from '../../src/components/GpsMeter.vue';
 import { useMyLocation } from '../../src/composables/useMyLocation';
@@ -36,7 +38,7 @@ test('never starts the GPS on its own, and stays hidden while nothing else uses 
   w.unmount();
 });
 
-test('while the map watches the GPS: "±… · Good / Fair / Poor", and the tip on tap', async () => {
+test('while the map watches the GPS: "±… · Good / Fair / Poor"; a tap opens the GPS page, with no toast', async () => {
   gps.allow = true;
   settings.units = 'metric';
   const scope = effectScope();
@@ -59,8 +61,13 @@ test('while the map watches the GPS: "±… · Good / Fair / Poor", and the tip 
   settings.units = 'imperial';
   await flushPromises();
   expect(pill.text()).toBe('±246 ft · Poor');
+  // the tap stays on the pill (nothing under it, such as a parcel on the map, gets it) and opens the page
+  const outer = vi.fn();
+  w.element.parentElement?.addEventListener('click', outer);
   await pill.trigger('click');
-  expect(toasts.at(-1)).toMatch(/^GPS: ±246 ft · Poor\. Updated \d+ s ago\. GPS is guessing/);
+  expect(pushed).toEqual(['/gps']);
+  expect(toasts).toEqual([]);
+  expect(outer).not.toHaveBeenCalled();
   // the meter adds no watch of its own
   expect(gps.watching).toBe(1);
   w.unmount();

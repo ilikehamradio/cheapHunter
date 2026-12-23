@@ -177,6 +177,9 @@ describe('formatting', () => {
   test('degrees minutes seconds with hemispheres', () => {
     expect(formatCoord(-110.9, 43.5, 'dms')).toBe(`43°30'0.0"N 110°54'0.0"W`);
     expect(formatCoord(151.2093, -33.8688, 'dms')).toMatch(/S 151°12'/);
+    // rounding never shows 60 seconds or 60 minutes
+    expect(formatCoord(-108.45, 33.3, 'dms')).toBe(`33°18'0.0"N 108°27'0.0"W`);
+    expect(formatCoord(-108.99999999, 33.99999999, 'dms')).toBe(`34°0'0.0"N 109°0'0.0"W`);
   });
 
   test('MGRS is grouped and 5-digit precise', () => {

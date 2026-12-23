@@ -17,6 +17,8 @@
  *   fix only when you move, so there it takes STALE_WEB_MS: a hunter sitting still in a stand isn't told "No fix".
  */
 
+import type { Units } from './geo';
+
 export type GpsLevel = 'good' | 'fair' | 'poor' | 'none' | 'off';
 
 export const GOOD_M = 10;
@@ -41,7 +43,7 @@ export type GpsQuality = {
   accuracyM: number | null;
   /** Age of the last fix in ms (never negative), or null with none. */
   ageMs: number | null;
-  /** One plain sentence on what to do, shown on tap. */
+  /** One plain sentence on what to do, shown on the GPS page. */
   tip: string;
 };
 
@@ -73,4 +75,29 @@ export function formatAge(ms: number): string {
   if (s < 60) return `${s} s ago`;
   const m = Math.round(s / 60);
   return m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+}
+
+/** Plain ways to get a better fix under heavy cover, for the GPS page (src/views/GpsPage.vue). */
+export const COVER_TIPS: readonly string[] = [
+  'Stand still for half a minute. The phone settles on a better fix when you stop moving.',
+  'Step into an opening, a clearing or onto a ridge, away from bluffs and steep hollows.',
+  'Hold the phone up, screen to the sky, away from your body and your pack.',
+  'Wet leaves and thick evergreens block more than bare trees, so expect less in the rain.',
+  'Before you mark a spot you need to find again, wait for Good.',
+];
+
+/** Altitude or its accuracy, in feet or meters. */
+export function formatAltitude(m: number, units: Units): string {
+  return units === 'metric' ? `${Math.round(m)} m` : `${Math.round(m * 3.28084)} ft`;
+}
+
+/** Speed from m/s, in mph or km/h. */
+export function formatSpeed(mps: number, units: Units): string {
+  const v = units === 'metric' ? mps * 3.6 : mps * 2.236936;
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units === 'metric' ? 'km/h' : 'mph'}`;
+}
+
+/** A device value that may be missing (null, undefined or NaN): the number, or null. */
+export function known(v: number | null | undefined): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }

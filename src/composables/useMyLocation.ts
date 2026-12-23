@@ -5,34 +5,81 @@
 import { onScopeDispose, ref, shallowRef } from 'vue';
 import { ensureLocationPermission, lastKnownFix, watchFix } from '../lib/platform/location';
 
-/** `course`: direction of travel from GPS (degrees), only while actually moving. */
-export type MyLocation = { coord: [number, number]; accuracy: number | null; timestamp: number; course: number | null; speed: number | null };
+/**
+ * `course`: direction of travel from GPS (degrees), only while actually moving. The rest, for the GPS page
+ * (src/views/GpsPage.vue), when the device gives them: `altitude` and `altitudeAccuracy` (m) and the raw `heading`.
+ */
+export type MyLocation = {
+  coord: [number, number];
+  accuracy: number | null;
+  timestamp: number;
+  course: number | null;
+  speed: number | null;
+  altitude?: number | null;
+  altitudeAccuracy?: number | null;
+  heading?: number | null;
+};
 export type MyLocationStatus = 'pending' | 'denied' | 'ok' | 'unavailable';
+/** One point of the GPS page's accuracy sparkline: when the fix was taken and its accuracy (m, or null). */
+export type AccuracySample = { t: number; accuracy: number | null };
+
+/** How much accuracy history the GPS page's sparkline keeps (in memory only, never saved). */
+export const HISTORY_MS = 5 * 60e3;
 
 const location = shallowRef<MyLocation | null>(null);
 const status = ref<MyLocationStatus>('pending');
 /** True while the shared GPS watch runs (some screen asked for the location). */
 const watching = ref(false);
+/** The last HISTORY_MS of fixes' accuracy, while the watch runs. Memory only. */
+const history = shallowRef<AccuracySample[]>([]);
 let users = 0;
 let stop: (() => void) | null = null;
+
+function record(t: number, accuracy: number | null) {
+  const from = t - HISTORY_MS;
+  const kept = history.value.filter((s) => s.t >= from && s.t < t);
+  kept.push({ t, accuracy });
+  history.value = kept;
+}
 
 async function startWatch() {
   if (!(await ensureLocationPermission())) {
     status.value = 'denied';
     return;
   }
-  if (!users) return;
+  if (!users || stop) return;
   const last = await lastKnownFix(10 * 60e3);
+  // left (or another start won the race) while waiting: start nothing, or one watch would never be stopped
+  if (!users || stop) return;
   if (last && !location.value) {
-    location.value = { coord: [last.lon, last.lat], accuracy: last.accuracy, timestamp: last.time, course: null, speed: null };
+    location.value = {
+      coord: [last.lon, last.lat],
+      accuracy: last.accuracy,
+      timestamp: last.time,
+      course: null,
+      speed: null,
+      altitude: last.altitude,
+      altitudeAccuracy: last.altitudeAccuracy ?? null,
+      heading: null,
+    };
     status.value = 'ok';
   }
   watching.value = true;
   stop = watchFix(
     (f) => {
       const moving = f.speed !== null && f.speed > 0.7 && f.heading !== null && Number.isFinite(f.heading);
-      location.value = { coord: [f.lon, f.lat], accuracy: f.accuracy, timestamp: f.time, course: moving ? f.heading : null, speed: f.speed };
+      location.value = {
+        coord: [f.lon, f.lat],
+        accuracy: f.accuracy,
+        timestamp: f.time,
+        course: moving ? f.heading : null,
+        speed: f.speed,
+        altitude: f.altitude,
+        altitudeAccuracy: f.altitudeAccuracy ?? null,
+        heading: f.heading,
+      };
       status.value = 'ok';
+      record(f.time, f.accuracy);
     },
     () => {
       if (status.value !== 'ok') status.value = 'unavailable';
@@ -51,15 +98,26 @@ export async function retryLocation(): Promise<boolean> {
   return (status.value as MyLocationStatus) !== 'denied'; // startWatch may have changed it
 }
 
-export function useMyLocation() {
+/**
+ * Keep the shared GPS watch on until the returned function is called (once; more calls do nothing). Counted with
+ * every other user, so releasing never stops a watch the map or a track still needs.
+ */
+export function holdMyLocation(): () => void {
   if (users++ === 0) void startWatch();
-  onScopeDispose(() => {
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
     if (--users === 0) {
       stop?.();
       stop = null;
       watching.value = false;
     }
-  });
+  };
+}
+
+export function useMyLocation() {
+  onScopeDispose(holdMyLocation());
   return { location, status };
 }
 
@@ -68,7 +126,7 @@ export function useMyLocation() {
  * GPS, so a screen can show how good the fix is without costing battery.
  */
 export function peekMyLocation() {
-  return { location, status, watching };
+  return { location, status, watching, history };
 }
 
 /**

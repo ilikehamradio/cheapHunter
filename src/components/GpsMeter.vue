@@ -2,16 +2,17 @@
 /**
  * GPS confidence pill: "±26 ft · Good", from the accuracy and age of the last fix (src/lib/gpsQuality.ts).
  * Reads the shared location only; it never turns the GPS on, and shows only while something else has it on.
- * Tap for the age of the fix and one short tip.
+ * Tap to open the GPS page (src/views/GpsPage.vue), which shows the fix live; nothing pops up over the map.
  */
 import { Capacitor } from '@capacitor/core';
+import { useIonRouter } from '@ionic/vue';
 import { computed, onScopeDispose, ref } from 'vue';
-import { toast } from '../composables/dialogs';
 import { peekMyLocation } from '../composables/useMyLocation';
 import { formatDistance } from '../lib/geo';
-import { formatAge, gpsQuality, STALE_MS, STALE_WEB_MS } from '../lib/gpsQuality';
+import { gpsQuality, STALE_MS, STALE_WEB_MS } from '../lib/gpsQuality';
 import { settings } from '../lib/settings';
 
+const router = useIonRouter();
 const { location, status, watching } = peekMyLocation();
 const now = ref(Date.now());
 // the app asks Android for a fix every second; a browser may send one only when you move
@@ -28,11 +29,8 @@ const q = computed(() =>
 const shown = computed(() => watching.value || status.value === 'denied');
 const text = computed(() => (q.value.accuracyM === null ? q.value.label : `±${formatDistance(q.value.accuracyM, settings.units)} · ${q.value.label}`));
 
-function explain() {
-  now.value = Date.now();
-  const age = q.value.ageMs === null ? '' : ` Updated ${formatAge(q.value.ageMs)}.`;
-  void toast(`${q.value.level === 'off' ? '' : `GPS: ${text.value}.${age} `}${q.value.tip}`.trim(), 5000);
-}
+// .stop: the tap is the pill's alone, so nothing under it (a parcel, a spot) is picked on the way
+const openGpsPage = () => router.push('/gps');
 </script>
 
 <template>
@@ -40,9 +38,9 @@ function explain() {
     v-if="shown"
     class="gps"
     :class="q.level"
-    :aria-label="`GPS accuracy: ${text}`"
+    :aria-label="`GPS accuracy: ${text}. Open GPS details`"
     data-test="gps-meter"
-    @click="explain"
+    @click.stop="openGpsPage"
   >
     <span class="bars" aria-hidden="true"><i /><i /><i /></span>
     <span>{{ text }}</span>

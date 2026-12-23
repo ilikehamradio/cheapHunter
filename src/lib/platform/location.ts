@@ -2,13 +2,24 @@
 import { Capacitor } from '@capacitor/core';
 import { Geolocation, type Position } from '@capacitor/geolocation';
 
-export type Fix = { lon: number; lat: number; accuracy: number | null; altitude: number | null; heading: number | null; speed: number | null; time: number };
+export type Fix = {
+  lon: number;
+  lat: number;
+  accuracy: number | null;
+  altitude: number | null;
+  /** Accuracy of the altitude in meters, when the device gives one (optional: fakes and older callers leave it out). */
+  altitudeAccuracy?: number | null;
+  heading: number | null;
+  speed: number | null;
+  time: number;
+};
 
 const toFix = (p: Position): Fix => ({
   lon: p.coords.longitude,
   lat: p.coords.latitude,
   accuracy: p.coords.accuracy ?? null,
   altitude: p.coords.altitude ?? null,
+  altitudeAccuracy: p.coords.altitudeAccuracy ?? null,
   heading: p.coords.heading ?? null,
   speed: p.coords.speed ?? null,
   time: p.timestamp,

@@ -163,10 +163,11 @@ export function formatCoord(lon: number, lat: number, fmt: CoordFormat): string 
   }
   if (fmt === 'dms') {
     const dms = (v: number, pos: string, neg: string) => {
-      const a = Math.abs(v);
-      const d = Math.floor(a);
-      const m = Math.floor((a - d) * 60);
-      const s = ((a - d - m / 60) * 3600).toFixed(1);
+      // round once, in tenths of a second, so 33.3 is 33°18'0.0" and never 33°17'60.0"
+      const t = Math.round(Math.abs(v) * 36000);
+      const d = Math.floor(t / 36000);
+      const m = Math.floor((t % 36000) / 600);
+      const s = ((t % 600) / 10).toFixed(1);
       return `${d}°${m}'${s}"${v >= 0 ? pos : neg}`;
     };
     return `${dms(lat, 'N', 'S')} ${dms(lon, 'E', 'W')}`;
