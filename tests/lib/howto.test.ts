@@ -1,6 +1,8 @@
 // The How-to search and its bundle: typo-tolerant matching, the bundle up to date with docs/howto/, and the help
 // links matching tools/docs/config.mjs.
 import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import config from '../../tools/docs/config.mjs';
 import { check, loadDocs, markdown } from '../../tools/docs/lib.mjs';
@@ -47,6 +49,36 @@ describe('the How-to bundle', () => {
   test('docs/howto/ is valid, and the bundle and the user guide are up to date', () => {
     expect(check(loadDocs(ROOT))).toEqual([]);
     execFileSync(process.execPath, [join(ROOT, 'tools/docs/build.mjs'), '--check'], { cwd: ROOT, stdio: 'pipe' });
+  });
+  // regression: the build wrote the new bundle before reading the old picture hashes from it, so a re-shot picture
+  // never looked changed and the app kept showing the old small copy (32 of them were stale)
+  const hasMagick = (() => {
+    try {
+      execFileSync('magick', ['-version'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  test.skipIf(!hasMagick)('a re-shot picture gets a new small copy in the bundle', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ch-bundle-'));
+    try {
+      for (const p of ['tools/docs', 'docs', 'README.md', 'src/generated', 'src/lib/howtoSearch.js', config.bundle.images]) {
+        cpSync(join(ROOT, p), join(tmp, p), { recursive: true });
+      }
+      const pic = 'spot-facing.webp';
+      const small = join(tmp, config.bundle.images, pic);
+      const before = readFileSync(small);
+      // re-shoot it: another screen in its place
+      cpSync(join(ROOT, 'docs/images/settings.webp'), join(tmp, 'docs/images', pic));
+      execFileSync(process.execPath, [join(tmp, 'tools/docs/build.mjs')], { cwd: tmp, stdio: 'pipe' });
+      expect(readFileSync(small).equals(before)).toBe(false);
+      expect(readFileSync(small).equals(readFileSync(join(ROOT, config.bundle.images, 'settings.webp')))).toBe(true);
+      // and the next build has nothing left to do
+      execFileSync(process.execPath, [join(tmp, 'tools/docs/build.mjs'), '--check'], { cwd: tmp, stdio: 'pipe' });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
   test('every how-to has steps and its picture, and every note it names exists', () => {
     for (const h of HOWTOS) {
