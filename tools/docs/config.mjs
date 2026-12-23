@@ -13,6 +13,8 @@ export default {
   bundle: { json: 'src/generated/howto.json', images: 'public/howto', width: 360, quality: 55 },
   site: {
     exclude: ['docs/STATE_COVERAGE.md'],
+    /** The screenshots are phone screens: shown at about phone size. */
+    shots: 'phone',
     nav: [],
     lead: 'Type what you want to do, and the matching how-to opens with its steps and a picture of the screen. Works for the Android app and the web app.',
     example: 'share a spot, gps is wrong, property lines',
