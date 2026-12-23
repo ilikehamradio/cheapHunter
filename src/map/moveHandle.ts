@@ -6,6 +6,9 @@
  * Pure parts (tested): where the knob sits (below the spot, else above, else to the side, so it stays on screen and
  * clear of the card), and the screen-pixel to longitude/latitude step (Web Mercator, 512 px tiles as MapLibre, any
  * bearing). The drag controller only needs the map's zoom and bearing (and its drag-pan to switch off).
+ *
+ * Auto-pan: with the knob held near an edge of the usable map (`room`), the map scrolls that way, faster the deeper
+ * into the edge zone, and the spot keeps its offset under the finger (the scroll counts as travel).
  */
 
 /** Stem length (spot centre to knob centre), knob size: the knob is big enough for a gloved thumb. */
@@ -56,8 +59,36 @@ export function unprojectOffset(origin: [number, number], dx: number, dy: number
 /** Ground metres per screen pixel at a latitude and zoom (512 px tiles). */
 export const metresPerPx = (lat: number, zoom: number) => (2 * Math.PI * R * Math.cos((lat * Math.PI) / 180)) / (TILE * 2 ** zoom);
 
+/** Auto-pan: the edge zone's depth (px), and the scroll speed from just inside it to its far edge (px a second). */
+export const EDGE_PX = 48;
+export const PAN_MIN = 40;
+export const PAN_MAX = 300;
+
+/**
+ * The auto-pan velocity (screen px a second, [x, y]; positive: towards the right / bottom edge) for the knob at (x, y)
+ * in `room`: zero outside the edge zones; inside one, from PAN_MIN at its inner border to PAN_MAX at (or past) the
+ * edge itself. Corners pan both ways.
+ */
+export function edgeVelocity(x: number, y: number, room: Room, zone = EDGE_PX, min = PAN_MIN, max = PAN_MAX): [number, number] {
+  const speed = (gap: number) => {
+    if (gap > zone) return 0;
+    const depth = Math.min(1, (zone - gap) / zone); // 0 at the zone's inner border, 1 at the edge or beyond
+    return min + (max - min) * depth;
+  };
+  const vx = x - room.left < room.right - x ? -speed(x - room.left) : speed(room.right - x);
+  const vy = y - room.top < room.bottom - y ? -speed(y - room.top) : speed(room.bottom - y);
+  return [vx, vy];
+}
+
 /** What the drag needs from a map (MapLibre's Map has all of it; the mini map has no drag-pan to stop). */
-export type DragMap = { getZoom(): number; getBearing(): number; dragPan?: { disable(): void; enable(): void; isEnabled(): boolean } };
+export type DragMap = {
+  getZoom(): number;
+  getBearing(): number;
+  dragPan?: { disable(): void; enable(): void; isEnabled(): boolean };
+  /** For auto-pan: where the map is on screen, and scrolling it by screen pixels at once. */
+  getContainer?(): { getBoundingClientRect(): { left: number; top: number } };
+  panBy?(offset: [number, number], options?: { animate?: boolean }): unknown;
+};
 
 /**
  * Pointer handlers for the knob. Each event is kept from the map (stopPropagation); while dragging, the map's
@@ -70,8 +101,79 @@ export function knobDrag(opts: {
   setPos: (c: [number, number]) => void;
   onStart?: () => void;
   onEnd?: () => void;
+  /** The usable map for auto-pan (container px); none: no auto-pan. */
+  room?: () => Room | null;
+  /** The spot's place relative to the knob (screen px): auto-pan starts when either nears an edge, so the spot stays in view. */
+  spotOffset?: () => [number, number];
+  /** Frame clock (tests pass their own). */
+  raf?: (cb: (t: number) => void) => number;
+  cancelRaf?: (id: number) => void;
 }) {
-  let drag: { pointer: number; start: [number, number]; from: [number, number]; pan: boolean } | null = null;
+  const raf = opts.raf ?? ((cb: (t: number) => void) => requestAnimationFrame(cb));
+  const cancelRaf = opts.cancelRaf ?? ((id: number) => cancelAnimationFrame(id));
+  let drag: {
+    pointer: number;
+    start: [number, number];
+    from: [number, number];
+    pan: boolean;
+    /** The pointer now, and how far auto-pan has scrolled the map (screen px) since the start. */
+    at: [number, number];
+    scrolled: [number, number];
+    velocity: [number, number];
+    frame: number | null;
+    last: number | null;
+  } | null = null;
+  /** The spot: its start plus the finger's travel plus the map's scroll, so it stays under the knob's offset. */
+  function place() {
+    const m = opts.map();
+    if (!drag || !m) return;
+    const dx = drag.at[0] - drag.start[0] + drag.scrolled[0];
+    const dy = drag.at[1] - drag.start[1] + drag.scrolled[1];
+    opts.setPos(unprojectOffset(drag.from, dx, dy, m.getZoom(), m.getBearing()));
+  }
+  /** One auto-pan frame: scroll by velocity × the real time since the last frame (no drift with frame rate). */
+  function frame(t: number) {
+    const m = opts.map();
+    if (!drag || !m?.panBy) return;
+    drag.frame = null;
+    const [vx, vy] = drag.velocity;
+    if (!vx && !vy) {
+      drag.last = null;
+      return;
+    }
+    if (drag.last !== null) {
+      const dt = Math.min(0.1, (t - drag.last) / 1000); // a stalled frame (app in the background) doesn't jump
+      const step: [number, number] = [vx * dt, vy * dt];
+      m.panBy(step, { animate: false });
+      drag.scrolled = [drag.scrolled[0] + step[0], drag.scrolled[1] + step[1]];
+      place();
+    }
+    drag.last = t;
+    drag.frame = raf(frame);
+  }
+  function steer() {
+    const m = opts.map();
+    const room = opts.room?.();
+    if (!drag || !m?.panBy || !room) return;
+    const box = m.getContainer?.().getBoundingClientRect() ?? { left: 0, top: 0 };
+    const kx = drag.at[0] - box.left;
+    const ky = drag.at[1] - box.top;
+    const [ox, oy] = opts.spotOffset?.() ?? [0, 0];
+    const vk = edgeVelocity(kx, ky, room);
+    const vs = edgeVelocity(kx + ox, ky + oy, room);
+    // the knob or the spot, whichever is deeper into an edge zone
+    const v: [number, number] = [Math.abs(vs[0]) > Math.abs(vk[0]) ? vs[0] : vk[0], Math.abs(vs[1]) > Math.abs(vk[1]) ? vs[1] : vk[1]];
+    // only towards where the finger went: a knob that starts near an edge doesn't set the map off by itself
+    const toward = (vel: number, travel: number) => (vel !== 0 && Math.sign(vel) === Math.sign(travel) && Math.abs(travel) > 4 ? vel : 0);
+    drag.velocity = [toward(v[0], drag.at[0] - drag.start[0]), toward(v[1], drag.at[1] - drag.start[1])];
+    const going = drag.velocity[0] !== 0 || drag.velocity[1] !== 0;
+    if (going && drag.frame === null) drag.frame = raf(frame);
+    if (!going && drag.frame !== null) {
+      cancelRaf(drag.frame);
+      drag.frame = null;
+      drag.last = null;
+    }
+  }
   const stop = (e: Event) => {
     e.stopPropagation();
     if (e.cancelable) e.preventDefault();
@@ -83,21 +185,27 @@ export function knobDrag(opts: {
     (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId);
     const pan = !!m.dragPan?.isEnabled();
     if (pan) m.dragPan!.disable();
-    drag = { pointer: e.pointerId, start: [e.clientX, e.clientY], from: opts.pos(), pan };
+    drag = {
+      pointer: e.pointerId, start: [e.clientX, e.clientY], from: opts.pos(), pan,
+      at: [e.clientX, e.clientY], scrolled: [0, 0], velocity: [0, 0], frame: null, last: null,
+    };
     opts.onStart?.();
   }
   function move(e: PointerEvent) {
     stop(e);
     const m = opts.map();
     if (!drag || !m || e.pointerId !== drag.pointer) return;
-    opts.setPos(unprojectOffset(drag.from, e.clientX - drag.start[0], e.clientY - drag.start[1], m.getZoom(), m.getBearing()));
+    drag.at = [e.clientX, e.clientY];
+    place();
+    steer();
   }
   function up(e: PointerEvent) {
     stop(e);
     if (!drag || e.pointerId !== drag.pointer) return;
+    if (drag.frame !== null) cancelRaf(drag.frame);
     if (drag.pan) opts.map()?.dragPan?.enable();
     drag = null;
     opts.onEnd?.();
   }
-  return { down, move, up, cancel: up, dragging: () => drag !== null };
+  return { down, move, up, cancel: up, dragging: () => drag !== null, panning: () => !!drag && drag.frame !== null };
 }

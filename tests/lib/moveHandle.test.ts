@@ -1,6 +1,8 @@
 /** Moving a spot by its offset handle: pixel to lat/lon math, where the knob sits, and the drag (no map pan). */
 import { distanceM } from '../../src/lib/geo';
-import { KNOB_PX, knobDrag, metresPerPx, placeKnob, STEM_PX, unprojectOffset, type DragMap } from '../../src/map/moveHandle';
+import {
+  EDGE_PX, edgeVelocity, KNOB_PX, knobDrag, metresPerPx, PAN_MAX, PAN_MIN, placeKnob, STEM_PX, unprojectOffset, type DragMap,
+} from '../../src/map/moveHandle';
 
 const O: [number, number] = [-108.45, 33.3];
 
@@ -106,4 +108,108 @@ describe('knobDrag', () => {
     s.d.move(ev('pointermove', 50, 50));
     expect(s.pos).toEqual(O);
   });
+});
+
+describe('auto-pan near the edges', () => {
+  const room = { top: 100, bottom: 500, left: 0, right: 300 };
+  test('edge zones: nothing inside, slow at the zone border, fastest at the edge (and past it)', () => {
+    expect(edgeVelocity(150, 300, room)).toEqual([0, 0]);
+    expect(edgeVelocity(150, 500 - EDGE_PX, room)).toEqual([0, PAN_MIN]); // at the zone's inner border
+    expect(edgeVelocity(150, 500, room)).toEqual([0, PAN_MAX]);
+    expect(edgeVelocity(150, 540, room)).toEqual([0, PAN_MAX]); // past it: capped
+    expect(edgeVelocity(10, 300, room)[0]).toBeLessThan(0); // left: scrolls left
+    expect(edgeVelocity(150, 110, room)[1]).toBeLessThan(0); // under the search bar: up
+    const corner = edgeVelocity(295, 495, room);
+    expect(corner[0]).toBeGreaterThan(0);
+    expect(corner[1]).toBeGreaterThan(0);
+  });
+  test('the ramp: faster the deeper into the zone', () => {
+    const speeds = [0, 12, 24, 36, 48].map((d) => edgeVelocity(150, 500 - EDGE_PX + d, room)[1]);
+    for (let i = 1; i < speeds.length; i++) expect(speeds[i]).toBeGreaterThan(speeds[i - 1]);
+    expect(speeds[2]).toBeCloseTo((PAN_MIN + PAN_MAX) / 2, 5);
+  });
+
+  function setup() {
+    const frames: ((t: number) => void)[] = [];
+    let scrolled: [number, number] = [0, 0];
+    const map: DragMap = {
+      getZoom: () => 18,
+      getBearing: () => 0,
+      getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0 }) }),
+      panBy: vi.fn((o: [number, number]) => (scrolled = [scrolled[0] + o[0], scrolled[1] + o[1]])),
+    };
+    let pos: [number, number] = [...O];
+    const d = knobDrag({
+      map: () => map,
+      pos: () => pos,
+      setPos: (c) => (pos = c),
+      room: () => room,
+      raf: (cb) => frames.push(cb),
+      cancelRaf: vi.fn(),
+    });
+    const tick = (t: number) => frames.splice(0).forEach((f) => f(t));
+    const ev = (type: string, x: number, y: number) =>
+      Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y, pointerId: 1 }) as PointerEvent;
+    return { d, map, frames, tick, ev, get pos() { return pos; }, get scrolled() { return scrolled; } };
+  }
+  test('held at the bottom edge: the map scrolls by speed × real time, and the spot keeps its offset under the finger', () => {
+    const s = setup();
+    s.d.down(s.ev('pointerdown', 150, 300));
+    s.d.move(s.ev('pointermove', 150, 500)); // the knob at the bottom edge: full speed down
+    expect(s.d.panning()).toBe(true);
+    s.tick(1000); // first frame: starts the clock
+    expect(s.scrolled).toEqual([0, 0]);
+    s.tick(1100); // 0.1 s later
+    expect(s.scrolled[1]).toBeCloseTo(PAN_MAX * 0.1, 6);
+    s.tick(1116.7); // a 16.7 ms frame
+    expect(s.scrolled[1]).toBeCloseTo(PAN_MAX * 0.1167, 6);
+    // the spot: start + finger travel (200 px) + scroll, so the knob and spot keep their offset
+    expect(s.pos).toEqual(unprojectOffset(O, 0, 200 + s.scrolled[1], 18));
+  });
+  test('stops when the finger leaves the zone, and on release', () => {
+    const s = setup();
+    s.d.down(s.ev('pointerdown', 150, 300));
+    s.d.move(s.ev('pointermove', 150, 490));
+    s.tick(0);
+    s.tick(50);
+    s.d.move(s.ev('pointermove', 150, 400)); // back out of the zone
+    expect(s.d.panning()).toBe(false);
+    const before = s.scrolled[1];
+    s.tick(100);
+    expect(s.scrolled[1]).toBe(before);
+    s.d.move(s.ev('pointermove', 150, 499));
+    expect(s.d.panning()).toBe(true);
+    s.d.up(s.ev('pointerup', 150, 499));
+    expect(s.d.dragging()).toBe(false);
+    expect(s.d.panning()).toBe(false);
+    s.tick(200);
+    s.tick(300);
+    expect(s.map.panBy).toHaveBeenCalledTimes(1); // only the one frame while it was in the zone
+  });
+  test('a knob that starts in a zone doesn\'t pan until the finger moves towards that edge', () => {
+    const s = setup();
+    s.d.down(s.ev('pointerdown', 150, 480));
+    s.d.move(s.ev('pointermove', 152, 478)); // a wobble, slightly up
+    expect(s.d.panning()).toBe(false);
+    s.d.move(s.ev('pointermove', 152, 490));
+    expect(s.d.panning()).toBe(true);
+  });
+});
+
+test('auto-pan watches the spot too: with the spot a stem above the knob, it pans before the spot slides under the search bar', () => {
+  const room = { top: 100, bottom: 500, left: 0, right: 300 };
+  const frames: ((t: number) => void)[] = [];
+  const map: DragMap = {
+    getZoom: () => 18, getBearing: () => 0,
+    getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0 }) }),
+    panBy: vi.fn(),
+  };
+  const d = knobDrag({ map: () => map, pos: () => O, setPos: () => {}, room: () => room, spotOffset: () => [0, -STEM_PX], raf: (cb) => frames.push(cb) });
+  const ev = (type: string, x: number, y: number) => Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y, pointerId: 1 }) as PointerEvent;
+  d.down(ev('pointerdown', 150, 400));
+  d.move(ev('pointermove', 150, 200)); // the knob is well inside, but the spot (y 124) is in the top zone
+  expect(d.panning()).toBe(true);
+  frames.splice(0).forEach((f) => f(0));
+  frames.splice(0).forEach((f) => f(100));
+  expect((map.panBy as ReturnType<typeof vi.fn>).mock.calls[0][0][1]).toBeLessThan(0); // scrolling up
 });

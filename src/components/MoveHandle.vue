@@ -49,6 +49,14 @@ onUnmounted(() => {
 const locked = ref<Side | null>(null);
 const drag = knobDrag({
   map: () => props.map,
+  spotOffset: () => (geo.value ? [geo.value.x - geo.value.knob[0], geo.value.y - geo.value.knob[1]] : [0, 0]),
+  // auto-pan near the edges of the usable map (the same room the knob is placed in)
+  room: () => {
+    const m = props.map;
+    if (!m) return null;
+    const c = m.getContainer();
+    return props.room ?? { top: 0, left: 0, right: c.clientWidth, bottom: c.clientHeight };
+  },
   pos: () => props.lngLat,
   setPos: (c) => emit('move', c),
   onStart: () => {
