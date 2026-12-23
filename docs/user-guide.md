@@ -859,7 +859,7 @@ IDs in the app.
 ![Searching for Catoosa Wildlife Management Area finds it in the land records and, after Search places, under Places](images/search-places.webp)
 
 - What you type into place search goes to OpenStreetMap Nominatim. Nothing else does.
-- Not found? Try the town name only, or add the state ("Crossville, TN").
+- Not found? Try the town name only, or add the state ("Silver City, NM").
 
 > **Good to know**
 >
