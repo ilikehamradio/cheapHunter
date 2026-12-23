@@ -101,3 +101,21 @@ export function facingSummary(icon: string, facing: number | null | undefined, f
   const f = facingLabel(facing);
   return f ? `${f} · ${effectiveFov(icon, fov)}° view` : '';
 }
+
+/**
+ * Map zoom for the editor's small preview: the cone reaches about `px` screen pixels, but never past `maxZoom`
+ * (the basemap's sharpest zoom), so the tiles stay crisp. Past that, the cone just draws smaller.
+ */
+export function previewZoom(lengthM: number, lat: number, maxZoom: number, px = 70): number {
+  const mPerPx = lengthM / px;
+  return Math.min(maxZoom, Math.log2((78271.517 * Math.cos((lat * Math.PI) / 180)) / mPerPx));
+}
+
+/**
+ * Cone length for the editor's preview: the real ground length, but never shorter on screen than `minPx` at the
+ * preview's zoom, so a short camera cone stays visible past the spot dot when the zoom is capped for sharp tiles.
+ */
+export function previewConeLength(lengthM: number, lat: number, zoom: number, minPx = 45): number {
+  const mPerPx = (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
+  return Math.max(lengthM, minPx * mPerPx);
+}

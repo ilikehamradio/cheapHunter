@@ -1,9 +1,10 @@
 /** A spot's field-of-view cone on the map: its angle is the field of view, with a centre line along the facing. */
 import { bearingDeg, distanceM } from '../../src/lib/geo';
-import { coneLength, defaultFov, effectiveFov, facingCone, facingSummary, normalizeFov } from '../../src/lib/facing';
+import { coneLength, defaultFov, effectiveFov, facingCone, facingSummary, normalizeFov, previewConeLength, previewZoom } from '../../src/lib/facing';
 import { draftWaypoint } from '../../src/lib/markups';
 import { facingGeoJSON, facingLayers } from '../../src/map/layers';
 import { waypointElement } from '../../src/map/markers';
+import { BASEMAPS, sharpZoom } from '../../src/lib/basemaps';
 
 const LON = -108.45;
 const LAT = 33.3;
@@ -61,4 +62,25 @@ test('layers: a filled cone, its edge, and a cased centre line', () => {
 test('the marker says which way it faces', () => {
   const el = waypointElement({ ...draftWaypoint(LON, LAT, 'camera', 'Test cam'), facing: 90 }, () => {});
   expect(el.getAttribute('aria-label')).toContain('facing E · 90°');
+});
+
+test('editor preview zoom stops at the basemap sharpest zoom, so tiles never blur', () => {
+  for (const b of BASEMAPS) expect(sharpZoom(b.id)).toBe(b.maxzoom - 1);
+  expect(sharpZoom('nope')).toBe(BASEMAPS[0].maxzoom - 1);
+  const max = sharpZoom('topo');
+  // A 30 m camera cone and a 100 m blind cone would both want a zoom past the sharp level: both are capped.
+  expect(previewZoom(coneLength('camera'), LAT, max)).toBe(max);
+  expect(previewZoom(coneLength('blind'), LAT, max)).toBe(max);
+  // A long cone fits below the cap: about 70 px long.
+  const z = previewZoom(2000, LAT, max);
+  expect(z).toBeLessThan(max);
+  const mPerPx = (78271.517 * Math.cos((LAT * Math.PI) / 180)) / 2 ** z;
+  expect(2000 / mPerPx).toBeCloseTo(70, 5);
+});
+
+test('editor preview keeps a short cone visible at the capped zoom, and long cones at their real length', () => {
+  const max = sharpZoom('topo');
+  const mPerPx = (78271.517 * Math.cos((LAT * Math.PI) / 180)) / 2 ** max;
+  expect(previewConeLength(coneLength('camera'), LAT, max)).toBeCloseTo(45 * mPerPx, 6);
+  expect(previewConeLength(coneLength('blind'), LAT, max)).toBe(coneLength('blind'));
 });

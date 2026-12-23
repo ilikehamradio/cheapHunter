@@ -49,6 +49,15 @@ export const BASEMAPS: Basemap[] = [
   },
 ];
 
+/** Tiles are 256 px but MapLibre lays out 512 px per zoom level, so a map zoom of z draws tile level z + 1. */
+const TILE_ZOOM_OFFSET = 1;
+
+/** The highest map zoom at which this basemap still shows its own tiles at full sharpness (no upscaling). */
+export function sharpZoom(id: string): number {
+  const bm = BASEMAPS.find((b) => b.id === id) ?? BASEMAPS[0];
+  return bm.maxzoom - TILE_ZOOM_OFFSET;
+}
+
 export const LABEL_FONT = ['OpenSansSemibold'];
 export const MIN_OFFLINE_ZOOM = 6;
 

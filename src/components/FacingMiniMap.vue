@@ -6,8 +6,8 @@
  */
 import type { Map as MlMap, GeoJSONSource } from 'maplibre-gl';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { BASEMAPS, buildStyle } from '../lib/basemaps';
-import { coneLength, effectiveFov, facingCone, normalizeFacing } from '../lib/facing';
+import { BASEMAPS, buildStyle, sharpZoom } from '../lib/basemaps';
+import { coneLength, effectiveFov, facingCone, normalizeFacing, previewConeLength, previewZoom } from '../lib/facing';
 import { settings } from '../lib/settings';
 import { EMPTY_FC, facingLayers } from '../map/layers';
 
@@ -20,17 +20,17 @@ let loaded = false;
 const attribution = computed(() => (BASEMAPS.find((b) => b.id === settings.basemap) ?? BASEMAPS[0]).attribution);
 const set = computed(() => normalizeFacing(props.facing) !== null);
 
-/** Zoom so the cone reaches about 70 px from the spot (map tiles are 512 px at a zoom level). */
-const zoom = computed(() => {
-  const mPerPx = coneLength(props.icon) / 70;
-  return Math.min(19, Math.log2((78271.517 * Math.cos((props.lat * Math.PI) / 180)) / mPerPx));
-});
+/** Zoom so the cone reaches about 70 px, capped at the basemap's sharpest zoom so the tiles never blur. */
+const zoom = computed(() => previewZoom(coneLength(props.icon), props.lat, sharpZoom(settings.basemap)));
 
 function data(): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
     features: [
-      ...facingCone({ ...props, fov: effectiveFov(props.icon, props.fov) }),
+      ...facingCone(
+        { ...props, fov: effectiveFov(props.icon, props.fov) },
+        previewConeLength(coneLength(props.icon), props.lat, zoom.value),
+      ),
       { type: 'Feature', properties: { kind: 'spot', color: props.color }, geometry: { type: 'Point', coordinates: [props.lon, props.lat] } },
     ],
   };
@@ -62,7 +62,7 @@ onMounted(async () => {
       for (const l of facingLayers('mini', 'mini')) map!.addLayer(l);
       map!.addLayer({
         id: 'mini-spot', type: 'circle', source: 'mini', filter: ['==', ['get', 'kind'], 'spot'],
-        paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 },
+        paint: { 'circle-radius': 5, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },
       });
       loaded = true;
       draw();
