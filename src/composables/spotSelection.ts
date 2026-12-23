@@ -6,10 +6,13 @@
  *   Picking another spot switches the selection.
  * - While selected: only its field-of-view cone is drawn, its marker is highlighted, its card shows above the toolbar.
  * - The card's close button, Android back, or a tap on empty map (which then opens no parcel) unselects it.
+ * - The card's quick edit (Direction, lib/spotAdjust.ts) closes first: Android back cancels it; a tap on empty map
+ *   cancels it when nothing changed, else asks whether to keep the change (nothing is lost without a word).
  */
 import { useBackButton } from '@ionic/vue';
 import type { Ref } from 'vue';
 import { mapBus } from '../lib/mapBus';
+import { adjustChanged, spotAdjust } from '../lib/spotAdjust';
 
 /** Above the router's back (0), below the photo viewer's (200), which closes first when it's open. */
 export const SPOT_BACK_PRIORITY = 150;
@@ -20,10 +23,16 @@ export function tapSpot(id: string) {
 }
 
 /**
- * A tap on the map itself (not a marker or a card) in browse mode: with the chooser open or a spot selected, it closes
- * them (like Cancel or ✕) and does nothing else (no parcel opens). Returns true when it was used up that way.
+ * A tap on the map itself (not a marker or a card) in browse mode: with the quick edit open, it cancels it if nothing
+ * changed, else calls `askAdjust` (keep or discard); with the chooser open or a spot selected, it closes them (like
+ * Cancel or ✕). Either way it does nothing else (no parcel opens). Returns true when it was used up that way.
  */
-export function mapTapClosesSpot(choosing?: { value: unknown[] | null }): boolean {
+export function mapTapClosesSpot(choosing?: { value: unknown[] | null }, askAdjust?: () => void): boolean {
+  if (spotAdjust.editing) {
+    if (adjustChanged() && askAdjust) askAdjust();
+    else spotAdjust.cancel();
+    return true;
+  }
   if (choosing?.value) {
     choosing.value = null;
     return true;
@@ -36,12 +45,13 @@ export function mapTapClosesSpot(choosing?: { value: unknown[] | null }): boolea
 }
 
 /**
- * Android back while the map is showing: closes the "Which spot?" chooser if it's open, else unselects the spot;
- * with neither, the next handler (the usual back).
+ * Android back while the map is showing: cancels the card's quick edit if it's open (the old values come back), else
+ * closes the "Which spot?" chooser if it's open, else unselects the spot; with none, the next handler (the usual back).
  */
 export function spotBackHandler(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>) {
   return (next: () => void) => {
-    if (mapShowing() && choosing?.value) choosing.value = null;
+    if (mapShowing() && spotAdjust.editing) spotAdjust.cancel();
+    else if (mapShowing() && choosing?.value) choosing.value = null;
     else if (mapShowing() && mapBus.selectedSpot) mapBus.selectSpot(null);
     else next();
   };

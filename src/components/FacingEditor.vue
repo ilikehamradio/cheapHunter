@@ -14,8 +14,18 @@ import FacingMiniMap from './FacingMiniMap.vue';
 import UiChip from './ui/UiChip.vue';
 
 const props = withDefaults(
-  defineProps<{ modelValue: number | null; fov?: number | null; /** The spot's type (its default field of view). */ icon: string; color?: string; lon?: number; lat?: number }>(),
-  { fov: null, color: '#37474f', lon: undefined, lat: undefined },
+  defineProps<{
+    modelValue: number | null;
+    fov?: number | null;
+    /** The spot's type (its default field of view). */
+    icon: string;
+    color?: string;
+    lon?: number;
+    lat?: number;
+    /** Tighter, for the map card's quick edit: no help paragraph (the map itself shows the cone). */
+    compact?: boolean;
+  }>(),
+  { fov: null, color: '#37474f', lon: undefined, lat: undefined, compact: false },
 );
 const emit = defineEmits<{ 'update:modelValue': [v: number | null]; 'update:fov': [v: number | null] }>();
 
@@ -59,7 +69,7 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
 </script>
 
 <template>
-  <div class="facing">
+  <div class="facing" :class="{ compact }">
     <FacingMiniMap v-if="hasMap" :lon="lon!" :lat="lat!" :facing="modelValue" :fov="fov" :icon="icon" :color="color" />
 
     <!-- facing: the slider and the number box, kept in step both ways -->
@@ -144,7 +154,7 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
         <div class="scale muted" aria-hidden="true"><span>Narrow</span><span>90°</span><span>180°</span><span>All round</span></div>
       </div>
     </template>
-    <p class="help muted">{{ FACING_HELP }}</p>
+    <p v-if="!compact" class="help muted">{{ FACING_HELP }}</p>
   </div>
 </template>
 
@@ -248,5 +258,33 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
   margin: 12px 2px 0;
   font-size: 12px;
   line-height: 1.4;
+}
+/* the map card's quick edit: less air, same big slider thumbs and boxes */
+.facing.compact {
+  padding: 4px 2px 2px;
+}
+.compact .top {
+  margin-top: 4px;
+}
+.compact .fov-top {
+  margin-top: 12px;
+}
+.compact .slider {
+  margin-top: 6px;
+}
+.compact .slider input {
+  height: 44px;
+}
+.compact .presets {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin-top: 6px;
+  padding-bottom: 2px;
+}
+.compact .presets > * {
+  flex-shrink: 0;
+}
+.compact .unset-note {
+  font-size: 12px;
 }
 </style>

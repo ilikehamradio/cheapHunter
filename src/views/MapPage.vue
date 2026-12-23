@@ -5,7 +5,7 @@ import { IonContent, IonPage, onIonViewDidEnter, onIonViewWillLeave, useIonRoute
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MlMap, RasterTileSource } from 'maplibre-gl';
 // MapLibre finds its worker next to its own bundle by default, which Vite moves; point it at the real file.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import AreaSelectPanel from '../components/AreaSelectPanel.vue';
 import CompassRose from '../components/CompassRose.vue';
 import GpsMeter from '../components/GpsMeter.vue';
@@ -23,6 +23,7 @@ import { mapTapClosesSpot, stackedSpots, tapGroup, tapSpot, useSpotBack } from '
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
 import { focusZoom } from '../lib/facing';
+import { adjustChanged, previewSpots, saveAdjust, spotAdjust } from '../lib/spotAdjust';
 import { ensureMapRuntime } from '../map/setup';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -103,8 +104,65 @@ function measureFromSpot(w: Waypoint) {
   mapBus.setMode('measure');
   measurePts.value = [{ c: [w.lon, w.lat], name: w.name }];
 }
+/**
+ * The card's quick edit (Direction) is open with changes and the map was tapped (empty map, another marker): ask
+ * whether to keep them, so nothing is lost without a word. Keep saves, Discard cancels; dismissed, editing goes on.
+ * Returns true when the quick edit is closed (or wasn't open).
+ */
+async function settleAdjust(): Promise<boolean> {
+  if (!spotAdjust.editing) return true;
+  if (!adjustChanged()) {
+    spotAdjust.cancel();
+    return true;
+  }
+  const pick = await choose<'save' | 'discard'>('Keep the new direction?', [
+    { text: 'Save', value: 'save' },
+    { text: 'Discard', value: 'discard', destructive: true },
+  ]);
+  if (pick === 'save') {
+    await saveAdjust();
+    await reloadMarkups();
+  } else if (pick === 'discard') spotAdjust.cancel();
+  return pick !== null;
+}
+/** The quick edit opened: the card grew; glide the spot (and its cone) into the clear map above it. */
+function liftForAdjust() {
+  void nextTick(() => {
+    const m = map.value;
+    const w = selectedSpot.value;
+    const card = bottomEl.value?.querySelector('.spot-card');
+    if (!m || !w || !card) return;
+    const box = m.getContainer().getBoundingClientRect();
+    const cardTop = card.getBoundingClientRect().top - box.top;
+    const y = m.project([w.lon, w.lat]).y;
+    // the spot about two fifths of the way down the clear map between the search bar (~100 px) and the card
+    const want = 100 + (cardTop - 100) * 0.55;
+    // and zoomed so the whole cone shows (about 110 px long), to watch it turn
+    const zoom = focusZoom(w) ?? m.getZoom();
+    if (Math.abs(y - want) > 30 || Math.abs(zoom - m.getZoom()) > 0.3) {
+      m.easeTo({ center: [w.lon, w.lat], zoom, offset: [0, want - box.height / 2], duration: 400 });
+    }
+  });
+}
+/** Room for the selected spot's card: from the map buttons down to the bottom bar, so it never covers them. */
+const cardRoom = ref<number | null>(null);
+function measureCardRoom() {
+  const b = bottomEl.value;
+  const card = b?.querySelector('.spot-card');
+  const f = b?.parentElement?.querySelector('.fabs');
+  if (!b || !card) return;
+  // the card grows upward from where its bottom sits (just above the toolbar)
+  const bottom = card.getBoundingClientRect().bottom;
+  const top = f ? f.getBoundingClientRect().bottom + 8 : b.parentElement!.getBoundingClientRect().top + 100;
+  cardRoom.value = Math.max(180, Math.round(bottom - top));
+}
+// a spot's quick edit ends when its card goes (another spot, closed, measuring or navigating)
+watch([() => selectedSpot.value?.id, () => mapBus.mode, navigating], ([id]) => {
+  if (spotAdjust.editing && (spotAdjust.editing.id !== id || mapBus.mode !== 'browse' || navigating.value)) spotAdjust.cancel();
+});
 /** A spot's marker tapped: with others stacked under the tap, ask which; else select it. */
-function onSpotTap(w: Waypoint) {
+async function onSpotTap(w: Waypoint) {
+  if (!(await settleAdjust())) return;
   const m = map.value;
   const stack = m ? stackedSpots(w, waypoints.value, (c) => { const p = m.project(c); return [p.x, p.y]; }) : [w];
   if (stack.length > 1) choosing.value = stack;
@@ -387,6 +445,7 @@ onMounted(() => {
   // stacked spots: group badges and label collisions, once the map stops (see layoutStacks)
   m.on('moveend', queueStackLayout);
   m.on('resize', queueStackLayout);
+  m.on('resize', measureCardRoom);
   m.on('dragstart', (e) => {
     userMovedMap = true;
     // a two-finger pinch also starts a "drag"; while navigating that's a zoom, not scouting
@@ -401,7 +460,7 @@ onMounted(() => {
     }
     if (mapBus.mode === 'selectArea') return;
     // a spot selected (or being picked): this tap only closes it, and opens no parcel; the next tap is a normal one
-    if (mapTapClosesSpot(choosing)) return;
+    if (mapTapClosesSpot(choosing, () => void settleAdjust())) return;
     const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-hit'] });
     const hit = feats.find((f) => f.properties?.kind === 'parcel') ?? feats[0];
     mapBus.select((hit?.properties?.key as string) ?? null);
@@ -559,7 +618,8 @@ function labelWidth(el: HTMLElement, text: string, selected: boolean) {
   return w || guessLabelWidth(text);
 }
 /** A group badge tapped: measuring, its first spot is the point; else "Which spot?" lists them. */
-function onGroupTap(members: Waypoint[]) {
+async function onGroupTap(members: Waypoint[]) {
+  if (!(await settleAdjust())) return;
   if (mapBus.mode === 'measure') addMeasurePt({ c: [members[0].lon, members[0].lat], name: members[0].name });
   else tapGroup(members, choosing);
 }
@@ -620,8 +680,11 @@ function layoutStacks(m: MlMap) {
 }
 // spots' field-of-view cones (drawn on the map, so they turn and scale with it): the selected spot's only, if one is
 watch(
-  [ready, waypoints, () => settings.showWaypoints, () => selectedSpot.value?.id],
-  whenReady((m) => setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(waypoints.value, selectedSpot.value?.id) : EMPTY_FC)),
+  // the quick edit's values while it's open: the selected cone turns and widens live as the sliders move
+  [ready, waypoints, () => settings.showWaypoints, () => selectedSpot.value?.id, () => spotAdjust.editing?.facing, () => spotAdjust.editing?.fov, () => spotAdjust.editing?.id],
+  whenReady((m) =>
+    setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(previewSpots(waypoints.value), selectedSpot.value?.id) : EMPTY_FC),
+  ),
 );
 
 // search pin
@@ -990,7 +1053,14 @@ function fly(t: typeof mapBus.flyTarget) {
             <SpotChooser :spots="choosing" @pick="chooseSpot" @cancel="choosing = null" />
           </div>
           <div v-else-if="selectedSpot && mapBus.mode === 'browse' && !navigating" class="card-slot">
-            <SpotCard :spot="selectedSpot" @close="mapBus.selectSpot(null)" @measure="measureFromSpot(selectedSpot)" />
+            <SpotCard
+              :spot="selectedSpot"
+              :style="cardRoom ? { '--card-room': `${cardRoom}px` } : undefined"
+              @close="mapBus.selectSpot(null)"
+              @measure="measureFromSpot(selectedSpot)"
+              @adjust="(measureCardRoom(), liftForAdjust())"
+              @saved="reloadMarkups"
+            />
           </div>
           <div v-else-if="mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <ParcelCard :feature-key="mapBus.selectedKey" @close="mapBus.select(null)" />

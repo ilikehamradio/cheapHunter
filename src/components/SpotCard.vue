@@ -4,30 +4,39 @@
  * Navigate, Copy coordinates, Share (the usual share sheet, which never includes the forecast-camera link or server
  * data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin key) and Edit. The close
  * button (or a tap on empty map) unselects the spot. Taps stay on the card: none reach the map below.
+ *
+ * Direction opens a quick edit inside the card (lib/spotAdjust.ts): the facing and field of view sliders and boxes of
+ * the spot page, with the cone on the main map following live, and Save / Cancel. Save changes the spot on this
+ * phone only; a spot linked to a forecast camera says so when the server's copy now differs.
  */
-import { computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useIonRouter } from '@ionic/vue';
 import { choose, toast } from '../composables/dialogs';
 import { openInMapApp } from '../composables/mapApp';
 import { shareSpot } from '../composables/shareSpot';
 import { coordLines } from '../lib/coordPhoto';
 import { facingSummary } from '../lib/facing';
-import { forecastServer } from '../lib/forecastServer';
+import { cachedProperties, forecastServer, loadPairing } from '../lib/forecastServer';
 import { formatCoord } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
 import { iconFor, spotSummary, type Waypoint } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyText } from '../lib/platform/share';
 import { settings } from '../lib/settings';
-import { linkState } from '../lib/spotLink';
+import { adjustChanged, saveAdjust, serverNote, spotAdjust } from '../lib/spotAdjust';
+import { camerasWithPlace, linkState } from '../lib/spotLink';
+import FacingEditor from './FacingEditor.vue';
+import UiButton from './ui/UiButton.vue';
 import MdiIcon from './ui/MdiIcon.vue';
 
 const props = defineProps<{ spot: Waypoint }>();
-const emit = defineEmits<{ close: []; measure: [] }>();
+const emit = defineEmits<{ close: []; measure: []; adjust: []; saved: [] }>();
 const router = useIonRouter();
 
 const ic = computed(() => iconFor(props.spot.icon));
-const sub = computed(() => [spotSummary(props.spot), facingSummary(props.spot.icon, props.spot.facing, props.spot.fov)].filter(Boolean).join(' · '));
+const sub = computed(() => spotSummary(props.spot));
+/** On the Direction button: "WNW · 300° · 50° view", or a prompt when not set. */
+const aim = computed(() => facingSummary(props.spot.icon, props.spot.facing, props.spot.fov) || 'Set direction');
 const coords = computed(() => formatCoord(props.spot.lon, props.spot.lat, settings.coordFormat));
 /** Admin key only, a Trail Camera spot linked to a camera on the paired server. */
 const forecastCamera = computed(() =>
@@ -51,8 +60,35 @@ async function copy() {
   await toast(`Copied ${line}`);
 }
 const share = () => shareSpot(props.spot);
+// the map can be the first page opened: load the pairing here too, or a linked camera's card lacks Forecast
+onMounted(() => {
+  if (!forecastServer.loaded && !forecastServer.pairing) void loadPairing();
+});
 const forecast = () => router.push(`/forecast?${new URLSearchParams({ camera: forecastCamera.value! })}`);
 const edit = () => router.push(`/spot/${props.spot.id}`);
+
+// ---------- quick edit: facing and field of view ----------
+/** The panel is open on this spot. */
+const adjusting = computed(() => spotAdjust.editing?.id === props.spot.id ? spotAdjust.editing : null);
+const changed = computed(() => adjustChanged(adjusting.value));
+/** After a quick save on a linked camera: where to send it to the server. Cleared on another spot. */
+const note = ref<string | null>(null);
+watch(() => props.spot.id, () => (note.value = null));
+function startAdjust() {
+  note.value = null;
+  spotAdjust.open(props.spot);
+  emit('adjust');
+}
+async function saveQuick() {
+  const linkedAsAdmin = forecastServer.pairing?.role === 'admin' && linkState(props.spot, forecastServer.pairing) === 'linked';
+  const r = await saveAdjust();
+  if (!r) return;
+  emit('saved');
+  if (!linkedAsAdmin) return;
+  // the server's copy as it last sent it (kept on the phone): no request is made here
+  const cam = camerasWithPlace(await cachedProperties().catch(() => null)).find((c) => c.camera === r.saved.serverCamera);
+  note.value = serverNote(true, r.saved, r.was, cam);
+}
 </script>
 
 <template>
@@ -74,12 +110,35 @@ const edit = () => router.push(`/spot/${props.spot.id}`);
       <span class="spot-icon" :style="{ background: spot.color || ic.color }"><MdiIcon :name="ic.icon" :size="20" color="#fff" /></span>
       <div style="flex: 1; min-width: 0">
         <div class="title">{{ spot.name }}</div>
-        <div class="sub">{{ sub }}</div>
-        <div class="sub coords">{{ coords }}</div>
+        <template v-if="!adjusting">
+          <div class="sub">{{ sub }}</div>
+          <div class="sub coords">{{ coords }}</div>
+          <!-- the direction, as a button: quick edit (facing and field of view) right here -->
+          <button class="adjust" data-test="spot-adjust" :aria-label="`Adjust direction: ${aim}`" @click="startAdjust">
+            <MdiIcon name="compass-outline" :size="18" /><span class="aim">{{ aim }}</span><MdiIcon name="pencil-outline" :size="16" />
+          </button>
+        </template>
       </div>
-      <button class="icon-btn close" aria-label="Close spot" data-test="spot-close" @click="emit('close')"><MdiIcon name="close" /></button>
+      <button v-if="!adjusting" class="icon-btn close" aria-label="Close spot" data-test="spot-close" @click="emit('close')"><MdiIcon name="close" /></button>
     </div>
-    <div class="spot-acts">
+    <template v-if="adjusting">
+      <div class="adjust-panel" data-test="spot-adjust-panel">
+        <FacingEditor
+          compact
+          :model-value="adjusting.facing"
+          :fov="adjusting.fov"
+          :icon="spot.icon"
+          :color="spot.color || ic.color"
+          @update:model-value="spotAdjust.setFacing"
+          @update:fov="spotAdjust.setFov"
+        />
+      </div>
+      <div class="adjust-acts">
+        <UiButton style="flex: 1" title="Cancel" kind="secondary" data-test="quick-cancel" @click="spotAdjust.cancel()" />
+        <UiButton style="flex: 1" title="Save" icon="check" data-test="quick-save" :disabled="!changed" @click="saveQuick" />
+      </div>
+    </template>
+    <div v-else class="spot-acts">
       <button class="act" data-test="spot-nav" @click="navigate"><MdiIcon name="navigation-variant" :size="22" />Navigate</button>
       <button class="act" data-test="spot-copy" @click="copy"><MdiIcon name="content-copy" :size="22" />Copy</button>
       <button class="act" data-test="spot-share" @click="share"><MdiIcon name="share-variant-outline" :size="22" />Share</button>
@@ -87,6 +146,7 @@ const edit = () => router.push(`/spot/${props.spot.id}`);
       <button v-if="forecastCamera" class="act" data-test="spot-forecast" @click="forecast"><MdiIcon name="paw" :size="22" />Forecast</button>
       <button class="act" aria-label="Edit spot" data-test="spot-edit" @click="edit"><MdiIcon name="pencil-outline" :size="22" />Edit</button>
     </div>
+    <p v-if="note && !adjusting" class="note" data-test="quick-note">{{ note }}</p>
   </div>
 </template>
 
@@ -95,6 +155,54 @@ const edit = () => router.push(`/spot/${props.spot.id}`);
   flex-direction: column;
   gap: 0;
   padding: 14px 10px 8px 14px;
+  /* never taller than the room between the map buttons and the toolbar (MapPage sets it); the panel scrolls */
+  max-height: var(--card-room, 70vh);
+  box-sizing: border-box;
+}
+/* Direction: a pill big enough for a gloved thumb */
+.adjust {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  margin: 6px 0 -2px;
+  border: 1.5px solid var(--ch-brand);
+  border-radius: 20px;
+  background: none;
+  color: var(--ch-brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.aim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adjust:active {
+  background: var(--ch-line);
+}
+.adjust-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 4px;
+  padding-right: 4px;
+}
+.adjust-acts {
+  display: flex;
+  gap: 10px;
+  padding: 10px 4px 4px 0;
+  flex-shrink: 0;
+}
+.note {
+  margin: 6px 4px 2px 0;
+  font-size: 13px;
+  color: var(--ch-sub);
 }
 .head {
   display: flex;
