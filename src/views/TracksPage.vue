@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onIonViewWillEnter } from '@ionic/vue';
 import { ref, watch } from 'vue';
+import GpsMeter from '../components/GpsMeter.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -70,6 +71,7 @@ async function toggleRecord() {
         :kind="tracking.activeId ? 'danger' : 'primary'"
         @click="toggleRecord"
       />
+      <GpsMeter v-if="tracking.activeId" class="track-gps" />
       <div class="muted" style="margin-top: 8px">Tracks record in the background with the screen off and need no signal.</div>
     </div>
     <UiEmpty
@@ -91,6 +93,9 @@ async function toggleRecord() {
 </template>
 
 <style scoped>
+.track-gps {
+  margin-top: 10px;
+}
 .row {
   display: flex;
   align-items: center;

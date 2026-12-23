@@ -11,6 +11,8 @@ export type MyLocationStatus = 'pending' | 'denied' | 'ok' | 'unavailable';
 
 const location = shallowRef<MyLocation | null>(null);
 const status = ref<MyLocationStatus>('pending');
+/** True while the shared GPS watch runs (some screen asked for the location). */
+const watching = ref(false);
 let users = 0;
 let stop: (() => void) | null = null;
 
@@ -25,6 +27,7 @@ async function startWatch() {
     location.value = { coord: [last.lon, last.lat], accuracy: last.accuracy, timestamp: last.time, course: null, speed: null };
     status.value = 'ok';
   }
+  watching.value = true;
   stop = watchFix(
     (f) => {
       const moving = f.speed !== null && f.speed > 0.7 && f.heading !== null && Number.isFinite(f.heading);
@@ -54,9 +57,18 @@ export function useMyLocation() {
     if (--users === 0) {
       stop?.();
       stop = null;
+      watching.value = false;
     }
   });
   return { location, status };
+}
+
+/**
+ * The shared location and whether the GPS watch is on, read only: unlike useMyLocation() this never starts the
+ * GPS, so a screen can show how good the fix is without costing battery.
+ */
+export function peekMyLocation() {
+  return { location, status, watching };
 }
 
 /**

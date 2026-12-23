@@ -91,6 +91,12 @@ What's on the screen:
 - **Search bar** (top): find places, coordinates, parcel IDs and your spots. See [Search](#7-search).
 - **Coordinate pill** (under the search bar): the coordinates of the **center of the map**. Tap it to share or
   copy them. See [Sharing](#10-sharing-a-spot-or-your-location).
+- **GPS pill** (beside the coordinates, and on Tracks while recording): how far off your blue dot may be and how
+  much to trust it, e.g. "±26 ft · Good". **Good** is within 33 ft (10 m), **Fair** within 100 ft (30 m), **Poor**
+  is further off, and **No fix** means no new position for 15 seconds (2 minutes in the web app, where the browser may only update when you move). The light-blue circle around the blue dot
+  is the same distance. Under heavy cover GPS drifts: stand still for a moment or step into an opening before
+  you mark a spot. Tap the pill for a tip. It shows only while the app is using your location, and uses no extra
+  battery.
 - **Round buttons** (right side), from the top:
   - **Layers**: basemaps and what's shown on the map.
   - **My location**: centers the map on you. Tap it again to cycle through *follow me, heading up* (the map turns
@@ -995,6 +1001,7 @@ phone.
 | Blank map, no signal | Download the area beforehand (section 17). |
 | No property lines | Turn on **Property lines** under Layers. Zoom in. Your state may need your county added (section 21). |
 | Blue dot missing | Allow location for the app (or your browser, for the web app). Step outside. |
+| GPS pill says Poor or No fix | Stand still for a minute, hold the phone up, or step into an opening. Heavy timber and hollows block GPS. |
 | Compass doesn't turn (iPhone) | Tap the locate button once and allow Motion & Orientation. |
 | Track stopped (web app) | Browsers stop GPS when the screen locks. Keep the screen on, or use the Android app. |
 | Weather says "unavailable offline" | It needs signal once. Sun and moon times still work. |

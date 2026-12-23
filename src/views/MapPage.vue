@@ -8,6 +8,7 @@ import type { Map as MlMap, RasterTileSource } from 'maplibre-gl';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import AreaSelectPanel from '../components/AreaSelectPanel.vue';
 import CompassRose from '../components/CompassRose.vue';
+import GpsMeter from '../components/GpsMeter.vue';
 import MapToolbar from '../components/MapToolbar.vue';
 import NavBanner from '../components/NavBanner.vue';
 import NavControls from '../components/NavControls.vue';
@@ -772,10 +773,13 @@ function fly(t: typeof mapBus.flyTarget) {
               <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
               <span>Search places, coordinates</span>
             </button>
-            <button class="pill coord" aria-label="Share these coordinates" @click="coordMenu">
-              <span>{{ centerText }}</span>
-              <span v-if="status.fetching" class="spin" />
-            </button>
+            <div class="coord-row">
+              <button class="pill coord" aria-label="Share these coordinates" @click="coordMenu">
+                <span>{{ centerText }}</span>
+                <span v-if="status.fetching" class="spin" />
+              </button>
+              <GpsMeter />
+            </div>
             <div v-if="status.message && mapBus.mode === 'browse'" class="hint">{{ status.message }}</div>
             <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
             <button v-if="coneFeature && wind" class="pill wind" @click="mapBus.setScentCone(null)">
@@ -928,6 +932,13 @@ function fly(t: typeof mapBus.flyTarget) {
   padding: 7px 12px;
   border-radius: 10px;
   font-variant-numeric: tabular-nums;
+}
+/* the coordinates and, beside them, how much to trust your GPS position */
+.coord-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 .rec {
   background: var(--ch-accent);
