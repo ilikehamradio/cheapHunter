@@ -46,6 +46,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // the help website under guide/ is its own set of pages: the network's, never the app's cached page
+  if (new URL(req.url).pathname.startsWith(new URL('guide/', self.registration.scope).pathname)) return;
   if (req.mode === 'navigate') {
     // the app page: newest when online, the cached one without signal (any route serves it)
     e.respondWith(

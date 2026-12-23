@@ -30,6 +30,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/licenses', component: () => import('./views/LicensesPage.vue') },
   { path: '/privacy', component: () => import('./views/PrivacyPage.vue') },
   { path: '/gps', component: () => import('./views/GpsPage.vue') },
+  { path: '/howto', component: () => import('./views/HowToPage.vue') },
+  { path: '/howto/:slug', component: () => import('./views/HowToPage.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ];
 

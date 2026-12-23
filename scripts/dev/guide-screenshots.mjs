@@ -947,6 +947,32 @@ async function main() {
       await shot('spot-facing-unset', { wait: 800 });
     }
 
+    // ------------------------------------------------------------------------ a selected spot (its card on the map)
+    if (want('select')) {
+      console.log('==> Selected spot');
+      await openMap();
+      await toolbar('Spots');
+      await spotRow('Creek camera').locator('[aria-label="Show on map"]').click();
+      await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
+      await settle(2500);
+      await shot('map-spot-selected');
+    }
+
+    // ------------------------------------------------------------------------ the How-to screen and the help rows
+    if (want('howto')) {
+      console.log('==> How to');
+      await open('/howto');
+      await visible('input[aria-label="Search the how-tos"]').fill('camra direction');
+      await shot('howto-search', { wait: 900 });
+      await visible('[data-test="howto-result"]').first().click();
+      await page.waitForURL(/\/howto\//);
+      await shot('howto-article', { wait: 1200 });
+      await openMap();
+      await toolbar('Settings');
+      await visible('[data-testid="row-howto"]').waitFor();
+      await shot('settings-help', { wait: 800 });
+    }
+
     // ------------------------------------------------------------------------ the GPS pill and the GPS page
     if (want('gps')) {
       console.log('==> GPS');

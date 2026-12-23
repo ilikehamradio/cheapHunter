@@ -3,6 +3,7 @@ import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
+import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
@@ -22,6 +23,7 @@ import { readPicked } from '../lib/platform/files';
 import { openExternal, shareFile } from '../lib/platform/share';
 import { downloads } from '../lib/regions';
 import { setSettings, settings } from '../lib/settings';
+import { GUIDE_SITE_URL } from '../lib/guideLinks';
 import { TIP_FINE_PRINT, TIP_TEXT, TIP_URL } from '../lib/support';
 
 const { push } = useNav();
@@ -172,6 +174,16 @@ async function deleteTiles() {
 
 <template>
   <AppPage title="Settings & Tools">
+    <template #actions>
+      <button class="help-btn" aria-label="How to: search the help" data-testid="help-button" @click="push('/howto')">
+        <MdiIcon name="help-circle-outline" :size="24" />
+      </button>
+    </template>
+    <UiSection title="Help">
+      <UiRow icon="help-circle-outline" label="How to…" sub="Search how to do anything · works with no signal" data-testid="row-howto" @click="push('/howto')" />
+      <UiRow icon="book-open-outline" label="User guide" sub="Every how-to on one page · opens your browser" data-testid="row-user-guide" @click="openExternal(GUIDE_SITE_URL)" />
+    </UiSection>
+
     <UiSection title="Hunt tools">
       <UiRow icon="download-circle-outline" label="Offline maps" sub="Download areas for no-signal use" data-testid="row-offline-maps" @click="push('/downloads')" />
       <UiRow icon="account-box-multiple-outline" label="Landowner contacts" sub="Permission requests & status" @click="push('/contacts')" />
@@ -300,6 +312,16 @@ async function deleteTiles() {
 <style scoped>
 .auto-err :deep(.sub) {
   color: var(--ch-danger);
+}
+.help-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ch-ink);
 }
 .opts {
   display: flex;

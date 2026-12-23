@@ -8,7 +8,7 @@ order: 40
 image: spot-type.webp
 disclaimers: share-location
 ---
-1. Open the spot from **Spots** or by tapping it on the map.
+1. Open the spot from **Spots**, or tap it on the map and tap **Edit** on its card.
 2. Under **Notes**, type anything useful: the wind it works on, your entry route, camera card dates.
 3. Under **Photos**, tap **Camera** to take one or **Library** to pick one. Add as many as you like.
 4. Tap a photo to see it full size. Tap its **X** to remove it.

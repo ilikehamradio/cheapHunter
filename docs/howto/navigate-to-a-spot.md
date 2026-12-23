@@ -8,7 +8,7 @@ order: 10
 image: navigate.webp
 disclaimers: gps-accuracy, not-survey
 ---
-1. Open a spot (from **Spots**, or tap it on the map).
+1. Open a spot from **Spots**, or tap it on the map and tap **Navigate** on its card.
 2. Under **Navigate here**, pick **Walking**, **UTV / ATV** or **Truck**.
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](get-road-directions.md)).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that

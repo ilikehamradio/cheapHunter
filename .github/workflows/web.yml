@@ -1,5 +1,6 @@
 # Every push to master: the installable web app on GitHub Pages (the only way to run Cheap Hunter on iPhone / iPad).
 #   https://ilikehamradio.github.io/cheapHunter/  →  Safari → Share → Add to Home Screen.
+# The help website goes with it: https://ilikehamradio.github.io/cheapHunter/guide/ (tools/docs/build.mjs).
 # One-time setup: repo Settings → Pages → Source: "GitHub Actions".
 name: Web app (GitHub Pages)
 
@@ -30,7 +31,10 @@ jobs:
       - run: npm test
       - name: Build
         run: |
+          node tools/docs/build.mjs --check
           WEB_BASE=/${{ github.event.repository.name }}/ npx vite build
+          # the help website (How-to search, every how-to, the user guide) under /guide/: static pages, no tools needed
+          node tools/docs/build.mjs --site dist/guide
           # Pages has no rewrites: serve the app for any route (reloads, shared links)
           cp dist/index.html dist/404.html
           find dist -name '*.map' -delete
