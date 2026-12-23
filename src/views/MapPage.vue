@@ -19,7 +19,7 @@ import SpotChooser from '../components/SpotChooser.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
-import { stackedSpots, tapSpot, useSpotBack } from '../composables/spotSelection';
+import { mapTapClosesSpot, stackedSpots, tapSpot, useSpotBack } from '../composables/spotSelection';
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
 import { focusZoom } from '../lib/facing';
@@ -100,14 +100,13 @@ function measureFromSpot(w: Waypoint) {
   mapBus.setMode('measure');
   measurePts.value = [{ c: [w.lon, w.lat], name: w.name }];
 }
-/** A spot's marker tapped: with others stacked under the tap, ask which; else select it (or edit it, if selected). */
+/** A spot's marker tapped: with others stacked under the tap, ask which; else select it. */
 function onSpotTap(w: Waypoint) {
   const m = map.value;
   const stack = m ? stackedSpots(w, waypoints.value, (c) => { const p = m.project(c); return [p.x, p.y]; }) : [w];
   if (stack.length > 1) choosing.value = stack;
   else select(w);
 }
-const openEditor = (id: string) => router.push(`/spot/${id}`);
 /** How far up a selected spot is moved so its card (above the toolbar) doesn't cover it. */
 const CARD_LIFT_PX = 110;
 /** A spot selected by a tap low on the screen: glide it up, clear of the card that opens below. */
@@ -128,7 +127,7 @@ function chooseSpot(w: Waypoint) {
 }
 function select(w: Waypoint) {
   const was = mapBus.selectedSpot;
-  tapSpot(w.id, openEditor);
+  tapSpot(w.id);
   if (was !== w.id) keepAboveCard(w);
 }
 
@@ -395,8 +394,8 @@ onMounted(() => {
       return;
     }
     if (mapBus.mode === 'selectArea') return;
-    // a spot is selected (or being picked): a map tap leaves it, and opens no parcel; only Close ends it
-    if (selectedSpot.value || choosing.value) return;
+    // a spot selected (or being picked): this tap only closes it, and opens no parcel; the next tap is a normal one
+    if (mapTapClosesSpot(choosing)) return;
     const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-hit'] });
     const hit = feats.find((f) => f.properties?.kind === 'parcel') ?? feats[0];
     mapBus.select((hit?.properties?.key as string) ?? null);

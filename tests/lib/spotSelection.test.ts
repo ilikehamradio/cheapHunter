@@ -4,7 +4,7 @@ import { ref } from 'vue';
 vi.mock('@ionic/vue', () => ({ useBackButton: vi.fn(() => ({ unregister: vi.fn() })) }));
 
 import { useBackButton } from '@ionic/vue';
-import { SPOT_BACK_PRIORITY, spotBackHandler, stackedSpots, STACK_PX, tapSpot, useSpotBack } from '../../src/composables/spotSelection';
+import { mapTapClosesSpot, SPOT_BACK_PRIORITY, spotBackHandler, stackedSpots, STACK_PX, tapSpot, useSpotBack } from '../../src/composables/spotSelection';
 import { mapBus } from '../../src/lib/mapBus';
 import { draftWaypoint } from '../../src/lib/markups';
 import { facingGeoJSON } from '../../src/map/layers';
@@ -73,16 +73,29 @@ describe('selection: set, switch, close', () => {
 });
 
 describe('marker taps', () => {
-  test('a tap selects; a tap on another switches; a tap on the selected one opens its editor', () => {
-    const edit = vi.fn();
-    tapSpot('cam1', edit);
+  test('a tap selects; a tap on another switches; a tap on the selected one changes nothing', () => {
+    tapSpot('cam1');
     expect(mapBus.selectedSpot).toBe('cam1');
-    tapSpot('cam2', edit);
+    tapSpot('cam2');
     expect(mapBus.selectedSpot).toBe('cam2');
-    expect(edit).not.toHaveBeenCalled();
-    tapSpot('cam2', edit);
-    expect(edit).toHaveBeenCalledWith('cam2');
+    tapSpot('cam2');
     expect(mapBus.selectedSpot).toBe('cam2');
+  });
+  test('a tap on empty map closes the selection (and is used up: no parcel); the next tap is normal', () => {
+    mapBus.selectSpot('cam1');
+    expect(mapTapClosesSpot()).toBe(true);
+    expect(mapBus.selectedSpot).toBeNull();
+    expect(mapTapClosesSpot()).toBe(false);
+  });
+  test('a tap on empty map closes the chooser first, keeping the selection', () => {
+    const choosing = ref<unknown[] | null>([1, 2]);
+    mapBus.selectSpot('cam1');
+    expect(mapTapClosesSpot(choosing)).toBe(true);
+    expect(choosing.value).toBeNull();
+    expect(mapBus.selectedSpot).toBe('cam1');
+    expect(mapTapClosesSpot(choosing)).toBe(true);
+    expect(mapBus.selectedSpot).toBeNull();
+    expect(mapTapClosesSpot(choosing)).toBe(false);
   });
   test('the highlight: class, aria-pressed and drawn above the others', () => {
     const el = waypointElement(CLUSTER[0], () => {});

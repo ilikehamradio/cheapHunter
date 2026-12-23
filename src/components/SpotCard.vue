@@ -2,8 +2,8 @@
 /**
  * The selected spot's card on the map (see composables/spotSelection.ts): its icon, name and type, and quick actions:
  * Navigate, Copy coordinates, Share (the usual share sheet, which never includes the forecast-camera link or server
- * data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin key) and Edit. Only the
- * close button unselects the spot. Taps stay on the card: none reach the map below (which would open a parcel).
+ * data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin key) and Edit. The close
+ * button (or a tap on empty map) unselects the spot. Taps stay on the card: none reach the map below.
  */
 import { computed } from 'vue';
 import { useIonRouter } from '@ionic/vue';

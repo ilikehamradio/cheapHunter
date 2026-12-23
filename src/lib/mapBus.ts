@@ -15,7 +15,7 @@ type MapBusState = {
   selectedKey: string | null;
   /**
    * The spot picked on the map ("Show on map", or a tap on its marker): only its field-of-view cone is drawn, its
-   * marker is highlighted and its card shows. Null: every cone. Only the card's close button (or Android back) clears it.
+   * marker is highlighted and its card shows. Null: every cone. Cleared by the card's close button, Android back or a tap on empty map.
    */
   selectedSpot: string | null;
   /** Current map center + bounds, updated as the map moves. */
