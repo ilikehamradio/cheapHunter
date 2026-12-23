@@ -10,11 +10,13 @@
  *
  * A share key never calls any of it: adminRequest refuses before anything is sent, and the server refuses a share key
  * on every one of these routes as well. Keys only go out over https, or http the user agreed to (assertSafeToSend).
- * Photos go only to the paired server, the one the user set up; nothing is kept on the phone. Big batches and a weak
+ * Photos go only to the paired server, the one the user set up; nothing is kept on the phone but a note of the run in
+ * progress (markRun: counts and the camera), so one cut off by the app closing is told about next time. Big batches and a weak
  * signal: two photos at a time, each tried again a few times, and a photo already on the server is just skipped, so
  * sending the same photos again is always safe.
  */
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 import { FileTransfer } from '@capacitor/file-transfer';
 import { adminRequest } from './forecastServer';
 import { assertSafeToSend, getJson, HttpError, postJson } from './platform/http';
@@ -486,3 +488,55 @@ export async function runUpload(
 
 /** What to send again after a run: the ones that didn't upload, and the ones never sent. */
 export const retryList = (s: RunState) => [...s.failed.map((x) => x.file), ...s.left];
+
+// ---------------------------------------------------------------- a run cut off by the app closing
+
+/**
+ * The run in progress, kept on the phone while it lasts (counts and the camera only, never a photo or a path), so a
+ * run cut off because the app was closed (swiped away, killed by Android, a flat battery) is told about next time
+ * and its open batch on the server is closed. Nothing resumes by itself: the picked photos are gone with the app,
+ * and sending the same photos again is safe (the server skips the ones it has).
+ */
+export type RunMark = { server: string; id: string; camera: string; total: number; done: number; started: number };
+const RUN_KEY = 'cheaphunter-upload-run';
+
+/** Remember the run (null: it ended, whatever the outcome). */
+export async function markRun(m: RunMark | null): Promise<void> {
+  try {
+    if (m) await Preferences.set({ key: RUN_KEY, value: JSON.stringify(m) });
+    else await Preferences.remove({ key: RUN_KEY });
+  } catch {
+    // storage unavailable: only the next-time note is lost
+  }
+}
+
+/**
+ * A run for this server that never ended (the app closed during it), taken off the phone: shown once. Its batch is
+ * finished on the server (the photos it got are checked like any other; one closed already is fine). A run marked
+ * for another server is just dropped.
+ */
+export async function takeCutOffRun(server: string, deps: Pick<RunDeps, 'finish'> = realDeps): Promise<RunMark | null> {
+  let m: RunMark | null = null;
+  try {
+    const raw = JSON.parse((await Preferences.get({ key: RUN_KEY })).value ?? 'null');
+    if (raw && typeof raw.id === 'string' && typeof raw.server === 'string')
+      m = {
+        server: raw.server,
+        id: raw.id,
+        camera: str(raw.camera, 100),
+        total: Math.max(0, Math.floor(Number(raw.total) || 0)),
+        done: Math.max(0, Math.floor(Number(raw.done) || 0)),
+        started: Number(raw.started) || 0,
+      };
+  } catch {
+    // unreadable: dropped below
+  }
+  await markRun(null);
+  if (!m || m.server !== server) return null;
+  try {
+    await deps.finish(m.id);
+  } catch {
+    // closed already, or no signal: the server closes a quiet batch by itself
+  }
+  return m;
+}

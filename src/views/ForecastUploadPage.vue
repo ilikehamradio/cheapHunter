@@ -2,7 +2,8 @@
 // Upload photos to the paired forecast server (admin key only): pick photos on the phone, pick the camera, and the
 // server saves them with the other photos and checks them for animals. Before the first upload to a storage the
 // server's own write warning is shown word for word and must be ticked. A share key sees a note and nothing is
-// asked of the server. Nothing is kept on the phone. Photos are picked with Android's Files picker (their own names,
+// asked of the server. Nothing is kept on the phone but a note of the run in progress, so a run cut off by the app
+// closing is told about next time (and its batch on the server closed). Photos are picked with Android's Files picker (their own names,
 // any folder or SD card), the screen stays on while they upload, and with several storages, Save to picks one.
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { onIonViewDidEnter, onIonViewWillLeave } from '@ionic/vue';
@@ -15,8 +16,8 @@ import { explainError, forecastServer, loadPairing, usesHttp } from '../lib/fore
 import { HttpError } from '../lib/platform/http';
 import { keepScreenOn } from '../lib/platform/keepAwake';
 import {
-  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, getUploadInfo, PICK_TYPES, retryList, runUpload, showSaveTo, sortPicked,
-  storageFor, storageLabels, summaryText, type PickedPhoto, type RunState, type UploadInfo,
+  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, getUploadInfo, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
+  sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type RunState, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
 
@@ -35,6 +36,8 @@ const run = ref<RunState | null>(null);
 const last = ref<RunState | null>(null);
 const busy = ref(false);
 const message = ref<string | null>(null);
+/** The last run, cut off by the app closing (see markRun): told once, until dismissed or the next upload. */
+const cutOff = ref<RunMark | null>(null);
 let ctrl: AbortController | null = null;
 /** Save to: the storage picked (null: the default storage), and whether the user picked it rather than the camera. */
 const store = ref<number | null>(null);
@@ -99,6 +102,7 @@ async function pickStore(ev: Event) {
 
 onMounted(async () => {
   if (!forecastServer.loaded) await loadPairing();
+  if (admin.value && pairing.value) cutOff.value = await takeCutOffRun(pairing.value.url);
   if (admin.value) await load();
 });
 
@@ -197,15 +201,24 @@ async function upload() {
   }
   i.accepted = true;
   askWarning.value = false;
+  cutOff.value = null;
   picked.value = [];
   ctrl = new AbortController();
   const skipped = { not_photo: leftOut.value.notPhoto, too_big: leftOut.value.tooBig };
   leftOut.value = { notPhoto: 0, tooBig: 0 };
   await keepScreenOn(true);
+  // a note of the run while it lasts (updated as photos finish), so a run cut off by the app closing is told about
+  const mark: RunMark = { server: pairing.value!.url, id, camera: labels.value.get(name) ?? name, total: files.length, done: 0, started: Date.now() };
+  await markRun(mark);
+  const onChange = (s: RunState) => {
+    run.value = s;
+    if (s.done !== mark.done || s.id !== mark.id) void markRun(Object.assign(mark, { done: s.done, id: s.id }));
+  };
   try {
-    last.value = await runUpload(id, name, files, { skipped, signal: ctrl.signal, storage: storeArg(), onChange: (s) => (run.value = s) });
+    last.value = await runUpload(id, name, files, { skipped, signal: ctrl.signal, storage: storeArg(), onChange });
   } finally {
-    // done, failed or stopped: the screen may sleep again
+    // done, failed or stopped: the screen may sleep again, and the run is over (nothing to tell next time)
+    await markRun(null);
     void keepScreenOn(false);
     run.value = null;
     busy.value = false;
@@ -247,6 +260,14 @@ function again() {
       <div v-else-if="!info" class="loading"><span class="spinner" /> Asking your server…</div>
       <div v-else-if="!info.ok" class="banner bad" data-test="problem">{{ info.problem }}</div>
       <template v-else>
+        <div v-if="cutOff" class="banner warn" role="status" data-test="cut-off">
+          <span>
+            Your last upload was cut off when the app closed: {{ cutOff.done.toLocaleString() }} of {{ cutOff.total.toLocaleString() }}
+            {{ cutOff.total === 1 ? 'photo' : 'photos' }} to “{{ cutOff.camera }}” were done. Choose the same photos again and upload them: the ones
+            already on your server are skipped, so nothing is saved twice.
+          </span>
+          <UiButton title="OK" kind="secondary" data-test="cut-off-ok" @click="cutOff = null" />
+        </div>
         <UiSection title="Where they go">
           <div class="pad col">
             <template v-if="saveTo">
@@ -374,6 +395,11 @@ function again() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.warn {
+  border-left: 4px solid #e2a100;
+  background: rgba(226, 161, 0, 0.14);
+  color: var(--ch-ink);
 }
 .bad {
   background: var(--ch-danger-soft);

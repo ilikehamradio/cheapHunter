@@ -2209,6 +2209,8 @@ Admin key only. Photos go to your own forecast server and nowhere else.
 - Only JPEG photos (.JPG) are sent, as they are, with their date (the server needs it). Photos already there are
   skipped, so sending the same ones again is safe.
 - If the signal drops, each photo is tried again. **Try those again** retries any that didn't get through.
+- If the app closes during an upload, the screen says so next time: choose the same photos again, and the ones
+  already on your server are skipped.
 
 <details>
 <summary>More detail</summary>
@@ -2216,7 +2218,8 @@ Admin key only. Photos go to your own forecast server and nowhere else.
 - With more than one storage, **Save to** picks where they go: each camera's photos go to the storage that already
   has them unless you pick another.
 - If the server's photo storage is read-only (for example a shared link), the screen says so and how to fix it.
-- Nothing about the photos is kept on the phone. A share key never sees Upload photos.
+- Nothing about the photos is kept on the phone, only a note of an upload in progress (the camera and how many are
+  done) until it ends. A share key never sees Upload photos.
 </details>
 
 > **Good to know**
