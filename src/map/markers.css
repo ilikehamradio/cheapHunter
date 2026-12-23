@@ -70,3 +70,50 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   position: relative;
 }
+/* the selected spot (see setMarkerSelected): bigger, ringed white then dark, pulsing; label on a dark chip */
+.wp-marker.selected .wp-pin {
+  transform: scale(1.3);
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px #111, 0 2px 8px rgba(0, 0, 0, 0.6);
+  position: relative;
+}
+.wp-marker.selected .wp-pin::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 3px solid #ffeb3b;
+  animation: wp-pulse 1.6s ease-out infinite;
+  pointer-events: none;
+}
+.wp-marker.selected .wp-label {
+  margin-top: 8px;
+  max-width: 160px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #111;
+  font-size: 11px;
+  text-shadow: none;
+}
+@keyframes wp-pulse {
+  from {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-marker.selected .wp-pin::after {
+    animation: none;
+    opacity: 0.9;
+  }
+}
+/* while a spot is selected, the other spots' labels fade, so where labels collide the selected one stays readable */
+.spot-selected .wp-marker:not(.selected) .wp-label {
+  opacity: 0.35;
+}
+.spot-selected .wp-marker:not(.selected) .wp-pin {
+  opacity: 0.85;
+}

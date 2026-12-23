@@ -284,7 +284,8 @@ async function remove() {
   back();
 }
 function showOnMap() {
-  mapBus.flyTo({ center: [w.value!.lon, w.value!.lat], zoom: 17 });
+  // a new, unsaved spot is not on the map yet: nothing to select
+  mapBus.flyTo({ center: [w.value!.lon, w.value!.lat], zoom: 17, spotId: isNew.value && !saved ? undefined : w.value!.id });
   toMap();
 }
 function scentHere() {

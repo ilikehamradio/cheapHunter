@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Camera, MediaTypeSelection } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
-import { IonContent, IonPage, onIonViewDidEnter, useIonRouter } from '@ionic/vue';
+import { IonContent, IonPage, onIonViewDidEnter, onIonViewWillLeave, useIonRouter } from '@ionic/vue';
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MlMap, RasterTileSource } from 'maplibre-gl';
 // MapLibre finds its worker next to its own bundle by default, which Vite moves; point it at the real file.
@@ -14,11 +14,15 @@ import NavBanner from '../components/NavBanner.vue';
 import NavControls from '../components/NavControls.vue';
 import ParcelCard from '../components/ParcelCard.vue';
 import SearchPinCard from '../components/SearchPinCard.vue';
+import SpotCard from '../components/SpotCard.vue';
+import SpotChooser from '../components/SpotChooser.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
+import { stackedSpots, tapSpot, useSpotBack } from '../composables/spotSelection';
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
+import { focusZoom } from '../lib/facing';
 import { ensureMapRuntime } from '../map/setup';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -35,7 +39,7 @@ import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
 import {
   EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
-import { myLocationElement, searchPinElement, waypointElement } from '../map/markers';
+import { myLocationElement, searchPinElement, setMarkerSelected, waypointElement } from '../map/markers';
 import '../map/markers.css';
 
 const FORMATS: CoordFormat[] = ['dd', 'dms', 'mgrs'];
@@ -77,8 +81,59 @@ const shapes = ref<Shape[]>([]);
 const tracksFc = shallowRef<GeoJSON.FeatureCollection>(EMPTY_FC);
 async function reloadMarkups() {
   [waypoints.value, shapes.value, tracksFc.value] = await Promise.all([listWaypoints(), listShapes(), visibleTracksGeoJSON()]);
+  // the selected spot was deleted (on its edit page, the Spots list): back to every spot
+  const sel = mapBus.selectedSpot;
+  if (sel && !waypoints.value.some((w) => w.id === sel)) mapBus.selectSpot(null);
 }
+
+// ---------- the selected spot (see composables/spotSelection.ts) ----------
+/** The map page is the one showing (Ionic keeps it alive under the others). */
+const mapShowing = ref(false);
+onIonViewWillLeave(() => (mapShowing.value = false));
+/** Spots stacked under one tap ("Which spot?"), or null. */
+const choosing = ref<Waypoint[] | null>(null);
+// Android back closes the chooser, then the selected spot, before it leaves the map
+useSpotBack(() => mapShowing.value, choosing);
+const selectedSpot = computed(() => (mapBus.selectedSpot ? (waypoints.value.find((w) => w.id === mapBus.selectedSpot) ?? null) : null));
+/** "Measure from here": measuring, starting at the spot. */
+function measureFromSpot(w: Waypoint) {
+  mapBus.setMode('measure');
+  measurePts.value = [{ c: [w.lon, w.lat], name: w.name }];
+}
+/** A spot's marker tapped: with others stacked under the tap, ask which; else select it (or edit it, if selected). */
+function onSpotTap(w: Waypoint) {
+  const m = map.value;
+  const stack = m ? stackedSpots(w, waypoints.value, (c) => { const p = m.project(c); return [p.x, p.y]; }) : [w];
+  if (stack.length > 1) choosing.value = stack;
+  else select(w);
+}
+const openEditor = (id: string) => router.push(`/spot/${id}`);
+/** How far up a selected spot is moved so its card (above the toolbar) doesn't cover it. */
+const CARD_LIFT_PX = 110;
+/** A spot selected by a tap low on the screen: glide it up, clear of the card that opens below. */
+function keepAboveCard(w: Waypoint) {
+  const m = map.value;
+  if (!m) return;
+  const h = m.getContainer().clientHeight;
+  const zoom = Math.max(m.getZoom(), focusZoom(w) ?? 0);
+  if (m.project([w.lon, w.lat]).y > h - 330 || zoom > m.getZoom() + 0.05) {
+    m.easeTo({ center: [w.lon, w.lat], zoom, offset: [0, -CARD_LIFT_PX], duration: 500 });
+  }
+}
+/** Picked in "Which spot?": selected (its card has Edit). */
+function chooseSpot(w: Waypoint) {
+  choosing.value = null;
+  mapBus.selectSpot(w.id);
+  keepAboveCard(w);
+}
+function select(w: Waypoint) {
+  const was = mapBus.selectedSpot;
+  tapSpot(w.id, openEditor);
+  if (was !== w.id) keepAboveCard(w);
+}
+
 onIonViewDidEnter(() => {
+  mapShowing.value = true;
   void reloadMarkups();
   map.value?.resize();
   if (pendingFly) fly(pendingFly);
@@ -268,6 +323,8 @@ async function coordMenu() {
 // ---------- the map ----------
 let userMovedMap = false;
 let wpMarkers: maplibregl.Marker[] = [];
+/** Spot id -> its marker element, to highlight the selected one. */
+let wpEls = new Map<string, HTMLElement>();
 let pinMarker: maplibregl.Marker | null = null;
 let meMarker: maplibregl.Marker | null = null;
 
@@ -338,6 +395,8 @@ onMounted(() => {
       return;
     }
     if (mapBus.mode === 'selectArea') return;
+    // a spot is selected (or being picked): a map tap leaves it, and opens no parcel; only Close ends it
+    if (selectedSpot.value || choosing.value) return;
     const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-hit'] });
     const hit = feats.find((f) => f.properties?.kind === 'parcel') ?? feats[0];
     mapBus.select((hit?.properties?.key as string) ?? null);
@@ -447,18 +506,32 @@ watch([ready, me, () => mapBus.navTarget], whenReady((m) =>
 // waypoints (HTML markers)
 watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => {
   wpMarkers.forEach((x) => x.remove());
+  wpEls = new Map();
   wpMarkers = settings.showWaypoints
-    ? waypoints.value.map((w) =>
-        new maplibregl.Marker({ element: waypointElement(w, () =>
-          // while measuring, a spot is a point to measure to
-          mapBus.mode === 'measure' ? addMeasurePt({ c: [w.lon, w.lat], name: w.name }) : router.push(`/spot/${w.id}`),
+    ? waypoints.value.map((w) => {
+        const el = waypointElement(w, () =>
+          // while measuring, a spot is a point to measure to; otherwise it selects the spot (see onSpotTap)
+          mapBus.mode === 'measure' ? addMeasurePt({ c: [w.lon, w.lat], name: w.name }) : onSpotTap(w),
+        );
+        wpEls.set(w.id, el);
         // the pin's centre on the spot (the label hangs below), where its field-of-view cone starts
-        ), anchor: 'top', offset: [0, -15] }).setLngLat([w.lon, w.lat]).addTo(m),
-      )
+        return new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -15] }).setLngLat([w.lon, w.lat]).addTo(m);
+      })
     : [];
+  highlightSelected(m);
 }));
-// spots' field-of-view cones (drawn on the map, so they turn and scale with it)
-watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(waypoints.value) : EMPTY_FC)));
+/** The selected spot's marker: highlighted and on top; the other labels fade so its label stays readable. */
+function highlightSelected(m: MlMap) {
+  const sel = selectedSpot.value?.id ?? null;
+  for (const [id, el] of wpEls) setMarkerSelected(el, id === sel);
+  m.getContainer().classList.toggle('spot-selected', !!sel);
+}
+watch([ready, selectedSpot], whenReady(highlightSelected));
+// spots' field-of-view cones (drawn on the map, so they turn and scale with it): the selected spot's only, if one is
+watch(
+  [ready, waypoints, () => settings.showWaypoints, () => selectedSpot.value?.id],
+  whenReady((m) => setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(waypoints.value, selectedSpot.value?.id) : EMPTY_FC)),
+);
 
 // search pin
 watch([ready, () => mapBus.searchPin], whenReady((m) => {
@@ -741,7 +814,13 @@ function fly(t: typeof mapBus.flyTarget) {
   }
   pendingFly = null;
   if (t.bbox) m.fitBounds(t.bbox, { padding: { top: 120, bottom: 220, left: 40, right: 40 }, duration: 900, maxZoom: 17 });
-  else if (t.center) m.flyTo({ center: t.center, zoom: t.zoom ?? 15, duration: 900 });
+  // a selected spot lands above the middle, clear of its card at the bottom
+  else if (t.center) {
+    // close enough in to see the selected spot's cone past its marker
+    const w = t.spotId ? waypoints.value.find((x) => x.id === t.spotId) : undefined;
+    const zoom = Math.max(t.zoom ?? 15, (w && focusZoom(w)) ?? 0);
+    m.flyTo({ center: t.center, zoom, duration: 900, offset: t.spotId ? [0, -CARD_LIFT_PX] : [0, 0] });
+  }
 }
 </script>
 
@@ -815,10 +894,17 @@ function fly(t: typeof mapBus.flyTarget) {
 
         <!-- bottom -->
         <div ref="bottomEl" class="bottom">
-          <div v-if="mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
+          <!-- the spot chooser and the selected spot's card come first: a parcel or search pin card only without them -->
+          <div v-if="choosing && mapBus.mode === 'browse' && !navigating" class="card-slot">
+            <SpotChooser :spots="choosing" @pick="chooseSpot" @cancel="choosing = null" />
+          </div>
+          <div v-else-if="selectedSpot && mapBus.mode === 'browse' && !navigating" class="card-slot">
+            <SpotCard :spot="selectedSpot" @close="mapBus.selectSpot(null)" @measure="measureFromSpot(selectedSpot)" />
+          </div>
+          <div v-else-if="mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <ParcelCard :feature-key="mapBus.selectedKey" @close="mapBus.select(null)" />
           </div>
-          <div v-if="mapBus.searchPin && !mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
+          <div v-else-if="mapBus.searchPin && !mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SearchPinCard :pin="mapBus.searchPin" @land="pinLandKey = $event" @close="mapBus.setSearchPin(null)" />
           </div>
 

@@ -64,3 +64,15 @@ forwards you added (`adb forward --remove-all`, `adb reverse --remove-all`). Lea
 ## Settings mirroring
 
 If a setting is added to or removed from the forecast server (web app or API), this app must be updated to match, and vice versa.
+
+## Other standing rules
+
+- Sanity checks include a UX-gap pass with realistic, clustered data:
+  - clutter (stacked spots a few metres apart, overlapping cones, labels or markers, long names, empty states);
+  - selection and focus (a picked item is clearly shown, unrelated items are quieted, and an obvious ✕ Close returns to
+    the full view);
+  - no dead ends (every view of an item reaches its popular actions and Edit; Android back closes overlays first);
+  - no blocking UI (nothing covers the nav or buttons, no tap-away to dismiss, no taps falling through to the map);
+  - ambiguous taps on overlapping targets get a chooser.
+
+  List any gaps found in the report.

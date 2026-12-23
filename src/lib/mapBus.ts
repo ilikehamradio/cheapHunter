@@ -6,12 +6,18 @@ export type MapMode = 'browse' | 'measure' | 'selectArea';
 
 export type SearchPin = { coord: [number, number]; label: string };
 
-export type FlyTarget = { center?: [number, number]; bbox?: Bbox; zoom?: number; selectKey?: string; ts: number };
+/** `spotId`: the spot to select on arrival ("Show on map"); any other fly request leaves no spot selected. */
+export type FlyTarget = { center?: [number, number]; bbox?: Bbox; zoom?: number; selectKey?: string; spotId?: string; ts: number };
 
 type MapBusState = {
   mode: MapMode;
   flyTarget: FlyTarget | null;
   selectedKey: string | null;
+  /**
+   * The spot picked on the map ("Show on map", or a tap on its marker): only its field-of-view cone is drawn, its
+   * marker is highlighted and its card shows. Null: every cone. Only the card's close button (or Android back) clears it.
+   */
+  selectedSpot: string | null;
   /** Current map center + bounds, updated as the map moves. */
   center: [number, number];
   bounds: Bbox | null;
@@ -29,6 +35,7 @@ const initial = (): MapBusState => ({
   mode: 'browse',
   flyTarget: null,
   selectedKey: null,
+  selectedSpot: null,
   center: [-98.5, 39.5],
   bounds: null,
   zoom: 4,
@@ -47,9 +54,18 @@ export const mapBus = reactive({
   flyTo(t: Omit<FlyTarget, 'ts'>) {
     mapBus.flyTarget = { ...t, ts: Date.now() };
     mapBus.selectedKey = t.selectKey ?? null;
+    mapBus.selectedSpot = t.spotId ?? null;
   },
   select(key: string | null) {
     mapBus.selectedKey = key;
+  },
+  /** Select a spot (switches from the one selected before), or null to show every spot's cone again. */
+  selectSpot(id: string | null) {
+    mapBus.selectedSpot = id;
+    if (id) {
+      mapBus.selectedKey = null; // one card at a time: the spot's, not a parcel's or the search pin's
+      mapBus.searchPin = null;
+    }
   },
   setView(center: [number, number], bounds: Bbox, zoom: number) {
     mapBus.center = center;
@@ -64,6 +80,7 @@ export const mapBus = reactive({
   },
   setSearchPin(p: SearchPin | null) {
     mapBus.searchPin = p;
+    if (p) mapBus.selectedSpot = null;
   },
   setNavTarget(t: NavTarget | null) {
     mapBus.navTarget = t;

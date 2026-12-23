@@ -1,0 +1,63 @@
+/**
+ * The spot selected on the map (mapBus.selectedSpot): what a tap on a spot's marker does, and Android back.
+ *
+ * - "Show on map" (Spots list, spot page) flies there with the spot selected; a tap on a marker selects that spot (with
+ *   other markers stacked under the tap, a "Which spot?" chooser asks which first), and
+ *   a second tap on the selected marker opens its edit page. Picking another spot switches the selection.
+ * - While selected: only its field-of-view cone is drawn, its marker is highlighted, its card shows above the toolbar.
+ * - Only the card's close button or Android back unselects it; a tap on the map leaves it alone.
+ */
+import { useBackButton } from '@ionic/vue';
+import type { Ref } from 'vue';
+import { mapBus } from '../lib/mapBus';
+
+/** Above the router's back (0), below the photo viewer's (200), which closes first when it's open. */
+export const SPOT_BACK_PRIORITY = 150;
+
+/** A tap on a spot's marker (browse mode): select it, or open the editor when it's the one already selected. */
+export function tapSpot(id: string, openEditor: (id: string) => void) {
+  if (mapBus.selectedSpot === id) openEditor(id);
+  else mapBus.selectSpot(id);
+}
+
+/**
+ * Android back while the map is showing: closes the "Which spot?" chooser if it's open, else unselects the spot;
+ * with neither, the next handler (the usual back).
+ */
+export function spotBackHandler(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>) {
+  return (next: () => void) => {
+    if (mapShowing() && choosing?.value) choosing.value = null;
+    else if (mapShowing() && mapBus.selectedSpot) mapBus.selectSpot(null);
+    else next();
+  };
+}
+
+export function useSpotBack(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>) {
+  return useBackButton(SPOT_BACK_PRIORITY, spotBackHandler(mapShowing, choosing));
+}
+
+/** Markers closer than this on screen (pixels, centre to centre) overlap: the pins are 30 px across. */
+export const STACK_PX = 26;
+
+/**
+ * The spots whose markers sit under a tap on `tapped`'s marker (within STACK_PX of it on screen), the tapped one first,
+ * then nearest first. One entry: no others there.
+ */
+export function stackedSpots<T extends { id: string; lon: number; lat: number }>(
+  tapped: T,
+  spots: T[],
+  project: (c: [number, number]) => [number, number],
+  px = STACK_PX,
+): T[] {
+  const [x0, y0] = project([tapped.lon, tapped.lat]);
+  const near = spots
+    .filter((s) => s.id !== tapped.id)
+    .map((s) => {
+      const [x, y] = project([s.lon, s.lat]);
+      return { s, d: Math.hypot(x - x0, y - y0) };
+    })
+    .filter((n) => n.d < px)
+    .sort((a, b) => a.d - b.d)
+    .map((n) => n.s);
+  return [tapped, ...near];
+}

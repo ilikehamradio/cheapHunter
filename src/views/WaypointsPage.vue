@@ -56,7 +56,7 @@ async function add() {
   push(`/spot/new?lon=${lon.toFixed(7)}&lat=${lat.toFixed(7)}`);
 }
 function show(w: Waypoint) {
-  mapBus.flyTo({ center: [w.lon, w.lat], zoom: 16 });
+  mapBus.flyTo({ center: [w.lon, w.lat], zoom: 16, spotId: w.id });
   toMap();
 }
 </script>

@@ -195,7 +195,11 @@ export function facingLayers(source = 'facing', prefix = 'facing'): LayerSpecifi
   ];
 }
 
-/** The cones of every spot that has a facing. */
-export function facingGeoJSON(spots: Parameters<typeof facingCone>[0][]): GeoJSON.FeatureCollection {
-  return { type: 'FeatureCollection', features: spots.flatMap((s) => facingCone(s)) };
+/**
+ * The cones of every spot that has a facing; with a spot selected (and still in the list), that spot's cone only, so
+ * nearby spots' cones don't pile up over it.
+ */
+export function facingGeoJSON(spots: (Parameters<typeof facingCone>[0] & { id?: string })[], selectedId?: string | null): GeoJSON.FeatureCollection {
+  const only = selectedId ? spots.filter((s) => s.id === selectedId) : [];
+  return { type: 'FeatureCollection', features: (only.length ? only : spots).flatMap((s) => facingCone(s)) };
 }

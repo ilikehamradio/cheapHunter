@@ -119,3 +119,11 @@ export function previewConeLength(lengthM: number, lat: number, zoom: number, mi
   const mPerPx = (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
   return Math.max(lengthM, minPx * mPerPx);
 }
+
+/**
+ * The least map zoom at which a selected spot's cone reaches `px` screen pixels past its pin (capped at `maxZoom`), so
+ * a short camera cone isn't hidden under the highlighted marker. Null: the spot has no facing (any zoom will do).
+ */
+export function focusZoom(s: { icon: string; lat: number; facing: number | null | undefined }, px = 110, maxZoom = 19): number | null {
+  return normalizeFacing(s.facing) === null ? null : previewZoom(coneLength(s.icon), s.lat, maxZoom, px);
+}

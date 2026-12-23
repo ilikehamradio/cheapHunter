@@ -24,6 +24,16 @@ export function waypointElement(w: Waypoint, onClick: () => void) {
   return el;
 }
 
+/**
+ * Highlight the selected spot's marker: a larger pin in a white and dark double ring with a slow pulse, and its label on
+ * a dark chip, so it reads over satellite imagery and over pale topo maps alike. Drawn above the other markers.
+ */
+export function setMarkerSelected(el: HTMLElement, on: boolean) {
+  el.classList.toggle('selected', on);
+  el.setAttribute('aria-pressed', String(on));
+  el.style.zIndex = on ? '2' : '';
+}
+
 export function searchPinElement(onClick: () => void) {
   const el = document.createElement('button');
   el.className = 'search-pin';
