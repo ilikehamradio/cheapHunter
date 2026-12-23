@@ -76,3 +76,11 @@ export function stackedSpots<T extends { id: string; lon: number; lat: number }>
     .map((n) => n.s);
   return [tapped, ...near];
 }
+
+/**
+ * A tap on a group badge (spots stacked on screen, see map/stacking.ts), browse mode: "Which spot?" lists them. The
+ * selection (if any) stays until one is picked; Cancel, Android back or a tap on empty map close the chooser.
+ */
+export function tapGroup<T>(members: T[], choosing: Ref<T[] | null>) {
+  choosing.value = [...members];
+}

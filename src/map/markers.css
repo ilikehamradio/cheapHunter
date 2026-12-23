@@ -117,3 +117,22 @@
 .spot-selected .wp-marker:not(.selected) .wp-pin {
   opacity: 0.85;
 }
+/* stacked spots (see map/stacking.ts): a marker inside a group badge is hidden; a colliding label is hidden */
+.wp-marker.stacked {
+  display: none;
+}
+.wp-marker.label-off .wp-label {
+  visibility: hidden;
+}
+/* the group badge: a dark pin with the count, ringed white, with a second ring offset behind (a stack) */
+.wp-group-pin {
+  background: #263238;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 3px -3px 0 -1px #263238, 3px -3px 0 1px #fff, 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.spot-selected .wp-group .wp-pin {
+  opacity: 0.85;
+}

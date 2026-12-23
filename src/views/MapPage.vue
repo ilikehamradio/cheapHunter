@@ -19,7 +19,7 @@ import SpotChooser from '../components/SpotChooser.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
-import { mapTapClosesSpot, stackedSpots, tapSpot, useSpotBack } from '../composables/spotSelection';
+import { mapTapClosesSpot, stackedSpots, tapGroup, tapSpot, useSpotBack } from '../composables/spotSelection';
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
 import { focusZoom } from '../lib/facing';
@@ -39,7 +39,10 @@ import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
 import {
   EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
-import { myLocationElement, searchPinElement, setMarkerSelected, waypointElement } from '../map/markers';
+import {
+  groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerSelected, setMarkerStacked, waypointElement,
+} from '../map/markers';
+import { groupStacks, guessLabelWidth, placeLabels, type Placed, type ScreenSpot } from '../map/stacking';
 import '../map/markers.css';
 
 const FORMATS: CoordFormat[] = ['dd', 'dms', 'mgrs'];
@@ -381,6 +384,9 @@ onMounted(() => {
     kick(); // an animation (fly to you, re-center) just ended: carry on following
   });
   m.on('rotate', () => (mapBearing.value = m.getBearing()));
+  // stacked spots: group badges and label collisions, once the map stops (see layoutStacks)
+  m.on('moveend', queueStackLayout);
+  m.on('resize', queueStackLayout);
   m.on('dragstart', (e) => {
     userMovedMap = true;
     // a two-finger pinch also starts a "drag"; while navigating that's a zoom, not scouting
@@ -458,6 +464,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf);
+  cancelAnimationFrame(stackFrame);
   clearTimeout(viewTimer);
   clearTimeout(saveViewTimer);
   map.value?.remove();
@@ -524,8 +531,93 @@ function highlightSelected(m: MlMap) {
   const sel = selectedSpot.value?.id ?? null;
   for (const [id, el] of wpEls) setMarkerSelected(el, id === sel);
   m.getContainer().classList.toggle('spot-selected', !!sel);
+  layoutStacks(m);
 }
 watch([ready, selectedSpot], whenReady(highlightSelected));
+
+// stacked spots (see map/stacking.ts): markers overlapping on screen become one group badge; colliding labels hide
+/** Group badges, by their members' ids joined: kept while the same spots stay grouped. */
+let groupMarkers = new Map<string, { marker: maplibregl.Marker; el: HTMLElement }>();
+/** Measured label widths (a label's width doesn't change; measuring forces a layout, so once each). */
+const labelWidths = new WeakMap<HTMLElement, number>();
+let stackFrame = 0;
+function queueStackLayout() {
+  if (stackFrame) return;
+  stackFrame = requestAnimationFrame(() => {
+    stackFrame = 0;
+    if (ready.value && map.value) layoutStacks(map.value);
+  });
+}
+function labelWidth(el: HTMLElement, text: string, selected: boolean) {
+  const label = el.querySelector<HTMLElement>('.wp-label');
+  if (selected) return label?.offsetWidth || guessLabelWidth(text, 160) + 12;
+  let w = labelWidths.get(el);
+  if (!w) {
+    w = label?.offsetWidth || 0;
+    if (w) labelWidths.set(el, w);
+  }
+  return w || guessLabelWidth(text);
+}
+/** A group badge tapped: measuring, its first spot is the point; else "Which spot?" lists them. */
+function onGroupTap(members: Waypoint[]) {
+  if (mapBus.mode === 'measure') addMeasurePt({ c: [members[0].lon, members[0].lat], name: members[0].name });
+  else tapGroup(members, choosing);
+}
+function layoutStacks(m: MlMap) {
+  const sel = settings.showWaypoints ? (selectedSpot.value?.id ?? null) : null;
+  const box = m.getContainer();
+  const margin = 120; // just off screen still counts, so a badge doesn't pop as a stack slides in
+  const [wd, ht] = [box.clientWidth, box.clientHeight];
+  const byId = new Map<string, Waypoint>();
+  const pts: ScreenSpot[] = [];
+  if (settings.showWaypoints) {
+    for (const w of waypoints.value) {
+      if (!wpEls.has(w.id)) continue;
+      const p = m.project([w.lon, w.lat]);
+      if (p.x < -margin || p.y < -margin || p.x > wd + margin || p.y > ht + margin) continue;
+      byId.set(w.id, w);
+      pts.push({ id: w.id, x: p.x, y: p.y, created: w.created });
+    }
+  }
+  const { groups, singles } = groupStacks(pts, sel);
+  const inGroup = new Set(groups.flat());
+  for (const [id, el] of wpEls) setMarkerStacked(el, inGroup.has(id));
+
+  const at = new Map(pts.map((p) => [p.id, p]));
+  const placed: Placed[] = [];
+  const next = new Map<string, { marker: maplibregl.Marker; el: HTMLElement }>();
+  for (const ids of groups) {
+    const key = ids.join('|');
+    const members = ids.map((id) => byId.get(id)!);
+    const lngLat: [number, number] = [members.reduce((s, w) => s + w.lon, 0) / ids.length, members.reduce((s, w) => s + w.lat, 0) / ids.length];
+    let g = groupMarkers.get(key);
+    if (g) groupMarkers.delete(key);
+    else {
+      const el = groupElement(members.map((w) => w.name), () => onGroupTap(ids.map((id) => waypoints.value.find((w) => w.id === id)).filter((w): w is Waypoint => !!w)));
+      g = { el, marker: new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -15] }).setLngLat(lngLat).addTo(m) };
+    }
+    g.marker.setLngLat(lngLat);
+    next.set(key, g);
+    const xy = ids.map((id) => at.get(id)!);
+    placed.push({
+      id: key,
+      x: xy.reduce((s, p) => s + p.x, 0) / xy.length,
+      y: xy.reduce((s, p) => s + p.y, 0) / xy.length,
+      w: labelWidth(g.el, `${ids.length} spots`, false),
+      rank: Math.min(...members.map((w) => w.created)),
+    });
+  }
+  for (const g of groupMarkers.values()) g.marker.remove();
+  groupMarkers = next;
+  for (const id of singles) {
+    const p = at.get(id)!;
+    const w = byId.get(id)!;
+    placed.push({ id, x: p.x, y: p.y, w: labelWidth(wpEls.get(id)!, w.name, id === sel), rank: id === sel ? -Infinity : w.created, selected: id === sel });
+  }
+  const shown = placeLabels(placed);
+  for (const id of singles) setLabelShown(wpEls.get(id)!, shown.has(id));
+  for (const [key, g] of groupMarkers) setLabelShown(g.el, shown.has(key));
+}
 // spots' field-of-view cones (drawn on the map, so they turn and scale with it): the selected spot's only, if one is
 watch(
   [ready, waypoints, () => settings.showWaypoints, () => selectedSpot.value?.id],

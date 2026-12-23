@@ -2,6 +2,7 @@
 import { iconPath } from '../components/icons';
 import { facingLabel, normalizeFacing } from '../lib/facing';
 import { iconFor, spotSummary, type Waypoint } from '../lib/markups';
+import { groupLabel } from './stacking';
 
 const svg = (name: string, size: number, color: string) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPath(name)}" fill="${color}"/></svg>`;
@@ -32,6 +33,33 @@ export function setMarkerSelected(el: HTMLElement, on: boolean) {
   el.classList.toggle('selected', on);
   el.setAttribute('aria-pressed', String(on));
   el.style.zIndex = on ? '2' : '';
+}
+
+
+/**
+ * A group badge for spots stacked on screen (see map/stacking.ts): a dark pin with the count and a "3 spots" label.
+ * A tap opens "Which spot?" (it doesn't reach the map below).
+ */
+export function groupElement(names: string[], onClick: () => void) {
+  const el = document.createElement('button');
+  el.className = 'wp-marker wp-group';
+  el.setAttribute('aria-label', `${groupLabel(names.length)}: ${names.join(', ')}`);
+  el.innerHTML = `<span class="wp-pin wp-group-pin">${names.length}</span><span class="wp-label">${groupLabel(names.length)}</span>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return el;
+}
+
+/** Hide a marker that's inside a group badge, or show it again. */
+export function setMarkerStacked(el: HTMLElement, on: boolean) {
+  el.classList.toggle('stacked', on);
+}
+
+/** Hide a marker's label where it would collide with another (the pin stays), or show it again. */
+export function setLabelShown(el: HTMLElement, on: boolean) {
+  el.classList.toggle('label-off', !on);
 }
 
 export function searchPinElement(onClick: () => void) {

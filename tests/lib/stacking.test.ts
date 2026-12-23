@@ -1,0 +1,159 @@
+/** Stacked spots on the map: group badges for overlapping markers, label collisions, group taps. */
+import { ref } from 'vue';
+
+vi.mock('@ionic/vue', () => ({ useBackButton: vi.fn(() => ({ unregister: vi.fn() })) }));
+
+import { mapTapClosesSpot, spotBackHandler, STACK_PX, tapGroup } from '../../src/composables/spotSelection';
+import { mapBus } from '../../src/lib/mapBus';
+import { groupElement, setLabelShown, setMarkerStacked, waypointElement } from '../../src/map/markers';
+import { draftWaypoint } from '../../src/lib/markups';
+import { groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, type ScreenSpot } from '../../src/map/stacking';
+
+const at = (id: string, x: number, y: number, created = 0): ScreenSpot => ({ id, x, y, created });
+
+beforeEach(() => mapBus.reset());
+
+describe('groupStacks', () => {
+  test('stacks of 2, 3 and 5 become groups, oldest first; a lone spot stays single', () => {
+    const spots = [
+      at('a1', 100, 100, 3), at('a2', 104, 98, 1),
+      at('b1', 300, 300, 5), at('b2', 306, 302, 2), at('b3', 298, 309, 4),
+      ...[0, 1, 2, 3, 4].map((i) => at(`c${i}`, 500 + i * 4, 100 + (i % 2) * 5, 10 + i)),
+      at('lone', 200, 600, 0),
+    ];
+    const { groups, singles } = groupStacks(spots);
+    expect(groups).toEqual([['a2', 'a1'], ['b2', 'b3', 'b1'], ['c0', 'c1', 'c2', 'c3', 'c4']]);
+    expect(singles).toEqual(['lone']);
+  });
+  test('the split distance: STACK_PX apart is two singles; a pixel closer is a group', () => {
+    expect(groupStacks([at('a', 0, 0), at('b', STACK_PX, 0)]).groups).toEqual([]);
+    expect(groupStacks([at('a', 0, 0), at('b', STACK_PX - 1, 0)]).groups).toEqual([['a', 'b']]);
+  });
+  test('zooming in splits a group (same spots, distances doubled each zoom level)', () => {
+    const z = (k: number) => [at('cam1', 0, 0, 1), at('cam2', 4 * k, -4 * k, 2), at('feeder', 6 * k, 2 * k, 3)];
+    expect(groupStacks(z(1)).groups).toHaveLength(1);
+    expect(groupStacks(z(8)).groups).toHaveLength(0); // 3 zoom levels in: 32 px+ apart
+  });
+  test('chained (a fence line of spots 20 px apart): one group, so no two markers left overlap', () => {
+    const line = [0, 1, 2, 3].map((i) => at(`f${i}`, i * 20, 0, i));
+    expect(groupStacks(line).groups).toEqual([['f0', 'f1', 'f2', 'f3']]);
+  });
+  test('the selected spot never joins a group (selected mode wins); the rest still group', () => {
+    const spots = [at('cam1', 0, 0, 1), at('cam2', 3, 3, 2), at('feeder', 5, -2, 3)];
+    expect(groupStacks(spots, 'cam2')).toEqual({ groups: [['cam1', 'feeder']], singles: ['cam2'] });
+    // a stack of 2 with one selected: two singles
+    expect(groupStacks(spots.slice(0, 2), 'cam1')).toEqual({ groups: [], singles: ['cam1', 'cam2'] });
+    // a selected id that isn't on screen isn't invented
+    expect(groupStacks(spots, 'gone').singles).toEqual([]);
+  });
+  test('the same answer wherever the stack is on screen (pan-stable)', () => {
+    const s = [at('a', 10, 10, 2), at('b', 14, 12, 1), at('c', 80, 10, 3)];
+    const moved = s.map((p) => ({ ...p, x: p.x + 1234.5, y: p.y - 777.25 }));
+    expect(groupStacks(moved)).toEqual(groupStacks(s));
+  });
+  test('200 spots lay out fast', () => {
+    const many = Array.from({ length: 200 }, (_, i) => at(`s${i}`, (i * 37) % 400, (i * 53) % 800, i));
+    const t = performance.now();
+    for (let k = 0; k < 50; k++) groupStacks(many);
+    expect((performance.now() - t) / 50).toBeLessThan(5);
+  });
+});
+
+describe('placeLabels', () => {
+  const W = 70;
+  test('side by side labels that would overlap: the older one shows, both pins stay', () => {
+    const shown = placeLabels([
+      { id: 'new', x: 140, y: 100, w: W, rank: 2 },
+      { id: 'old', x: 100, y: 100, w: W, rank: 1 },
+    ]);
+    expect([...shown]).toEqual(['old']);
+  });
+  test('far enough apart: both show', () => {
+    expect(placeLabels([{ id: 'a', x: 100, y: 100, w: W, rank: 1 }, { id: 'b', x: 200, y: 100, w: W, rank: 2 }]).size).toBe(2);
+  });
+  test('a label running over another marker\'s pin hides; the marker above it keeps its own', () => {
+    // b's pin sits just below a: a's label would cover it
+    const shown = placeLabels([{ id: 'a', x: 100, y: 100, w: W, rank: 1 }, { id: 'b', x: 100, y: 135, w: W, rank: 2 }]);
+    expect(shown.has('a')).toBe(false);
+    expect(shown.has('b')).toBe(true);
+  });
+  test('a long name is capped and collides like any other', () => {
+    expect(guessLabelWidth('South fork water tank by the old windmill')).toBe(110);
+    expect(guessLabelWidth('Big oak')).toBeLessThan(50);
+    const shown = placeLabels([
+      { id: 'long', x: 100, y: 100, w: 110, rank: 1 },
+      { id: 'oak', x: 175, y: 104, w: guessLabelWidth('Big oak'), rank: 2 },
+    ]);
+    expect([...shown]).toEqual(['long']);
+  });
+  test('the selected spot\'s label always shows, and wins over older ones', () => {
+    const shown = placeLabels([
+      { id: 'old', x: 100, y: 100, w: W, rank: 1 },
+      { id: 'sel', x: 110, y: 100, w: W, rank: -Infinity, selected: true },
+    ]);
+    expect([...shown]).toEqual(['sel']);
+  });
+  test('boxes: label below the pin, the selected one lower and bigger', () => {
+    expect(labelBox(0, 0, 40).y0).toBeGreaterThan(pinBox(0, 0).y1 - 2 - 1);
+    expect(labelBox(0, 0, 40, true).y0).toBeGreaterThan(labelBox(0, 0, 40).y0);
+    expect(pinBox(0, 0, true).x1).toBeGreaterThan(pinBox(0, 0).x1);
+  });
+});
+
+describe('group badge and taps', () => {
+  test('badge: count, "3 spots", names for screen readers; a tap doesn\'t reach the map', () => {
+    const onTap = vi.fn();
+    const el = groupElement(['Creek camera', 'Draw camera', 'Corn feeder'], onTap);
+    expect(el.querySelector('.wp-pin')!.textContent).toBe('3');
+    expect(el.querySelector('.wp-label')!.textContent).toBe('3 spots');
+    expect(el.getAttribute('aria-label')).toBe('3 spots: Creek camera, Draw camera, Corn feeder');
+    const parent = document.createElement('div');
+    const mapClick = vi.fn();
+    parent.addEventListener('click', mapClick);
+    parent.appendChild(el);
+    el.click();
+    expect(onTap).toHaveBeenCalledTimes(1);
+    expect(mapClick).not.toHaveBeenCalled();
+    expect(groupLabel(5)).toBe('5 spots');
+  });
+  test('badge names are text, not HTML', () => {
+    const el = groupElement(['<b>x</b>', 'y'], () => {});
+    expect(el.querySelector('b')).toBeNull();
+  });
+  test('hidden-in-group and label-off classes', () => {
+    const el = waypointElement({ ...draftWaypoint(-108.45, 33.3, 'camera', 'Creek camera'), id: 'c' }, () => {});
+    setMarkerStacked(el, true);
+    setLabelShown(el, false);
+    expect(el.className).toContain('stacked');
+    expect(el.className).toContain('label-off');
+    setMarkerStacked(el, false);
+    setLabelShown(el, true);
+    expect(el.className).not.toContain('stacked');
+    expect(el.className).not.toContain('label-off');
+  });
+  test('group tap -> chooser (a copy) -> pick selects; the selection survives until a pick', () => {
+    const choosing = ref<string[] | null>(null);
+    const members = ['cam1', 'cam2', 'feeder'];
+    mapBus.selectSpot('stand');
+    tapGroup(members, choosing);
+    expect(choosing.value).toEqual(members);
+    expect(choosing.value).not.toBe(members);
+    expect(mapBus.selectedSpot).toBe('stand');
+  });
+  test('group tap -> chooser: empty map tap closes the chooser only (no parcel), then the selection', () => {
+    const choosing = ref<string[] | null>(null);
+    mapBus.selectSpot('stand');
+    tapGroup(['a', 'b'], choosing);
+    expect(mapTapClosesSpot(choosing)).toBe(true);
+    expect(choosing.value).toBeNull();
+    expect(mapBus.selectedSpot).toBe('stand');
+  });
+  test('group tap -> chooser: Android back closes it first', () => {
+    const choosing = ref<string[] | null>(null);
+    tapGroup(['a', 'b'], choosing);
+    const next = vi.fn();
+    spotBackHandler(() => true, choosing)(next);
+    expect(choosing.value).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+  });
+});
