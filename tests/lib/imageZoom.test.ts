@@ -155,3 +155,12 @@ describe('the docs website', () => {
     }
   });
 });
+
+test('the hint sits on a dark chip (white text), readable over a light picture', () => {
+  openImageZoom('/a.webp', 'A').close();
+  const css = document.getElementById('hz-style')!.textContent!;
+  const rule = /\.hz-viewer \.hz-hint \{([^}]*)\}/.exec(css)![1];
+  expect(rule).toContain('color: #fff');
+  expect(rule).toMatch(/background: rgba\(0, 0, 0, 0\.[7-9]\d*\)/);
+  expect(rule).toContain('border-radius');
+});

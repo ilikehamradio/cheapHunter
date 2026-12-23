@@ -19,9 +19,10 @@ const CSS = `
   display: flex; align-items: center; justify-content: center; padding: 0; border: 2px solid rgba(255, 255, 255, 0.85);
   border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font: 700 24px/1 system-ui, sans-serif; cursor: pointer; }
 .hz-viewer .hz-x:focus-visible { outline: 3px solid #ffeb3b; outline-offset: 2px; }
-.hz-viewer .hz-hint { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; pointer-events: none;
-  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 14px); font: 13px/1.4 system-ui, sans-serif; color: #ccc;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75)); }
+/* the hint on a dark chip, readable over a light picture */
+.hz-viewer .hz-hint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 6px 12px; border-radius: 16px; text-align: center;
+  pointer-events: none; font: 600 13px/1.4 system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, 0.72); }
 `;
 
 /**
