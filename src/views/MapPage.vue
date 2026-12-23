@@ -34,7 +34,7 @@ import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
 import {
   EMPTY_FC, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
-import { myLocationElement, searchPinElement, waypointElement } from '../map/markers';
+import { myLocationElement, searchPinElement, turnWedge, waypointElement } from '../map/markers';
 import '../map/markers.css';
 
 const FORMATS: CoordFormat[] = ['dd', 'dms', 'mgrs'];
@@ -456,10 +456,12 @@ watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => {
         new maplibregl.Marker({ element: waypointElement(w, () =>
           // while measuring, a spot is a point to measure to
           mapBus.mode === 'measure' ? addMeasurePt({ c: [w.lon, w.lat], name: w.name }) : router.push(`/spot/${w.id}`),
-        ), anchor: 'bottom' }).setLngLat([w.lon, w.lat]).addTo(m),
+        mapBearing.value), anchor: 'bottom' }).setLngLat([w.lon, w.lat]).addTo(m),
       )
     : [];
 }));
+// facing wedges keep pointing the same way on the ground as the map turns
+watch(mapBearing, (b) => wpMarkers.forEach((x) => turnWedge(x.getElement(), b)));
 
 // search pin
 watch([ready, () => mapBus.searchPin], whenReady((m) => {

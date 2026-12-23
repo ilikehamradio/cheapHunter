@@ -100,6 +100,13 @@ async function show(c: any) {
 const chip = (w: any, label: string) => w.findAll('button.chip').find((b: any) => b.text() === label);
 
 describe('camera picker', () => {
+  test('opened for one camera (a linked spot\'s "Open in Forecast"): that camera is picked', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = { camera: 'cam-b', property: '1' };
+    await show(ForecastPage);
+    expect(calls).toContain('/api/v1/forecast?cameras=cam-b');
+  });
+
   test('admin: shown with two or more cameras in the selection, and asks the server for that camera', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastPage);

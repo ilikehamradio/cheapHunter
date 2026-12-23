@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS waypoints (
   photos TEXT,
   game TEXT, game_subtype TEXT, game_other TEXT,
   weapon TEXT, weapon_other TEXT, antler_points INTEGER, weight REAL, weight_unit TEXT, taken_at INTEGER,
+  facing INTEGER, server_camera TEXT, server_id TEXT,
   created INTEGER NOT NULL
 );
 
@@ -171,6 +172,12 @@ async function addMissingColumns(db: SqlDb) {
     ['waypoints', 'weapon_other', 'TEXT'],
     // when a harvest was taken (epoch ms). Null on older spots: never backfilled from `created`.
     ['waypoints', 'taken_at', 'INTEGER'],
+    // which way the spot faces: whole degrees from true (map) north, 0-359. Null: not set (and on older spots).
+    ['waypoints', 'facing', 'INTEGER'],
+    // a Trail Camera spot linked to a camera on your forecast server: the camera id and which server (its
+    // address without the scheme, see serverCacheId). Null: not linked. Never shared (see spotShare.ts).
+    ['waypoints', 'server_camera', 'TEXT'],
+    ['waypoints', 'server_id', 'TEXT'],
   ];
   for (const [table, col, type] of add) {
     const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);

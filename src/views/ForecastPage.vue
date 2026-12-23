@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import ForecastSetupGuideLink from '../components/ForecastSetupGuideLink.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import AppPage from '../components/ui/AppPage.vue';
@@ -183,6 +184,16 @@ onUnmounted(stopBlockTimer);
 
 /** Which server and key the shown data came from: another pairing starts from a clean slate. */
 let shownFor = '';
+/** The ?camera= (and ?property=) last applied, so coming back to the tab doesn't pick it again. */
+let askedFor = '';
+// tests and older entry points may mount the screen outside the router
+const route = (() => {
+  try {
+    return useRoute();
+  } catch {
+    return undefined;
+  }
+})();
 
 onIonViewWillEnter(async () => {
   if (!forecastServer.loaded) await loadPairing();
@@ -196,6 +207,16 @@ onIonViewWillEnter(async () => {
     status.value = null;
     err.value = null;
   }
+  // opened for one camera (a linked spot's "Open in Forecast"): that camera, once per link opened
+  const q = route?.query ?? {};
+  const asked = typeof q.camera === 'string' && q.camera ? `${q.property ?? ''}|${q.camera}` : '';
+  if (asked && asked !== askedFor) {
+    const pid = Number(q.property);
+    propertyId.value = q.property !== undefined && Number.isInteger(pid) ? pid : undefined;
+    cameraId.value = q.camera as string;
+    result.value = null;
+  }
+  askedFor = asked;
   if (!pairing.value) return;
   // quietly, at most once per launch, never waited for
   void upgradeToHttpsInBackground();

@@ -26,6 +26,7 @@ import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix } from './
 import { inspectUrl, riskOf } from './platform/homeNetwork';
 import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from './platform/http';
 import { clearServerPage, openServerPage } from './platform/serverPage';
+import { normalizeFacing } from './facing';
 
 export type Role = 'admin' | 'share';
 
@@ -131,11 +132,18 @@ export type ForecastResponse = {
   selection?: { all?: boolean; cameras?: string[]; properties?: number[] };
 };
 
+/**
+ * A camera in GET /api/v1/properties. The admin key also gets where it is and which way it faces (lat, lon, facing:
+ * null when not set; servers older than the facing field leave `facing` out). The app keeps those for the admin key
+ * only: they're dropped for share keys whatever a server sends (normalizeProperties).
+ */
+export type ServerCamera = { camera: string; name: string; lat?: number | null; lon?: number | null; facing?: number | null };
+
 /** GET /api/v1/properties (newer servers only). */
 export type ServerProperty = {
   property_id: number;
   name: string;
-  cameras: { camera: string; name: string }[];
+  cameras: ServerCamera[];
   default?: boolean;
 };
 
@@ -812,13 +820,41 @@ export async function getForecast(sel?: Selection, p?: ServerPairing): Promise<F
   return normalizeForecast(await apiGet('/forecast' + selectionQuery(sel), p));
 }
 
+/**
+ * The property list as kept and shown: ids, names, the default flag and the cameras' ids and names. The cameras'
+ * location and facing are kept for the admin key only (and facing only when the server sends the field, so an older
+ * server's list says it has none, see supportsFacing); for a share key they're dropped whatever a server sends.
+ */
+export function normalizeProperties(raw: unknown, role: Role): ServerProperty[] | null {
+  if (!Array.isArray(raw)) return null;
+  const coord = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max ? v : null);
+  const out: ServerProperty[] = [];
+  for (const p of raw as any[]) {
+    if (!p || typeof p !== 'object' || typeof p.property_id !== 'number') continue;
+    const cameras: ServerCamera[] = [];
+    for (const c of Array.isArray(p.cameras) ? p.cameras : []) {
+      if (!c || typeof c.camera !== 'string') continue;
+      const cam: ServerCamera = { camera: c.camera, name: typeof c.name === 'string' ? c.name : c.camera };
+      if (role === 'admin') {
+        cam.lat = coord(c.lat, 90);
+        cam.lon = coord(c.lon, 180);
+        if (cam.lat === null || cam.lon === null) cam.lat = cam.lon = null;
+        if ('facing' in c) cam.facing = normalizeFacing(c.facing);
+      }
+      cameras.push(cam);
+    }
+    out.push({ property_id: p.property_id, name: String(p.name ?? ''), cameras, ...(typeof p.default === 'boolean' ? { default: p.default } : {}) });
+  }
+  return out;
+}
+
 /** Properties this key can see, or null on a server without properties (older than the multi-property release). */
 export async function getProperties(): Promise<ServerProperty[] | null> {
   const p = await current();
   let out: ServerProperty[] | null;
   try {
     const r = await apiGet<unknown>('/properties', p);
-    out = Array.isArray(r) ? (r as ServerProperty[]).filter((p) => p && typeof p.property_id === 'number') : null;
+    out = normalizeProperties(r, p.role);
   } catch (e) {
     if (e instanceof HttpError && (e.status === 404 || e.status === 405)) out = null;
     else {
@@ -837,7 +873,8 @@ export async function cachedProperties(): Promise<ServerProperty[] | null> {
   if (!p) return null;
   await adoptLegacyCopies(p);
   const r = await kvGet<ServerProperty[] | null>(propertiesKey(p));
-  return Array.isArray(r?.value) ? r.value.filter((p) => p && typeof p.property_id === 'number') : null;
+  // cleaned again: a copy saved by an older version kept whatever the server sent
+  return normalizeProperties(r?.value, p.role);
 }
 
 /** Admin only. */
@@ -1360,6 +1397,52 @@ export function selectionFor(propertyId?: number, camera?: string): Selection | 
   if (camera) return { cameras: [camera] };
   if (propertyId !== undefined) return { properties: [propertyId] };
   return undefined;
+}
+
+// ---------------------------------------------------------------- cameras (admin): location and facing
+
+/**
+ * Whether the server keeps a camera's facing: it sends the `facing` field (null when not set) in the admin's
+ * property list. Older servers don't, and the app then never offers to save a facing there.
+ */
+export const supportsFacing = (props: ServerProperty[] | null | undefined) =>
+  (props ?? []).some((p) => p.cameras.some((c) => c.facing !== undefined));
+
+/** Admin only: set a camera's location (both, or both null) and, on servers that keep it, its facing. */
+export type CameraPlace = { lat: number | null; lon: number | null; facing?: number | null };
+
+/**
+ * Admin only: PATCH /api/v1/cameras/{camera} with the camera's location and (when given) facing. Only asked for after
+ * the user confirmed it in a dialog: nothing is ever saved to the server on its own. Returns the server's copy.
+ */
+export async function saveCameraPlace(camera: string, place: CameraPlace): Promise<ServerCamera> {
+  const { url, headers } = await adminRequest(`/cameras/${encodeURIComponent(camera)}`);
+  const body: Record<string, number | null> = { lat: place.lat, lon: place.lon };
+  if (place.facing !== undefined) body.facing = place.facing === null ? null : normalizeFacing(place.facing);
+  const r = await patchJson(url, body, { headers, timeoutMs: TIMEOUT });
+  const [cam] = normalizeProperties([{ property_id: 0, name: '', cameras: [{ camera, name: camera, ...(r && typeof r === 'object' ? r : {}) }] }], 'admin')![0].cameras;
+  return cam;
+}
+
+/** One camera's sightings in the last `days` days, counted per animal and per day (text and counts only). */
+export type CameraSightings = { labels: Activity['labels']; days: { day: string; sightings: number }[]; from: string; total: number };
+
+/**
+ * A camera's recent sightings, from the sightings feed (GET /sightings?cameras=X): unlike /visits, it counts every
+ * sighting at that camera, also in visits other cameras saw too. Fetched only when asked; not saved on the phone.
+ * Counted by day, never by time of day (a per-camera latest time would work as a live game-location alert).
+ */
+export async function getCameraSightings(camera: string, days = 14, now = new Date()): Promise<CameraSightings> {
+  const from = localIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1)).slice(0, 10) + 'T00:00:00';
+  const raw = await apiGet<unknown>(`/sightings${selectionQuery({ cameras: [camera] })}&from=${encodeURIComponent(from)}&limit=5000`);
+  const list = (Array.isArray(raw) ? raw : []).filter((s: any) => s && typeof s.ts === 'string' && (s.camera === undefined || s.camera === camera));
+  const by = new Map<string, number>();
+  for (let i = 0; i < days; i++) by.set(localIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1 + i)).slice(0, 10), 0);
+  for (const s of list) {
+    const d = (s as any).ts.slice(0, 10);
+    if (by.has(d)) by.set(d, by.get(d)! + 1);
+  }
+  return { labels: labelCounts(list), days: [...by].map(([day, sightings]) => ({ day, sightings })), from, total: list.length };
 }
 
 // ---------------------------------------------------------------- recent activity (GET /visits, /sightings)

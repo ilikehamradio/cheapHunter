@@ -5,14 +5,19 @@
  *
  * Game and subtype (Harvest / Sighting) are offered like the type, checked. Harvest details
  * (time taken, weapon, antler points, weight) are personal: offered only when the spot has them, and unchecked.
+ *
+ * Only the spot's own fields are ever offered. A Trail Camera spot's link to a forecast-server camera, and anything
+ * from that server (odds, sightings, photos), are never part of a share: several states restrict sharing
+ * trail-camera images and game sightings (the app's legal rule 7). The spot's own photos are the ones you took.
  */
 import { coordLines } from './coordPhoto';
+import { facingLabel } from './facing';
 import { cleanGame, gameSummary, harvestSummary } from './game';
 import type { CoordFormat } from './geo';
 import { iconFor, type Waypoint } from './markups';
 import { readBytes } from './platform/files';
 
-export type ShareItem = 'name' | 'type' | 'game' | 'harvest' | 'coords' | 'notes' | 'date' | 'photos';
+export type ShareItem = 'name' | 'type' | 'game' | 'harvest' | 'coords' | 'facing' | 'notes' | 'date' | 'photos';
 
 /** The checklist for one spot: only things it has, all checked except the harvest details. */
 export function shareChoices(w: Waypoint): { label: string; value: ShareItem; checked?: boolean }[] {
@@ -25,6 +30,7 @@ export function shareChoices(w: Waypoint): { label: string; value: ShareItem; ch
   const harvest = harvestSummary(g);
   if (harvest) out.push({ label: `Harvest details: ${harvest}`, value: 'harvest', checked: false });
   out.push({ label: 'Coordinates and a map link', value: 'coords' });
+  if (w.facing !== null && w.facing !== undefined) out.push({ label: `Facing: ${facingLabel(w.facing)}`, value: 'facing' });
   if (w.notes?.trim()) out.push({ label: 'Notes', value: 'notes' });
   out.push({ label: `Date marked: ${new Date(w.created).toLocaleDateString()}`, value: 'date' });
   if (w.photos.length) out.push({ label: w.photos.length === 1 ? 'Photo' : `${w.photos.length} photos`, value: 'photos' });
@@ -40,7 +46,8 @@ export function shareWarning(w: Waypoint): string {
     w.icon === 'camera' && w.photos.length
       ? 'Some states restrict sharing trail-camera images or game locations, especially during the season. '
       : 'Some states restrict sharing game locations during the season. ';
-  return `${photos}${cam}Check your state's regulations.`;
+  const linked = w.serverCamera ? 'Forecast-server data and the camera link are never shared. ' : '';
+  return `${photos}${cam}${linked}Check your state's regulations.`;
 }
 
 export function shareText(w: Waypoint, include: ShareItem[], fmt: CoordFormat): string {
@@ -52,6 +59,7 @@ export function shareText(w: Waypoint, include: ShareItem[], fmt: CoordFormat): 
   if (has('game') && gameSummary(g)) lines.push(gameSummary(g));
   if (has('harvest') && harvestSummary(g)) lines.push(harvestSummary(g));
   if (has('coords')) lines.push(coordLines(w.lon, w.lat, fmt).text);
+  if (has('facing') && facingLabel(w.facing)) lines.push(`Facing ${facingLabel(w.facing)} (from true north)`);
   if (has('notes') && w.notes?.trim()) lines.push(w.notes.trim());
   if (has('date')) lines.push(`Marked ${new Date(w.created).toLocaleDateString([], { dateStyle: 'medium' })}`);
   return lines.join('\n');

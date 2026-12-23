@@ -4,6 +4,7 @@
  * backups from any version restore.
  */
 import { getDb, uid } from './db';
+import { normalizeFacing } from './facing';
 import { cleanGame, gameKind, gameSubtype, gameSummary, NO_GAME, takenDate, withDefaultTakenAt, type GameFields } from './game';
 import { copyIn, deleteFile, writeText } from './platform/files';
 import { shareFile } from './platform/share';
@@ -52,6 +53,14 @@ export type Waypoint = {
   /** App-storage paths (photos/…), first = cover. */
   photos: string[];
   created: number;
+  /** Degrees from true (map) north, 0-359; null: not set. Any spot type (see facing.ts). */
+  facing: number | null;
+  /**
+   * A Trail Camera spot linked to a camera on your forecast server (optional; see spotLink.ts): the camera id and
+   * the server it is on (serverCacheId). Device-only: never shared, never sent anywhere.
+   */
+  serverCamera: string | null;
+  serverId: string | null;
 } & GameFields; // game / subtype / harvest details: Harvest and Sighting spots only (see game.ts)
 
 /**
@@ -71,7 +80,8 @@ type GameRow = {
   weight_unit: string | null;
   taken_at: number | null;
 };
-type WaypointRow = Omit<Waypoint, 'photos' | keyof GameFields> & { photo: string | null; photos: string | null } & Partial<GameRow>;
+type LinkRow = { facing: number | null; server_camera: string | null; server_id: string | null };
+type WaypointRow = Omit<Waypoint, 'photos' | 'facing' | 'serverCamera' | 'serverId' | keyof GameFields> & { photo: string | null; photos: string | null } & Partial<GameRow> & Partial<LinkRow>;
 export function parsePhotos(photos: string | null | undefined, photo?: string | null): string[] {
   let list: string[] = [];
   if (photos) {
@@ -86,7 +96,7 @@ export function parsePhotos(photos: string | null | undefined, photo?: string | 
   return photo && !list.includes(photo) ? [photo, ...list] : list;
 }
 const fromRow = (row: WaypointRow): Waypoint => {
-  const { photo, photos, game, game_subtype, game_other, weapon, weapon_other, antler_points, weight, weight_unit, taken_at, ...r } = row;
+  const { photo, photos, game, game_subtype, game_other, weapon, weapon_other, antler_points, weight, weight_unit, taken_at, facing, server_camera, server_id, ...r } = row;
   const g = cleanGame(r.icon, {
     game: game ?? null,
     gameSubtype: game_subtype ?? null,
@@ -98,8 +108,23 @@ const fromRow = (row: WaypointRow): Waypoint => {
     weightUnit: weight_unit === 'kg' ? 'kg' : weight_unit === 'lb' ? 'lb' : null,
     takenAt: taken_at ?? null,
   });
-  return { ...r, photos: parsePhotos(photos, photo), ...g };
+  return { ...r, photos: parsePhotos(photos, photo), ...g, ...linkFields(r.icon, { facing, serverCamera: server_camera, serverId: server_id }) };
 };
+/**
+ * The facing and the forecast-camera link, cleaned: a facing is whole degrees 0-359 or null (any type); only a
+ * Trail Camera spot keeps a link, and only with both the camera id and the server it's on.
+ */
+export function linkFields(icon: string, v: { facing?: unknown; serverCamera?: unknown; serverId?: unknown }) {
+  const cam = typeof v.serverCamera === 'string' && v.serverCamera ? v.serverCamera : null;
+  const srv = typeof v.serverId === 'string' && v.serverId ? v.serverId : null;
+  const linked = icon === 'camera' && cam !== null && srv !== null;
+  return { facing: normalizeFacing(v.facing), serverCamera: linked ? cam : null, serverId: linked ? srv : null };
+}
+function linkParams(w: Waypoint) {
+  const l = linkFields(w.icon, w);
+  return [l.facing, l.serverCamera, l.serverId];
+}
+
 /** Waypoint -> the game columns, cleaned to what its type allows (a Pin keeps no game). */
 function gameParams(w: Waypoint) {
   const g = cleanGame(w.icon, w);
@@ -165,6 +190,9 @@ export function draftWaypoint(lon: number, lat: number, icon = 'pin', name?: str
     notes: null,
     photos: [],
     created: now,
+    facing: null,
+    serverCamera: null,
+    serverId: null,
     ...NO_GAME,
   }, now);
 }
@@ -173,8 +201,9 @@ export async function insertWaypoint(w: Waypoint) {
   const db = await getDb();
   await db.run(
     `INSERT INTO waypoints (id, name, icon, color, lat, lon, notes, photo, photos, created,
-       game, game_subtype, game_other, weapon, weapon_other, antler_points, weight, weight_unit, taken_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    w.id, w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photos[0] ?? null, JSON.stringify(w.photos), w.created, ...gameParams(w),
+       game, game_subtype, game_other, weapon, weapon_other, antler_points, weight, weight_unit, taken_at,
+       facing, server_camera, server_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    w.id, w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photos[0] ?? null, JSON.stringify(w.photos), w.created, ...gameParams(w), ...linkParams(w),
   );
   return w.id;
 }
@@ -188,8 +217,9 @@ export async function updateWaypoint(w: Waypoint) {
   const db = await getDb();
   await db.run(
     `UPDATE waypoints SET name = ?, icon = ?, color = ?, lat = ?, lon = ?, notes = ?, photo = ?, photos = ?,
-       game = ?, game_subtype = ?, game_other = ?, weapon = ?, weapon_other = ?, antler_points = ?, weight = ?, weight_unit = ?, taken_at = ? WHERE id = ?`,
-    w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photos[0] ?? null, JSON.stringify(w.photos), ...gameParams(w), w.id,
+       game = ?, game_subtype = ?, game_other = ?, weapon = ?, weapon_other = ?, antler_points = ?, weight = ?, weight_unit = ?, taken_at = ?,
+       facing = ?, server_camera = ?, server_id = ? WHERE id = ?`,
+    w.name, w.icon, w.color, w.lat, w.lon, w.notes, w.photos[0] ?? null, JSON.stringify(w.photos), ...gameParams(w), ...linkParams(w), w.id,
   );
 }
 

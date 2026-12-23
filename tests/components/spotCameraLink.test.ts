@@ -1,0 +1,304 @@
+/**
+ * The spot editor's facing control and the optional link to a forecast-server camera, with real SQL and a fake
+ * server. Everything works with no server paired. Keys, cameras and places are made up (the demo area only).
+ */
+import { Preferences } from '@capacitor/preferences';
+import { flushPromises, mount } from '@vue/test-utils';
+
+const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), navigate: vi.fn(), canGoBack: () => true }));
+vi.mock('@ionic/vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  const slot = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', slots.default?.()) });
+  return {
+    IonBackButton: slot('IonBackButton'), IonButtons: slot('IonButtons'), IonContent: slot('IonContent'), IonHeader: slot('IonHeader'),
+    IonPage: slot('IonPage'), IonTitle: slot('IonTitle'), IonToolbar: slot('IonToolbar'),
+    useIonRouter: () => router,
+  };
+});
+const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string>, query: {} as Record<string, string> }));
+vi.mock('vue-router', () => ({ useRoute: () => route }));
+vi.mock('@capacitor/camera', () => ({ Camera: {}, MediaTypeSelection: { Photo: 'photo' } }));
+vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => null) }));
+const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async (..._a: unknown[]) => true), showAlert: vi.fn(), toast: vi.fn() }));
+vi.mock('../../src/composables/dialogs', () => dialogs);
+vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
+vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
+
+import WaypointPage from '../../src/views/WaypointPage.vue';
+import FacingDial from '../../src/components/FacingDial.vue';
+import { getDb } from '../../src/lib/db';
+import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import { draftWaypoint, getWaypoint, insertWaypoint } from '../../src/lib/markups';
+import { WEB_PHOTOS_NOTE } from '../../src/lib/serverPhotos';
+
+const URL_ = 'https://forecast.example.com';
+const LAT = 33.3;
+const LON = -108.45;
+const NEAR = LAT + 0.00018; // ~20 m north
+const TOMORROW = (() => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+})();
+const TODAY = (() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+})();
+const PROPS: any[] = [
+  {
+    property_id: 1, name: 'Demo tract',
+    cameras: [
+      { camera: 'cam-a', name: 'Creek cam', lat: NEAR, lon: LON, facing: 45 },
+      { camera: 'cam-b', name: 'Ridge cam', lat: LAT + 0.01, lon: LON, facing: null },
+    ],
+  },
+];
+const KEYS: Record<string, any> = {
+  admin: { role: 'admin' },
+  'share-a': { role: 'share', scopes: ['forecast', 'activity'], properties: null, cameras: ['cam-a'] },
+};
+let calls: { method: string; path: string; body?: any }[] = [];
+let missing = new Set<string>();
+
+beforeEach(async () => {
+  router.push.mockClear();
+  router.back.mockClear();
+  dialogs.confirmDialog.mockClear();
+  await Preferences.clear();
+  Object.assign(forecastServer, { loaded: false, pairing: null, blocked: null });
+  resetLaunchStateForTests();
+  calls = [];
+  missing = new Set();
+  (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+    const u = new URL(url);
+    const method = init.method ?? 'GET';
+    calls.push({ method, path: u.pathname + u.search, body: init.body ? JSON.parse(init.body) : undefined });
+    const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body), headers: new Headers() });
+    if (u.pathname === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
+    const who = KEYS[(init.headers?.Authorization ?? '').replace('Bearer ', '')];
+    if (!who) return res(401, {});
+    if (u.pathname === '/api/v1/whoami') return res(200, who);
+    if (u.pathname === '/api/v1/properties')
+      return res(200, who.role === 'admin' ? PROPS : PROPS.map((p) => ({ ...p, cameras: p.cameras.filter((c: any) => who.cameras.includes(c.camera)).map(({ camera, name }: any) => ({ camera, name })) })));
+    const cam = u.searchParams.get('cameras');
+    if (cam && (missing.has(cam) || (who.cameras && !who.cameras.includes(cam)))) return res(missing.has(cam) ? 404 : 403, { detail: 'no such camera' });
+    if (u.pathname === '/api/v1/forecast')
+      return res(200, { status: 'ok', hours: [], animals: { deer_all: { name: 'Any deer', usual: 0.05, hours: [], windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.42 }] } } });
+    if (u.pathname === '/api/v1/sightings') return res(200, [{ ts: `${TODAY}T07:00:00`, camera: cam, label: 'doe' }]);
+    if (u.pathname.startsWith('/api/v1/cameras/') && method === 'PATCH') return res(200, { camera: 'cam-a', name: 'Creek cam', ...JSON.parse(init.body) });
+    return res(404, {});
+  });
+});
+
+const mounted: { unmount: () => void }[] = [];
+afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
+const settle = async (n = 8) => {
+  for (let i = 0; i < n; i++) await flushPromises();
+};
+async function open(id: string, query: Record<string, string> = {}) {
+  route.params = { id };
+  route.query = query;
+  const w = mount(WaypointPage);
+  mounted.push(w);
+  await settle();
+  return w;
+}
+const typeCell = (w: any, label: string) => w.findAll('button.cell').find((b: any) => b.text() === label)!;
+const button = (w: any, text: string) => w.findAll('button').find((b: any) => b.text().trim() === text)!;
+const save = async (w: any) => {
+  await button(w, 'Save').trigger('click');
+  await settle(3);
+};
+const cameraSpot = async (over: Record<string, unknown> = {}) => {
+  const s = { ...draftWaypoint(LON, LAT, 'camera', 'My cam'), id: 'cam-spot', ...over };
+  await insertWaypoint(s);
+  return s;
+};
+
+describe('the facing control', () => {
+  test('the slider sets the number box, typing moves the slider, Clear goes back to "not set"', async () => {
+    const w = mount(FacingDial, { props: { modelValue: null, 'onUpdate:modelValue': (v: number | null) => w.setProps({ modelValue: v }) } });
+    expect(w.find('[data-test=facing-unset]').text()).toContain('Not set');
+    expect(w.find('[data-test=facing-label]').text()).toBe('Not set');
+    await w.find('[data-test=facing-slider]').setValue('135');
+    expect((w.find('[data-test=facing-degrees]').element as HTMLInputElement).value).toBe('135');
+    expect(w.find('[data-test=facing-label]').text()).toBe('SE · 135°');
+    expect(w.find('[data-test=facing-unset]').exists()).toBe(false);
+    expect(w.find('[data-test=facing-arrow]').attributes('transform')).toBe('rotate(135)');
+    await w.find('[data-test=facing-degrees]').setValue('270');
+    expect((w.find('[data-test=facing-slider]').element as HTMLInputElement).value).toBe('270');
+    await w.find('[data-test=facing-degrees]').setValue('400');
+    expect(w.text()).toContain('Enter 0 to 359.');
+    expect((w.find('[data-test=facing-slider]').element as HTMLInputElement).value).toBe('270'); // not taken
+    await w.findAll('button.chip').find((b) => b.text() === 'NE')!.trigger('click');
+    expect((w.find('[data-test=facing-degrees]').element as HTMLInputElement).value).toBe('45');
+    await w.find('[data-test=facing-clear]').trigger('click');
+    expect(w.find('[data-test=facing-unset]').exists()).toBe(true);
+    expect((w.find('[data-test=facing-degrees]').element as HTMLInputElement).value).toBe('');
+    w.unmount();
+  });
+});
+
+describe('with no forecast server paired', () => {
+  test('a camera spot has the facing control, no forecast camera section, and nothing is sent anywhere', async () => {
+    const w = await open('new', { lon: String(LON), lat: String(LAT) });
+    await typeCell(w, 'Trail Camera').trigger('click');
+    expect(w.find('[data-test=facing-slider]').exists()).toBe(true);
+    expect(w.find('[data-test=camlink-section]').exists()).toBe(false);
+    await w.find('[data-test=facing-slider]').setValue('200');
+    await save(w);
+    expect(await (await getDb()).first('SELECT icon, facing, server_camera FROM waypoints')).toEqual({ icon: 'camera', facing: 200, server_camera: null });
+    expect(calls).toEqual([]);
+  });
+
+  test('other types keep the control folded until asked', async () => {
+    const w = await open('new', { lon: String(LON), lat: String(LAT) });
+    expect(w.find('[data-test=facing-slider]').exists()).toBe(false);
+    await w.find('[data-test=facing-open]').trigger('click');
+    expect(w.find('[data-test=facing-slider]').exists()).toBe(true);
+  });
+});
+
+describe('admin key', () => {
+  beforeEach(async () => {
+    await pair(manualPairing(URL_, 'admin'));
+    calls = [];
+  });
+
+  test('suggests the camera 20 m away; Link and Save store the camera and the server', async () => {
+    await cameraSpot();
+    const w = await open('cam-spot');
+    expect(w.find('[data-test=camlink-suggest]').text()).toMatch(/This spot is [\d.]+ (m|ft) from “Creek cam”\. Link\?/);
+    await w.find('[data-test=camlink-suggest-yes]').trigger('click');
+    await settle();
+    const panel = w.find('[data-test=camlink-panel]');
+    expect(panel.text()).toContain('Creek cam');
+    expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/Next best sit: .*42%/);
+    expect(panel.find('[data-test=camlink-sightings]').text()).toContain('doe');
+    expect(panel.find('[data-test=camlink-photos-app-only]').text()).toBe(WEB_PHOTOS_NOTE); // the web build
+    expect(calls.map((c) => c.path)).toEqual(expect.arrayContaining(['/api/v1/forecast?cameras=cam-a']));
+    expect(calls.some((c) => c.path.startsWith('/api/v1/sightings?cameras=cam-a&from='))).toBe(true);
+    expect(calls.some((c) => c.path.startsWith('/api/v1/visits'))).toBe(false);
+    await save(w);
+    expect(await (await getDb()).first('SELECT server_camera, server_id FROM waypoints')).toEqual({ server_camera: 'cam-a', server_id: 'forecast.example.com' });
+  });
+
+  test('"Open in Forecast" and "Season log" go to that camera', async () => {
+    await cameraSpot({ serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+    const w = await open('cam-spot');
+    await w.find('[data-test=camlink-forecast]').trigger('click');
+    expect(router.push).toHaveBeenLastCalledWith('/forecast?camera=cam-a&property=1');
+    await w.find('[data-test=camlink-season]').trigger('click');
+    expect(router.push).toHaveBeenLastCalledWith('/forecast/season?camera=cam-a&property=1');
+  });
+
+  test('saving to the server asks first, says which copy wins, then PATCHes location and facing', async () => {
+    await cameraSpot({ facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+    const w = await open('cam-spot');
+    expect(w.find('[data-test=camlink-server-place]').text()).toMatch(/from this spot · facing NE · 45°/);
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false); // never on its own
+    dialogs.confirmDialog.mockResolvedValueOnce(false);
+    await w.find('[data-test=camlink-save]').trigger('click');
+    await settle(3);
+    expect(dialogs.confirmDialog.mock.calls.at(-1)![1]).toMatch(/This spot's copy wins/);
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+    await w.find('[data-test=camlink-save]').trigger('click');
+    await settle();
+    expect(calls.find((c) => c.method === 'PATCH')).toEqual({ method: 'PATCH', path: '/api/v1/cameras/cam-a', body: { lat: LAT, lon: LON, facing: 90 } });
+  });
+
+  test("using the server's copy fills the spot (kept on Save), after a confirm", async () => {
+    await cameraSpot({ serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+    const w = await open('cam-spot');
+    await w.find('[data-test=camlink-adopt]').trigger('click');
+    await settle(3);
+    expect(dialogs.confirmDialog.mock.calls.at(-1)![1]).toMatch(/The server's copy wins/);
+    await save(w);
+    expect(await getWaypoint('cam-spot')).toMatchObject({ lat: NEAR, lon: LON, facing: 45 });
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+
+  test('an older server without facing: only "Save location to the server", and no facing sent', async () => {
+    const saved = PROPS[0].cameras.map((c: any) => c.facing);
+    PROPS[0].cameras.forEach((c: any) => delete c.facing);
+    try {
+      await cameraSpot({ facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+      const w = await open('cam-spot');
+      expect(w.find('[data-test=camlink-save]').text()).toBe('Save location to the server');
+      await w.find('[data-test=camlink-save]').trigger('click');
+      await settle();
+      expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ lat: LAT, lon: LON });
+    } finally {
+      PROPS[0].cameras.forEach((c: any, i: number) => (c.facing = saved[i]));
+    }
+  });
+
+  test('a camera that is gone shows "No longer on your server"; Unlink and Save clear the link', async () => {
+    await cameraSpot({ serverCamera: 'cam-gone', serverId: 'forecast.example.com' });
+    const w = await open('cam-spot');
+    expect(w.find('[data-test=camlink-gone]').text()).toContain('No longer on your server');
+    expect(calls.some((c) => c.path.includes('cam-gone'))).toBe(false); // the fresh list already said so
+    await w.find('[data-test=camlink-unlink]').trigger('click');
+    await settle(3);
+    await save(w);
+    expect(await getWaypoint('cam-spot')).toMatchObject({ serverCamera: null, serverId: null });
+  });
+
+  test('a 404 from the server for the camera also shows it as gone', async () => {
+    missing.add('cam-a');
+    await cameraSpot({ serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+    const w = await open('cam-spot');
+    expect(w.find('[data-test=camlink-gone]').exists()).toBe(true);
+  });
+
+  test('a spot linked on another server says so', async () => {
+    await cameraSpot({ serverCamera: 'cam-a', serverId: 'other.example.org' });
+    const w = await open('cam-spot');
+    expect(w.find('[data-test=camlink-other]').exists()).toBe(true);
+    expect(calls.some((c) => c.path.includes('cameras='))).toBe(false);
+  });
+
+  test('a non-camera spot never contacts the server', async () => {
+    await insertWaypoint({ ...draftWaypoint(LON, LAT, 'stand', 'Stand'), id: 'st' });
+    await open('st');
+    expect(calls).toEqual([]);
+  });
+
+  test('"Add a spot for this camera" opens a linked camera spot at the camera, facing as on the server', async () => {
+    const w = await open('new', { lon: String(LON), lat: String(NEAR), name: 'Creek cam', type: 'camera', camera: 'cam-a', facing: '45' });
+    await save(w);
+    expect(await (await getDb()).first('SELECT name, icon, lat, facing, server_camera, server_id FROM waypoints')).toEqual({
+      name: 'Creek cam', icon: 'camera', lat: NEAR, facing: 45, server_camera: 'cam-a', server_id: 'forecast.example.com',
+    });
+  });
+});
+
+describe('share key', () => {
+  beforeEach(async () => {
+    await pair(manualPairing(URL_, 'share-a'));
+    calls = [];
+  });
+
+  test('the picker lists only the cameras the key can see; no suggestion, no location, no save to server', async () => {
+    await cameraSpot();
+    const w = await open('cam-spot');
+    expect(w.find('[data-test=camlink-suggest]').exists()).toBe(false);
+    await w.find('[data-test=camlink-open]').trigger('click');
+    const picker = w.find('[data-test=camlink-picker]');
+    expect(picker.text()).toContain('Creek cam');
+    expect(picker.text()).not.toContain('Ridge cam');
+    expect(picker.text()).not.toMatch(/from this spot|faces/);
+    await picker.find('[data-test=camlink-pick-cam-a]').trigger('click');
+    await settle();
+    expect(w.find('[data-test=camlink-panel]').exists()).toBe(true);
+    expect(w.find('[data-test=camlink-save]').exists()).toBe(false);
+    expect(w.find('[data-test=camlink-server-place]').exists()).toBe(false);
+    expect(w.find('[data-test=camlink-sits]').text()).toContain('42%');
+  });
+
+  test('a camera the key may no longer see (403) shows as gone', async () => {
+    await cameraSpot({ serverCamera: 'cam-b', serverId: 'forecast.example.com' });
+    const w = await open('cam-spot');
+    expect(w.find('[data-test=camlink-gone]').exists()).toBe(true);
+  });
+});

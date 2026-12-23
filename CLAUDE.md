@@ -60,3 +60,7 @@ Review the changes being pushed, and the app as a whole wherever those changes t
 If you (or an agent you started) launched the Android emulator, a dev server (Vite, `npm run dev`/`preview`) or another
 long-running process for a task, shut it down when that task is done: `adb emu kill`, stop the server, and remove adb
 forwards you added (`adb forward --remove-all`, `adb reverse --remove-all`). Leave alone anything the user started.
+
+## Settings mirroring
+
+If a setting is added to or removed from the forecast server (web app or API), this app must be updated to match, and vice versa.

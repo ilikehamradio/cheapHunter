@@ -2,6 +2,9 @@
 import { Camera, MediaTypeSelection } from '@capacitor/camera';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import CameraLinkPanel from '../components/CameraLinkPanel.vue';
+import CameraLinkPicker from '../components/CameraLinkPicker.vue';
+import FacingDial from '../components/FacingDial.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import SpotGameFields from '../components/SpotGameFields.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -14,16 +17,19 @@ import { openInMapApp } from '../composables/mapApp';
 import { useNav } from '../composables/nav';
 import { shareSpot } from '../composables/shareSpot';
 import { coordLines } from '../lib/coordPhoto';
+import { FACING_TYPES, normalizeFacing } from '../lib/facing';
+import { cachedProperties, explainError, forecastServer, getProperties, loadPairing, type ServerProperty } from '../lib/forecastServer';
 import { withDefaultTakenAt } from '../lib/game';
 import { bearingDeg, degToCardinal, distanceM, formatCoord, formatDistance, formatYards } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
-import { deleteWaypoint, draftWaypoint, getWaypoint, insertWaypoint, updateWaypoint, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import { deleteWaypoint, draftWaypoint, getWaypoint, insertWaypoint, listWaypoints, updateWaypoint, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyIn, deleteFile, displayUrl } from '../lib/platform/files';
 import { chooseFromGallery } from '../lib/platform/gallery';
 import { lastKnownFix } from '../lib/platform/location';
 import { copyText } from '../lib/platform/share';
 import { settings } from '../lib/settings';
+import { camerasWithPlace, linkedCameras, linkState, serverIdOf, suggestLink } from '../lib/spotLink';
 
 const route = useRoute();
 const { back, toMap } = useNav();
@@ -44,11 +50,22 @@ watch(
   () => route.params.id as string | undefined,
   async (id) => {
     if (!id) return;
+    if (!forecastServer.loaded) await loadPairing();
     if (id === 'new') {
       const lon = Number(route.query.lon);
       const lat = Number(route.query.lat);
       if (!Number.isFinite(lon) || !Number.isFinite(lat)) return back();
-      w.value = draftWaypoint(lon, lat, 'pin', typeof route.query.name === 'string' ? route.query.name : undefined);
+      const name = typeof route.query.name === 'string' ? route.query.name : undefined;
+      // "Add a spot for this camera" (Spots list, admin key): a Trail Camera spot at the camera, linked to it
+      const type = route.query.type === 'camera' ? 'camera' : 'pin';
+      const d = draftWaypoint(lon, lat, type, name);
+      d.facing = normalizeFacing(route.query.facing);
+      const p = forecastServer.pairing;
+      if (type === 'camera' && p && typeof route.query.camera === 'string' && route.query.camera) {
+        d.serverCamera = route.query.camera;
+        d.serverId = serverIdOf(p);
+      }
+      w.value = d;
     } else {
       w.value = await getWaypoint(id);
     }
@@ -120,6 +137,89 @@ function pickType(id: string) {
   const next = { ...x, icon: ic.id, color: ic.color, name };
   // a new spot made a Harvest is taken "now" unless it already has a time; a saved spot is left as it was
   w.value = isNew.value ? withDefaultTakenAt(ic.id, next) : next;
+}
+
+// ---------- facing (any type; open at once for cameras, stands and blinds) ----------
+const facingAsked = ref(false);
+const facingOpen = computed(() => !!w.value && (FACING_TYPES.includes(w.value.icon) || w.value.facing !== null || facingAsked.value));
+function setFacing(v: number | null) {
+  w.value = { ...w.value!, facing: v };
+}
+
+// ---------- link to a forecast camera (optional: only with a server paired, Trail Camera spots only) ----------
+const pairing = computed(() => forecastServer.pairing);
+const admin = computed(() => pairing.value?.role === 'admin');
+const link = computed(() => (w.value ? linkState(w.value, pairing.value) : 'none'));
+const properties = ref<ServerProperty[] | null>(null);
+/** The camera list came from the server just now (not only the saved copy). */
+const propsFresh = ref(false);
+/** The camera list fetch is done (fetched, or failed). */
+const propsChecked = ref(false);
+const propsErr = ref<string | null>(null);
+const propsLoading = ref(false);
+const otherLinks = ref<Set<string>>(new Set());
+const picking = ref(false);
+/** The suggestion was turned down on this visit. */
+const notNow = ref(false);
+let propsFor = '';
+
+async function loadCameras() {
+  const p = pairing.value;
+  if (!p) return;
+  const who = `${p.url} ${p.token}`;
+  if (propsFor === who) return;
+  propsFor = who;
+  propsLoading.value = true;
+  propsChecked.value = false;
+  properties.value = await cachedProperties();
+  otherLinks.value = linkedCameras(await listWaypoints(), p, w.value?.id);
+  try {
+    properties.value = await getProperties();
+    propsFresh.value = true;
+    propsErr.value = null;
+  } catch (e) {
+    propsErr.value = explainError(e);
+  } finally {
+    propsLoading.value = false;
+    propsChecked.value = true;
+  }
+}
+// only for a camera spot with a server paired: a spot of another type never contacts the server
+watch(link, (l) => l !== 'none' && l !== 'other-server' && void loadCameras(), { immediate: true });
+
+const cams = computed(() => camerasWithPlace(properties.value));
+/** Admin only (only the admin's list has locations): the one camera clearly at this spot, within 50 m. */
+const suggestion = computed(() => {
+  if (link.value !== 'unlinked' || !admin.value || notNow.value || !w.value || !coordsOk.value) return null;
+  return suggestLink(w.value, cams.value, otherLinks.value);
+});
+const suggestText = computed(() => {
+  const s = suggestion.value;
+  if (!s) return '';
+  const d = s.meters < 1 ? 'right at' : `${formatDistance(s.meters, settings.units)} from`;
+  return `This spot is ${d} “${s.camera.name}”. Link?`;
+});
+async function linkTo(camera: string) {
+  const p = pairing.value;
+  if (!p || !w.value) return;
+  picking.value = false;
+  w.value = { ...w.value, serverCamera: camera, serverId: serverIdOf(p) };
+  await toast(isNew.value ? 'Linked. Tap Save to keep the spot.' : 'Linked. Tap Save to keep it.');
+}
+async function unlink() {
+  if (!(await confirmDialog('Unlink this camera?', 'The spot stays; it just stops showing the forecast camera. Tap Save to keep the change.', 'Unlink'))) return;
+  w.value = { ...w.value!, serverCamera: null, serverId: null };
+}
+function adopt(take: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing'>>) {
+  w.value = { ...w.value!, ...take };
+  if (take.lat !== undefined) {
+    latText.value = take.lat.toFixed(6);
+    lonText.value = take.lon!.toFixed(6);
+  }
+}
+async function savedToServer() {
+  propsFor = '';
+  await loadCameras();
 }
 
 async function save() {
@@ -229,6 +329,47 @@ function scentHere() {
         </div>
       </UiSection>
       <SpotGameFields :icon="w.icon" :value="w" :created="isNew ? undefined : w.created" @update="(p) => (w = { ...w!, ...p })" />
+      <UiSection title="Facing" data-test="facing-section">
+        <FacingDial v-if="facingOpen" :model-value="w.facing" :color="w.color" @update:model-value="setFacing" />
+        <UiRow v-else icon="compass-outline" label="Set which way it faces" sub="Optional, e.g. a shooting lane" data-test="facing-open" @click="facingAsked = true" />
+      </UiSection>
+      <UiSection v-if="link !== 'none'" title="Forecast camera" data-test="camlink-section">
+        <template v-if="link === 'unlinked'">
+          <div v-if="suggestion" class="suggest" data-test="camlink-suggest">
+            <MdiIcon name="map-marker-radius-outline" :size="22" color="var(--ch-brand)" />
+            <div class="suggest-text">{{ suggestText }}</div>
+            <div class="suggest-btns">
+              <UiButton title="Link" icon="link-variant" data-test="camlink-suggest-yes" @click="linkTo(suggestion.camera.camera)" />
+              <UiButton title="Not now" kind="ghost" data-test="camlink-suggest-no" @click="notNow = true" />
+            </div>
+          </div>
+          <UiRow icon="link-variant" label="Link to forecast camera" sub="See this camera's odds, sightings and photos here" data-test="camlink-open" @click="picking = true" />
+        </template>
+        <CameraLinkPanel
+          v-else-if="link === 'linked'"
+          :spot="w"
+          :properties="properties"
+          :properties-fresh="propsFresh"
+          :checked="propsChecked"
+          @unlink="unlink"
+          @adopt="adopt"
+          @saved="savedToServer"
+        />
+        <template v-else>
+          <UiRow icon="cctv-off" label="Linked to a camera on another server" sub="The forecast server paired now isn't the one this spot was linked to." data-test="camlink-other" />
+          <div style="padding: 12px"><UiButton title="Unlink" kind="secondary" icon="link-variant-off" @click="unlink" /></div>
+        </template>
+      </UiSection>
+      <CameraLinkPicker
+        v-if="picking"
+        :spot="w"
+        :properties="properties"
+        :linked="otherLinks"
+        :loading="propsLoading"
+        :error="propsErr"
+        @pick="linkTo"
+        @close="picking = false"
+      />
       <UiSection title="Notes">
         <textarea
           :value="w.notes ?? ''"
@@ -283,6 +424,24 @@ function scentHere() {
 </template>
 
 <style scoped>
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ch-line);
+  background: var(--ch-soft, transparent);
+}
+.suggest-text {
+  flex: 1;
+  min-width: 180px;
+  font-weight: 600;
+}
+.suggest-btns {
+  display: flex;
+  gap: 8px;
+}
 .coords {
   display: flex;
   gap: 10px;

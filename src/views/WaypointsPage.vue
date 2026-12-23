@@ -14,11 +14,28 @@ import { mapBus } from '../lib/mapBus';
 import { deleteWaypoint, iconFor, listWaypoints, spotListLine, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
 import { lastKnownFix } from '../lib/platform/location';
 import { settings } from '../lib/settings';
+import { cachedProperties, forecastServer, getProperties, loadPairing, type ServerProperty } from '../lib/forecastServer';
+import { camerasWithoutSpot, camerasWithPlace, linkedCameras, newSpotQuery } from '../lib/spotLink';
 
 const { push, toMap } = useNav();
 const items = ref<Waypoint[]>([]);
 const filter = ref<string | null>(null);
-onIonViewWillEnter(async () => (items.value = await listWaypoints()));
+const properties = ref<ServerProperty[] | null>(null);
+onIonViewWillEnter(async () => {
+  items.value = await listWaypoints();
+  // admin key only (only its camera list has locations): cameras on the forecast server with no spot yet
+  if (!forecastServer.loaded) await loadPairing();
+  if (forecastServer.pairing?.role !== 'admin') return void (properties.value = null);
+  properties.value = await cachedProperties();
+  getProperties().then((p) => (properties.value = p), () => {});
+});
+/** "Add a spot for this camera": cameras the server has a location for and no spot here is linked to. */
+const unspotted = computed(() => {
+  const p = forecastServer.pairing;
+  if (!p || p.role !== 'admin') return [];
+  return camerasWithoutSpot(camerasWithPlace(properties.value), linkedCameras(items.value, p), items.value);
+});
+const addForCamera = (c: (typeof unspotted.value)[number]) => push(`/spot/new?${new URLSearchParams(newSpotQuery(c))}`);
 
 const used = computed(() => WAYPOINT_ICONS.filter((i) => items.value.some((w) => w.icon === i.id)));
 const shown = computed(() => (filter.value ? items.value.filter((w) => w.icon === filter.value) : items.value));
@@ -70,10 +87,28 @@ function show(w: Waypoint) {
       <button class="go" aria-label="Show on map" @click.stop="show(w)"><MdiIcon name="map-marker-radius-outline" :size="24" color="var(--ch-brand)" /></button>
       <button class="go" :aria-label="`Delete ${w.name}`" @click.stop="remove(w)"><MdiIcon name="trash-can-outline" :size="22" color="var(--ch-danger)" /></button>
     </div>
+    <template v-if="unspotted.length">
+      <h2 class="cams-head">Forecast cameras without a spot</h2>
+      <div v-for="c in unspotted" :key="c.camera" class="row" :data-test="`add-for-${c.camera}`" @click="addForCamera(c)">
+        <span class="icon" :style="{ background: iconFor('camera').color }"><MdiIcon name="cctv" :size="18" color="#fff" /></span>
+        <div class="body">
+          <div class="name">{{ c.name }}</div>
+          <div class="muted">On your forecast server · Add a spot for this camera</div>
+        </div>
+        <MdiIcon name="map-marker-plus-outline" :size="22" color="var(--ch-brand)" />
+      </div>
+    </template>
   </AppPage>
 </template>
 
 <style scoped>
+.cams-head {
+  margin: 18px 16px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ch-sub);
+}
 .row {
   display: flex;
   align-items: center;

@@ -95,6 +95,16 @@ export async function getSeason(sel?: Selection): Promise<Season> {
   return normalizeSeason(await getJson(r.url, { headers: { ...r.headers, Accept: 'application/json' } }));
 }
 
+/** The newest visits with a photo this key may open, newest first (a linked spot's "Recent photos"). */
+export function latestPhotos(s: Season, n = 6): (SeasonVisit & { group: string; name: string })[] {
+  const seen = new Set<number>();
+  return dayGroups(s)
+    .flatMap((g) => s.log[g].filter((v) => v.photo !== null).map((v) => ({ ...v, group: g, name: s.names[g] ?? g })))
+    .sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0))
+    .filter((v) => !seen.has(v.photo!) && !!seen.add(v.photo!))
+    .slice(0, n);
+}
+
 /** Cards shown at first on a day, and added by each "Show more". */
 export const DAY_PAGE = 24;
 
