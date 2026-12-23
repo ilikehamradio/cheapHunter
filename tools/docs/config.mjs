@@ -9,8 +9,8 @@ export default {
   guideUrl: 'https://github.com/ilikehamradio/cheapHunter/blob/master/docs/user-guide.md',
   /** The search code, also copied into the website. */
   searchModule: 'src/lib/howtoSearch.js',
-  /** The How-to bundle inside the app (works offline): its data, and small copies of its pictures. */
-  bundle: { json: 'src/generated/howto.json', images: 'public/howto', width: 360, quality: 55 },
+  /** The How-to bundle inside the app (works offline): its data, and copies of its pictures (720 px: sharp when zoomed). */
+  bundle: { json: 'src/generated/howto.json', images: 'public/howto', width: 720, quality: 55 },
   site: {
     exclude: ['docs/STATE_COVERAGE.md'],
     /** The screenshots are phone screens: shown at about phone size. */
