@@ -27,7 +27,10 @@ const route = useRoute();
 const pairing = computed(() => forecastServer.pairing);
 const allowed = computed(() => canSeeSeason(pairing.value));
 const guest = computed(() => pairing.value?.role !== 'admin');
-/** Photos are shown only to keys the server allows them, and not in the web build (the server's page is for that). */
+/**
+ * Photos are shown only to keys the server allows them, and only in the Android app. The web build (iPhone or any
+ * browser) leaves them out on purpose and says so in the caption note; the server's own web page shows them.
+ */
 const photos = computed(() => canSeePhotos(pairing.value) && !photosNeedApp());
 
 const season = ref<Season | null>(null);
@@ -58,7 +61,7 @@ const cards = computed<DayCard[]>(() => (season.value && day.value ? dayCards(se
 const visible = computed(() => cards.value.slice(0, shownCount.value));
 const caption = computed(() =>
   day.value
-    ? dayCaption({ day: day.value, all: group.value === 'all', name: spotted.value.find((x) => x.group === group.value)?.name ?? '', n: cards.value.length, photos: photos.value })
+    ? dayCaption({ day: day.value, all: group.value === 'all', name: spotted.value.find((x) => x.group === group.value)?.name ?? '', n: cards.value.length, photos: photos.value, needApp: canSeePhotos(pairing.value) && photosNeedApp() })
     : null,
 );
 const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id] ?? id).join(' + ');

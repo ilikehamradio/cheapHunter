@@ -337,13 +337,20 @@ describe('offline', () => {
 });
 
 describe('web build (another site than the server)', () => {
-  test('no photo boxes or photo requests: the server only lets the app or its own page load them', async () => {
+  test('no photo boxes or photo requests: photos are Android-app only, and the note says where to see them', async () => {
     web.needsApp = true;
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
     expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
     expect(w.find('[data-test="caption"]').text()).toMatch(/^Visits on /);
+    expect(w.find('[data-test="caption-note"]').text()).toBe('Photos show in the Android app, not in the web app. On an iPhone, open your server’s web page in Safari to see them.');
     expect(photoCalls()).toHaveLength(0);
+  });
+  test("a key without photos keeps its own note in the web build", async () => {
+    web.needsApp = true;
+    await pair(manualPairing(URL_, 'chs_text'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="caption-note"]').text()).toBe('Photos aren’t shared with this key.');
   });
 });
 

@@ -152,12 +152,13 @@ export const badge = (v: SeasonVisit) => (v.checked ? 'checked' : `model guess $
 /**
  * The heading over the day's photos, worded as the server's web page does (plain.js dayCaption):
  * "Photos from Sat, Dec 19 · 5 visits, all animals", "Photos from Sat, Dec 19 · Buck · 2 visits", or "Visits on …"
- * for a key without photos, which also gets the note "Photos aren’t shared with this key."
+ * for a key without photos, which also gets the note "Photos aren’t shared with this key." In the web app (needApp),
+ * a key that may see photos gets WEB_PHOTOS_NOTE instead: photos are shown in the Android app only.
  */
-export function dayCaption(o: { day: string; all: boolean; name: string; n: number; photos: boolean }): { head: string; note: string } {
+export function dayCaption(o: { day: string; all: boolean; name: string; n: number; photos: boolean; needApp?: boolean }): { head: string; note: string } {
   const visits = `${o.n} visit${o.n === 1 ? '' : 's'}`;
   const count = o.all ? `${visits}, all animals` : `${o.name} · ${visits}`;
-  const note = o.photos ? '' : 'Photos aren’t shared with this key.';
+  const note = o.photos ? '' : o.needApp ? WEB_PHOTOS_NOTE : 'Photos aren’t shared with this key.';
   if (!o.n) return { head: `No ${o.all ? 'animal' : o.name.toLowerCase()} ${o.photos ? 'photos' : 'visits'} on ${fmtDay(o.day)}`, note };
   return { head: `${o.photos ? 'Photos from ' : 'Visits on '}${fmtDay(o.day)} · ${count}`, note };
 }
@@ -167,7 +168,17 @@ export const UNAVAILABLE_HEADER = 'x-chf-photo';
 
 export class PhotoUnavailable extends Error {}
 
-/** True in the web build: the server's /web/api doesn't allow other sites (no CORS), so photos need the app. */
+/**
+ * The note in the web app (iPhone, or any browser) where photos would be: photos are shown in the Android app only.
+ * On an iPhone, the server's own web page in Safari shows them.
+ */
+export const WEB_PHOTOS_NOTE =
+  'Photos show in the Android app, not in the web app. On an iPhone, open your server’s web page in Safari to see them.';
+
+/**
+ * True in the web build (on another site than the server): photos are shown in the Android app only. This is a
+ * deliberate choice: the server's photo routes stay closed to other websites, so the web app never asks for photos.
+ */
 export const photosNeedApp = () => !Capacitor.isNativePlatform() && typeof location !== 'undefined' && !sameOrigin();
 function sameOrigin(): boolean {
   const p = forecastServer.pairing;

@@ -15,7 +15,7 @@ vi.mock('@capacitor/core', async (orig) => {
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests, webBase } from '../../src/lib/forecastServer';
 import { getImage } from '../../src/lib/platform/http';
 import {
-  badge, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, fetchPhoto, getSeason, normalizeSeason, PhotoUnavailable, PhotoUrls, spottedOn, visitDays,
+  badge, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, fetchPhoto, getSeason, normalizeSeason, PhotoUnavailable, PhotoUrls, spottedOn, visitDays, WEB_PHOTOS_NOTE,
 } from '../../src/lib/serverPhotos';
 import { kvKeys } from '../../src/lib/db';
 
@@ -129,6 +129,8 @@ describe('the season log', () => {
     expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: true }).head).toBe('Photos from Sat, Nov 14 · 3 visits, all animals');
     expect(dayCaption({ day: '2026-11-14', all: false, name: 'Buck', n: 1, photos: true }).head).toBe('Photos from Sat, Nov 14 · Buck · 1 visit');
     expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: false })).toEqual({ head: 'Visits on Sat, Nov 14 · 3 visits, all animals', note: 'Photos aren’t shared with this key.' });
+    expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: false, needApp: true }).note).toBe(WEB_PHOTOS_NOTE);
+    expect(WEB_PHOTOS_NOTE).toMatch(/Android app.*iPhone.*Safari/);
     expect(badge(s.log.turkey[0])).toBe('model guess 35%');
     expect(badge(s.log.doe[0])).toBe('checked');
     expect(cardTime(s.log.turkey[0])).toBe('9:00 am–9:30 am · ×4');
