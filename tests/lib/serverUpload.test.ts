@@ -2,8 +2,10 @@
 // made-up senders: two at a time, retries on a dropped connection, a new batch when the server closed the old one,
 // a full stop on read-only storage or a revoked key, and a "try again" list. No network; names and sizes made up.
 import { HttpError } from '../../src/lib/platform/http';
+import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import { Preferences } from '@capacitor/preferences';
 import {
-  AT_ONCE, cameraLabels, cameraProblem, existingCamera, normalizeChoices, normalizeInfo, normalizeWarning, PICK_TYPES, retryList, runUpload, showSaveTo,
+  AT_ONCE, cameraLabels, HAVE_CHUNK, photosThere, cameraProblem, existingCamera, normalizeChoices, normalizeInfo, normalizeWarning, PICK_TYPES, retryList, runUpload, showSaveTo,
   sortPicked, storageFor, storageLabels, summaryText, TRIES,
   type PickedPhoto, type UploadResult,
 } from '../../src/lib/serverUpload';
@@ -149,6 +151,7 @@ function fake(plan: Plan) {
     }),
     finish: vi.fn(async () => {}),
     wait: vi.fn(async (_ms: number) => {}),
+    have: vi.fn(async (_id: string, _files: PickedPhoto[]): Promise<Set<number> | null> => null),
   };
   return { deps, sent, tries, begun, most: () => most };
 }
@@ -331,5 +334,108 @@ describe('a whole batch', () => {
     expect(s.counts.added).toBeLessThanOrEqual(3);
     expect(s.counts.added + s.left.length).toBe(10);
     expect(f.deps.finish).not.toHaveBeenCalled();
+  });
+});
+
+describe('photos the server has already are not sent again', () => {
+  test('the server says which it has: only the rest are sent, the others count as already there', async () => {
+    const f = fake(() => 'added');
+    f.deps.have.mockResolvedValueOnce(new Set([0, 2]));
+    const files = [1, 2, 3, 4].map((n) => photo(n));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(f.deps.have).toHaveBeenCalledWith('upl_1', files);
+    expect(f.sent).toEqual(['upl_1:IMG_0002.JPG', 'upl_1:IMG_0004.JPG']);
+    expect(s).toMatchObject({ total: 4, done: 4, counts: { added: 2, already: 2 } });
+    expect(f.deps.finish).toHaveBeenCalledWith('upl_1');
+  });
+  test('all there: nothing is sent, the batch is still finished', async () => {
+    const f = fake(() => 'added');
+    f.deps.have.mockResolvedValueOnce(new Set([0, 1]));
+    const s = await runUpload('upl_1', 'creek', [photo(1), photo(2)], { deps: f.deps });
+    expect(f.deps.send).not.toHaveBeenCalled();
+    expect(s.counts.already).toBe(2);
+    expect(f.deps.finish).toHaveBeenCalled();
+  });
+  test("an older server (or no signal) can't say: every photo is sent, as before", async () => {
+    for (const answer of [async () => null, async () => Promise.reject(new Error('offline'))]) {
+      const f = fake(() => 'added');
+      f.deps.have.mockImplementationOnce(answer as any);
+      const s = await runUpload('upl_1', 'creek', [photo(1), photo(2), photo(3)], { deps: f.deps });
+      expect(f.sent).toHaveLength(3);
+      expect(s.counts.added).toBe(3);
+    }
+  });
+  test('a batch the server closes meanwhile: the new batch is begun for the photos not sent yet only', async () => {
+    let closed = false;
+    const f = fake(() => 'added');
+    f.deps.have.mockResolvedValueOnce(new Set([0, 1]));
+    f.deps.send.mockImplementationOnce(async () => {
+      closed = true;
+      throw new HttpError(409, 'finished', { finished: true });
+    });
+    const files = [1, 2, 3, 4, 5].map((n) => photo(n));
+    const s = await runUpload('upl_1', 'creek', files, { deps: f.deps });
+    expect(closed).toBe(true);
+    // photos 3, 4 and 5 were left; one was in flight when it closed, so the new batch is for those three at most
+    expect(f.begun[0]).toBeLessThanOrEqual(3);
+    expect(s.counts).toMatchObject({ already: 2, added: 3 });
+  });
+});
+
+describe('asking the server which photos it has (/have)', () => {
+  const URL_ = 'https://forecast.example.com';
+  let calls: { path: string; body: any }[];
+  let answer: (body: any) => { status: number; body: any };
+  beforeEach(async () => {
+    await Preferences.clear();
+    forecastServer.loaded = false;
+    forecastServer.pairing = null;
+    resetLaunchStateForTests();
+    calls = [];
+    answer = (b) => ({ status: 200, body: { have: b.files.map((_: unknown, i: number) => i).filter((i: number) => i % 2 === 0) } });
+    (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
+      const u = new URL(url);
+      const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
+      if (u.pathname === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
+      const role = init.headers?.Authorization === 'Bearer test-token' ? 'admin' : 'share';
+      if (u.pathname === '/api/v1/whoami') return res(200, { role, scopes: ['forecast'], properties: null, cameras: null });
+      const body = JSON.parse(init.body ?? 'null');
+      calls.push({ path: u.pathname, body });
+      const a = answer(body);
+      return res(a.status, a.body);
+    });
+  });
+
+  test('only each photo\'s name and size are sent, as the server\'s web page does, 1000 at a time', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const files = Array.from({ length: 2500 }, (_, i) => ({ ...photo(i), path: `/storage/DCIM/${i}.JPG`, blob: new Blob([]) }));
+    const there = await photosThere('upl_7', files);
+    const have = calls.filter((c) => c.path === '/api/v1/admin/uploads/upl_7/have');
+    expect(HAVE_CHUNK).toBe(1000);
+    expect(have.map((c) => c.body.files.length)).toEqual([1000, 1000, 500]);
+    expect(have[0].body).toEqual({ files: files.slice(0, 1000).map((f) => [f.name, f.size]) });
+    expect(JSON.stringify(have)).not.toContain('/storage/');
+    // indexes count across the parts
+    expect(there!.has(1000)).toBe(true);
+    expect(there!.has(1001)).toBe(false);
+    expect(there!.size).toBe(1250);
+  });
+
+  test('an older server without /have (404), or an answer it doesn\'t understand: null, so every photo is sent', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    answer = () => ({ status: 404, body: { detail: 'Not Found' } });
+    expect(await photosThere('upl_7', [photo(1)])).toBeNull();
+    answer = () => ({ status: 200, body: { nope: true } });
+    expect(await photosThere('upl_7', [photo(1)])).toBeNull();
+    // indexes out of range are ignored
+    answer = () => ({ status: 200, body: { have: [0, 5, -1, 'x'] } });
+    expect([...(await photosThere('upl_7', [photo(1)]))!]).toEqual([0]);
+  });
+
+  test('a share key never asks: nothing is sent to the server', async () => {
+    await pair(manualPairing(URL_, 'chs_share'));
+    calls = [];
+    expect(await photosThere('upl_7', [photo(1)])).toBeNull();
+    expect(calls.some((c) => c.path.includes('/admin/'))).toBe(false);
   });
 });

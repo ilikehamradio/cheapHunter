@@ -45,6 +45,10 @@ let srv: {
   /** the requests left hanging, to "kill" the app: the server sees each connection drop */
   hung: (() => void)[];
   puts: string[];
+  /** the photos the camera has (name and size), for /have; noHave: an older server without it */
+  names: Set<string>;
+  noHave?: boolean;
+  haveCalls: any[];
 };
 const contents = async (b: Blob) => Array.from(new Uint8Array(await b.arrayBuffer())).join(',');
 
@@ -55,7 +59,7 @@ beforeEach(async () => {
   forecastServer.blocked = null;
   resetLaunchStateForTests();
   picker.files = [1, 2, 3, 4, 5, 6].map(photo);
-  srv = { batches: new Map(), saved: new Map(), tmp: new Set(), next: 1, hang: new Map(), hung: [], puts: [] };
+  srv = { batches: new Map(), saved: new Map(), tmp: new Set(), next: 1, hang: new Map(), hung: [], puts: [], names: new Set(), haveCalls: [] };
   (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
     const u = new URL(url);
     const method = init.method ?? 'GET';
@@ -74,9 +78,15 @@ beforeEach(async () => {
       srv.batches.set(id, { open: true, finished: false, got: [] });
       return res(201, { id, source: 'upload', state: 'copying', camera: 'creek' });
     }
-    const m = u.pathname.match(/^\/api\/v1\/admin\/uploads\/(upl_\d+)\/(files|finish)$/);
+    const m = u.pathname.match(/^\/api\/v1\/admin\/uploads\/(upl_\d+)\/(files|finish|have)$/);
     const b = m && srv.batches.get(m[1]);
     if (!m || !b) return res(404, {});
+    if (m[2] === 'have') {
+      if (srv.noHave) return res(404, { detail: 'Not Found' });
+      const body = JSON.parse(init.body);
+      srv.haveCalls.push(body);
+      return res(200, { have: body.files.map((f: [string, number], i: number) => (srv.names.has(`${f[0]}|${f[1]}`) ? i : -1)).filter((i: number) => i >= 0) });
+    }
     if (m[2] === 'finish') {
       if (!b.open) return res(409, { detail: 'finished already', finished: true });
       b.open = false;
@@ -94,6 +104,7 @@ beforeEach(async () => {
       const had = srv.saved.has(body);
       srv.saved.set(body, (srv.saved.get(body) ?? 0) + (had ? 0 : 1));
       b.got.push(name);
+      srv.names.add(`${name}|${init.body.size}`);
       return had ? 'already' : 'added';
     };
     const hang = srv.hang.get(name);
@@ -122,7 +133,11 @@ const kept = async () => JSON.parse((await Preferences.get({ key: RUN_KEY })).va
 const savedOnce = () => [...srv.saved.values()].every((n) => n === 1);
 
 describe('the app is killed mid-upload', () => {
-  test('next time: told it was cut off, the old batch is closed, nothing half-saved; the same photos again save each once', async () => {
+  test.each([
+    ['asks the server first and sends only the missing photos', false],
+    ['an older server without /have: sends them all, and it skips the ones it has', true],
+  ])('next time: told it was cut off, the old batch is closed, nothing half-saved; the same photos again: %s', async (_, old) => {
+    srv.noHave = old;
     await pair(manualPairing(URL_, 'test-token'));
     // photo 3 dies mid-photo; photo 4 is saved but its answer never arrives
     srv.hang.set('IMG_0003.JPG', 'mid').set('IMG_0004.JPG', 'after');
@@ -158,8 +173,13 @@ describe('the app is killed mid-upload', () => {
     expect(btn(w2, 'stop').exists()).toBe(false);
     await btn(w2, 'choose').trigger('click');
     await settle();
+    srv.puts.length = 0;
+    srv.haveCalls.length = 0;
     await btn(w2, 'upload').trigger('click');
     await settle();
+    // with /have only the missing photos go (names and sizes asked about, nothing else); an older server gets all six
+    expect([...srv.puts].sort()).toEqual(old ? [1, 2, 3, 4, 5, 6].map((n) => `IMG_000${n}.JPG`) : ['IMG_0003.JPG', 'IMG_0005.JPG', 'IMG_0006.JPG']);
+    if (!old) expect(srv.haveCalls).toEqual([{ files: [1, 2, 3, 4, 5, 6].map((n) => [`IMG_000${n}.JPG`, 4]) }]);
     expect(btn(w2, 'cut-off').exists()).toBe(false);
     expect(btn(w2, 'summary').text()).toContain('3 added, 3 already there');
     expect(srv.saved.size).toBe(6);

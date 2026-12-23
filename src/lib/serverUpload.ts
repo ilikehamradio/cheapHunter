@@ -6,6 +6,7 @@
  *   GET  /api/v1/admin/uploads[?storage=id]       where they go, the write warning, limits, cameras, storages
  *   POST /api/v1/admin/uploads                    start a batch {camera, files, bytes[, warning][, storage]} -> Import
  *   PUT  /api/v1/admin/uploads/{id}/files?name=   one photo, the file itself as the body -> {result}
+ *   POST /api/v1/admin/uploads/{id}/have          [[name, size], ...] -> {have: [indexes the camera has already]}
  *   POST /api/v1/admin/uploads/{id}/finish        the batch is complete
  *
  * A share key never calls any of it: adminRequest refuses before anything is sent, and the server refuses a share key
@@ -239,6 +240,31 @@ export async function finishUpload(id: string): Promise<void> {
   await postJson(r.url, {}, { headers: r.headers, timeoutMs: TIMEOUT });
 }
 
+/** Photos asked about per /have call (as the server's own web page does). */
+export const HAVE_CHUNK = 1000;
+
+/**
+ * Which of these photos the batch's camera has already (the same file name and size): their indexes. Only each
+ * photo's name and size are sent, as the server's web page does: never a path or the photo. Null when the server
+ * can't say (an older one without /have, or no signal): then every photo is sent, and the server skips the ones it
+ * has. Admin key only, like the rest of uploading (adminRequest refuses a share key before anything is sent).
+ */
+export async function photosThere(id: string, files: Pick<PickedPhoto, 'name' | 'size'>[]): Promise<Set<number> | null> {
+  const there = new Set<number>();
+  try {
+    const r = await adminRequest(`/admin/uploads/${encodeURIComponent(id)}/have`);
+    for (let i = 0; i < files.length; i += HAVE_CHUNK) {
+      const part = files.slice(i, i + HAVE_CHUNK);
+      const res = await postJson(r.url, { files: part.map((f) => [f.name, f.size]) }, { headers: r.headers, timeoutMs: TIMEOUT });
+      if (!res || !Array.isArray(res.have)) return null;
+      for (const j of res.have) if (Number.isInteger(j) && j >= 0 && j < part.length) there.add(i + j);
+    }
+  } catch {
+    return null;
+  }
+  return there;
+}
+
 export async function cancelUpload(id: string): Promise<void> {
   const r = await adminRequest(`/admin/imports/${encodeURIComponent(id)}/cancel`);
   await postJson(r.url, {}, { headers: r.headers, timeoutMs: TIMEOUT });
@@ -344,6 +370,8 @@ export type RunDeps = {
   send: (id: string, f: PickedPhoto, onProgress: (share: number) => void) => Promise<{ result: UploadResult; message?: string }>;
   finish: (id: string) => Promise<void>;
   wait: (ms: number) => Promise<void>;
+  /** The indexes of the photos the server has already (photosThere); null: it can't say, send them all. */
+  have: (id: string, files: PickedPhoto[]) => Promise<Set<number> | null>;
 };
 
 const realDeps: RunDeps = {
@@ -351,13 +379,15 @@ const realDeps: RunDeps = {
   send: sendPhoto,
   finish: finishUpload,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  have: photosThere,
 };
 
 const statusOf = (e: unknown) => (e instanceof HttpError ? e.status : 0);
 const words = (e: unknown) => (e instanceof HttpError ? e.detail || `The server said ${e.status}` : e instanceof Error ? e.message : String(e));
 
 /**
- * Send every photo of a batch already begun (id), AT_ONCE at a time. A dropped connection: the photo is tried again,
+ * Send every photo of a batch already begun (id), AT_ONCE at a time, but not those the server has already (asked
+ * first: photosThere). A dropped connection: the photo is tried again,
  * up to TRIES times, waiting longer each time. A batch the server closed meanwhile: a new one is begun and the rest
  * go there. Read-only or full storage, or a key that no longer works: everything stops with the server's words.
  * `onChange` gets the state after every change; `stop` (an AbortSignal) stops after the photos being sent.
@@ -381,6 +411,17 @@ export async function runUpload(
     stopped: false,
   };
   const changed = () => opts.onChange?.({ ...s, active: [...s.active], counts: { ...s.counts } });
+  // the photos the server has already (the same name and size: sent again after a cut-off upload) aren't sent: they
+  // count as already there. A server that can't say: all of them are sent, and it skips the ones it has itself
+  const all = files;
+  const there = opts.signal?.aborted ? null : await deps.have(id, all).catch(() => null);
+  if (there?.size) {
+    files = all.filter((_, i) => !there.has(i));
+    s.done = all.length - files.length;
+    s.counts.already += s.done;
+    changed();
+  }
+  const skippedThere = s.done;
   let next = 0;
   // the server closed the batch (no photo for a long while): one new batch for the photos not sent yet, shared by
   // both photos in flight (each finding the old batch closed must not begin one of its own)
@@ -389,7 +430,7 @@ export async function runUpload(
     if (s.id !== closed) return Promise.resolve(); // the other photo has begun the new one already
     if (reopening?.from !== closed) {
       // the photos not done yet: this one, the one beside it and the ones not started
-      reopening = { from: closed, done: deps.begin(camera, files.slice(s.done), opts.storage).then((id) => void (s.id = id)) };
+      reopening = { from: closed, done: deps.begin(camera, files.slice(s.done - skippedThere), opts.storage).then((id) => void (s.id = id)) };
       reopening.done.catch(() => (reopening = null));
     }
     return reopening.done;
