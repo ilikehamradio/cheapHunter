@@ -141,6 +141,9 @@ export const spotTypeLabel = (w: Pick<Waypoint, 'icon'> & Partial<GameFields>) =
  * The type label plus, on a harvest, the date it was taken: "Harvest · Deer · Buck · Nov 14, 2026".
  * For the spots list and the map marker (not GPX, which leaves the harvest details out).
  */
+/** A spot needs a name: not empty, not only spaces (the spot page and the map card's quick edit). */
+export const spotNameOk = (name: string | null | undefined) => !!name && name.trim() !== '';
+
 export function spotSummary(w: Pick<Waypoint, 'icon'> & Partial<GameFields>): string {
   const t = cleanGame(w.icon, w).takenAt;
   return [spotTypeLabel(w), t != null ? takenDate(t) : ''].filter(Boolean).join(' · ');

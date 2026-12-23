@@ -102,3 +102,18 @@ test('a saved spot changed to Harvest is not given a time automatically', async 
   expect((takenInput(w).element as HTMLInputElement).value).toBe('');
   expect(w.find('[data-test=taken-unset]').text()).toContain('Use date marked');
 });
+
+test('a blank or spaces-only name is refused on Save (the map card quick edit uses the same rule); names are trimmed', async () => {
+  const id = 'name-test';
+  await insertWaypoint({ ...draftWaypoint(-89.8, 39.9, 'stand', 'Name test stand'), id });
+  const w = await open(id);
+  await w.get('[data-test=spot-name]').setValue('   ');
+  await save(w);
+  expect(w.find('[data-test=spot-name-err]').text()).toBe('Give the spot a name.');
+  expect(router.back).not.toHaveBeenCalled();
+  expect((await getWaypoint(id))!.name).toBe('Name test stand');
+  await w.get('[data-test=spot-name]').setValue('  Oak stand ');
+  expect(w.find('[data-test=spot-name-err]').exists()).toBe(false);
+  await save(w);
+  expect((await getWaypoint(id))!.name).toBe('Oak stand');
+});

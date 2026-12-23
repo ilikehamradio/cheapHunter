@@ -155,7 +155,8 @@ describe('<SpotCard> quick edit', () => {
   test('Direction opens the panel in the card; the slider moves the preview; Cancel closes with nothing saved', async () => {
     const s = spot();
     const w = mount(SpotCard, { props: { spot: s } });
-    expect(w.get('[data-test="spot-adjust"]').text()).toContain('WNW · 300°');
+    expect(w.get('[data-test="spot-adjust"]').text()).toBe('Adjust');
+    expect(w.text()).toContain('WNW · 300°');
     await w.get('[data-test="spot-adjust"]').trigger('click');
     expect(w.emitted('adjust')).toHaveLength(1);
     expect(w.find('[data-test="spot-adjust-panel"]').exists()).toBe(true);
@@ -200,8 +201,66 @@ describe('<SpotCard> quick edit', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
-  test('a spot with no direction: the button says Set direction', () => {
-    const w = mount(SpotCard, { props: { spot: spot({ facing: null }) } });
-    expect(w.get('[data-test="spot-adjust"]').text()).toContain('Set direction');
+  test('rename: the name box replaces the title; Save writes the trimmed name, Cancel keeps the old one', async () => {
+    db.rows.set('wp1', spot());
+    const w = mount(SpotCard, { props: { spot: spot() } });
+    await w.get('[data-test="spot-adjust"]').trigger('click');
+    const name = w.get('[data-test="quick-name"]');
+    expect((name.element as HTMLInputElement).value).toBe('Ridge stand');
+    await name.setValue('  Oak ridge stand ');
+    expect(spotAdjust.editing?.name).toBe('  Oak ridge stand ');
+    await w.get('[data-test="quick-cancel"]').trigger('click');
+    expect(db.updated).toHaveLength(0);
+    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="quick-name"]').setValue('  Oak ridge stand ');
+    await w.get('[data-test="quick-save"]').trigger('click');
+    await flushPromises();
+    expect(db.updated).toEqual([expect.objectContaining({ name: 'Oak ridge stand', facing: 300 })]);
+  });
+  test('a blank or spaces-only name is refused: Save stays off, a hint says why', async () => {
+    db.rows.set('wp1', spot());
+    const w = mount(SpotCard, { props: { spot: spot() } });
+    await w.get('[data-test="spot-adjust"]').trigger('click');
+    for (const v of ['', '   ']) {
+      await w.get('[data-test="quick-name"]').setValue(v);
+      expect(w.get('[data-test="quick-save"]').attributes('disabled')).toBeDefined();
+      expect(w.find('[data-test="quick-name-err"]').exists()).toBe(true);
+    }
+    expect(await saveAdjust()).toBeNull();
+    expect(spotAdjust.editing).not.toBeNull(); // still open, nothing lost
+    expect(db.updated).toHaveLength(0);
+  });
+  test('a linked camera renamed: on the phone only, the server camera keeps its name', async () => {
+    const cam = spot({ icon: 'camera', name: 'Creek camera', serverCamera: 'cam-a', serverId: serverIdOf({ url: URL_ }) });
+    forecastServer.pairing = { url: URL_, token: 'k', role: 'admin', pairedAt: 0, checkedAt: 0 } as never;
+    const w = mount(SpotCard, { props: { spot: cam } });
+    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="quick-name"]').setValue('Creek camera 2');
+    expect(w.get('[data-test="quick-name-hint"]').text()).toMatch(/server's camera keeps its name/);
+  });
+});
+
+describe('rename on the map', () => {
+  test('the label follows the typed name (blank: the saved one); Cancel puts it back', async () => {
+    const { previewName } = await import('../../src/lib/spotAdjust');
+    const { setMarkerName, waypointElement } = await import('../../src/map/markers');
+    const el = waypointElement(spot(), () => {});
+    spotAdjust.open(spot());
+    spotAdjust.setName('Oak stand');
+    setMarkerName(el, previewName('wp1', 'Ridge stand'));
+    expect(el.querySelector('.wp-label')!.textContent).toBe('Oak stand');
+    expect(el.getAttribute('aria-label')).toMatch(/^Oak stand, Tree Stand/);
+    spotAdjust.setName('  ');
+    expect(previewName('wp1', 'Ridge stand')).toBe('Ridge stand');
+    spotAdjust.cancel();
+    setMarkerName(el, previewName('wp1', 'Ridge stand'));
+    expect(el.querySelector('.wp-label')!.textContent).toBe('Ridge stand');
+  });
+  test('a renamed spot counts as a change; the same name with spaces does not', () => {
+    spotAdjust.open(spot());
+    spotAdjust.setName('Ridge stand  ');
+    expect(adjustChanged()).toBe(false);
+    spotAdjust.setName('Ridge');
+    expect(adjustChanged()).toBe(true);
   });
 });

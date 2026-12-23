@@ -23,7 +23,7 @@ import { mapTapClosesSpot, stackedSpots, tapGroup, tapSpot, useSpotBack } from '
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
 import { focusZoom } from '../lib/facing';
-import { adjustChanged, previewSpots, saveAdjust, spotAdjust } from '../lib/spotAdjust';
+import { adjustChanged, adjustValid, previewName, previewSpots, saveAdjust, spotAdjust } from '../lib/spotAdjust';
 import { ensureMapRuntime } from '../map/setup';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -41,7 +41,7 @@ import {
   EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
 import {
-  groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerSelected, setMarkerStacked, waypointElement,
+  groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
 import { groupStacks, guessLabelWidth, placeLabels, type Placed, type ScreenSpot } from '../map/stacking';
 import '../map/markers.css';
@@ -115,8 +115,9 @@ async function settleAdjust(): Promise<boolean> {
     spotAdjust.cancel();
     return true;
   }
-  const pick = await choose<'save' | 'discard'>('Keep the new direction?', [
-    { text: 'Save', value: 'save' },
+  // a blank name can't be saved: then only Discard (or keep editing)
+  const pick = await choose<'save' | 'discard'>('Keep your changes?', [
+    ...(adjustValid() ? [{ text: 'Save', value: 'save' as const }] : []),
     { text: 'Discard', value: 'discard', destructive: true },
   ]);
   if (pick === 'save') {
@@ -631,6 +632,19 @@ function labelWidth(el: HTMLElement, text: string, selected: boolean) {
   }
   return w || guessLabelWidth(text);
 }
+// the quick edit's rename: the spot's map label follows the name as it's typed, and goes back on Cancel
+let renamedId: string | null = null;
+watch([() => spotAdjust.editing?.id, () => spotAdjust.editing?.name], () => {
+  for (const id of new Set([renamedId, spotAdjust.editing?.id ?? null])) {
+    const w = id ? waypoints.value.find((x) => x.id === id) : undefined;
+    const el = id ? wpEls.get(id) : undefined;
+    if (!w || !el) continue;
+    setMarkerName(el, previewName(w.id, w.name));
+    labelWidths.delete(el);
+  }
+  renamedId = spotAdjust.editing?.id ?? null;
+  queueStackLayout();
+});
 /** A group badge tapped: measuring, its first spot is the point; else "Which spot?" lists them. */
 async function onGroupTap(members: Waypoint[]) {
   if (!(await settleAdjust())) return;

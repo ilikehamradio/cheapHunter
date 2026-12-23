@@ -5,9 +5,10 @@
  * data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin key) and Edit. The close
  * button (or a tap on empty map) unselects the spot. Taps stay on the card: none reach the map below.
  *
- * Direction opens a quick edit inside the card (lib/spotAdjust.ts): the facing and field of view sliders and boxes of
- * the spot page, with the cone on the main map following live, and Save / Cancel. Save changes the spot on this
- * phone only; a spot linked to a forecast camera says so when the server's copy now differs.
+ * Adjust opens a quick edit inside the card (lib/spotAdjust.ts): the name, and the facing and field of view sliders and
+ * boxes of the spot page, with the label and cone on the main map following live, and Save / Cancel. Save changes the
+ * spot on this phone only; a spot linked to a forecast camera says so when the server's copy now differs (renaming
+ * the spot never renames the server's camera).
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import { useIonRouter } from '@ionic/vue';
@@ -23,7 +24,7 @@ import { iconFor, spotSummary, type Waypoint } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyText } from '../lib/platform/share';
 import { settings } from '../lib/settings';
-import { adjustChanged, saveAdjust, serverNote, spotAdjust } from '../lib/spotAdjust';
+import { adjustChanged, adjustValid, saveAdjust, serverNote, spotAdjust } from '../lib/spotAdjust';
 import { camerasWithPlace, linkState } from '../lib/spotLink';
 import FacingEditor from './FacingEditor.vue';
 import UiButton from './ui/UiButton.vue';
@@ -34,9 +35,7 @@ const emit = defineEmits<{ close: []; measure: []; adjust: []; saved: [] }>();
 const router = useIonRouter();
 
 const ic = computed(() => iconFor(props.spot.icon));
-const sub = computed(() => spotSummary(props.spot));
-/** On the Direction button: "WNW · 300° · 50° view", or a prompt when not set. */
-const aim = computed(() => facingSummary(props.spot.icon, props.spot.facing, props.spot.fov) || 'Set direction');
+const sub = computed(() => [spotSummary(props.spot), facingSummary(props.spot.icon, props.spot.facing, props.spot.fov)].filter(Boolean).join(' · '));
 const coords = computed(() => formatCoord(props.spot.lon, props.spot.lat, settings.coordFormat));
 /** Admin key only, a Trail Camera spot linked to a camera on the paired server. */
 const forecastCamera = computed(() =>
@@ -71,6 +70,12 @@ const edit = () => router.push(`/spot/${props.spot.id}`);
 /** The panel is open on this spot. */
 const adjusting = computed(() => spotAdjust.editing?.id === props.spot.id ? spotAdjust.editing : null);
 const changed = computed(() => adjustChanged(adjusting.value));
+const nameOk = computed(() => adjustValid(adjusting.value));
+/** A linked camera renamed: the server's camera keeps its own name. */
+const linkedRename = computed(
+  () => !!adjusting.value && linkState(props.spot, forecastServer.pairing) === 'linked' && adjusting.value.name.trim() !== adjusting.value.was.name,
+);
+const onName = (e: Event) => spotAdjust.setName((e.target as HTMLInputElement).value);
 /** After a quick save on a linked camera: where to send it to the server. Cleared on another spot. */
 const note = ref<string | null>(null);
 watch(() => props.spot.id, () => (note.value = null));
@@ -110,14 +115,28 @@ async function saveQuick() {
     <div class="head">
       <span class="spot-icon" :style="{ background: spot.color || ic.color }"><MdiIcon :name="ic.icon" :size="20" color="#fff" /></span>
       <div style="flex: 1; min-width: 0">
-        <div class="title">{{ spot.name }}</div>
         <template v-if="!adjusting">
+          <div class="title">{{ spot.name }}</div>
           <div class="sub">{{ sub }}</div>
           <div class="sub coords">{{ coords }}</div>
-          <!-- the direction, as a button: quick edit (facing and field of view) right here -->
-          <button class="adjust" data-test="spot-adjust" :aria-label="`Adjust direction: ${aim}`" @click="startAdjust">
-            <MdiIcon name="compass-outline" :size="18" /><span class="aim">{{ aim }}</span><MdiIcon name="pencil-outline" :size="16" />
+          <!-- quick edit (name, facing, field of view) right here -->
+          <button class="adjust" data-test="spot-adjust" aria-label="Adjust name and direction" @click="startAdjust">
+            <MdiIcon name="pencil-outline" :size="18" />Adjust
           </button>
+        </template>
+        <template v-else>
+          <input
+            class="ch-input name-in"
+            :class="{ bad: !nameOk }"
+            :value="adjusting.name"
+            aria-label="Name"
+            autocomplete="off"
+            enterkeyhint="done"
+            data-test="quick-name"
+            @input="onName"
+          />
+          <p v-if="!nameOk" class="err" data-test="quick-name-err">Give the spot a name.</p>
+          <p v-else-if="linkedRename" class="hint" data-test="quick-name-hint">Renames the spot on this phone; your server's camera keeps its name.</p>
         </template>
       </div>
       <button v-if="!adjusting" class="icon-btn close" aria-label="Close spot" data-test="spot-close" @click="emit('close')"><MdiIcon name="close" /></button>
@@ -136,7 +155,7 @@ async function saveQuick() {
       </div>
       <div class="adjust-acts">
         <UiButton style="flex: 1" title="Cancel" kind="secondary" data-test="quick-cancel" @click="spotAdjust.cancel()" />
-        <UiButton style="flex: 1" title="Save" icon="check" data-test="quick-save" :disabled="!changed" @click="saveQuick" />
+        <UiButton style="flex: 1" title="Save" icon="check" data-test="quick-save" :disabled="!changed || !nameOk" @click="saveQuick" />
       </div>
     </template>
     <div v-else class="spot-acts">
@@ -179,9 +198,26 @@ async function saveQuick() {
   white-space: nowrap;
   flex-shrink: 0;
 }
-.aim {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.name-in {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.name-in.bad {
+  border-color: var(--ch-danger);
+}
+.err,
+.hint {
+  margin: 3px 0 0;
+  font-size: 12px;
+}
+.err {
+  color: var(--ch-danger);
+}
+.hint {
+  color: var(--ch-sub);
 }
 .adjust:active {
   background: var(--ch-line);

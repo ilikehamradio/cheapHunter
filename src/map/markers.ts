@@ -16,7 +16,9 @@ export function waypointElement(w: Waypoint, onClick: () => void) {
   const color = esc(w.color || ic.color);
   // the field-of-view cone is drawn on the map itself (map/layers.ts facingLayers)
   const facing = normalizeFacing(w.facing);
-  el.setAttribute('aria-label', `${w.name}, ${spotSummary(w)}${facing === null ? '' : `, facing ${facingLabel(facing)}`}`);
+  const rest = `${spotSummary(w)}${facing === null ? '' : `, facing ${facingLabel(facing)}`}`;
+  el.dataset.ariaRest = rest;
+  el.setAttribute('aria-label', `${w.name}, ${rest}`);
   el.innerHTML = `<span class="wp-pin" style="background:${color}">${svg(ic.icon, 16, '#fff')}</span><span class="wp-label">${esc(w.name)}</span>`;
   el.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -50,6 +52,15 @@ export function groupElement(names: string[], onClick: () => void) {
     onClick();
   });
   return el;
+}
+
+/** A spot's label and screen-reader name follow its name (the quick edit's rename, live). */
+export function setMarkerName(el: HTMLElement, name: string) {
+  const label = el.querySelector('.wp-label');
+  if (label && label.textContent !== name) {
+    label.textContent = name;
+    el.setAttribute('aria-label', `${name}, ${el.dataset.ariaRest ?? ''}`);
+  }
 }
 
 /** Hide a marker that's inside a group badge, or show it again. */

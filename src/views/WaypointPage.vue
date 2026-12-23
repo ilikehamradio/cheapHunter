@@ -22,7 +22,9 @@ import { cachedProperties, explainError, forecastServer, getProperties, loadPair
 import { withDefaultTakenAt } from '../lib/game';
 import { bearingDeg, degToCardinal, distanceM, formatCoord, formatDistance, formatYards } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
-import { deleteWaypoint, draftWaypoint, getWaypoint, insertWaypoint, listWaypoints, updateWaypoint, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import {
+  deleteWaypoint, draftWaypoint, getWaypoint, insertWaypoint, listWaypoints, spotNameOk, updateWaypoint, WAYPOINT_ICONS, type Waypoint,
+} from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyIn, deleteFile, displayUrl } from '../lib/platform/files';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -224,8 +226,16 @@ async function savedToServer() {
   await loadCameras();
 }
 
+/** A spot needs a name (spotNameOk); shown once Save was tried with none. */
+const nameMissing = ref(false);
 async function save() {
   if (!coordsOk.value) return;
+  if (!spotNameOk(w.value!.name)) {
+    nameMissing.value = true;
+    nameEl.value?.focus();
+    return;
+  }
+  w.value = { ...w.value!, name: w.value!.name.trim() };
   if (isNew.value && !saved) await insertWaypoint(w.value!);
   else await updateWaypoint(w.value!);
   saved = true;
@@ -300,7 +310,8 @@ function scentHere() {
   <AppPage title="Spot">
     <template v-if="w">
       <div class="pad" style="padding: 16px">
-        <input ref="nameEl" v-model="w.name" class="ch-input name" aria-label="Name" />
+        <input ref="nameEl" v-model="w.name" class="ch-input name" aria-label="Name" data-test="spot-name" @input="nameMissing = false" />
+        <p v-if="nameMissing" class="name-err" data-test="spot-name-err">Give the spot a name.</p>
       </div>
       <UiSection title="Navigate here">
         <div class="chips" style="padding: 12px">
@@ -476,6 +487,11 @@ function scentHere() {
 .name {
   font-size: 18px;
   font-weight: 600;
+}
+.name-err {
+  margin: 6px 2px 0;
+  font-size: 13px;
+  color: var(--ch-danger);
 }
 .grid {
   display: flex;
