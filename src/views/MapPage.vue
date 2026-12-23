@@ -31,6 +31,7 @@ import { chooseFromGallery } from '../lib/platform/gallery';
 import { copyText, shareImage, shareText } from '../lib/platform/share';
 import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
+import { mapNet, OFFLINE_TEXT, offlineState, tileResult, watchConnection } from '../lib/mapOffline';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { listShapes, listWaypoints, saveShape, type Shape, type Waypoint } from '../lib/markups';
 import { setSettings, settings } from '../lib/settings';
@@ -54,6 +55,9 @@ const map = shallowRef<MlMap | null>(null);
 const ready = ref(false);
 
 const { fc, status } = useLandFeatures();
+// the Offline pill: no connection, or the map's tiles keep failing (see mapOffline.ts)
+watchConnection();
+const netState = computed(() => offlineState(mapNet));
 const { location: me, status: meStatus } = useMyLocation();
 const heading = useHeading();
 const mapBearing = ref(0);
@@ -447,6 +451,13 @@ onMounted(() => {
   map.value = m;
   if (import.meta.env.DEV) (window as unknown as { __map: MlMap }).__map = m; // for driving the map in tests
 
+  // no signal: the map says so (the Offline pill), rather than just going blank
+  m.on('error', (e: any) => {
+    if (e?.sourceId === 'basemap') tileResult(false);
+  });
+  m.on('data', (e: any) => {
+    if (e?.sourceId === 'basemap' && e.dataType === 'source' && e.tile) tileResult(true);
+  });
   m.on('load', () => {
     installOverlays(m);
     ready.value = true;
@@ -1089,6 +1100,10 @@ function fly(t: typeof mapBus.flyTarget) {
               </button>
               <GpsMeter />
             </div>
+            <button v-if="netState" class="pill offline" data-test="offline-pill" @click="router.push('/downloads')">
+              <MdiIcon name="wifi-off" :size="16" color="#fff" />
+              {{ OFFLINE_TEXT[netState] }}
+            </button>
             <div v-if="status.message && mapBus.mode === 'browse'" class="hint">{{ status.message }}</div>
             <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
             <button v-if="coneFeature && wind" class="pill wind" @click="mapBus.setScentCone(null)">
@@ -1265,6 +1280,11 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 .rec {
   background: var(--ch-accent);
+}
+/* no signal: tap for the downloaded areas */
+.offline {
+  background: #455a64;
+  gap: 6px;
 }
 .rec-dot {
   width: 8px;

@@ -1808,6 +1808,8 @@ elevation.
   hunt, not whole counties.
 - *The web app runs low on space.* Big downloads use a lot of storage on older phones. Delete areas you don't need.
 - Downloaded land data is a copy: it can be older than the county's records. Refresh it before the season.
+- With no signal, the map shows an **Offline** pill (or **No map signal** when the phone is connected but nothing
+  loads): only downloaded areas show. Tap it to see your offline areas.
 </details>
 
 > **Good to know**

@@ -148,6 +148,8 @@ export function useLandFeatures() {
   async function runFetch() {
     const bounds = mapBus.bounds;
     if (!settings.autoCache || !bounds || mapBus.zoom < MIN_FETCH_ZOOM) return;
+    // no connection at all: nothing to try (and no spinner); it runs again when the phone is back online
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const tiles = tilesForBbox(bounds, DATA_TILE_Z);
     if (tiles.length > 16) return;
     const keys = tiles.map((t) => `${t.x}/${t.y}`);
@@ -197,8 +199,12 @@ export function useLandFeatures() {
     () => scheduleFetch(),
     { deep: true },
   );
+  // back online: fetch for the view now (it was skipped while offline)
+  const onOnline = () => scheduleFetch(200);
+  if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
 
   onScopeDispose(() => {
+    if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
     clearTimeout(readTimer);
     clearTimeout(fetchTimer);
     clearTimeout(spinTimer);
