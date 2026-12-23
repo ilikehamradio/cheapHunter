@@ -26,7 +26,7 @@ const contactColor: ExpressionSpecification = [
   '#ff6f00',
 ];
 
-const FACING_LAYERS = ['facing-fill', 'facing-edge', 'facing-axis-casing', 'facing-axis'] as const;
+const FACING_LAYERS = ['facing-fill', 'facing-edge-casing', 'facing-edge', 'facing-axis-casing', 'facing-axis'] as const;
 
 export const SOURCES = ['land', 'shapes', 'tracks', 'facing', 'scent', 'nav', 'measure', 'my-accuracy'] as const;
 export type OverlaySource = (typeof SOURCES)[number];
@@ -180,18 +180,31 @@ export function scentConePolygon(origin: [number, number], windFromDeg: number, 
 // ---------------------------------------------------------------- spots' field-of-view cones
 
 
+/** The selected (or being adjusted) spot's cone: safety yellow, over a dark casing. */
+export const FOCUS_CONE = '#ffd600';
+/** Casing under every cone edge and centre line: dark, so the lines read on pale topo tans as well as imagery. */
+export const CONE_CASING = '#111111';
+
 /**
  * A spot's field of view: the cone (its angle is the field of view, its length a fixed distance on the ground at
  * map scale, see facing.ts) and a bold centre line along the way it faces. `source` lets the mini map reuse them.
+ *
+ * Every edge and centre line is a light line on a dark casing, so one of the two always stands out (3:1 or better)
+ * on imagery greens and browns and on topo tans alike. A cone with `focus` (the selected spot, or the one being
+ * adjusted; `focusAll`: every cone, as in the spot page's mini map) is safety yellow, wider and more opaque; the
+ * others keep their spot's colour as a lighter fill with white edges.
  */
-export function facingLayers(source = 'facing', prefix = 'facing'): LayerSpecification[] {
+export function facingLayers(source = 'facing', prefix = 'facing', focusAll = false): LayerSpecification[] {
   const isCone: ExpressionSpecification = ['==', ['get', 'kind'], 'cone'];
   const isAxis: ExpressionSpecification = ['==', ['get', 'kind'], 'axis'];
+  const focus: ExpressionSpecification = focusAll ? ['literal', true] : ['==', ['get', 'focus'], true];
+  const pick = (yes: unknown, no: unknown) => ['case', focus, yes, no] as unknown as ExpressionSpecification;
   return [
-    { id: `${prefix}-fill`, type: 'fill', source, filter: isCone, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.25 } },
-    { id: `${prefix}-edge`, type: 'line', source, filter: isCone, paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.85 } },
-    { id: `${prefix}-axis-casing`, type: 'line', source, filter: isAxis, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.9 }, layout: { 'line-cap': 'round' } },
-    { id: `${prefix}-axis`, type: 'line', source, filter: isAxis, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 }, layout: { 'line-cap': 'round' } },
+    { id: `${prefix}-fill`, type: 'fill', source, filter: isCone, paint: { 'fill-color': pick(FOCUS_CONE, ['get', 'color']), 'fill-opacity': pick(0.32, 0.3) } },
+    { id: `${prefix}-edge-casing`, type: 'line', source, filter: isCone, paint: { 'line-color': CONE_CASING, 'line-width': pick(5, 3.5), 'line-opacity': pick(0.85, 0.7) }, layout: { 'line-join': 'round' } },
+    { id: `${prefix}-edge`, type: 'line', source, filter: isCone, paint: { 'line-color': pick(FOCUS_CONE, '#ffffff'), 'line-width': pick(2.5, 1.5), 'line-opacity': 0.95 }, layout: { 'line-join': 'round' } },
+    { id: `${prefix}-axis-casing`, type: 'line', source, filter: isAxis, paint: { 'line-color': CONE_CASING, 'line-width': pick(7.5, 5.5), 'line-opacity': pick(0.9, 0.75) }, layout: { 'line-cap': 'round' } },
+    { id: `${prefix}-axis`, type: 'line', source, filter: isAxis, paint: { 'line-color': pick(FOCUS_CONE, '#ffffff'), 'line-width': pick(3.5, 2.5) }, layout: { 'line-cap': 'round' } },
   ];
 }
 
@@ -201,5 +214,7 @@ export function facingLayers(source = 'facing', prefix = 'facing'): LayerSpecifi
  */
 export function facingGeoJSON(spots: (Parameters<typeof facingCone>[0] & { id?: string })[], selectedId?: string | null): GeoJSON.FeatureCollection {
   const only = selectedId ? spots.filter((s) => s.id === selectedId) : [];
-  return { type: 'FeatureCollection', features: (only.length ? only : spots).flatMap((s) => facingCone(s)) };
+  if (!only.length) return { type: 'FeatureCollection', features: spots.flatMap((s) => facingCone(s)) };
+  // the selected spot's cone is drawn in the focus style (facingLayers)
+  return { type: 'FeatureCollection', features: facingCone(only[0]).map((f) => ({ ...f, properties: { ...f.properties, focus: true } })) };
 }

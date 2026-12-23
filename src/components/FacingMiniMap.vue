@@ -59,7 +59,7 @@ onMounted(async () => {
     });
     map.on('load', () => {
       map!.addSource('mini', { type: 'geojson', data: EMPTY_FC });
-      for (const l of facingLayers('mini', 'mini')) map!.addLayer(l);
+      for (const l of facingLayers('mini', 'mini', true)) map!.addLayer(l);
       map!.addLayer({
         id: 'mini-spot', type: 'circle', source: 'mini', filter: ['==', ['get', 'kind'], 'spot'],
         paint: { 'circle-radius': 5, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },

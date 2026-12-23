@@ -2,7 +2,7 @@
 import { bearingDeg, distanceM } from '../../src/lib/geo';
 import { coneLength, defaultFov, effectiveFov, facingCone, facingSummary, normalizeFov, previewConeLength, previewZoom } from '../../src/lib/facing';
 import { draftWaypoint } from '../../src/lib/markups';
-import { facingGeoJSON, facingLayers } from '../../src/map/layers';
+import { CONE_CASING, facingGeoJSON, facingLayers, FOCUS_CONE } from '../../src/map/layers';
 import { waypointElement } from '../../src/map/markers';
 import { BASEMAPS, sharpZoom } from '../../src/lib/basemaps';
 
@@ -56,7 +56,7 @@ test('no facing: no cone; the map collection has cones only for spots with a fac
 
 test('layers: a filled cone, its edge, and a cased centre line', () => {
   const ids = facingLayers('mini', 'mini').map((l) => l.id);
-  expect(ids).toEqual(['mini-fill', 'mini-edge', 'mini-axis-casing', 'mini-axis']);
+  expect(ids).toEqual(['mini-fill', 'mini-edge-casing', 'mini-edge', 'mini-axis-casing', 'mini-axis']);
 });
 
 test('the marker says which way it faces', () => {
@@ -83,4 +83,19 @@ test('editor preview keeps a short cone visible at the capped zoom, and long con
   const mPerPx = (78271.517 * Math.cos((LAT * Math.PI) / 180)) / 2 ** max;
   expect(previewConeLength(coneLength('camera'), LAT, max)).toBeCloseTo(45 * mPerPx, 6);
   expect(previewConeLength(coneLength('blind'), LAT, max)).toBe(coneLength('blind'));
+});
+
+test('contrast: the selected cone is marked focus (safety yellow); every edge and centre line has a dark casing', () => {
+  const a = { ...draftWaypoint(LON, LAT, 'stand', 'A'), id: 'a', facing: 10 };
+  const b = { ...draftWaypoint(LON, LAT, 'camera', 'B'), id: 'b', facing: 200 };
+  expect(facingGeoJSON([a, b]).features.every((f) => !f.properties!.focus)).toBe(true);
+  const sel = facingGeoJSON([a, b], 'b').features;
+  expect(sel.map((f) => f.properties!.focus)).toEqual([true, true]);
+  const ls = facingLayers();
+  const casing = ls.filter((l) => l.id.endsWith('-casing'));
+  expect(casing.map((l) => l.id)).toEqual(['facing-edge-casing', 'facing-axis-casing']);
+  for (const l of casing) expect((l.paint as Record<string, unknown>)['line-color']).toBe(CONE_CASING);
+  expect(JSON.stringify(ls)).toContain(FOCUS_CONE);
+  // the mini map draws its one cone in the focus style
+  expect(JSON.stringify(facingLayers('mini', 'mini', true)[0].paint)).toContain('"literal",true');
 });
