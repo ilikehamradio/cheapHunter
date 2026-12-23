@@ -5,6 +5,7 @@ import { defineComponent, h, onMounted, reactive } from 'vue';
 
 const opened = vi.hoisted(() => [] as string[]);
 const pushed = vi.hoisted(() => [] as string[]);
+const backs = vi.hoisted(() => [] as { p: number; f: () => void }[]);
 const route = vi.hoisted(() => ({ params: {} as Record<string, string>, query: {} as Record<string, string> }));
 vi.mock('../../src/lib/platform/share', async (orig) => ({
   ...(await orig<typeof import('../../src/lib/platform/share')>()),
@@ -17,6 +18,10 @@ vi.mock('@ionic/vue', () => ({
   useIonRouter: () => ({ push: (p: string) => pushed.push(p), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   onIonViewWillEnter: (f: () => void) => onMounted(f),
   onIonViewDidLeave: () => {},
+  useBackButton: (p: number, f: () => void) => {
+    backs.push({ p, f });
+    return { unregister: () => backs.splice(backs.findIndex((b) => b.f === f), 1) };
+  },
   alertController: { create: vi.fn() },
   toastController: { create: vi.fn() },
   actionSheetController: { create: vi.fn() },
@@ -80,6 +85,33 @@ describe('the How-to screen', () => {
     expect(w.get('[data-test="howto-notes"]').text()).toContain('GPS');
     await art.get('a[data-howto]').trigger('click');
     expect(pushed).toEqual(['/howto/set-field-of-view']);
+  });
+  test('tapping its picture opens it full screen to zoom; Android Back, then ✕, close it before leaving', async () => {
+    backs.length = 0;
+    route.params = { slug: 'set-spot-facing' };
+    const w = mount(HowToPage, { attachTo: document.body });
+    await flushPromises();
+    const img = w.get('[data-test="howto-article"] img');
+    expect(img.classes()).toContain('hz-zoomable');
+    await img.trigger('click');
+    const v = document.querySelector('.hz-viewer')!;
+    expect(v.querySelector('img')!.getAttribute('src')).toMatch(/howto\/spot-facing\.webp$/);
+    expect(pushed).toEqual([]);
+    // Back, ahead of the page's own back (priority over Ionic's default 0)
+    expect(backs).toHaveLength(1);
+    expect(backs[0].p).toBeGreaterThan(100);
+    backs[0].f();
+    expect(document.querySelector('.hz-viewer')).toBeNull();
+    expect(backs).toHaveLength(0);
+    // again, closed with ✕
+    await img.trigger('click');
+    (document.querySelector('.hz-viewer .hz-x') as HTMLElement).click();
+    expect(document.querySelector('.hz-viewer')).toBeNull();
+    expect(backs).toHaveLength(0);
+    // leaving the page closes an open picture
+    await img.trigger('click');
+    w.unmount();
+    expect(document.querySelector('.hz-viewer')).toBeNull();
   });
   test('an unknown how-to says so', () => {
     route.params = { slug: 'no-such-thing' };

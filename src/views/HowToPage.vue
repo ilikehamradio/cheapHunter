@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * How to: search every how-to (bundled in the app, so it works with no signal) and read one, with its steps, its
- * picture and its "Good to know" notes. /howto is the search and the list; /howto/:slug is one how-to.
+ * picture and its "Good to know" notes. /howto is the search and the list; /howto/:slug is one how-to. Tap the
+ * picture to see it full screen and zoom in (tools/docs/zoom.js, the same as the docs website); ✕ or Back closes it.
  */
-import { computed, ref, watch } from 'vue';
+import { useBackButton } from '@ionic/vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppPage from '../components/ui/AppPage.vue';
 import UiRow from '../components/ui/UiRow.vue';
@@ -11,6 +13,7 @@ import UiSection from '../components/ui/UiSection.vue';
 import { findHowtos, howto, howtoHtml, HOWTO_NOTES, HOWTO_SECTIONS, HOWTOS, noteHtml } from '../lib/howto';
 import { GUIDE_GITHUB_URL, GUIDE_SITE_URL } from '../lib/guideLinks';
 import { openExternal } from '../lib/platform/share';
+import { markZoomable, openImageZoom, type ImageZoom } from '../../tools/docs/zoom.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -28,13 +31,50 @@ watch(query, (q) => {
 function openHowto(s: string) {
   router.push(`/howto/${s}`);
 }
-/** Links inside a how-to: another how-to opens here; anything else in the browser. */
+// ---- a picture full screen, to zoom in
+const article = ref<HTMLElement | null>(null);
+let viewer: ImageZoom | null = null;
+let back: { unregister: () => void } | null = null;
+function closeViewer() {
+  viewer?.close();
+}
+function openPicture(img: HTMLImageElement) {
+  closeViewer();
+  viewer = openImageZoom(img.currentSrc || img.src, img.alt, {
+    onClose: () => {
+      viewer = null;
+      back?.unregister();
+      back = null;
+    },
+  });
+  // Android Back closes the picture first, before leaving the how-to
+  const b = useBackButton?.(200, () => closeViewer()) as unknown;
+  back = b && typeof (b as { unregister?: unknown }).unregister === 'function' ? (b as { unregister: () => void }) : null;
+}
+const mark = () => void nextTick(() => article.value && markZoomable(article.value));
+watch(current, () => {
+  closeViewer();
+  mark();
+});
+onMounted(mark);
+onBeforeUnmount(closeViewer);
+
+/** Links inside a how-to: another how-to opens here; anything else in the browser. A picture opens full screen. */
 function onArticleClick(e: MouseEvent) {
-  const a = (e.target as HTMLElement).closest('a');
+  const t = e.target as HTMLElement;
+  if (t instanceof HTMLImageElement && !t.closest('a')) return openPicture(t);
+  const a = t.closest('a');
   if (!a) return;
   e.preventDefault();
   if (a.dataset.howto) openHowto(a.dataset.howto);
   else if (/^https?:/i.test(a.href)) openExternal(a.href);
+}
+function onPictureKey(e: KeyboardEvent) {
+  const t = e.target as HTMLElement;
+  if (t instanceof HTMLImageElement && !t.closest('a')) {
+    e.preventDefault();
+    openPicture(t);
+  }
 }
 function onSubmit() {
   if (hits.value[0]) openHowto(hits.value[0].slug);
@@ -44,7 +84,7 @@ function onSubmit() {
 <template>
   <AppPage :title="current ? 'How to' : 'How to…'">
     <template v-if="current">
-      <article class="howto" data-test="howto-article" @click="onArticleClick">
+      <article ref="article" class="howto" data-test="howto-article" @click="onArticleClick" @keydown.enter.space="onPictureKey">
         <p class="crumbs">{{ current.section }}</p>
         <h1>{{ current.title }}</h1>
         <p class="summary">{{ current.summary }}</p>

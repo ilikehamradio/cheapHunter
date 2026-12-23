@@ -1,0 +1,10 @@
+// Types for zoom.js (plain JavaScript, shared with the docs website).
+export type ImageZoom = { el: HTMLElement; close: () => void; state: () => { s: number; x: number; y: number }; isOpen: () => boolean };
+export type ZoomOptions = { history?: boolean; onClose?: () => void };
+export const MAX_SCALE: number;
+export const TAP_SCALE: number;
+export function clampPan(t: { x: number; y: number }, w: number, h: number, vw: number, vh: number): { x: number; y: number };
+export function zoomAround(st: { s: number; x: number; y: number }, to: number, px: number, py: number): { s: number; x: number; y: number };
+export function openImageZoom(src: string, alt?: string, opts?: ZoomOptions): ImageZoom;
+export function markZoomable(root: ParentNode): void;
+export function enableImageZoom(root: HTMLElement, opts?: ZoomOptions & { onOpen?: (v: ImageZoom) => void }): () => void;
