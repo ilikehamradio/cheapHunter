@@ -63,6 +63,8 @@ and [Move around the map](#move-around-the-map).
   - [Add notes and photos to a spot](#add-notes-and-photos-to-a-spot)
   - [Change or copy a spot's coordinates](#change-or-copy-a-spots-coordinates)
   - [Pick a spot on the map and use its card](#pick-a-spot-on-the-map-and-use-its-card)
+  - [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together)
+  - [Adjust a spot from the map (name, facing, field of view)](#adjust-a-spot-from-the-map-name-facing-field-of-view)
   - [See all your spots and filter by type](#see-all-your-spots-and-filter-by-type)
   - [Delete a spot](#delete-a-spot)
   - [Log a harvest](#log-a-harvest)
@@ -978,22 +980,27 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 ### Pick a spot on the map and use its card
 
-*Tap a spot's icon on the map: only its cone shows, with a card to Navigate, Copy, Share, Measure or Edit; tap ✕ or empty map to close it.*
+*Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Adjust or Edit; tap ✕ or empty map to close it.*
 
 1. Tap a spot's icon on the map. You can also tap **Show on map** on a spot in **Spots**, or on a spot's own page.
-2. The spot is picked. Its icon stands out, and only its view cone shows. A card at the bottom has the spot's buttons:
+2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has
+   the spot's buttons:
    - **Navigate**: start navigating to it.
    - **Copy**: copy its coordinates.
    - **Share**: [send it to someone](#share-a-spot-with-a-hunting-buddy).
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](#link-a-camera-spot-to-your-forecast-server), with the admin key.
-   - **Edit**: open the spot to change it.
+   - **✎ Adjust**: change its name, facing and field of view right on the card. See
+     [Adjust a spot from the map](#adjust-a-spot-from-the-map-name-facing-field-of-view).
+   - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
 ![Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button](images/map-spot-selected.webp)
 
-- Spots close together? A **Which spot?** list opens. Tap the one you meant.
+- Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
+  opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together).
+- Where names would overlap, some hide until you zoom in. The icons and cones stay.
 - Tapping a spot's icon doesn't open its page any more. Use **Edit** on the card.
 - To pick another spot, just tap it.
 
@@ -1001,6 +1008,59 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 >
 > - **GPS, compass and navigation can be wrong:** GPS, compass, distances and navigation can be wrong under cover: carry a map, a compass and a way to call for help. [More](#gps-compass-and-navigation-can-be-wrong)
 > - **A shared spot goes to whoever you send it:** A shared spot, location or photo goes to whoever you send it and is out of the app's control from then on. [More](#a-shared-spot-goes-to-whoever-you-send-it)
+
+[Back to contents](#contents)
+
+### Pick one of several spots that sit together
+
+*Spots close together show as one badge with a count ("2 spots"); tap it and choose from the Which spot? list, or zoom in until they split.*
+
+1. Spots whose icons would cover each other show as one round badge with a number, and a label like **2 spots**.
+2. Tap the badge. A **Which spot?** list shows the spots in it.
+3. Tap the one you want. It's picked, with its card (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
+   **Cancel** closes the list.
+
+![Two spots a few steps apart shown as one "2 spots" badge on the map](images/map-spots-stacked.webp)
+
+![The Which spot? list with the two spots in the badge, and Cancel](images/map-which-spot.webp)
+
+- Zoom in and the badge splits into the separate spots.
+- Where names would overlap, the oldest spot's name shows and the others hide until you zoom in.
+
+> **Good to know**
+>
+> - **GPS, compass and navigation can be wrong:** GPS, compass, distances and navigation can be wrong under cover: carry a map, a compass and a way to call for help. [More](#gps-compass-and-navigation-can-be-wrong)
+
+[Back to contents](#contents)
+
+### Adjust a spot from the map (name, facing, field of view)
+
+*Pick the spot on the map, tap ✎ Adjust on its card, change the name or move the sliders while the yellow cone follows, then tap Save.*
+
+1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
+2. Tap **✎ Adjust** on its card.
+3. Change what you need:
+   - **Name**: type a new name. A spot must have a name.
+   - **Facing**: move the slider, or tap one of the eight directions.
+   - **Field of view**: move its slider. How wide the cone is.
+4. The spot's yellow cone and its name on the map follow as you go.
+5. Tap **Save**. **Cancel** puts it back the way it was.
+
+![The spot card open for Adjust: the name, the Facing and Field of view sliders, the yellow cone on the map above, and Save and Cancel](images/map-spot-adjust.webp)
+
+- Tap the map with changes not saved and the app asks **Keep your changes?**: **Save**, **Discard**, or **Cancel** to
+  keep editing.
+
+![Keep your changes? with Save, Discard and Cancel, after a map tap while adjusting](images/map-keep-changes.webp)
+
+- Adjust changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a
+  linked camera's facing to the server, use **Edit** (see [Copy a camera's location to or from the
+  server](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
+- For the notes, photos, type and the rest, tap **Edit**.
+
+> **Good to know**
+>
+> - **GPS, compass and navigation can be wrong:** GPS, compass, distances and navigation can be wrong under cover: carry a map, a compass and a way to call for help. [More](#gps-compass-and-navigation-can-be-wrong)
 
 [Back to contents](#contents)
 
@@ -1143,9 +1203,11 @@ goes back to that default.
 
 1. [Set the facing](#set-which-way-a-stand-or-camera-faces) of a stand, blind or camera spot.
 2. Go to the map and zoom in on the spot.
-3. A cone shows the way it faces. Its angle is the field of view; the line up the middle is the exact facing.
+3. A cone shows the way it faces. Its angle is the field of view; the line up the middle is the exact facing. Cones
+   have light edges on a dark outline, so they show on any map.
+4. Tap the spot to see only its cone, in safety yellow (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
 
-![The map zoomed in on Creek camera with its grey cone pointing southeast and a line up the middle](images/map-facing-cones.webp)
+![The map zoomed in on Creek camera with its cone pointing southeast and a line up the middle](images/map-facing-cones.webp)
 
 The cone is drawn at map scale: about 30 m long for a camera, 100 m for a stand or blind, 60 m otherwise. Hide spots
 (and their cones) under **Layers → Your data**.

@@ -82,6 +82,8 @@ const SPOTS = [
     notes: 'Faces the crossing. Example data.' },
   { id: 'demo-crossing', name: 'Creek crossing', icon: 'fence', lat: 36.07865, lon: -84.86705, at: 2,
     notes: 'Shallow, rocky bottom. Easy to cross quietly.' },
+  // a second camera a few metres from the crossing: the two markers stack into one "2 spots" badge
+  { id: 'demo-camera-2', name: 'Crossing camera', icon: 'camera', lat: 36.07871, lon: -84.86711, at: 3, facing: 20, fov: 50 },
   { id: 'demo-blind', name: 'Saddle blind', icon: 'blind', lat: 36.0861, lon: -84.8672, at: 2 },
   { id: 'demo-scrape', name: 'Scrape line', icon: 'scrape', lat: 36.07745, lon: -84.8634, at: 3 },
   { id: 'demo-bedding', name: 'North-face bedding', icon: 'bedding', lat: 36.0872, lon: -84.8647, at: 4 },
@@ -947,6 +949,22 @@ async function main() {
       await shot('spot-facing-unset', { wait: 800 });
     }
 
+    // ------------------------------------------------------------------------ stacked spots: a badge, and Which spot?
+    if (want('stack')) {
+      console.log('==> Stacked spots');
+      await openMap({ lastCenter: [-84.86708, 36.07868], lastZoom: 16 });
+      await page.locator('.wp-group').first().waitFor({ timeout: 30000 }).catch(async (e) => {
+        await page.screenshot({ path: join(work, 'stack-debug.png') });
+        console.error('markers:', await page.locator('.wp-marker').count(), await page.evaluate(() => [...document.querySelectorAll('.wp-label')].map((x) => x.textContent).join('|')));
+        throw e;
+      });
+      await shot('map-spots-stacked');
+      await page.locator('.wp-group .wp-pin').first().click();
+      await page.locator('[aria-label="Which spot?"]').waitFor();
+      await shot('map-which-spot', { wait: 900 });
+      await page.locator('[data-test="chooser-cancel"]').click();
+    }
+
     // ------------------------------------------------------------------------ a selected spot (its card on the map)
     if (want('select')) {
       console.log('==> Selected spot');
@@ -956,6 +974,18 @@ async function main() {
       await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
       await settle(2500);
       await shot('map-spot-selected');
+      // Adjust: the quick edit on the card (name, facing, field of view), then a map tap with a change asks first
+      await visible('[data-test="spot-adjust"]').click();
+      await visible('[data-test="spot-adjust-panel"]').waitFor();
+      await settle(1500, 10000);
+      await shot('map-spot-adjust');
+      await visible('[data-test="quick-name"]').fill('Creek camera low');
+      await page.waitForTimeout(500);
+      await tapMap(60, 330);
+      await page.getByText('Keep your changes?').waitFor();
+      await shot('map-keep-changes', { wait: 900 });
+      await page.locator('ion-action-sheet button, ion-alert button', { hasText: 'Discard' }).first().click();
+      await page.waitForTimeout(800);
     }
 
     // ------------------------------------------------------------------------ the How-to screen and the help rows

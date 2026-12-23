@@ -1,26 +1,31 @@
 ---
 title: Pick a spot on the map and use its card
-summary: Tap a spot's icon on the map: only its cone shows, with a card to Navigate, Copy, Share, Measure or Edit; tap ✕ or empty map to close it.
+summary: Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Adjust or Edit; tap ✕ or empty map to close it.
 keywords: select spot, spot card, marker, tap spot, show on map, which spot, close
-synonyms: tap a stand on the map, open spot from map, spot popup, too many cones, which spot did i tap, close spot card, edit spot from map
+synonyms: tap a stand on the map, open spot from map, spot popup, too many cones, which spot did i tap, close spot card, edit spot from map, 2 spots, spots on top of each other
 section: Spots
 order: 55
 image: map-spot-selected.webp
 disclaimers: gps-accuracy, share-location
 ---
 1. Tap a spot's icon on the map. You can also tap **Show on map** on a spot in **Spots**, or on a spot's own page.
-2. The spot is picked. Its icon stands out, and only its view cone shows. A card at the bottom has the spot's buttons:
+2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has
+   the spot's buttons:
    - **Navigate**: start navigating to it.
    - **Copy**: copy its coordinates.
    - **Share**: [send it to someone](share-a-spot.md).
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](link-a-spot-to-a-forecast-camera.md), with the admin key.
-   - **Edit**: open the spot to change it.
+   - **✎ Adjust**: change its name, facing and field of view right on the card. See
+     [Adjust a spot from the map](adjust-a-spot-from-the-map.md).
+   - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
 ![Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button](../images/map-spot-selected.webp)
 
-- Spots close together? A **Which spot?** list opens. Tap the one you meant.
+- Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
+  opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](pick-from-stacked-spots.md).
+- Where names would overlap, some hide until you zoom in. The icons and cones stay.
 - Tapping a spot's icon doesn't open its page any more. Use **Edit** on the card.
 - To pick another spot, just tap it.

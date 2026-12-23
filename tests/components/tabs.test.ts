@@ -63,7 +63,8 @@ describe('Settings', () => {
     const row = w.get('[data-testid="row-offline-maps"]');
     expect(row.text()).toContain('Offline maps');
     expect(row.text()).toContain('Download areas for no-signal use');
-    expect(w.findAll('.row')[0].attributes('data-testid')).toBe('row-offline-maps');
+    const hunt = w.findAll('section').find((s) => s.find('h2').exists() && s.find('h2').text() === 'Hunt tools')!;
+    expect(hunt.findAll('.row')[0].attributes('data-testid')).toBe('row-offline-maps');
     await row.trigger('click');
     expect(pushed).toEqual(['/downloads']);
   });
