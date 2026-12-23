@@ -22,7 +22,7 @@ import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
 import { mapTapClosesSpot, stackedSpots, tapGroup, tapSpot, useSpotBack } from '../composables/spotSelection';
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
-import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
+import { BASEMAPS, buildStyle, capFocusZoom, focusMaxZoom, TILE_PROTOCOL } from '../lib/basemaps';
 import { focusZoom } from '../lib/facing';
 import { adjustChanged, adjustValid, moved, movedM, previewName, previewSpots, saveAdjust, spotAdjust } from '../lib/spotAdjust';
 import { ensureMapRuntime } from '../map/setup';
@@ -141,7 +141,7 @@ function liftForAdjust() {
     // the spot in the middle of the clear map (left of the map buttons, between the search bar and the card), zoomed
     // so its cone (any way it turns) fits there: about 110 px long, less on a short screen
     const reach = Math.max(40, Math.min(110, (r.bottom - r.top) / 2 - 12, (r.right - r.left) / 2 - 12));
-    const fz = focusZoom(w);
+    const fz = spotFocusZoom(w);
     // moving: close enough that a pixel is well under a metre (the zoom you're at, if closer)
     const zoom = spotAdjust.editing?.moving ? Math.max(m.getZoom(), MOVE_ZOOM) : fz === null ? m.getZoom() : fz + Math.log2(reach / 110);
     const want = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
@@ -185,6 +185,8 @@ async function onSpotTap(w: Waypoint) {
   if (stack.length > 1) choosing.value = stack;
   else select(w);
 }
+/** The zoom that shows a selected spot's cone past its marker, capped where the basemap's detail runs out. */
+const spotFocusZoom = (w: Waypoint) => focusZoom(w, 110, focusMaxZoom(settings.basemap));
 /** How far up a selected spot is moved so its card (above the toolbar) doesn't cover it. */
 const CARD_LIFT_PX = 110;
 /** A spot selected by a tap low on the screen: glide it up, clear of the card that opens below. */
@@ -192,7 +194,7 @@ function keepAboveCard(w: Waypoint) {
   const m = map.value;
   if (!m) return;
   const h = m.getContainer().clientHeight;
-  const zoom = Math.max(m.getZoom(), focusZoom(w) ?? 0);
+  const zoom = Math.max(m.getZoom(), spotFocusZoom(w) ?? 0);
   if (m.project([w.lon, w.lat]).y > h - 330 || zoom > m.getZoom() + 0.05) {
     // centred left of the map buttons on the right, so the spot and its cone stay clear of them too
     const r = clearMapArea(m, h);
@@ -743,9 +745,11 @@ watch(
   [
     ready, waypoints, () => settings.showWaypoints, () => selectedSpot.value?.id, () => spotAdjust.editing?.facing, () => spotAdjust.editing?.fov,
     () => spotAdjust.editing?.id, () => spotAdjust.editing?.lat, () => spotAdjust.editing?.lon,
+    // the selected cone keeps a least length on screen, so it follows the zoom (in quarter steps; settled views only)
+    () => (selectedSpot.value ? Math.round(mapBus.zoom * 4) / 4 : 0),
   ],
   whenReady((m) =>
-    setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(previewSpots(waypoints.value), selectedSpot.value?.id) : EMPTY_FC),
+    setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(previewSpots(waypoints.value), selectedSpot.value?.id, m.getZoom()) : EMPTY_FC),
   ),
 );
 
@@ -1029,12 +1033,13 @@ function fly(t: typeof mapBus.flyTarget) {
     return;
   }
   pendingFly = null;
-  if (t.bbox) m.fitBounds(t.bbox, { padding: { top: 120, bottom: 220, left: 40, right: 40 }, duration: 900, maxZoom: 17 });
+  if (t.bbox) m.fitBounds(t.bbox, { padding: { top: 120, bottom: 220, left: 40, right: 40 }, duration: 900, maxZoom: capFocusZoom(17, settings.basemap) });
   // a selected spot lands above the middle, clear of its card at the bottom
   else if (t.center) {
     // close enough in to see the selected spot's cone past its marker
     const w = t.spotId ? waypoints.value.find((x) => x.id === t.spotId) : undefined;
-    const zoom = Math.max(t.zoom ?? 15, (w && focusZoom(w)) ?? 0);
+    // but no closer than the basemap has detail for (one level of enlarged tiles at most; the cone is drawn longer)
+    const zoom = capFocusZoom(Math.max(t.zoom ?? 15, (w && spotFocusZoom(w)) ?? 0), settings.basemap);
     m.flyTo({ center: t.center, zoom, duration: 900, offset: t.spotId ? [0, -CARD_LIFT_PX] : [0, 0] });
   }
 }

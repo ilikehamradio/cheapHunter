@@ -7,7 +7,7 @@ import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as
 import { LABEL_FONT } from '../lib/basemaps';
 import { destination } from '../lib/geo';
 import { LAND_COLORS } from '../lib/publicLand';
-import { facingCone } from '../lib/facing';
+import { coneLength, facingCone, previewConeLength } from '../lib/facing';
 import type { Shape } from '../lib/markups';
 
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -210,11 +210,22 @@ export function facingLayers(source = 'facing', prefix = 'facing', focusAll = fa
 
 /**
  * The cones of every spot that has a facing; with a spot selected (and still in the list), that spot's cone only, so
- * nearby spots' cones don't pile up over it.
+ * nearby spots' cones don't pile up over it. `zoom` (the map's): the selected cone then reaches at least
+ * FOCUS_CONE_MIN_PX on screen, so a short camera cone still shows past the enlarged marker when the map stops short of
+ * the zoom it would need (the basemap's detail runs out first, see focusMaxZoom).
  */
-export function facingGeoJSON(spots: (Parameters<typeof facingCone>[0] & { id?: string })[], selectedId?: string | null): GeoJSON.FeatureCollection {
+export function facingGeoJSON(
+  spots: (Parameters<typeof facingCone>[0] & { id?: string })[],
+  selectedId?: string | null,
+  zoom?: number,
+): GeoJSON.FeatureCollection {
   const only = selectedId ? spots.filter((s) => s.id === selectedId) : [];
   if (!only.length) return { type: 'FeatureCollection', features: spots.flatMap((s) => facingCone(s)) };
+  const s = only[0];
+  const length = zoom === undefined ? coneLength(s.icon) : previewConeLength(coneLength(s.icon), s.lat, zoom, FOCUS_CONE_MIN_PX);
   // the selected spot's cone is drawn in the focus style (facingLayers)
-  return { type: 'FeatureCollection', features: facingCone(only[0]).map((f) => ({ ...f, properties: { ...f.properties, focus: true } })) };
+  return { type: 'FeatureCollection', features: facingCone(s, length).map((f) => ({ ...f, properties: { ...f.properties, focus: true } })) };
 }
+
+/** The selected spot's cone is never shorter on screen than this: well past the enlarged, ringed marker (about 24 px). */
+export const FOCUS_CONE_MIN_PX = 60;

@@ -58,6 +58,21 @@ export function sharpZoom(id: string): number {
   return bm.maxzoom - TILE_ZOOM_OFFSET;
 }
 
+/**
+ * How far past its sharpest zoom the map flies in to show a spot ("Show on map", a selected spot): one level, so the
+ * tiles are drawn at most 2x enlarged. Every USGS basemap's tiles stop at level 16 (checked: level 17 and up answer
+ * 404, imagery included), so going further only blurs the topo into a blank-looking sheet.
+ */
+export const FOCUS_OVERZOOM = 1;
+
+/** The closest map zoom a "Show on map" or a selected spot flies to on this basemap. */
+export function focusMaxZoom(id: string): number {
+  return sharpZoom(id) + FOCUS_OVERZOOM;
+}
+
+/** A fly-to zoom ("Show on map", a selected spot, a search result) no closer than focusMaxZoom. */
+export const capFocusZoom = (zoom: number, id: string) => Math.min(zoom, focusMaxZoom(id));
+
 export const LABEL_FONT = ['OpenSansSemibold'];
 export const MIN_OFFLINE_ZOOM = 6;
 
