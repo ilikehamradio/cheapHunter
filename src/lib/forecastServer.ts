@@ -17,7 +17,8 @@
  * that. A server that has worked over https never falls back to http: if https breaks and plain http answers,
  * the server is blocked until https works again (or you pair again).
  *
- * Forecast data only: the app never asks the server for photos, and the server's API doesn't serve them.
+ * Photos: only on the Season log screen (lib/serverPhotos.ts), and only for the admin key or a share key the server
+ * gave the opt-in "photos" scope. The server decides which photos a key may open; the app keeps them in memory only.
  */
 import { Preferences } from '@capacitor/preferences';
 import { reactive } from 'vue';
@@ -853,6 +854,22 @@ export async function adminRequest(path: string): Promise<{ url: string; headers
   if (p.role !== 'admin') throw new PairingError('This needs the admin key.');
   await unlessBlocked(p);
   return { url: apiBase(p.url) + path, headers: authHeaders(p.token) };
+}
+
+/**
+ * The address and headers for a GET of the server's web data (path under /web/api: the season log and its photos),
+ * after the same checks as every other call (no pairing, or a server answering only over http: nothing is sent).
+ * The key goes in the Authorization header, never in the address. The server decides what each key may read.
+ */
+export async function webRequest(path: string): Promise<{ url: string; headers: Record<string, string>; role: Role }> {
+  const p = await current();
+  await unlessBlocked(p);
+  return { url: webBase(p.url) + path, headers: { Authorization: `Bearer ${p.token}` }, role: p.role };
+}
+
+/** The server's web-data address (/web/api), with the same address checks as apiBase. */
+export function webBase(url: string): string {
+  return apiBase(url).slice(0, -API.length) + '/web/api';
 }
 
 // ---------------------------------------------------------------- Server settings (admin)

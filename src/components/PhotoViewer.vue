@@ -1,0 +1,286 @@
+<script setup lang="ts">
+// Full-screen photo viewer for the Season log: pinch or double-tap to zoom, drag to look around, swipe (or the arrows)
+// for the day's other photos, Back or × to close. Photos are fetched with the key in a header into memory only, the
+// one on screen and its neighbours; every other object URL is revoked as you move on, and all of them on close.
+// No save or share button: a share key's photos are for viewing only (the server's rule).
+import { useBackButton } from '@ionic/vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import MdiIcon from './ui/MdiIcon.vue';
+import { isConnectionFailure } from '../lib/forecastServer';
+import { PhotoUnavailable, PhotoUrls } from '../lib/serverPhotos';
+
+export type ViewerItem = { id: number; caption: string };
+const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean }>();
+const emit = defineEmits<{ close: [] }>();
+
+const index = ref(Math.min(Math.max(0, props.start), Math.max(0, props.items.length - 1)));
+const item = computed(() => props.items[index.value]);
+const urls = new PhotoUrls(2);
+const loaded = reactive(new Map<number, string>());
+const failed = reactive(new Map<number, string>());
+
+async function fetchOne(id: number) {
+  if (loaded.has(id) || failed.has(id)) return;
+  try {
+    const u = await urls.get(id, 'full');
+    if (!near(id)) urls.drop(u);
+    else loaded.set(id, u);
+  } catch (e) {
+    if (String((e as Error)?.message) === 'Cancelled') return;
+    failed.set(id, e instanceof PhotoUnavailable || !isConnectionFailure(e) ? 'Photo not available' : 'No connection: photos need a connection to your server.');
+  }
+}
+const nearIds = () => [index.value, index.value + 1, index.value - 1].map((i) => props.items[i]?.id).filter((x): x is number => x != null);
+const near = (id: number) => nearIds().includes(id);
+
+function show() {
+  for (const [id, u] of [...loaded]) if (!near(id)) (urls.drop(u), loaded.delete(id));
+  for (const id of nearIds()) void fetchOne(id);
+}
+watch(index, () => {
+  reset();
+  show();
+});
+
+function go(d: number) {
+  const i = index.value + d;
+  if (i >= 0 && i < props.items.length) index.value = i;
+}
+function retry() {
+  if (item.value) failed.delete(item.value.id);
+  show();
+}
+
+// ---- zoom and pan
+const z = reactive({ s: 1, x: 0, y: 0 });
+function reset() {
+  z.s = 1;
+  z.x = 0;
+  z.y = 0;
+}
+const pts = new Map<number, { x: number; y: number }>();
+let pinch: { d: number; s: number } | null = null;
+let drag: { x: number; y: number; zx: number; zy: number; moved: boolean } | null = null;
+let lastTap = 0;
+const dist = () => {
+  const [a, b] = [...pts.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+};
+function down(e: PointerEvent) {
+  (e.currentTarget as HTMLElement)?.setPointerCapture?.(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) {
+    pinch = { d: dist(), s: z.s };
+    drag = null;
+  } else if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, moved: false };
+}
+function move(e: PointerEvent) {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pts.size >= 2) {
+    z.s = Math.min(5, Math.max(1, (pinch.s * dist()) / pinch.d));
+    if (z.s === 1) (z.x = 0), (z.y = 0);
+  } else if (drag) {
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
+    if (z.s > 1) (z.x = drag.zx + dx), (z.y = drag.zy + dy);
+  }
+}
+function up(e: PointerEvent) {
+  if (!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if (pinch) {
+    if (pts.size < 2) pinch = null;
+    drag = null;
+    return;
+  }
+  const d = drag;
+  drag = null;
+  if (!d) return;
+  const dx = e.clientX - d.x,
+    dy = e.clientY - d.y;
+  if (z.s === 1 && Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) return go(dx < 0 ? 1 : -1);
+  if (!d.moved) {
+    const now = Date.now();
+    if (now - lastTap < 300) {
+      if (z.s > 1) reset();
+      else z.s = 2.5;
+      lastTap = 0;
+    } else lastTap = now;
+  }
+}
+function wheel(e: WheelEvent) {
+  z.s = Math.min(5, Math.max(1, z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  if (z.s === 1) (z.x = 0), (z.y = 0);
+}
+const transform = computed(() => `translate(${z.x}px, ${z.y}px) scale(${z.s})`);
+
+function key(e: KeyboardEvent) {
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === 'Escape') emit('close');
+}
+let back: { unregister: () => void } | null = null;
+onMounted(() => {
+  show();
+  window.addEventListener('keydown', key);
+  const b = useBackButton?.(200, () => emit('close')) as unknown;
+  back = b && typeof (b as any).unregister === 'function' ? (b as any) : null;
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', key);
+  back?.unregister();
+  urls.clear();
+  loaded.clear();
+});
+defineExpose({ urls });
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="viewer">
+      <div
+        class="stage"
+        @pointerdown="down"
+        @pointermove="move"
+        @pointerup="up"
+        @pointercancel="up"
+        @wheel.prevent="wheel"
+        @contextmenu="guest && $event.preventDefault()"
+      >
+        <img
+          v-if="item && loaded.get(item.id)"
+          :src="loaded.get(item.id)"
+          :style="{ transform }"
+          alt=""
+          draggable="false"
+          data-test="viewer-img"
+        />
+        <div v-else-if="item && failed.get(item.id)" class="msg">
+          <MdiIcon name="image-off-outline" :size="36" color="#bbb" />
+          <span>{{ failed.get(item.id) }}</span>
+          <button type="button" class="retry" @click.stop="retry">Try again</button>
+        </div>
+        <div v-else class="msg"><span class="spinner" aria-hidden="true" /> Loading photo…</div>
+      </div>
+      <div class="top">
+        <span class="count">{{ index + 1 }} / {{ items.length }}</span>
+        <button type="button" class="x" aria-label="Close" data-test="viewer-close" @click="emit('close')"><MdiIcon name="close" :size="26" color="#fff" /></button>
+      </div>
+      <button v-if="index > 0" type="button" class="nav prev" aria-label="Previous photo" @click="go(-1)"><MdiIcon name="chevron-left" :size="30" color="#fff" /></button>
+      <button v-if="index < items.length - 1" type="button" class="nav next" aria-label="Next photo" data-test="viewer-next" @click="go(1)">
+        <MdiIcon name="chevron-right" :size="30" color="#fff" />
+      </button>
+      <div class="cap">{{ item?.caption }}<span class="hint"> · pinch to zoom, swipe for more</span></div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  background: #000;
+  color: #eee;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+}
+.stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: center center;
+  will-change: transform;
+}
+.msg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: #ccc;
+}
+.retry {
+  border: 1px solid #666;
+  background: transparent;
+  color: #fff;
+  border-radius: 16px;
+  padding: 6px 14px;
+  font: inherit;
+}
+.spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 12px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.count {
+  font-size: 13px;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 3px 9px;
+  border-radius: 12px;
+}
+.x,
+.nav {
+  pointer-events: auto;
+  border: 0;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 22px;
+  padding: 6px;
+  display: flex;
+}
+.nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.prev {
+  left: 8px;
+}
+.next {
+  right: 8px;
+}
+.cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 14px calc(env(safe-area-inset-bottom) + 14px);
+  font-size: 13px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  pointer-events: none;
+}
+.hint {
+  color: #aaa;
+}
+</style>

@@ -214,3 +214,61 @@ export async function streamText(
     opts.signal.removeEventListener('abort', onAbort);
   }
 }
+
+/** An image fetched with headers (never with a key in its address), as bytes in memory. */
+export type ImageAnswer = { blob: Blob; headers: Record<string, string> };
+
+const lowerKeys = (h: Record<string, string> | undefined) => Object.fromEntries(Object.entries(h ?? {}).map(([k, v]) => [k.toLowerCase(), String(v)]));
+
+function base64Blob(b64: string, type: string): Blob {
+  const bin = atob(b64.replace(/^data:[^,]*,/, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+
+/**
+ * GET an image with headers (the key goes in Authorization, never in the address), into memory only. On a phone it
+ * goes through the native HTTP stack (CapacitorHttp, which keeps no disk cache); in a browser, fetch() with
+ * `noStore` skips the browser's HTTP cache. The same key rules as every other request (assertSafeToSend).
+ */
+export async function getImage(url: string, opts: Opts & { noStore?: boolean } = {}): Promise<ImageAnswer> {
+  await assertSafeToSend(url, opts.headers);
+  const timeoutMs = opts.timeoutMs ?? 30000;
+  const headers = { Accept: 'image/jpeg, image/*', ...(opts.noStore ? { 'Cache-Control': 'no-store' } : {}), ...opts.headers };
+  if (Capacitor.isNativePlatform()) {
+    const res = await abortable(
+      CapacitorHttp.request({ method: 'GET', url, headers, connectTimeout: timeoutMs, readTimeout: timeoutMs, responseType: 'blob' }),
+      opts.signal,
+    );
+    if (res.status >= 400) throw httpError(res.status, res.data);
+    const h = lowerKeys(res.headers);
+    if (typeof res.data !== 'string' || !res.data) throw new Error('The server sent no picture.');
+    return { blob: base64Blob(res.data, h['content-type'] || 'image/jpeg'), headers: h };
+  }
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  opts.signal?.addEventListener('abort', onAbort);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: ctrl.signal, headers, credentials: 'omit', ...(opts.noStore ? { cache: 'no-store' as RequestCache } : {}) });
+    if (!res.ok) {
+      let data: unknown;
+      try {
+        data = await res.json();
+      } catch {
+        // no JSON body
+      }
+      throw httpError(res.status, data);
+    }
+    const h: Record<string, string> = {};
+    res.headers?.forEach?.((v, k) => (h[k.toLowerCase()] = v));
+    return { blob: await res.blob(), headers: h };
+  } catch (e) {
+    if (opts.signal?.aborted) throw new Error('Cancelled');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onAbort);
+  }
+}

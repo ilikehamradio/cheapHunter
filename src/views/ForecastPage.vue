@@ -26,6 +26,7 @@ import { openExternal } from '../lib/platform/share';
 import { savedAtLabel } from '../lib/savedCopy';
 import { percent } from '../lib/serverStorage';
 import { cameraLabels } from '../lib/serverUpload';
+import { canSeePhotos } from '../lib/serverPhotos';
 import { useImportWatcher } from '../composables/importWatch';
 
 const { push } = useNav();
@@ -229,12 +230,12 @@ async function chooseCamera(id: string | undefined) {
   await load();
 }
 
-function openActivity() {
+function openActivity(page: 'activity' | 'season' = 'activity') {
   const q = new URLSearchParams();
   if (propertyId.value !== undefined) q.set('property', String(propertyId.value));
   if (cameraId.value) q.set('camera', cameraId.value);
   const s = q.toString();
-  push(`/forecast/activity${s ? `?${s}` : ''}`);
+  push(`/forecast/${page}${s ? `?${s}` : ''}`);
 }
 
 async function addVisit() {
@@ -392,7 +393,14 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
         </template>
 
         <UiSection v-if="showActivity" title="Activity">
-          <UiRow icon="history" label="Recent activity" sub="Visits and sightings, text only (no photos)" @click="openActivity" />
+          <UiRow icon="history" label="Recent activity" sub="Visits and sightings, text only (no photos)" @click="openActivity()" />
+          <UiRow
+            icon="calendar-month-outline"
+            label="Season log"
+            :sub="canSeePhotos(pairing) ? 'Each day’s visits, with their photos' : 'Each day’s visits, text only (no photos)'"
+            data-test="season-row"
+            @click="openActivity('season')"
+          />
         </UiSection>
 
         <UiSection v-if="notes.length" title="Notes">
