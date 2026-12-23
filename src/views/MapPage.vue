@@ -14,6 +14,7 @@ import NavBanner from '../components/NavBanner.vue';
 import NavControls from '../components/NavControls.vue';
 import ParcelCard from '../components/ParcelCard.vue';
 import SearchPinCard from '../components/SearchPinCard.vue';
+import MoveHandle from '../components/MoveHandle.vue';
 import SpotCard from '../components/SpotCard.vue';
 import SpotChooser from '../components/SpotChooser.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -23,7 +24,7 @@ import { mapTapClosesSpot, stackedSpots, tapGroup, tapSpot, useSpotBack } from '
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
 import { focusZoom } from '../lib/facing';
-import { adjustChanged, adjustValid, previewName, previewSpots, saveAdjust, spotAdjust } from '../lib/spotAdjust';
+import { adjustChanged, adjustValid, moved, movedM, previewName, previewSpots, saveAdjust, spotAdjust } from '../lib/spotAdjust';
 import { ensureMapRuntime } from '../map/setup';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -127,6 +128,8 @@ async function settleAdjust(): Promise<boolean> {
   return pick !== null;
 }
 /** The quick edit opened: the card grew; glide the spot (and its cone) into the clear map above it. */
+/** Moving a spot on the main map: at least this zoom (about 0.25 m a pixel), for fine steps. */
+const MOVE_ZOOM = 19;
 function liftForAdjust() {
   void nextTick(() => {
     const m = map.value;
@@ -139,7 +142,8 @@ function liftForAdjust() {
     // so its cone (any way it turns) fits there: about 110 px long, less on a short screen
     const reach = Math.max(40, Math.min(110, (r.bottom - r.top) / 2 - 12, (r.right - r.left) / 2 - 12));
     const fz = focusZoom(w);
-    const zoom = fz === null ? m.getZoom() : fz + Math.log2(reach / 110);
+    // moving: close enough that a pixel is well under a metre (the zoom you're at, if closer)
+    const zoom = spotAdjust.editing?.moving ? Math.max(m.getZoom(), MOVE_ZOOM) : fz === null ? m.getZoom() : fz + Math.log2(reach / 110);
     const want = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
     const p = m.project([w.lon, w.lat]);
     if (Math.hypot(p.x - want.x, p.y - want.y) > 30 || Math.abs(zoom - m.getZoom()) > 0.3) {
@@ -632,6 +636,32 @@ function labelWidth(el: HTMLElement, text: string, selected: boolean) {
   }
   return w || guessLabelWidth(text);
 }
+// the quick edit's move: the spot's marker follows the knob (and goes back on Cancel)
+let movedId: string | null = null;
+watch([() => spotAdjust.editing?.id, () => spotAdjust.editing?.lat, () => spotAdjust.editing?.lon], () => {
+  for (const id of new Set([movedId, spotAdjust.editing?.id ?? null])) {
+    const i = id ? waypoints.value.findIndex((x) => x.id === id) : -1;
+    const w = i >= 0 ? previewSpots([waypoints.value[i]])[0] : null;
+    if (w && wpMarkers[i]) wpMarkers[i].setLngLat([w.lon, w.lat]);
+  }
+  movedId = spotAdjust.editing?.id ?? null;
+  queueStackLayout();
+});
+/** Move mode on the main map: the selected spot's offset handle (MoveHandle), kept clear of the card and the buttons. */
+const moveTarget = computed<[number, number] | null>(() => {
+  const e = spotAdjust.editing;
+  return e?.moving && selectedSpot.value?.id === e.id ? [e.lon, e.lat] : null;
+});
+const moveChip = computed(() => (moved() ? `moved ${formatDistance(movedM(), settings.units)}` : null));
+const moveRoom = computed(() => {
+  void moveTarget.value; // re-measured as the card changes with each move
+  const m = map.value;
+  const card = bottomEl.value?.querySelector('.spot-card');
+  if (!m || !card) return null;
+  const box = m.getContainer().getBoundingClientRect();
+  const r = clearMapArea(m, card.getBoundingClientRect().top - box.top - 8);
+  return { top: r.top, bottom: r.bottom, left: 8, right: r.right };
+});
 // the quick edit's rename: the spot's map label follows the name as it's typed, and goes back on Cancel
 let renamedId: string | null = null;
 watch([() => spotAdjust.editing?.id, () => spotAdjust.editing?.name], () => {
@@ -659,7 +689,8 @@ function layoutStacks(m: MlMap) {
   const byId = new Map<string, Waypoint>();
   const pts: ScreenSpot[] = [];
   if (settings.showWaypoints) {
-    for (const w of waypoints.value) {
+    // the spot being moved, where it is now
+    for (const w of previewSpots(waypoints.value)) {
       if (!wpEls.has(w.id)) continue;
       const p = m.project([w.lon, w.lat]);
       if (p.x < -margin || p.y < -margin || p.x > wd + margin || p.y > ht + margin) continue;
@@ -709,7 +740,10 @@ function layoutStacks(m: MlMap) {
 // spots' field-of-view cones (drawn on the map, so they turn and scale with it): the selected spot's only, if one is
 watch(
   // the quick edit's values while it's open: the selected cone turns and widens live as the sliders move
-  [ready, waypoints, () => settings.showWaypoints, () => selectedSpot.value?.id, () => spotAdjust.editing?.facing, () => spotAdjust.editing?.fov, () => spotAdjust.editing?.id],
+  [
+    ready, waypoints, () => settings.showWaypoints, () => selectedSpot.value?.id, () => spotAdjust.editing?.facing, () => spotAdjust.editing?.fov,
+    () => spotAdjust.editing?.id, () => spotAdjust.editing?.lat, () => spotAdjust.editing?.lon,
+  ],
   whenReady((m) =>
     setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(previewSpots(waypoints.value), selectedSpot.value?.id) : EMPTY_FC),
   ),
@@ -1011,6 +1045,15 @@ function fly(t: typeof mapBus.flyTarget) {
     <ion-content :scroll-y="false">
       <div class="wrap">
         <div ref="mapEl" class="map" />
+        <!-- moving the selected spot: a crosshair on its place and a knob to drag (outside the map: no pan) -->
+        <MoveHandle
+          v-if="moveTarget"
+          :map="map"
+          :lng-lat="moveTarget"
+          :room="moveRoom"
+          :label="moveChip"
+          @move="spotAdjust.setPos"
+        />
 
         <div v-if="mapBus.mode === 'selectArea'" class="frame" />
 

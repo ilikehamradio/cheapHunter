@@ -117,3 +117,19 @@ test('a blank or spaces-only name is refused on Save (the map card quick edit us
   await save(w);
   expect((await getWaypoint(id))!.name).toBe('Oak stand');
 });
+
+test('the mini map\'s Move: the place follows the drag live in the Latitude / Longitude boxes, and Save keeps it', async () => {
+  const id = 'move-test';
+  await insertWaypoint({ ...draftWaypoint(-108.45, 33.3, 'stand', 'Move test stand'), id, facing: 90 });
+  const w = await open(id);
+  const { default: FacingEditor } = await import('../../src/components/FacingEditor.vue');
+  const fe = w.findComponent(FacingEditor);
+  expect(fe.props('movable')).toBe(true);
+  fe.vm.$emit('move', [-108.4499, 33.3001]);
+  await flushPromises();
+  expect((w.get('input[aria-label="Latitude"]').element as HTMLInputElement).value).toBe('33.300100');
+  expect((w.get('input[aria-label="Longitude"]').element as HTMLInputElement).value).toBe('-108.449900');
+  expect((await getWaypoint(id))!.lat).toBe(33.3); // not until Save
+  await save(w);
+  expect(await getWaypoint(id)).toMatchObject({ lat: 33.3001, lon: -108.4499 });
+});

@@ -45,12 +45,14 @@ export function mapTapClosesSpot(choosing?: { value: unknown[] | null }, askAdju
 }
 
 /**
- * Android back while the map is showing: cancels the card's quick edit if it's open (the old values come back), else
+ * Android back while the map is showing: cancels a move in progress first (the spot goes back), then the card's quick
+ * edit if it's open (the old values come back), else
  * closes the "Which spot?" chooser if it's open, else unselects the spot; with none, the next handler (the usual back).
  */
 export function spotBackHandler(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>) {
   return (next: () => void) => {
-    if (mapShowing() && spotAdjust.editing) spotAdjust.cancel();
+    if (mapShowing() && spotAdjust.editing?.moving) spotAdjust.cancelMove();
+    else if (mapShowing() && spotAdjust.editing) spotAdjust.cancel();
     else if (mapShowing() && choosing?.value) choosing.value = null;
     else if (mapShowing() && mapBus.selectedSpot) mapBus.selectSpot(null);
     else next();

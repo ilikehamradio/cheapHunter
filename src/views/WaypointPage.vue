@@ -353,6 +353,8 @@ function scentHere() {
           :lat="coordsOk ? w.lat : undefined"
           @update:model-value="setFacing"
           @update:fov="setFov"
+          movable
+          @move="(c) => adopt({ lon: c[0], lat: c[1] })"
         />
       </UiSection>
       <UiSection v-if="link !== 'none'" title="Forecast camera" data-test="camlink-section">

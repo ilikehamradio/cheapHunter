@@ -18,14 +18,15 @@ import { shareSpot } from '../composables/shareSpot';
 import { coordLines } from '../lib/coordPhoto';
 import { facingSummary } from '../lib/facing';
 import { cachedProperties, forecastServer, loadPairing } from '../lib/forecastServer';
-import { formatCoord } from '../lib/geo';
+import { formatCoord, formatDistance } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
-import { iconFor, spotSummary, type Waypoint } from '../lib/markups';
+import { iconFor, listWaypoints, spotSummary, type Waypoint } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyText } from '../lib/platform/share';
 import { settings } from '../lib/settings';
-import { adjustChanged, adjustValid, saveAdjust, serverNote, spotAdjust } from '../lib/spotAdjust';
-import { camerasWithPlace, linkState } from '../lib/spotLink';
+import { peekMyLocation } from '../composables/useMyLocation';
+import { adjustChanged, adjustValid, moved, movedM, saveAdjust, serverNote, spotAdjust } from '../lib/spotAdjust';
+import { camerasWithPlace, linkedCameras, linkState, suggestLink } from '../lib/spotLink';
 import FacingEditor from './FacingEditor.vue';
 import UiButton from './ui/UiButton.vue';
 import MdiIcon from './ui/MdiIcon.vue';
@@ -84,15 +85,50 @@ function startAdjust() {
   spotAdjust.open(props.spot);
   emit('adjust');
 }
+
+// ---------- move: drag the spot on the main map by its offset handle (MapPage draws it) ----------
+const moving = computed(() => adjusting.value?.moving ?? null);
+/** The card's Move: move mode is the whole quick edit (Save saves the new place; Cancel puts it back and closes). */
+function startMoveFromCard() {
+  note.value = null;
+  spotAdjust.open(props.spot);
+  spotAdjust.startMove(true);
+  emit('adjust');
+}
+function startMoveInPanel() {
+  spotAdjust.startMove(false);
+  emit('adjust');
+}
+const liveCoords = computed(() => (adjusting.value ? formatCoord(adjusting.value.lon, adjusting.value.lat, settings.coordFormat) : ''));
+const movedText = computed(() => (adjusting.value && moved(adjusting.value) ? `moved ${formatDistance(movedM(adjusting.value), settings.units)}` : 'not moved yet'));
+/** Your GPS fix, read only (the map already keeps the GPS on); its accuracy says how far to trust it. */
+const { location: gps } = peekMyLocation();
+const gpsLabel = computed(() => {
+  const a = gps.value?.accuracy;
+  return a == null ? 'My location' : `My location ±${formatDistance(a, settings.units)}`;
+});
+const toMyLocation = () => gps.value && spotAdjust.setPos(gps.value.coord);
 async function saveQuick() {
   const linkedAsAdmin = forecastServer.pairing?.role === 'admin' && linkState(props.spot, forecastServer.pairing) === 'linked';
   const r = await saveAdjust();
   if (!r) return;
   emit('saved');
+  if (r.saved.lat !== r.was.lat || r.saved.lon !== r.was.lon) note.value = await linkHint(r.saved);
   if (!linkedAsAdmin) return;
   // the server's copy as it last sent it (kept on the phone): no request is made here
   const cam = camerasWithPlace(await cachedProperties().catch(() => null)).find((c) => c.camera === r.saved.serverCamera);
   note.value = serverNote(true, r.saved, r.was, cam);
+}
+/**
+ * After a quick move of an unlinked camera spot (admin key): a camera on the server now within reach (the spot
+ * page's suggestion rule) is pointed out; linking stays on the spot page. From the copy kept on the phone only.
+ */
+async function linkHint(saved: Waypoint): Promise<string | null> {
+  const p = forecastServer.pairing;
+  if (!p || p.role !== 'admin' || linkState(saved, p) !== 'unlinked') return null;
+  const cams = camerasWithPlace(await cachedProperties().catch(() => null));
+  const s = cams.length ? suggestLink(saved, cams, linkedCameras(await listWaypoints(), p, saved.id)) : null;
+  return s ? `"${s.camera.name}" on your server is ${formatDistance(s.meters, settings.units)} away: link it from Edit.` : null;
 }
 </script>
 
@@ -119,10 +155,20 @@ async function saveQuick() {
           <div class="title">{{ spot.name }}</div>
           <div class="sub">{{ sub }}</div>
           <div class="sub coords">{{ coords }}</div>
-          <!-- quick edit (name, facing, field of view) right here -->
-          <button class="adjust" data-test="spot-adjust" aria-label="Adjust name and direction" @click="startAdjust">
-            <MdiIcon name="pencil-outline" :size="18" />Adjust
-          </button>
+          <!-- quick edit (name, facing, field of view, place) right here; Move drags it on the map -->
+          <div class="pills">
+            <button class="adjust" data-test="spot-adjust" aria-label="Adjust name and direction" @click="startAdjust">
+              <MdiIcon name="pencil-outline" :size="18" />Adjust
+            </button>
+            <button class="adjust" data-test="spot-move" aria-label="Move the spot on the map" @click="startMoveFromCard">
+              <MdiIcon name="cursor-move" :size="18" />Move
+            </button>
+          </div>
+        </template>
+        <template v-else-if="moving">
+          <div class="title">Moving {{ spot.name }}</div>
+          <div class="sub coords" data-test="move-coords">{{ liveCoords }}</div>
+          <div class="sub moved" data-test="move-distance">{{ movedText }}</div>
         </template>
         <template v-else>
           <input
@@ -141,8 +187,31 @@ async function saveQuick() {
       </div>
       <button v-if="!adjusting" class="icon-btn close" aria-label="Close spot" data-test="spot-close" @click="emit('close')"><MdiIcon name="close" /></button>
     </div>
-    <template v-if="adjusting">
+    <template v-if="moving">
+      <p class="hint move-hint">Drag the yellow knob. The crosshair is the spot's exact place.</p>
+      <div class="adjust-acts">
+        <UiButton style="flex: 1" title="Cancel" kind="secondary" data-test="move-cancel" @click="spotAdjust.cancelMove()" />
+        <UiButton v-if="gps" style="flex: 1.3" :title="gpsLabel" icon="crosshairs-gps" kind="secondary" data-test="move-gps" @click="toMyLocation" />
+        <UiButton
+          v-if="moving.fromCard"
+          style="flex: 1"
+          title="Save"
+          icon="check"
+          data-test="move-save"
+          :disabled="!changed || !nameOk"
+          @click="saveQuick"
+        />
+        <UiButton v-else style="flex: 1" title="Done" icon="check" data-test="move-done" @click="spotAdjust.doneMove()" />
+      </div>
+    </template>
+    <template v-else-if="adjusting">
       <div class="adjust-panel" data-test="spot-adjust-panel">
+        <div class="place-row">
+          <span class="sub coords">{{ liveCoords }}<template v-if="moved(adjusting)"> · {{ movedText }}</template></span>
+          <button class="adjust small" data-test="panel-move" aria-label="Move the spot on the map" @click="startMoveInPanel">
+            <MdiIcon name="cursor-move" :size="18" />Move
+          </button>
+        </div>
         <FacingEditor
           compact
           :model-value="adjusting.facing"
@@ -197,6 +266,28 @@ async function saveQuick() {
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
+}
+.pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.place-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.adjust.small {
+  margin: 0;
+}
+.moved {
+  font-weight: 700;
+  color: var(--ch-ink);
+}
+.move-hint {
+  margin: 6px 4px 0 0;
 }
 .name-in {
   width: 100%;

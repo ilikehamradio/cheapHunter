@@ -24,10 +24,12 @@ const props = withDefaults(
     lat?: number;
     /** Tighter, for the map card's quick edit: no help paragraph (the map itself shows the cone). */
     compact?: boolean;
+    /** The mini map offers Move (drag the spot by an offset handle): `move` gives the new [lon, lat]. */
+    movable?: boolean;
   }>(),
-  { fov: null, color: '#37474f', lon: undefined, lat: undefined, compact: false },
+  { fov: null, color: '#37474f', lon: undefined, lat: undefined, compact: false, movable: false },
 );
-const emit = defineEmits<{ 'update:modelValue': [v: number | null]; 'update:fov': [v: number | null] }>();
+const emit = defineEmits<{ 'update:modelValue': [v: number | null]; 'update:fov': [v: number | null]; move: [c: [number, number]] }>();
 
 const label = computed(() => facingLabel(props.modelValue));
 const set = (v: number | null) => emit('update:modelValue', normalizeFacing(v));
@@ -70,7 +72,17 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
 
 <template>
   <div class="facing" :class="{ compact }">
-    <FacingMiniMap v-if="hasMap" :lon="lon!" :lat="lat!" :facing="modelValue" :fov="fov" :icon="icon" :color="color" />
+    <FacingMiniMap
+      v-if="hasMap"
+      :lon="lon!"
+      :lat="lat!"
+      :facing="modelValue"
+      :fov="fov"
+      :icon="icon"
+      :color="color"
+      :movable="movable"
+      @move="emit('move', $event)"
+    />
 
     <!-- facing: the slider and the number box, kept in step both ways -->
     <div class="top">
