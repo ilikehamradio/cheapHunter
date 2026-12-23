@@ -202,15 +202,28 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
   padding-bottom: 10px;
   font-size: 13px;
 }
+/* Clear and Reset: text buttons with a thumb-sized target; a focus ring only for keyboard focus, round the padding */
 .clear {
-  margin-left: auto;
+  margin: 0 -10px 0 auto;
   align-self: center;
   border: 0;
+  border-radius: 8px;
   background: none;
-  padding: 4px 0;
+  min-height: 40px;
+  padding: 0 10px;
   color: var(--ch-danger, #c62828);
   font: inherit;
   font-weight: 600;
+  white-space: nowrap;
+}
+.clear:focus {
+  outline: none;
+}
+.clear:focus-visible {
+  outline: 2px solid var(--ch-brand);
+}
+.clear:active {
+  background: var(--ch-line);
 }
 .err {
   margin: 4px 0 0;
@@ -259,30 +272,60 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
   font-size: 12px;
   line-height: 1.4;
 }
-/* the map card's quick edit: less air, same big slider thumbs and boxes */
+/* the map card's quick edit: label, box, compass reading and Clear on one row; both sliders full size (big thumbs
+   for gloves); all eight directions on one row; the slider scale left out (the presets and the reading say it) */
 .facing.compact {
-  padding: 4px 2px 2px;
+  padding: 2px 2px 2px;
 }
 .compact .top {
-  margin-top: 4px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
 }
 .compact .fov-top {
-  margin-top: 12px;
+  margin-top: 10px;
+}
+.compact .deg {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.compact .deg-in {
+  font-size: 16px;
+}
+.compact .deg-in input {
+  width: 64px;
+}
+.compact .now {
+  padding-bottom: 0;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.compact .fov-note {
+  padding-bottom: 0;
+  font-size: 12px;
 }
 .compact .slider {
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .compact .slider input {
   height: 44px;
 }
+.compact .scale {
+  display: none;
+}
 .compact .presets {
   flex-wrap: nowrap;
-  overflow-x: auto;
-  margin-top: 6px;
-  padding-bottom: 2px;
+  gap: 4px;
+  margin-top: 4px;
 }
 .compact .presets > * {
-  flex-shrink: 0;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 2px;
+  font-size: 13px;
+  font-weight: 600;
 }
 .compact .unset-note {
   font-size: 12px;

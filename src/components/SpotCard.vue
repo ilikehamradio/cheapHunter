@@ -95,6 +95,7 @@ async function saveQuick() {
   <!-- .stop on every pointer event: a tap on the card (buttons or the gaps between them) never reaches the map -->
   <div
     class="map-card spot-card"
+    :class="{ adjusting: !!adjusting }"
     role="region"
     :aria-label="`Selected spot: ${spot.name}`"
     data-test="spot-card"
@@ -185,6 +186,21 @@ async function saveQuick() {
 .adjust:active {
   background: var(--ch-line);
 }
+/* quick edit open: a slimmer header, so the sliders get the room (short screens) */
+.spot-card.adjusting {
+  padding-top: 10px;
+}
+.adjusting .head {
+  align-items: center;
+}
+.adjusting .spot-icon {
+  width: 30px;
+  height: 30px;
+}
+.adjusting .title {
+  margin-top: 0;
+  font-size: 16px;
+}
 .adjust-panel {
   flex: 1 1 auto;
   min-height: 0;
@@ -196,7 +212,7 @@ async function saveQuick() {
 .adjust-acts {
   display: flex;
   gap: 10px;
-  padding: 10px 4px 4px 0;
+  padding: 6px 4px 2px 0;
   flex-shrink: 0;
 }
 .note {

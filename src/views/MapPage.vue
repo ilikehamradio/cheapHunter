@@ -133,16 +133,28 @@ function liftForAdjust() {
     const card = bottomEl.value?.querySelector('.spot-card');
     if (!m || !w || !card) return;
     const box = m.getContainer().getBoundingClientRect();
-    const cardTop = card.getBoundingClientRect().top - box.top;
-    const y = m.project([w.lon, w.lat]).y;
-    // the spot about two fifths of the way down the clear map between the search bar (~100 px) and the card
-    const want = 100 + (cardTop - 100) * 0.55;
-    // and zoomed so the whole cone shows (about 110 px long), to watch it turn
-    const zoom = focusZoom(w) ?? m.getZoom();
-    if (Math.abs(y - want) > 30 || Math.abs(zoom - m.getZoom()) > 0.3) {
-      m.easeTo({ center: [w.lon, w.lat], zoom, offset: [0, want - box.height / 2], duration: 400 });
+    const r = clearMapArea(m, card.getBoundingClientRect().top - box.top);
+    // the spot in the middle of the clear map (left of the map buttons, between the search bar and the card), zoomed
+    // so its cone (any way it turns) fits there: about 110 px long, less on a short screen
+    const reach = Math.max(40, Math.min(110, (r.bottom - r.top) / 2 - 12, (r.right - r.left) / 2 - 12));
+    const fz = focusZoom(w);
+    const zoom = fz === null ? m.getZoom() : fz + Math.log2(reach / 110);
+    const want = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+    const p = m.project([w.lon, w.lat]);
+    if (Math.hypot(p.x - want.x, p.y - want.y) > 30 || Math.abs(zoom - m.getZoom()) > 0.3) {
+      m.easeTo({ center: [w.lon, w.lat], zoom, offset: [want.x - box.width / 2, want.y - box.height / 2], duration: 400 });
     }
   });
+}
+/**
+ * The map left clear on screen (pixels in the map): below the search bar and GPS pills, above `bottom` (a card's top),
+ * left of the map buttons on the right.
+ */
+function clearMapArea(m: MlMap, bottom: number) {
+  const box = m.getContainer().getBoundingClientRect();
+  const fabs = m.getContainer().parentElement?.querySelector('.fabs')?.getBoundingClientRect();
+  const right = fabs && fabs.width ? fabs.left - box.left - 6 : box.width;
+  return { left: 0, right, top: 100, bottom };
 }
 /** Room for the selected spot's card: from the map buttons down to the bottom bar, so it never covers them. */
 const cardRoom = ref<number | null>(null);
@@ -177,7 +189,9 @@ function keepAboveCard(w: Waypoint) {
   const h = m.getContainer().clientHeight;
   const zoom = Math.max(m.getZoom(), focusZoom(w) ?? 0);
   if (m.project([w.lon, w.lat]).y > h - 330 || zoom > m.getZoom() + 0.05) {
-    m.easeTo({ center: [w.lon, w.lat], zoom, offset: [0, -CARD_LIFT_PX], duration: 500 });
+    // centred left of the map buttons on the right, so the spot and its cone stay clear of them too
+    const r = clearMapArea(m, h);
+    m.easeTo({ center: [w.lon, w.lat], zoom, offset: [(r.right - m.getContainer().clientWidth) / 2, -CARD_LIFT_PX], duration: 500 });
   }
 }
 /** Picked in "Which spot?": selected (its card has Edit). */
