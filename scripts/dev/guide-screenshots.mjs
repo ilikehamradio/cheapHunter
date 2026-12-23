@@ -986,6 +986,29 @@ async function main() {
       await shot('map-keep-changes', { wait: 900 });
       await page.locator('ion-action-sheet button, ion-alert button', { hasText: 'Discard' }).first().click();
       await page.waitForTimeout(800);
+      // Move: drag the yellow knob a little; the crosshair and the "moved" chip follow (then Cancel)
+      await toolbar('Spots');
+      await spotRow('Creek camera').locator('[aria-label="Show on map"]').click();
+      await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
+      await settle(1500, 10000);
+      await visible('[data-test="spot-move"]').click();
+      const knob = visible('[data-test="move-knob"]');
+      await knob.waitFor();
+      const kb = await knob.boundingBox();
+      const kx = kb.x + kb.width / 2;
+      const ky = kb.y + kb.height / 2;
+      await page.mouse.move(kx, ky);
+      await page.mouse.down();
+      for (let i = 1; i <= 10; i++) {
+        await page.mouse.move(kx + i * 5, ky - i * 3);
+        await page.waitForTimeout(40);
+      }
+      await page.mouse.up();
+      await visible('[data-test="move-chip"]').waitFor();
+      await settle(1200, 8000);
+      await shot('map-spot-move');
+      await visible('[data-test="move-cancel"]').click();
+      await page.waitForTimeout(600);
     }
 
     // ------------------------------------------------------------------------ the How-to screen and the help rows

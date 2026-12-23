@@ -65,6 +65,7 @@ and [Move around the map](#move-around-the-map).
   - [Pick a spot on the map and use its card](#pick-a-spot-on-the-map-and-use-its-card)
   - [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together)
   - [Adjust a spot from the map (name, facing, field of view)](#adjust-a-spot-from-the-map-name-facing-field-of-view)
+  - [Move a spot on the map](#move-a-spot-on-the-map)
   - [See all your spots and filter by type](#see-all-your-spots-and-filter-by-type)
   - [Delete a spot](#delete-a-spot)
   - [Log a harvest](#log-a-harvest)
@@ -991,8 +992,9 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](#link-a-camera-spot-to-your-forecast-server), with the admin key.
-   - **✎ Adjust**: change its name, facing and field of view right on the card. See
+   - **Adjust**: change its name, facing and field of view right on the card. See
      [Adjust a spot from the map](#adjust-a-spot-from-the-map-name-facing-field-of-view).
+   - **Move**: drag it to a new place. See [Move a spot on the map](#move-a-spot-on-the-map).
    - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
@@ -1035,10 +1037,10 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 ### Adjust a spot from the map (name, facing, field of view)
 
-*Pick the spot on the map, tap ✎ Adjust on its card, change the name or move the sliders while the yellow cone follows, then tap Save.*
+*Pick the spot on the map, tap Adjust on its card, change the name or move the sliders while the yellow cone follows, then tap Save.*
 
 1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
-2. Tap **✎ Adjust** on its card.
+2. Tap **Adjust** on its card.
 3. Change what you need:
    - **Name**: type a new name. A spot must have a name.
    - **Facing**: move the slider, or tap one of the eight directions.
@@ -1057,6 +1059,31 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
   linked camera's facing to the server, use **Edit** (see [Copy a camera's location to or from the
   server](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
 - For the notes, photos, type and the rest, tap **Edit**.
+
+> **Good to know**
+>
+> - **GPS, compass and navigation can be wrong:** GPS, compass, distances and navigation can be wrong under cover: carry a map, a compass and a way to call for help. [More](#gps-compass-and-navigation-can-be-wrong)
+
+[Back to contents](#contents)
+
+### Move a spot on the map
+
+*Pick the spot, tap Move, drag the yellow knob until the crosshair sits on the right place, then tap Save.*
+
+1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
+2. Tap **Move** on its card. It's also in **Adjust**, and on the small map on the spot's page.
+3. Drag the **yellow knob**. The spot moves with it, and the **crosshair** marks its exact new place, so your finger
+   never hides it. A chip shows how far you've moved it.
+4. Near an edge, the map slides along by itself.
+5. Tap **Save**. **Cancel** (or Android's back button) puts it back.
+
+![Moving Creek camera: the crosshair on its new place, the yellow knob below it, the distance moved, and Cancel, My location and Save](images/map-spot-move.webp)
+
+- **My location ±…** moves the spot to where your GPS says you are, with how accurate that fix is. Check the
+  [GPS pill](#check-how-accurate-your-gps-is-the-gps-pill) first.
+- To type exact coordinates instead, see [Change or copy a spot's coordinates](#change-or-copy-a-spots-coordinates).
+- A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use
+  **Edit** (see [Copy a camera's location to or from the server](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
 
 > **Good to know**
 >

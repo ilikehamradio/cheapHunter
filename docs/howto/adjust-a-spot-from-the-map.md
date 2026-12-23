@@ -1,6 +1,6 @@
 ---
 title: Adjust a spot from the map (name, facing, field of view)
-summary: Pick the spot on the map, tap ✎ Adjust on its card, change the name or move the sliders while the yellow cone follows, then tap Save.
+summary: Pick the spot on the map, tap Adjust on its card, change the name or move the sliders while the yellow cone follows, then tap Save.
 keywords: adjust, quick edit, rename, facing, field of view, slider, cone, card
 synonyms: turn the camera cone, rename a spot quickly, change direction on the map, fix which way stand faces, edit without leaving map, keep your changes
 section: Spots
@@ -9,7 +9,7 @@ image: map-spot-adjust.webp
 disclaimers: gps-accuracy
 ---
 1. Tap the spot on the map (see [Pick a spot on the map](select-a-spot-on-the-map.md)).
-2. Tap **✎ Adjust** on its card.
+2. Tap **Adjust** on its card.
 3. Change what you need:
    - **Name**: type a new name. A spot must have a name.
    - **Facing**: move the slider, or tap one of the eight directions.
