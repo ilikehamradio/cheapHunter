@@ -5,7 +5,6 @@ import { IonContent, IonPage, onIonViewDidEnter, useIonRouter } from '@ionic/vue
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MlMap, RasterTileSource } from 'maplibre-gl';
 // MapLibre finds its worker next to its own bundle by default, which Vite moves; point it at the real file.
-import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import AreaSelectPanel from '../components/AreaSelectPanel.vue';
 import CompassRose from '../components/CompassRose.vue';
@@ -18,7 +17,8 @@ import MdiIcon from '../components/ui/MdiIcon.vue';
 import { choose, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
-import { BASEMAPS, buildStyle, loadTile, TILE_PROTOCOL } from '../lib/basemaps';
+import { BASEMAPS, buildStyle, TILE_PROTOCOL } from '../lib/basemaps';
+import { ensureMapRuntime } from '../map/setup';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { chooseFromGallery } from '../lib/platform/gallery';
 import { copyText, shareImage, shareText } from '../lib/platform/share';
@@ -32,9 +32,9 @@ import { LAUNCH_ZOOM, locateOnLaunch } from '../lib/startLocation';
 import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
 import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
 import {
-  EMPTY_FC, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
+  EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
-import { myLocationElement, searchPinElement, turnWedge, waypointElement } from '../map/markers';
+import { myLocationElement, searchPinElement, waypointElement } from '../map/markers';
 import '../map/markers.css';
 
 const FORMATS: CoordFormat[] = ['dd', 'dms', 'mgrs'];
@@ -265,7 +265,6 @@ async function coordMenu() {
 }
 
 // ---------- the map ----------
-let protocolAdded = false;
 let userMovedMap = false;
 let wpMarkers: maplibregl.Marker[] = [];
 let pinMarker: maplibregl.Marker | null = null;
@@ -293,11 +292,7 @@ function queueView(m: MlMap) {
 }
 
 onMounted(() => {
-  if (!protocolAdded) {
-    maplibregl.setWorkerUrl(mapWorkerUrl);
-    maplibregl.addProtocol(TILE_PROTOCOL, async (params, ctrl) => ({ data: await loadTile(params.url, ctrl.signal) }));
-    protocolAdded = true;
-  }
+  ensureMapRuntime();
   const m = new maplibregl.Map({
     container: mapEl.value!,
     style: buildStyle(settings.basemap),
@@ -456,12 +451,13 @@ watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => {
         new maplibregl.Marker({ element: waypointElement(w, () =>
           // while measuring, a spot is a point to measure to
           mapBus.mode === 'measure' ? addMeasurePt({ c: [w.lon, w.lat], name: w.name }) : router.push(`/spot/${w.id}`),
-        mapBearing.value), anchor: 'bottom' }).setLngLat([w.lon, w.lat]).addTo(m),
+        // the pin's centre on the spot (the label hangs below), where its field-of-view cone starts
+        ), anchor: 'top', offset: [0, -15] }).setLngLat([w.lon, w.lat]).addTo(m),
       )
     : [];
 }));
-// facing wedges keep pointing the same way on the ground as the map turns
-watch(mapBearing, (b) => wpMarkers.forEach((x) => turnWedge(x.getElement(), b)));
+// spots' field-of-view cones (drawn on the map, so they turn and scale with it)
+watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => setData(m, 'facing', settings.showWaypoints ? facingGeoJSON(waypoints.value) : EMPTY_FC)));
 
 // search pin
 watch([ready, () => mapBus.searchPin], whenReady((m) => {

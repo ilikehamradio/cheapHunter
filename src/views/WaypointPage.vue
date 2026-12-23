@@ -4,7 +4,7 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import CameraLinkPanel from '../components/CameraLinkPanel.vue';
 import CameraLinkPicker from '../components/CameraLinkPicker.vue';
-import FacingDial from '../components/FacingDial.vue';
+import FacingEditor from '../components/FacingEditor.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import SpotGameFields from '../components/SpotGameFields.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -17,7 +17,7 @@ import { openInMapApp } from '../composables/mapApp';
 import { useNav } from '../composables/nav';
 import { shareSpot } from '../composables/shareSpot';
 import { coordLines } from '../lib/coordPhoto';
-import { FACING_TYPES, normalizeFacing } from '../lib/facing';
+import { normalizeFacing, normalizeFov } from '../lib/facing';
 import { cachedProperties, explainError, forecastServer, getProperties, loadPairing, type ServerProperty } from '../lib/forecastServer';
 import { withDefaultTakenAt } from '../lib/game';
 import { bearingDeg, degToCardinal, distanceM, formatCoord, formatDistance, formatYards } from '../lib/geo';
@@ -60,6 +60,7 @@ watch(
       const type = route.query.type === 'camera' ? 'camera' : 'pin';
       const d = draftWaypoint(lon, lat, type, name);
       d.facing = normalizeFacing(route.query.facing);
+      if (d.facing !== null) d.fov = normalizeFov(route.query.fov);
       const p = forecastServer.pairing;
       if (type === 'camera' && p && typeof route.query.camera === 'string' && route.query.camera) {
         d.serverCamera = route.query.camera;
@@ -139,11 +140,12 @@ function pickType(id: string) {
   w.value = isNew.value ? withDefaultTakenAt(ic.id, next) : next;
 }
 
-// ---------- facing (any type; open at once for cameras, stands and blinds) ----------
-const facingAsked = ref(false);
-const facingOpen = computed(() => !!w.value && (FACING_TYPES.includes(w.value.icon) || w.value.facing !== null || facingAsked.value));
+// ---------- facing and field of view (optional, every type) ----------
 function setFacing(v: number | null) {
   w.value = { ...w.value!, facing: v };
+}
+function setFov(v: number | null) {
+  w.value = { ...w.value!, fov: v };
 }
 
 // ---------- link to a forecast camera (optional: only with a server paired, Trail Camera spots only) ----------
@@ -210,7 +212,7 @@ async function unlink() {
   if (!(await confirmDialog('Unlink this camera?', 'The spot stays; it just stops showing the forecast camera. Tap Save to keep the change.', 'Unlink'))) return;
   w.value = { ...w.value!, serverCamera: null, serverId: null };
 }
-function adopt(take: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing'>>) {
+function adopt(take: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing' | 'fov'>>) {
   w.value = { ...w.value!, ...take };
   if (take.lat !== undefined) {
     latText.value = take.lat.toFixed(6);
@@ -329,9 +331,17 @@ function scentHere() {
         </div>
       </UiSection>
       <SpotGameFields :icon="w.icon" :value="w" :created="isNew ? undefined : w.created" @update="(p) => (w = { ...w!, ...p })" />
-      <UiSection title="Facing" data-test="facing-section">
-        <FacingDial v-if="facingOpen" :model-value="w.facing" :color="w.color" @update:model-value="setFacing" />
-        <UiRow v-else icon="compass-outline" label="Set which way it faces" sub="Optional, e.g. a shooting lane" data-test="facing-open" @click="facingAsked = true" />
+      <UiSection title="Facing (optional)" data-test="facing-section">
+        <FacingEditor
+          :model-value="w.facing"
+          :fov="w.fov"
+          :icon="w.icon"
+          :color="w.color"
+          :lon="coordsOk ? w.lon : undefined"
+          :lat="coordsOk ? w.lat : undefined"
+          @update:model-value="setFacing"
+          @update:fov="setFov"
+        />
       </UiSection>
       <UiSection v-if="link !== 'none'" title="Forecast camera" data-test="camlink-section">
         <template v-if="link === 'unlinked'">

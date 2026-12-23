@@ -7,6 +7,7 @@ import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as
 import { LABEL_FONT } from '../lib/basemaps';
 import { destination } from '../lib/geo';
 import { LAND_COLORS } from '../lib/publicLand';
+import { facingCone } from '../lib/facing';
 import type { Shape } from '../lib/markups';
 
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -25,7 +26,9 @@ const contactColor: ExpressionSpecification = [
   '#ff6f00',
 ];
 
-export const SOURCES = ['land', 'shapes', 'tracks', 'scent', 'nav', 'measure', 'my-accuracy'] as const;
+const FACING_LAYERS = ['facing-fill', 'facing-edge', 'facing-axis-casing', 'facing-axis'] as const;
+
+export const SOURCES = ['land', 'shapes', 'tracks', 'facing', 'scent', 'nav', 'measure', 'my-accuracy'] as const;
 export type OverlaySource = (typeof SOURCES)[number];
 
 /** Layer groups, so a whole overlay can be shown/hidden at once. */
@@ -34,6 +37,7 @@ export const GROUPS = {
   labels: ['parcel-labels', 'public-labels'],
   shapes: ['shapes-fill', 'shapes-line', 'shapes-label'],
   tracks: ['tracks-casing', 'tracks-line'],
+  facing: FACING_LAYERS,
 } as const;
 
 function layers(): LayerSpecification[] {
@@ -76,6 +80,8 @@ function layers(): LayerSpecification[] {
 
     { id: 'tracks-casing', type: 'line', source: 'tracks', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.8 }, layout: { 'line-join': 'round', 'line-cap': 'round' } },
     { id: 'tracks-line', type: 'line', source: 'tracks', paint: { 'line-color': ['get', 'color'], 'line-width': 3 }, layout: { 'line-join': 'round', 'line-cap': 'round' } },
+
+    ...facingLayers(),
 
     { id: 'scent-fill', type: 'fill', source: 'scent', paint: { 'fill-color': '#ff1744', 'fill-opacity': 0.22 } },
     { id: 'scent-line', type: 'line', source: 'scent', paint: { 'line-color': '#ff1744', 'line-width': 1.5, 'line-dasharray': [2, 2] } },
@@ -169,4 +175,27 @@ export function scentConePolygon(origin: [number, number], windFromDeg: number, 
   for (let a = -half; a <= half; a += 5) ring.push(destination(origin, lengthM, toward + a));
   ring.push(origin);
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+}
+
+// ---------------------------------------------------------------- spots' field-of-view cones
+
+
+/**
+ * A spot's field of view: the cone (its angle is the field of view, its length a fixed distance on the ground at
+ * map scale, see facing.ts) and a bold centre line along the way it faces. `source` lets the mini map reuse them.
+ */
+export function facingLayers(source = 'facing', prefix = 'facing'): LayerSpecification[] {
+  const isCone: ExpressionSpecification = ['==', ['get', 'kind'], 'cone'];
+  const isAxis: ExpressionSpecification = ['==', ['get', 'kind'], 'axis'];
+  return [
+    { id: `${prefix}-fill`, type: 'fill', source, filter: isCone, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.25 } },
+    { id: `${prefix}-edge`, type: 'line', source, filter: isCone, paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.85 } },
+    { id: `${prefix}-axis-casing`, type: 'line', source, filter: isAxis, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.9 }, layout: { 'line-cap': 'round' } },
+    { id: `${prefix}-axis`, type: 'line', source, filter: isAxis, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 }, layout: { 'line-cap': 'round' } },
+  ];
+}
+
+/** The cones of every spot that has a facing. */
+export function facingGeoJSON(spots: Parameters<typeof facingCone>[0][]): GeoJSON.FeatureCollection {
+  return { type: 'FeatureCollection', features: spots.flatMap((s) => facingCone(s)) };
 }

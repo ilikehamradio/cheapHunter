@@ -34,7 +34,7 @@ export function linkState(w: Pick<Waypoint, 'icon' | 'serverCamera' | 'serverId'
   return p ? 'unlinked' : 'none';
 }
 
-export type CameraWithPlace = CameraChoice & Pick<ServerCamera, 'lat' | 'lon' | 'facing'>;
+export type CameraWithPlace = CameraChoice & Pick<ServerCamera, 'lat' | 'lon' | 'facing' | 'fov'>;
 
 /** Every camera the key can see, with its location and facing when the server gave them (admin only). */
 export function camerasWithPlace(props: ServerProperty[] | null | undefined): CameraWithPlace[] {
@@ -42,7 +42,7 @@ export function camerasWithPlace(props: ServerProperty[] | null | undefined): Ca
   for (const p of props ?? []) for (const c of p.cameras) by.set(c.camera, c);
   return camerasIn(props).map((c) => {
     const s = by.get(c.camera);
-    return { ...c, lat: s?.lat ?? null, lon: s?.lon ?? null, facing: s?.facing };
+    return { ...c, lat: s?.lat ?? null, lon: s?.lon ?? null, facing: s?.facing, fov: s?.fov };
   });
 }
 
@@ -96,7 +96,7 @@ export function camerasWithoutSpot(
 }
 
 /** How the spot's location and facing compare with the server's copy (admin only). */
-export function placeDiff(w: Pick<Waypoint, 'lat' | 'lon' | 'facing'>, c: Pick<ServerCamera, 'lat' | 'lon' | 'facing'>) {
+export function placeDiff(w: Pick<Waypoint, 'lat' | 'lon' | 'facing'> & { fov?: number | null }, c: Pick<ServerCamera, 'lat' | 'lon' | 'facing' | 'fov'>) {
   const meters = cameraDistance(w, c);
   const facingKnown = c.facing !== undefined;
   return {
@@ -108,6 +108,9 @@ export function placeDiff(w: Pick<Waypoint, 'lat' | 'lon' | 'facing'>, c: Pick<S
     /** The server keeps a facing and it differs from the spot's. */
     facingDiffers: facingKnown && (c.facing ?? null) !== (w.facing ?? null),
     facingKnown,
+    /** The server keeps a field of view and it differs from the spot's own (null: the type's default). */
+    fovDiffers: c.fov !== undefined && (c.fov ?? null) !== (w.fov ?? null),
+    fovKnown: c.fov !== undefined,
   };
 }
 
@@ -115,5 +118,6 @@ export function placeDiff(w: Pick<Waypoint, 'lat' | 'lon' | 'facing'>, c: Pick<S
 export function newSpotQuery(c: CameraWithPlace & { lat: number; lon: number }): Record<string, string> {
   const q: Record<string, string> = { lon: String(c.lon), lat: String(c.lat), name: c.name, type: 'camera', camera: c.camera };
   if (typeof c.facing === 'number') q.facing = String(c.facing);
+  if (typeof c.facing === 'number' && typeof c.fov === 'number') q.fov = String(c.fov);
   return q;
 }

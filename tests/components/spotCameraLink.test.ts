@@ -25,7 +25,7 @@ vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
 vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
 
 import WaypointPage from '../../src/views/WaypointPage.vue';
-import FacingDial from '../../src/components/FacingDial.vue';
+import FacingEditor from '../../src/components/FacingEditor.vue';
 import { getDb } from '../../src/lib/db';
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import { draftWaypoint, getWaypoint, insertWaypoint } from '../../src/lib/markups';
@@ -48,8 +48,8 @@ const PROPS: any[] = [
   {
     property_id: 1, name: 'Demo tract',
     cameras: [
-      { camera: 'cam-a', name: 'Creek cam', lat: NEAR, lon: LON, facing: 45 },
-      { camera: 'cam-b', name: 'Ridge cam', lat: LAT + 0.01, lon: LON, facing: null },
+      { camera: 'cam-a', name: 'Creek cam', lat: NEAR, lon: LON, facing: 45, fov: 70 },
+      { camera: 'cam-b', name: 'Ridge cam', lat: LAT + 0.01, lon: LON, facing: null, fov: null },
     ],
   },
 ];
@@ -116,25 +116,61 @@ const cameraSpot = async (over: Record<string, unknown> = {}) => {
 };
 
 describe('the facing control', () => {
+  const editor = (props: Record<string, unknown> = {}) => {
+    const w: any = mount(FacingEditor, {
+      props: {
+        modelValue: null,
+        fov: null,
+        icon: 'camera',
+        ...props,
+        'onUpdate:modelValue': (v: number | null) => w.setProps({ modelValue: v }),
+        'onUpdate:fov': (v: number | null) => w.setProps({ fov: v }),
+      },
+    });
+    return w;
+  };
+  const val = (w: any, t: string) => (w.find(`[data-test=${t}]`).element as HTMLInputElement).value;
+
   test('the slider sets the number box, typing moves the slider, Clear goes back to "not set"', async () => {
-    const w = mount(FacingDial, { props: { modelValue: null, 'onUpdate:modelValue': (v: number | null) => w.setProps({ modelValue: v }) } });
+    const w = editor();
     expect(w.find('[data-test=facing-unset]').text()).toContain('Not set');
     expect(w.find('[data-test=facing-label]').text()).toBe('Not set');
+    expect(w.find('[data-test=fov-slider]').exists()).toBe(false); // no cone until a facing is set
     await w.find('[data-test=facing-slider]').setValue('135');
-    expect((w.find('[data-test=facing-degrees]').element as HTMLInputElement).value).toBe('135');
+    expect(val(w, 'facing-degrees')).toBe('135');
     expect(w.find('[data-test=facing-label]').text()).toBe('SE · 135°');
     expect(w.find('[data-test=facing-unset]').exists()).toBe(false);
-    expect(w.find('[data-test=facing-arrow]').attributes('transform')).toBe('rotate(135)');
     await w.find('[data-test=facing-degrees]').setValue('270');
-    expect((w.find('[data-test=facing-slider]').element as HTMLInputElement).value).toBe('270');
+    expect(val(w, 'facing-slider')).toBe('270');
     await w.find('[data-test=facing-degrees]').setValue('400');
     expect(w.text()).toContain('Enter 0 to 359.');
-    expect((w.find('[data-test=facing-slider]').element as HTMLInputElement).value).toBe('270'); // not taken
-    await w.findAll('button.chip').find((b) => b.text() === 'NE')!.trigger('click');
-    expect((w.find('[data-test=facing-degrees]').element as HTMLInputElement).value).toBe('45');
+    expect(val(w, 'facing-slider')).toBe('270'); // not taken
+    await w.findAll('button.chip').find((b: any) => b.text() === 'NE')!.trigger('click');
+    expect(val(w, 'facing-degrees')).toBe('45');
     await w.find('[data-test=facing-clear]').trigger('click');
     expect(w.find('[data-test=facing-unset]').exists()).toBe(true);
-    expect((w.find('[data-test=facing-degrees]').element as HTMLInputElement).value).toBe('');
+    expect(val(w, 'facing-degrees')).toBe('');
+    w.unmount();
+  });
+
+  test('field of view: starts at the type default, slider and box in step, Reset goes back to the default', async () => {
+    const w = editor({ modelValue: 90 });
+    expect(val(w, 'fov-degrees')).toBe('50');
+    expect(val(w, 'fov-slider')).toBe('50');
+    expect(w.find('[data-test=fov-note]').text()).toBe('Default for this type');
+    await w.find('[data-test=fov-slider]').setValue('80');
+    expect(w.props('fov')).toBe(80);
+    expect(val(w, 'fov-degrees')).toBe('80');
+    await w.find('[data-test=fov-degrees]').setValue('120');
+    expect(val(w, 'fov-slider')).toBe('120');
+    await w.find('[data-test=fov-degrees]').setValue('0');
+    expect(w.text()).toContain('Enter 1 to 360.');
+    expect(w.props('fov')).toBe(120);
+    await w.find('[data-test=fov-reset]').trigger('click');
+    expect(w.props('fov')).toBeNull();
+    expect(val(w, 'fov-degrees')).toBe('50');
+    await w.setProps({ icon: 'blind' });
+    expect(val(w, 'fov-degrees')).toBe('100'); // a default follows the type
     w.unmount();
   });
 });
@@ -146,16 +182,23 @@ describe('with no forecast server paired', () => {
     expect(w.find('[data-test=facing-slider]').exists()).toBe(true);
     expect(w.find('[data-test=camlink-section]').exists()).toBe(false);
     await w.find('[data-test=facing-slider]').setValue('200');
+    await w.find('[data-test=fov-slider]').setValue('70');
     await save(w);
-    expect(await (await getDb()).first('SELECT icon, facing, server_camera FROM waypoints')).toEqual({ icon: 'camera', facing: 200, server_camera: null });
+    expect(await (await getDb()).first('SELECT icon, facing, fov, server_camera FROM waypoints')).toEqual({ icon: 'camera', facing: 200, fov: 70, server_camera: null });
     expect(calls).toEqual([]);
   });
 
-  test('other types keep the control folded until asked', async () => {
+  test('every type offers it, optional and unset by default', async () => {
+    for (const type of ['Pin', 'Ground Blind', 'Water']) {
+      const w = await open('new', { lon: String(LON), lat: String(LAT) });
+      await typeCell(w, type).trigger('click');
+      expect(w.find('[data-test=facing-slider]').exists()).toBe(true);
+      expect(w.find('[data-test=facing-unset]').exists()).toBe(true);
+      w.unmount();
+    }
     const w = await open('new', { lon: String(LON), lat: String(LAT) });
-    expect(w.find('[data-test=facing-slider]').exists()).toBe(false);
-    await w.find('[data-test=facing-open]').trigger('click');
-    expect(w.find('[data-test=facing-slider]').exists()).toBe(true);
+    await save(w);
+    expect(await (await getDb()).first('SELECT facing, fov FROM waypoints')).toEqual({ facing: null, fov: null });
   });
 });
 
@@ -195,7 +238,7 @@ describe('admin key', () => {
   test('saving to the server asks first, says which copy wins, then PATCHes location and facing', async () => {
     await cameraSpot({ facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
     const w = await open('cam-spot');
-    expect(w.find('[data-test=camlink-server-place]').text()).toMatch(/from this spot · facing NE · 45°/);
+    expect(w.find('[data-test=camlink-server-place]').text()).toMatch(/from this spot · facing NE · 45°, 70° view/);
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false); // never on its own
     dialogs.confirmDialog.mockResolvedValueOnce(false);
     await w.find('[data-test=camlink-save]').trigger('click');
@@ -204,7 +247,7 @@ describe('admin key', () => {
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
     await w.find('[data-test=camlink-save]').trigger('click');
     await settle();
-    expect(calls.find((c) => c.method === 'PATCH')).toEqual({ method: 'PATCH', path: '/api/v1/cameras/cam-a', body: { lat: LAT, lon: LON, facing: 90 } });
+    expect(calls.find((c) => c.method === 'PATCH')).toEqual({ method: 'PATCH', path: '/api/v1/cameras/cam-a', body: { lat: LAT, lon: LON, facing: 90, fov: null } });
   });
 
   test("using the server's copy fills the spot (kept on Save), after a confirm", async () => {
@@ -214,13 +257,13 @@ describe('admin key', () => {
     await settle(3);
     expect(dialogs.confirmDialog.mock.calls.at(-1)![1]).toMatch(/The server's copy wins/);
     await save(w);
-    expect(await getWaypoint('cam-spot')).toMatchObject({ lat: NEAR, lon: LON, facing: 45 });
+    expect(await getWaypoint('cam-spot')).toMatchObject({ lat: NEAR, lon: LON, facing: 45, fov: 70 });
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 
   test('an older server without facing: only "Save location to the server", and no facing sent', async () => {
-    const saved = PROPS[0].cameras.map((c: any) => c.facing);
-    PROPS[0].cameras.forEach((c: any) => delete c.facing);
+    const saved = PROPS[0].cameras.map((c: any) => [c.facing, c.fov]);
+    PROPS[0].cameras.forEach((c: any) => (delete c.facing, delete c.fov));
     try {
       await cameraSpot({ facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
       const w = await open('cam-spot');
@@ -229,7 +272,22 @@ describe('admin key', () => {
       await settle();
       expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ lat: LAT, lon: LON });
     } finally {
-      PROPS[0].cameras.forEach((c: any, i: number) => (c.facing = saved[i]));
+      PROPS[0].cameras.forEach((c: any, i: number) => ([c.facing, c.fov] = saved[i]));
+    }
+  });
+
+  test('a server with facing but no field of view yet: facing is saved, no fov sent', async () => {
+    const saved = PROPS[0].cameras.map((c: any) => c.fov);
+    PROPS[0].cameras.forEach((c: any) => delete c.fov);
+    try {
+      await cameraSpot({ facing: 90, fov: 80, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+      const w = await open('cam-spot');
+      expect(w.find('[data-test=camlink-save]').text()).toBe('Save location and facing to the server');
+      await w.find('[data-test=camlink-save]').trigger('click');
+      await settle();
+      expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ lat: LAT, lon: LON, facing: 90 });
+    } finally {
+      PROPS[0].cameras.forEach((c: any, i: number) => (c.fov = saved[i]));
     }
   });
 

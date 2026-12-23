@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS waypoints (
   photos TEXT,
   game TEXT, game_subtype TEXT, game_other TEXT,
   weapon TEXT, weapon_other TEXT, antler_points INTEGER, weight REAL, weight_unit TEXT, taken_at INTEGER,
-  facing INTEGER, server_camera TEXT, server_id TEXT,
+  facing INTEGER, fov INTEGER, server_camera TEXT, server_id TEXT,
   created INTEGER NOT NULL
 );
 
@@ -174,6 +174,8 @@ async function addMissingColumns(db: SqlDb) {
     ['waypoints', 'taken_at', 'INTEGER'],
     // which way the spot faces: whole degrees from true (map) north, 0-359. Null: not set (and on older spots).
     ['waypoints', 'facing', 'INTEGER'],
+    // how wide it sees, whole degrees 1-360. Null: the type's default (see facing.ts).
+    ['waypoints', 'fov', 'INTEGER'],
     // a Trail Camera spot linked to a camera on your forecast server: the camera id and which server (its
     // address without the scheme, see serverCacheId). Null: not linked. Never shared (see spotShare.ts).
     ['waypoints', 'server_camera', 'TEXT'],

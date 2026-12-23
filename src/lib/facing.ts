@@ -5,10 +5,7 @@
  * True north, not magnetic: a compass points to magnetic north, which is off from map north by the local
  * declination (several degrees in much of the US, more than 10 in parts of the West). The wording says so.
  */
-import { degToCardinal } from './geo';
-
-/** Directional spot types: the editor shows the facing dial open for these. Any spot may have a facing. */
-export const FACING_TYPES = ['camera', 'stand', 'blind'];
+import { degToCardinal, destination } from './geo';
 
 export const FACING_PRESETS: { label: string; deg: number }[] = [
   { label: 'N', deg: 0 },
@@ -42,4 +39,65 @@ export function facingLabel(deg: number | null | undefined): string {
 /** The angle (clockwise from up, degrees) of a point relative to a center, for dragging the dial's arrow. */
 export function angleFrom(cx: number, cy: number, x: number, y: number): number {
   return normalizeFacing((Math.atan2(x - cx, cy - y) * 180) / Math.PI)!;
+}
+
+// ---------------------------------------------------------------- field of view
+
+/**
+ * How wide a spot sees, in whole degrees 1-360 (360: all round). Stored per spot (null: the type's default below).
+ * - Trail cameras: about 50°. Most trail-camera lenses cover roughly 40-60° across (wide-angle models more); 50 is a
+ *   middle value. Set the camera's own figure from its manual if you know it.
+ * - Stands and blinds: about 100°, a comfortable shooting arc without turning round.
+ * - Anything else: 60°.
+ */
+export const DEFAULT_FOV: Record<string, number> = { camera: 50, stand: 100, blind: 100 };
+export const OTHER_FOV = 60;
+export const defaultFov = (icon: string) => DEFAULT_FOV[icon] ?? OTHER_FOV;
+
+/** A stored or typed field of view as whole degrees 1-360, or null (not a number, or out of range). */
+export function normalizeFov(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim().replace(/°/g, ''));
+  if (!Number.isFinite(n)) return null;
+  const r = Math.round(n);
+  return r >= 1 && r <= 360 ? r : null;
+}
+
+/** The field of view drawn: the spot's own, else its type's default. */
+export const effectiveFov = (icon: string, fov: number | null | undefined) => normalizeFov(fov) ?? defaultFov(icon);
+
+/**
+ * How far the cone reaches on the ground, in meters: about what a trail camera's flash and trigger cover (30 m), a
+ * stand's or blind's shooting range (100 m), 60 m for anything else. Drawn at map scale.
+ */
+export const CONE_LENGTH_M: Record<string, number> = { camera: 30, stand: 100, blind: 100 };
+export const coneLength = (icon: string) => CONE_LENGTH_M[icon] ?? 60;
+
+/**
+ * The field-of-view cone for a spot as map features: a sector `fov` degrees wide centred on `facing`, reaching
+ * `lengthM`, and the centre line along the facing (kind 'cone' and 'axis', with the color). None when not set.
+ */
+export function facingCone(
+  s: { lon: number; lat: number; facing: number | null | undefined; fov?: number | null; icon: string; color?: string },
+  lengthM = coneLength(s.icon),
+): GeoJSON.Feature[] {
+  const facing = normalizeFacing(s.facing);
+  if (facing === null) return [];
+  const fov = effectiveFov(s.icon, s.fov);
+  const c: [number, number] = [s.lon, s.lat];
+  const steps = Math.max(4, Math.ceil(fov / 5));
+  const arc: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) arc.push(destination(c, lengthM, facing - fov / 2 + (fov * i) / steps));
+  const ring = fov >= 360 ? [...arc.slice(0, -1), arc[0]] : [c, ...arc, c];
+  const props = { color: s.color ?? '#37474f', facing, fov };
+  return [
+    { type: 'Feature', properties: { ...props, kind: 'cone' }, geometry: { type: 'Polygon', coordinates: [ring] } },
+    { type: 'Feature', properties: { ...props, kind: 'axis' }, geometry: { type: 'LineString', coordinates: [c, destination(c, lengthM, facing)] } },
+  ];
+}
+
+/** "NE · 45° · 50° view", for the share sheet and labels; "" when not set. */
+export function facingSummary(icon: string, facing: number | null | undefined, fov: number | null | undefined): string {
+  const f = facingLabel(facing);
+  return f ? `${f} · ${effectiveFov(icon, fov)}° view` : '';
 }

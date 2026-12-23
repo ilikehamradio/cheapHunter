@@ -26,7 +26,7 @@ import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix } from './
 import { inspectUrl, riskOf } from './platform/homeNetwork';
 import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from './platform/http';
 import { clearServerPage, openServerPage } from './platform/serverPage';
-import { normalizeFacing } from './facing';
+import { normalizeFacing, normalizeFov } from './facing';
 
 export type Role = 'admin' | 'share';
 
@@ -137,7 +137,7 @@ export type ForecastResponse = {
  * null when not set; servers older than the facing field leave `facing` out). The app keeps those for the admin key
  * only: they're dropped for share keys whatever a server sends (normalizeProperties).
  */
-export type ServerCamera = { camera: string; name: string; lat?: number | null; lon?: number | null; facing?: number | null };
+export type ServerCamera = { camera: string; name: string; lat?: number | null; lon?: number | null; facing?: number | null; fov?: number | null };
 
 /** GET /api/v1/properties (newer servers only). */
 export type ServerProperty = {
@@ -840,6 +840,7 @@ export function normalizeProperties(raw: unknown, role: Role): ServerProperty[] 
         cam.lon = coord(c.lon, 180);
         if (cam.lat === null || cam.lon === null) cam.lat = cam.lon = null;
         if ('facing' in c) cam.facing = normalizeFacing(c.facing);
+        if ('fov' in c) cam.fov = normalizeFov(c.fov);
       }
       cameras.push(cam);
     }
@@ -1408,8 +1409,12 @@ export function selectionFor(propertyId?: number, camera?: string): Selection | 
 export const supportsFacing = (props: ServerProperty[] | null | undefined) =>
   (props ?? []).some((p) => p.cameras.some((c) => c.facing !== undefined));
 
+/** Whether the server keeps a camera's field of view (`fov` in the admin's list, null when not set). */
+export const supportsFov = (props: ServerProperty[] | null | undefined) =>
+  (props ?? []).some((p) => p.cameras.some((c) => c.fov !== undefined));
+
 /** Admin only: set a camera's location (both, or both null) and, on servers that keep it, its facing. */
-export type CameraPlace = { lat: number | null; lon: number | null; facing?: number | null };
+export type CameraPlace = { lat: number | null; lon: number | null; facing?: number | null; fov?: number | null };
 
 /**
  * Admin only: PATCH /api/v1/cameras/{camera} with the camera's location and (when given) facing. Only asked for after
@@ -1419,6 +1424,7 @@ export async function saveCameraPlace(camera: string, place: CameraPlace): Promi
   const { url, headers } = await adminRequest(`/cameras/${encodeURIComponent(camera)}`);
   const body: Record<string, number | null> = { lat: place.lat, lon: place.lon };
   if (place.facing !== undefined) body.facing = place.facing === null ? null : normalizeFacing(place.facing);
+  if (place.fov !== undefined) body.fov = place.fov === null ? null : normalizeFov(place.fov);
   const r = await patchJson(url, body, { headers, timeoutMs: TIMEOUT });
   const [cam] = normalizeProperties([{ property_id: 0, name: '', cameras: [{ camera, name: camera, ...(r && typeof r === 'object' ? r : {}) }] }], 'admin')![0].cameras;
   return cam;

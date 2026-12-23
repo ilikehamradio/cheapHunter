@@ -36,9 +36,9 @@ describe('facing values', () => {
 
 describe('the link is kept only on Trail Camera spots, with a server', () => {
   test('linkFields', () => {
-    expect(linkFields('camera', { facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' })).toEqual({ facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
-    expect(linkFields('stand', { facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' })).toEqual({ facing: 90, serverCamera: null, serverId: null });
-    expect(linkFields('camera', { serverCamera: 'cam-a' })).toEqual({ facing: null, serverCamera: null, serverId: null });
+    expect(linkFields('camera', { facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' })).toEqual({ facing: 90, fov: null, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+    expect(linkFields('stand', { facing: 90, serverCamera: 'cam-a', serverId: 'forecast.example.com' })).toEqual({ facing: 90, fov: null, serverCamera: null, serverId: null });
+    expect(linkFields('camera', { serverCamera: 'cam-a' })).toEqual({ facing: null, fov: null, serverCamera: null, serverId: null });
   });
 
   test('saved and read back; a spot changed from camera to stand loses the link but keeps its facing', async () => {
@@ -63,9 +63,9 @@ describe('migration', () => {
     await old.run(`INSERT INTO waypoints (id, name, icon, color, lat, lon, photos, created) VALUES ('old', 'Old cam', 'camera', '#37474f', 33.3, -108.45, '[]', 1)`);
     const conn = await db.getDb();
     const cols = (await conn.all<{ name: string }>('PRAGMA table_info(waypoints)')).map((c) => c.name);
-    expect(cols).toEqual(expect.arrayContaining(['facing', 'server_camera', 'server_id']));
+    expect(cols).toEqual(expect.arrayContaining(['facing', 'fov', 'server_camera', 'server_id']));
     const w = (await getWaypoint('old'))!;
-    expect(w).toMatchObject({ facing: null, serverCamera: null, serverId: null });
+    expect(w).toMatchObject({ facing: null, fov: null, serverCamera: null, serverId: null });
     await updateWaypoint({ ...w, facing: 10 });
     expect((await getWaypoint('old'))!.facing).toBe(10);
   });
@@ -79,23 +79,23 @@ describe('backup and restore', () => {
   };
 
   test('the facing (and the link, in the owner’s own backup) come back', async () => {
-    const w = { ...draftWaypoint(-108.45, 33.3, 'camera', 'Test cam'), facing: 300, serverCamera: 'cam-a', serverId: 'forecast.example.com' };
+    const w = { ...draftWaypoint(-108.45, 33.3, 'camera', 'Test cam'), facing: 300, fov: 70, serverCamera: 'cam-a', serverId: 'forecast.example.com' };
     await insertWaypoint(w);
     const { bytes } = await createBackup();
     wipe();
     await restoreBackup(bytes);
-    expect(await getWaypoint(w.id)).toMatchObject({ facing: 300, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+    expect(await getWaypoint(w.id)).toMatchObject({ facing: 300, fov: 70, serverCamera: 'cam-a', serverId: 'forecast.example.com' });
   });
 
   test('an older backup simply has no facing', async () => {
     const json = { format: 'cheap-hunter-backup', version: 1, created: 0, tables: { waypoints: [{ id: 'x', name: 'Old stand', icon: 'stand', color: '#000', lat: 33.3, lon: -108.45, created: 3 }] } };
     await restoreBackup(zipSync({ 'cheap-hunter-backup.json': strToU8(JSON.stringify(json)) }));
-    expect(await getWaypoint('x')).toMatchObject({ name: 'Old stand', facing: null, serverCamera: null });
+    expect(await getWaypoint('x')).toMatchObject({ name: 'Old stand', facing: null, fov: null, serverCamera: null });
   });
 
   test('a crafted backup with a bad facing reads as not set', async () => {
-    const json = { format: 'cheap-hunter-backup', version: 1, created: 0, tables: { waypoints: [{ id: 'y', name: 'X', icon: 'stand', color: '#000', lat: 1, lon: 2, created: 3, facing: 'east' }] } };
+    const json = { format: 'cheap-hunter-backup', version: 1, created: 0, tables: { waypoints: [{ id: 'y', name: 'X', icon: 'stand', color: '#000', lat: 1, lon: 2, created: 3, facing: 'east', fov: 999 }] } };
     await restoreBackup(zipSync({ 'cheap-hunter-backup.json': strToU8(JSON.stringify(json)) }));
-    expect((await getWaypoint('y'))!.facing).toBeNull();
+    expect(await getWaypoint('y')).toMatchObject({ facing: null, fov: null });
   });
 });

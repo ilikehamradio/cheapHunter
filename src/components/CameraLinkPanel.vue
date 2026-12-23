@@ -11,10 +11,10 @@
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
-import { facingLabel } from '../lib/facing';
+import { effectiveFov, facingLabel } from '../lib/facing';
 import {
   ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer, getCameraSightings,
-  loadForecast, pct, saveCameraPlace, supportsFacing, upcomingWindows, type CameraSightings, type ForecastResponse, type ServerProperty,
+  loadForecast, pct, saveCameraPlace, supportsFacing, supportsFov, upcomingWindows, type CameraSightings, type ForecastResponse, type ServerProperty,
 } from '../lib/forecastServer';
 import { formatDistance } from '../lib/geo';
 import { HttpError } from '../lib/platform/http';
@@ -33,7 +33,7 @@ const props = defineProps<{
   /** The camera list fetch has finished (fetched, or failed: offline). The panel loads only then. */
   checked?: boolean;
 }>();
-const emit = defineEmits<{ unlink: []; adopt: [p: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing'>>]; saved: [] }>();
+const emit = defineEmits<{ unlink: []; adopt: [p: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing' | 'fov'>>]; saved: [] }>();
 const { push } = useNav();
 
 const pairing = computed(() => forecastServer.pairing);
@@ -141,33 +141,43 @@ function query() {
 const openForecast = () => push(`/forecast?${query()}`);
 const openSeason = () => push(`/forecast/season?${query()}`);
 
-// ---------- admin: the server's location and facing ----------
+// ---------- admin: the server's location, facing and field of view ----------
 const facingOk = computed(() => supportsFacing(props.properties));
+/** Field of view: only on servers that keep it (and facing). null on either side: the camera type's default. */
+const fovOk = computed(() => facingOk.value && supportsFov(props.properties));
 const diff = computed(() => (info.value ? placeDiff(props.spot, info.value) : null));
+const fovText = (f: number | null | undefined) => `${effectiveFov('camera', f)}° view`;
 const serverLine = computed(() => {
   const c = info.value;
   if (!c || !diff.value) return '';
   const where = diff.value.serverHasNoPlace ? 'No location' : diff.value.moved ? `${formatDistance(diff.value.meters!, settings.units)} from this spot` : 'At this spot';
-  const facing = !facingOk.value ? '' : c.facing == null ? ' · no facing' : ` · facing ${facingLabel(c.facing)}`;
+  const facing = !facingOk.value ? '' : c.facing == null ? ' · no facing' : ` · facing ${facingLabel(c.facing)}${fovOk.value ? `, ${fovText(c.fov)}` : ''}`;
   return `${where}${facing}`;
 });
-const canSave = computed(() => !!diff.value && (diff.value.serverHasNoPlace || diff.value.moved || (facingOk.value && diff.value.facingDiffers)));
+const angleDiffers = computed(() => !!diff.value && ((facingOk.value && diff.value.facingDiffers) || (fovOk.value && diff.value.fovDiffers)));
+const canSave = computed(() => !!diff.value && (diff.value.serverHasNoPlace || diff.value.moved || angleDiffers.value));
 const canAdopt = computed(
-  () => !!diff.value && !diff.value.serverHasNoPlace && (diff.value.moved || (facingOk.value && diff.value.facingDiffers && info.value?.facing != null)),
+  () => !!diff.value && !diff.value.serverHasNoPlace && (diff.value.moved || (angleDiffers.value && info.value?.facing != null)),
 );
 const saveTitle = computed(() => (facingOk.value ? 'Save location and facing to the server' : 'Save location to the server'));
 const saving = ref(false);
 
 async function saveToServer() {
   const s = props.spot;
-  const what = facingOk.value ? `location and facing (${s.facing == null ? 'not set' : facingLabel(s.facing)})` : 'location';
+  const angle = s.facing == null ? 'not set' : `${facingLabel(s.facing)}${fovOk.value ? `, ${fovText(s.fov)}` : ''}`;
+  const what = facingOk.value ? `location and facing (${angle})` : 'location';
   const msg =
     `This spot's copy wins: the server's ${what} for "${name.value}" is replaced with this spot's. ` +
     `The spot on this phone doesn't change.${facingOk.value ? '' : ' This server doesn’t keep a facing: update it to save that too.'}`;
   if (!(await confirmDialog('Save to the server?', msg, 'Save to server'))) return;
   saving.value = true;
   try {
-    await saveCameraPlace(cam.value, { lat: s.lat, lon: s.lon, ...(facingOk.value ? { facing: s.facing } : {}) });
+    await saveCameraPlace(cam.value, {
+      lat: s.lat,
+      lon: s.lon,
+      ...(facingOk.value ? { facing: s.facing } : {}),
+      ...(fovOk.value ? { fov: s.fov } : {}),
+    });
     await toast('Saved to the server');
     emit('saved');
   } catch (e) {
@@ -178,10 +188,14 @@ async function saveToServer() {
 }
 async function useServers() {
   const c = info.value!;
-  const take: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing'>> = {};
+  const take: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing' | 'fov'>> = {};
   if (diff.value!.moved) Object.assign(take, { lat: c.lat!, lon: c.lon! });
-  if (facingOk.value && c.facing != null && diff.value!.facingDiffers) take.facing = c.facing;
-  const parts = [take.lat !== undefined ? 'location' : '', take.facing !== undefined ? `facing (${facingLabel(take.facing)})` : ''].filter(Boolean).join(' and ');
+  if (facingOk.value && c.facing != null) {
+    if (diff.value!.facingDiffers) take.facing = c.facing;
+    if (fovOk.value && diff.value!.fovDiffers) take.fov = c.fov ?? null;
+  }
+  const angle = [take.facing !== undefined ? `facing (${facingLabel(take.facing)})` : '', take.fov !== undefined ? `field of view (${fovText(take.fov)})` : ''];
+  const parts = [take.lat !== undefined ? 'location' : '', ...angle].filter(Boolean).join(' and ');
   const msg = `The server's copy wins: this spot's ${parts} is replaced with what the server has for "${name.value}". Tap Save on the spot to keep it. The server doesn't change.`;
   if (!(await confirmDialog("Use the server's copy?", msg, 'Use server’s'))) return;
   emit('adopt', take);

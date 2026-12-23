@@ -1,0 +1,64 @@
+/** A spot's field-of-view cone on the map: its angle is the field of view, with a centre line along the facing. */
+import { bearingDeg, distanceM } from '../../src/lib/geo';
+import { coneLength, defaultFov, effectiveFov, facingCone, facingSummary, normalizeFov } from '../../src/lib/facing';
+import { draftWaypoint } from '../../src/lib/markups';
+import { facingGeoJSON, facingLayers } from '../../src/map/layers';
+import { waypointElement } from '../../src/map/markers';
+
+const LON = -108.45;
+const LAT = 33.3;
+
+test('field of view: whole degrees 1-360, else the type default (camera 50, stand and blind 100, others 60)', () => {
+  expect(normalizeFov(50)).toBe(50);
+  expect(normalizeFov(360)).toBe(360);
+  for (const bad of [0, 361, -5, 'wide', null, undefined, '']) expect(normalizeFov(bad)).toBeNull();
+  expect(defaultFov('camera')).toBe(50);
+  expect(defaultFov('stand')).toBe(100);
+  expect(defaultFov('blind')).toBe(100);
+  expect(defaultFov('water')).toBe(60);
+  expect(effectiveFov('camera', null)).toBe(50);
+  expect(effectiveFov('camera', 75)).toBe(75);
+  expect(coneLength('camera')).toBe(30);
+  expect(coneLength('blind')).toBe(100);
+  expect(facingSummary('camera', 45, null)).toBe('NE · 45° · 50° view');
+  expect(facingSummary('camera', null, 70)).toBe('');
+});
+
+test('the cone spans the field of view around the facing, at the type length, with a centre line', () => {
+  const [cone, axis] = facingCone({ lon: LON, lat: LAT, facing: 90, fov: null, icon: 'camera', color: '#123456' });
+  expect(cone.properties).toMatchObject({ kind: 'cone', facing: 90, fov: 50, color: '#123456' });
+  const ring = (cone.geometry as GeoJSON.Polygon).coordinates[0] as [number, number][];
+  expect(ring[0]).toEqual([LON, LAT]);
+  expect(ring.at(-1)).toEqual([LON, LAT]);
+  const edges = [ring[1], ring.at(-2)!].map((p) => bearingDeg([LON, LAT], p));
+  expect(edges[0]).toBeCloseTo(65, 0);
+  expect(edges[1]).toBeCloseTo(115, 0);
+  expect(distanceM([LON, LAT], ring[1])).toBeCloseTo(30, 0);
+  const line = (axis.geometry as GeoJSON.LineString).coordinates as [number, number][];
+  expect(axis.properties).toMatchObject({ kind: 'axis' });
+  expect(bearingDeg(line[0] as [number, number], line[1] as [number, number])).toBeCloseTo(90, 0);
+
+  const blind = facingCone({ lon: LON, lat: LAT, facing: 0, fov: 120, icon: 'blind' });
+  const r2 = (blind[0].geometry as GeoJSON.Polygon).coordinates[0] as [number, number][];
+  expect(distanceM([LON, LAT], r2[1])).toBeCloseTo(100, 0);
+  expect(bearingDeg([LON, LAT], r2[1])).toBeCloseTo(300, 0);
+});
+
+test('no facing: no cone; the map collection has cones only for spots with a facing', () => {
+  expect(facingCone({ lon: LON, lat: LAT, facing: null, icon: 'stand' })).toEqual([]);
+  const fc = facingGeoJSON([
+    { ...draftWaypoint(LON, LAT, 'stand', 'A'), facing: 10 },
+    draftWaypoint(LON, LAT, 'blind', 'B'),
+  ]);
+  expect(fc.features.map((f) => f.properties!.kind)).toEqual(['cone', 'axis']);
+});
+
+test('layers: a filled cone, its edge, and a cased centre line', () => {
+  const ids = facingLayers('mini', 'mini').map((l) => l.id);
+  expect(ids).toEqual(['mini-fill', 'mini-edge', 'mini-axis-casing', 'mini-axis']);
+});
+
+test('the marker says which way it faces', () => {
+  const el = waypointElement({ ...draftWaypoint(LON, LAT, 'camera', 'Test cam'), facing: 90 }, () => {});
+  expect(el.getAttribute('aria-label')).toContain('facing E · 90°');
+});

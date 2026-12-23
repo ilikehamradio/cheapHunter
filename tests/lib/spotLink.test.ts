@@ -6,7 +6,7 @@
 import { Preferences } from '@capacitor/preferences';
 import {
   forecastServer, getCameraSightings, getProperties, cachedProperties, manualPairing, normalizeProperties, pair, resetLaunchStateForTests,
-  saveCameraPlace, supportsFacing,
+  saveCameraPlace, supportsFacing, supportsFov,
 } from '../../src/lib/forecastServer';
 import { draftWaypoint, type Waypoint } from '../../src/lib/markups';
 import { shareChoices, shareText, shareWarning, type ShareItem } from '../../src/lib/spotShare';
@@ -21,9 +21,9 @@ const RAW = [
   {
     property_id: 1, name: 'Demo tract', lat: LAT, lon: LON, note: 'owner note',
     cameras: [
-      { camera: 'cam-a', name: 'Creek cam', lat: NEAR, lon: LON, facing: 45 },
-      { camera: 'cam-b', name: 'Ridge cam', lat: LAT + 0.01, lon: LON, facing: null },
-      { camera: 'cam-c', name: 'No place', lat: null, lon: null, facing: null },
+      { camera: 'cam-a', name: 'Creek cam', lat: NEAR, lon: LON, facing: 45, fov: 70 },
+      { camera: 'cam-b', name: 'Ridge cam', lat: LAT + 0.01, lon: LON, facing: null, fov: null },
+      { camera: 'cam-c', name: 'No place', lat: null, lon: null, facing: null, fov: null },
     ],
   },
 ];
@@ -31,25 +31,31 @@ const RAW = [
 describe('normalizeProperties', () => {
   test('the admin keeps cameras’ location and facing; a share key never does, whatever the server sends', () => {
     const admin = normalizeProperties(RAW, 'admin')!;
-    expect(admin[0].cameras[0]).toEqual({ camera: 'cam-a', name: 'Creek cam', lat: NEAR, lon: LON, facing: 45 });
+    expect(admin[0].cameras[0]).toEqual({ camera: 'cam-a', name: 'Creek cam', lat: NEAR, lon: LON, facing: 45, fov: 70 });
     expect(admin[0]).not.toHaveProperty('note');
     const share = normalizeProperties(RAW, 'share')!;
     expect(share[0].cameras.map((c) => Object.keys(c).sort())).toEqual([['camera', 'name'], ['camera', 'name'], ['camera', 'name']]);
-    expect(JSON.stringify(share)).not.toMatch(/lat|lon|facing|owner note/);
+    expect(JSON.stringify(share)).not.toMatch(/lat|lon|facing|fov|owner note/);
   });
 
   test('an older server without the facing field: no facing kept, and supportsFacing is false', () => {
-    const old = RAW.map((p) => ({ ...p, cameras: p.cameras.map(({ facing: _f, ...c }) => c) }));
+    const old = RAW.map((p) => ({ ...p, cameras: p.cameras.map(({ facing: _f, fov: _v, ...c }) => c) }));
     const props = normalizeProperties(old, 'admin')!;
     expect(props[0].cameras[0]).not.toHaveProperty('facing');
+    expect(props[0].cameras[0]).not.toHaveProperty('fov');
     expect(supportsFacing(props)).toBe(false);
+    expect(supportsFov(props)).toBe(false);
+    // a server with facing but not yet fov
+    const noFov = normalizeProperties(RAW.map((p) => ({ ...p, cameras: p.cameras.map(({ fov: _v, ...c }) => c) })), 'admin');
+    expect([supportsFacing(noFov), supportsFov(noFov)]).toEqual([true, false]);
+    expect(supportsFov(normalizeProperties(RAW, 'admin'))).toBe(true);
     expect(supportsFacing(normalizeProperties(RAW, 'admin'))).toBe(true);
     expect(supportsFacing(normalizeProperties(RAW, 'share'))).toBe(false);
   });
 
   test('bad coordinates and junk are dropped', () => {
-    const props = normalizeProperties([{ property_id: 1, name: 'x', cameras: [{ camera: 'a', lat: 95, lon: 1, facing: 'NE' }, null, { name: 'no id' }] }, 'junk'], 'admin')!;
-    expect(props).toEqual([{ property_id: 1, name: 'x', cameras: [{ camera: 'a', name: 'a', lat: null, lon: null, facing: null }] }]);
+    const props = normalizeProperties([{ property_id: 1, name: 'x', cameras: [{ camera: 'a', lat: 95, lon: 1, facing: 'NE', fov: 0 }, null, { name: 'no id' }] }, 'junk'], 'admin')!;
+    expect(props).toEqual([{ property_id: 1, name: 'x', cameras: [{ camera: 'a', name: 'a', lat: null, lon: null, facing: null, fov: null }] }]);
     expect(normalizeProperties({}, 'admin')).toBeNull();
   });
 });
@@ -88,8 +94,9 @@ describe('link helpers', () => {
     // an unlinked camera spot right at cam-b: offered the link there, not "add a spot"
     expect(camerasWithoutSpot(cams, linked, [spot({ lat: LAT + 0.01 })]).map((c) => c.camera)).toEqual([]);
     expect(camerasWithoutSpot(cams, linked, [spot({ icon: 'stand', lat: LAT + 0.01 })]).map((c) => c.camera)).toEqual(['cam-b']);
-    expect(newSpotQuery(camerasWithoutSpot(cams, new Set())[0])).toEqual({ lon: String(LON), lat: String(NEAR), name: 'Creek cam', type: 'camera', camera: 'cam-a', facing: '45' });
-    expect(placeDiff(spot({ facing: 45 }), cams[0])).toMatchObject({ moved: true, facingDiffers: false, facingKnown: true });
+    expect(newSpotQuery(camerasWithoutSpot(cams, new Set())[0])).toEqual({ lon: String(LON), lat: String(NEAR), name: 'Creek cam', type: 'camera', camera: 'cam-a', facing: '45', fov: '70' });
+    expect(placeDiff(spot({ facing: 45 }), cams[0])).toMatchObject({ moved: true, facingDiffers: false, facingKnown: true, fovDiffers: true, fovKnown: true });
+    expect(placeDiff(spot({ facing: 45, fov: 70 }), cams[0])).toMatchObject({ fovDiffers: false });
     expect(placeDiff(spot({ lat: NEAR, facing: 90 }), cams[0])).toMatchObject({ moved: false, facingDiffers: true });
     expect(placeDiff(spot(), cams[2])).toMatchObject({ serverHasNoPlace: true });
   });
@@ -113,7 +120,7 @@ describe('legal rule 7: the share sheet never carries the server link or its dat
 
   test('with everything checked, the text has no camera id, server, odds, sightings or photos from the server', () => {
     const text = shareText(linked(), ALL, 'dd');
-    expect(text).toContain('Facing E · 90° (from true north)');
+    expect(text).toContain('Facing E · 90° · 50° view (from true north)');
     expect(text).not.toMatch(/cam-a|forecast\.example\.com|Creek cam|%|sighting/i);
   });
 
@@ -168,13 +175,13 @@ describe('server calls (fake server)', () => {
   test('a share key’s saved camera list holds no location or facing', async () => {
     await pair(manualPairing(URL_, 'share'));
     const props = await getProperties();
-    expect(JSON.stringify(props)).not.toMatch(/lat|lon|facing/);
-    expect(JSON.stringify(await cachedProperties())).not.toMatch(/lat|lon|facing/);
+    expect(JSON.stringify(props)).not.toMatch(/lat|lon|facing|fov/);
+    expect(JSON.stringify(await cachedProperties())).not.toMatch(/lat|lon|facing|fov/);
   });
 
   test('the admin’s list keeps them', async () => {
     await pair(manualPairing(URL_, 'admin'));
-    expect((await getProperties())![0].cameras[0]).toMatchObject({ lat: NEAR, facing: 45 });
+    expect((await getProperties())![0].cameras[0]).toMatchObject({ lat: NEAR, facing: 45, fov: 70 });
   });
 
   test('sightings come from the sightings feed for that one camera, counted by day', async () => {
@@ -190,9 +197,9 @@ describe('server calls (fake server)', () => {
 
   test('saving the place: PATCH /cameras/{camera} with lat, lon and facing; without facing when not given', async () => {
     await pair(manualPairing(URL_, 'admin'));
-    const cam = await saveCameraPlace('cam-a', { lat: LAT, lon: LON, facing: 370 });
-    expect(calls.at(-1)).toEqual({ method: 'PATCH', path: '/api/v1/cameras/cam-a', body: { lat: LAT, lon: LON, facing: 10 } });
-    expect(cam).toMatchObject({ camera: 'cam-a', lat: LAT, lon: LON, facing: 10 });
+    const cam = await saveCameraPlace('cam-a', { lat: LAT, lon: LON, facing: 370, fov: 65 });
+    expect(calls.at(-1)).toEqual({ method: 'PATCH', path: '/api/v1/cameras/cam-a', body: { lat: LAT, lon: LON, facing: 10, fov: 65 } });
+    expect(cam).toMatchObject({ camera: 'cam-a', lat: LAT, lon: LON, facing: 10, fov: 65 });
     await saveCameraPlace('cam-a', { lat: LAT, lon: LON });
     expect(calls.at(-1)!.body).toEqual({ lat: LAT, lon: LON });
   });
