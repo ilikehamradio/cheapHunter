@@ -1,4 +1,4 @@
-// Types for zoom.js (plain JavaScript, shared with the docs website).
+// Types for imageZoom.js (plain JavaScript).
 export type ImageZoom = { el: HTMLElement; close: () => void; state: () => { s: number; x: number; y: number }; isOpen: () => boolean };
 export type ZoomOptions = { history?: boolean; onClose?: () => void };
 export const MAX_SCALE: number;

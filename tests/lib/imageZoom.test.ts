@@ -1,9 +1,10 @@
-// Tap a How-to picture to see it full screen and zoom in (tools/docs/zoom.js, shared by the app's How-to screen and
-// the docs website): pinch, double-tap and the wheel zoom, drag pans, ✕ / Escape / Back close.
+// Tap a How-to picture to see it full screen and zoom in: the app's How-to screen (src/lib/imageZoom.js) and the docs
+// website (tools/docs/zoom.js, shared with the forecast). Pinch, double-tap and the wheel zoom, drag pans, ✕ / Escape /
+// Back close.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clampPan, enableImageZoom, MAX_SCALE, openImageZoom, TAP_SCALE, zoomAround } from '../../tools/docs/zoom.js';
+import { clampPan, enableImageZoom, MAX_SCALE, openImageZoom, TAP_SCALE, zoomAround } from '../../src/lib/imageZoom.js';
 
 const viewer = () => document.querySelector('.hz-viewer') as HTMLElement | null;
 const ptr = (el: Element, type: string, id: number, x: number, y: number) =>
@@ -138,7 +139,7 @@ describe('the full-screen picture', () => {
 });
 
 describe('the docs website', () => {
-  test('every page loads the zoom with Back support, and the build copies zoom.js', async () => {
+  test('every page loads the shared zoom (tools/docs/zoom.js), and the build copies it', async () => {
     const { buildSite } = await import('../../tools/docs/build.mjs');
     const { loadDocs } = await import('../../tools/docs/lib.mjs');
     const dir = mkdtempSync(join(tmpdir(), 'ch-site-'));
@@ -146,9 +147,9 @@ describe('the docs website', () => {
       buildSite(loadDocs(process.cwd()), dir);
       expect(readFileSync(join(dir, 'zoom.js'), 'utf8')).toBe(readFileSync('tools/docs/zoom.js', 'utf8'));
       const home = readFileSync(join(dir, 'index.html'), 'utf8');
-      expect(home).toContain(`import { enableImageZoom } from './zoom.js'; enableImageZoom(document.querySelector('main'), { history: true });`);
+      expect(home).toContain('<script src="zoom.js" defer></script>');
       const page = readFileSync(join(dir, 'howto/add-a-spot.html'), 'utf8');
-      expect(page).toContain(`from '../zoom.js'`);
+      expect(page).toContain('<script src="../zoom.js" defer></script>');
       expect(page).toMatch(/<img [^>]*src="\.\.\/images\//);
     } finally {
       rmSync(dir, { recursive: true, force: true });

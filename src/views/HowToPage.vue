@@ -2,7 +2,7 @@
 /**
  * How to: search every how-to (bundled in the app, so it works with no signal) and read one, with its steps, its
  * picture and its "Good to know" notes. /howto is the search and the list; /howto/:slug is one how-to. Tap the
- * picture to see it full screen and zoom in (tools/docs/zoom.js, the same as the docs website); ✕ or Back closes it.
+ * picture to see it full screen and zoom in (lib/imageZoom.js); ✕ or Back closes it.
  */
 import { useBackButton } from '@ionic/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -13,7 +13,7 @@ import UiSection from '../components/ui/UiSection.vue';
 import { findHowtos, howto, howtoHtml, HOWTO_NOTES, HOWTO_SECTIONS, HOWTOS, noteHtml } from '../lib/howto';
 import { GUIDE_GITHUB_URL, GUIDE_SITE_URL } from '../lib/guideLinks';
 import { openExternal } from '../lib/platform/share';
-import { markZoomable, openImageZoom, type ImageZoom } from '../../tools/docs/zoom.js';
+import { markZoomable, openImageZoom, type ImageZoom } from '../lib/imageZoom.js';
 
 const route = useRoute();
 const router = useRouter();

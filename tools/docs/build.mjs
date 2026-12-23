@@ -161,8 +161,6 @@ function sitePath(src) {
   if (p === 'index.md') p = 'docs-index.md';
   return p.replace(/\.md$/, '.html');
 }
-/** A relative URL as a module import needs it: starting with ./ or ../ */
-const moduleUrl = (u) => (u.startsWith('../') ? u : `./${u}`);
 const relUrl = (fromOut, toOut) => {
   const r = posix.relative(posix.dirname(fromOut), toOut);
   return r || posix.basename(toOut);
@@ -186,6 +184,7 @@ function pageHtml({ out, title, body, description = '' }) {
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(title)} · ${escapeHtml(config.name)} help</title>
 ${description ? `<meta name="description" content="${escapeHtml(description)}">\n` : ''}<link rel="stylesheet" href="${up('site.css')}">
+<script src="${up('zoom.js')}" defer></script>
 </head>
 <body${config.site.shots ? ` class="${config.site.shots}"` : ''}>
 <header class="top">
@@ -201,7 +200,6 @@ ${body}
   <p>These help pages are static pages on GitHub Pages: no analytics, no cookies, no outside fonts or scripts. GitHub may
   keep its own server logs, as its privacy statement says.</p>
 </footer>
-<script type="module">import { enableImageZoom } from '${moduleUrl(up('zoom.js'))}'; enableImageZoom(document.querySelector('main'), { history: true });</script>
 </body>
 </html>
 `;
@@ -272,7 +270,7 @@ ${box}</article>`;
 <div id="all">${list}</div>
 <script type="module" src="site.js"></script>`;
   write('index.html', pageHtml({ out: 'index.html', title: 'How to', body: index, description: config.site.lead }));
-  // the search's data, the search code, the page scripts and the style
+  // the search's data, the search code, the page script, the picture zoom and the style
   const entries = docs.howtos.map((h) => ({
     slug: h.slug,
     url: outOf.get(h.file),
@@ -287,7 +285,6 @@ ${box}</article>`;
   copyFileSync(join(ROOT, config.searchModule), join(dir, 'howto-search.js'));
   copyFileSync(join(ROOT, 'tools/docs/site.js'), join(dir, 'site.js'));
   copyFileSync(join(ROOT, 'tools/docs/site.css'), join(dir, 'site.css'));
-  // tap a picture to see it full screen and zoom in (every page)
   copyFileSync(join(ROOT, 'tools/docs/zoom.js'), join(dir, 'zoom.js'));
   // every picture under docs/
   for (const f of walk(ROOT, 'docs').filter((f) => /\.(webp|png|jpe?g|svg|gif)$/i.test(f))) {
