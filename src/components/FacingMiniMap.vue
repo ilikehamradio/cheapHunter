@@ -16,6 +16,7 @@ import { settings } from '../lib/settings';
 import { formatDistance, distanceM } from '../lib/geo';
 import { EMPTY_FC, facingLayers } from '../map/layers';
 import MoveHandle from './MoveHandle.vue';
+import { MOVE_ZOOM } from '../map/moveHandle';
 import MdiIcon from './ui/MdiIcon.vue';
 
 const props = defineProps<{ lon: number; lat: number; facing: number | null; fov: number | null; icon: string; color: string; movable?: boolean }>();
@@ -55,17 +56,16 @@ function draw() {
 // ---------- move (the spot page) ----------
 /** Where the spot was when Move was tapped; null: not moving. */
 const moving = ref<[number, number] | null>(null);
-/** The preview zoom is capped at the basemap's sharpest; moving may zoom in this far for finer steps (tiles blur). */
-const MOVE_MAX_ZOOM = 20;
+/** The preview zoom is capped at the basemap's sharpest; moving may zoom in to MOVE_ZOOM for finer steps. */
 function startMove() {
   moving.value = [props.lon, props.lat];
   // a little closer than the preview for a start, so a pixel isn't several metres
-  if (map) map.jumpTo({ center: [props.lon, props.lat], zoom: Math.min(MOVE_MAX_ZOOM, Math.max(zoom.value, sharpZoom(settings.basemap)) + 1) });
+  if (map) map.jumpTo({ center: [props.lon, props.lat], zoom: Math.min(MOVE_ZOOM, Math.max(zoom.value, sharpZoom(settings.basemap)) + 1) });
   setTimeout(() => map?.resize(), 0);
 }
 function zoomBy(d: number) {
   if (!map) return;
-  map.easeTo({ center: [props.lon, props.lat], zoom: Math.max(zoom.value - 1, Math.min(MOVE_MAX_ZOOM, map.getZoom() + d)), duration: 250 });
+  map.easeTo({ center: [props.lon, props.lat], zoom: Math.max(zoom.value - 1, Math.min(MOVE_ZOOM, map.getZoom() + d)), duration: 250 });
 }
 function endMove(keep: boolean) {
   const from = moving.value;

@@ -1,7 +1,9 @@
 /** Moving a spot by its offset handle: pixel to lat/lon math, where the knob sits, and the drag (no map pan). */
+import { readFileSync } from 'node:fs';
+import { focusMaxZoom } from '../../src/lib/basemaps';
 import { distanceM } from '../../src/lib/geo';
 import {
-  EDGE_PX, edgeVelocity, KNOB_PX, knobDrag, metresPerPx, PAN_MAX, PAN_MIN, placeKnob, STEM_PX, unprojectOffset, type DragMap,
+  EDGE_PX, edgeVelocity, KNOB_PX, knobDrag, metresPerPx, MOVE_ZOOM, PAN_MAX, PAN_MIN, placeKnob, STEM_PX, unprojectOffset, type DragMap,
 } from '../../src/map/moveHandle';
 
 const O: [number, number] = [-108.45, 33.3];
@@ -212,4 +214,29 @@ test('auto-pan watches the spot too: with the spot a stem above the knob, it pan
   frames.splice(0).forEach((f) => f(0));
   frames.splice(0).forEach((f) => f(100));
   expect((map.panBy as ReturnType<typeof vi.fn>).mock.calls[0][0][1]).toBeLessThan(0); // scrolling up
+});
+
+describe('move zoom', () => {
+  test('moving zooms to 17: one level past Show on map (tiles at most 4x enlarged), about half a metre a pixel', () => {
+    expect(MOVE_ZOOM).toBe(17);
+    expect(MOVE_ZOOM).toBe(focusMaxZoom('topo') + 1);
+    expect(metresPerPx(O[1], MOVE_ZOOM)).toBeGreaterThan(0.4);
+    expect(metresPerPx(O[1], MOVE_ZOOM)).toBeLessThan(0.6);
+    // a 1 px nudge of the knob is under a metre on the ground, and the offset math holds at this zoom
+    expect(distanceM(O, unprojectOffset(O, 1, 0, MOVE_ZOOM))).toBeLessThan(1);
+    expect(distanceM(O, unprojectOffset(O, 0, 200, MOVE_ZOOM)) / (200 * metresPerPx(O[1], MOVE_ZOOM))).toBeCloseTo(1, 2);
+  });
+  test('auto-pan at 17: the fastest edge pan is a few hundred metres a second at most, never a jump', () => {
+    const [vx] = edgeVelocity(0, 400, { top: 100, bottom: 700, left: 0, right: 360 });
+    expect(Math.abs(vx)).toBeLessThanOrEqual(PAN_MAX);
+    expect(Math.abs(vx) * metresPerPx(O[1], MOVE_ZOOM)).toBeLessThan(200);
+  });
+  test('the main map and the spot page both use it, and never zoom past it to move', () => {
+    const map = readFileSync('src/views/MapPage.vue', 'utf8');
+    expect(map).toContain('const zoom = spotAdjust.editing?.moving ? MOVE_ZOOM :');
+    expect(map).not.toMatch(/MOVE_ZOOM = 19/);
+    const mini = readFileSync('src/components/FacingMiniMap.vue', 'utf8');
+    expect(mini).toContain('Math.min(MOVE_ZOOM,');
+    expect(mini).not.toContain('MOVE_MAX_ZOOM');
+  });
 });

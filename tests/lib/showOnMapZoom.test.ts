@@ -38,6 +38,18 @@ test('Show on map: the Spots list (16), the spot page (17) and a fit-to-area (17
   }
 });
 
+test('the cap only stops zooming in: a shared location never zooms you out when you are closer', () => {
+  // incomingLocation asks for max(current, 16): at z18 you stay at 18
+  expect(capFocusZoom(Math.max(18, 16), 'topo', 18)).toBe(18);
+  // from far out it zooms in only to the cap
+  expect(capFocusZoom(Math.max(12, 16), 'topo', 12)).toBe(16);
+  expect(capFocusZoom(17.9, 'topo', 14)).toBe(16);
+  // closer than the cap already: no further in than where you are
+  expect(capFocusZoom(19, 'topo', 17)).toBe(17);
+  // a wider view asked for is still given
+  expect(capFocusZoom(15, 'topo', 18)).toBe(15);
+});
+
 test('a selected camera would need about z17.9 to show its 30 m cone 110 px long: capped at the basemap', () => {
   const cam = { ...draftWaypoint(LON, LAT, 'camera', 'Cam'), facing: 90 };
   expect(focusZoom(cam)!).toBeGreaterThan(17.5);
@@ -72,8 +84,8 @@ test('unselected cones stay at their real ground length whatever the zoom', () =
 
 test('the main map caps every fly-to and the focus zoom at the basemap, and passes its zoom to the cones', () => {
   const src = readFileSync('src/views/MapPage.vue', 'utf8');
-  expect(src).toMatch(/fitBounds\([^;]*maxZoom: capFocusZoom\(17, settings\.basemap\)/);
-  expect(src).toMatch(/const zoom = capFocusZoom\(Math\.max\(t\.zoom/);
+  expect(src).toMatch(/fitBounds\([^;]*maxZoom: capFocusZoom\(17, settings\.basemap, m\.getZoom\(\)\)/);
+  expect(src).toMatch(/const zoom = capFocusZoom\(Math\.max\(t\.zoom[^;]*settings\.basemap, m\.getZoom\(\)\);/);
   expect(src).toContain('focusZoom(w, 110, focusMaxZoom(settings.basemap))');
   expect(src).not.toMatch(/[^.]focusZoom\(w\)/);
   expect(src).toContain('facingGeoJSON(previewSpots(waypoints.value), selectedSpot.value?.id, m.getZoom())');

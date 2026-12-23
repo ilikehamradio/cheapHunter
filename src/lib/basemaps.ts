@@ -70,8 +70,11 @@ export function focusMaxZoom(id: string): number {
   return sharpZoom(id) + FOCUS_OVERZOOM;
 }
 
-/** A fly-to zoom ("Show on map", a selected spot, a search result) no closer than focusMaxZoom. */
-export const capFocusZoom = (zoom: number, id: string) => Math.min(zoom, focusMaxZoom(id));
+/**
+ * A fly-to zoom ("Show on map", a selected spot, a search result, a shared location) that zooms in no closer than
+ * focusMaxZoom. It only stops zooming in: a map already closer than that (`current`) is never zoomed out by the cap.
+ */
+export const capFocusZoom = (zoom: number, id: string, current = -Infinity) => Math.min(zoom, Math.max(focusMaxZoom(id), current));
 
 export const LABEL_FONT = ['OpenSansSemibold'];
 export const MIN_OFFLINE_ZOOM = 6;

@@ -12,6 +12,13 @@
  */
 
 /** Stem length (spot centre to knob centre), knob size: the knob is big enough for a gloved thumb. */
+/**
+ * Moving a spot zooms to this (main map and the spot page's small map): about half a metre a pixel, so a fine step
+ * is well under a metre. No closer: the USGS tiles stop at level 16, and past one more level of enlargement the topo
+ * blurs into a blank sheet.
+ */
+export const MOVE_ZOOM = 17;
+
 export const STEM_PX = 76;
 export const KNOB_PX = 56;
 
