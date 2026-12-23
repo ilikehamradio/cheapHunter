@@ -6,8 +6,12 @@
  *
  * Optional forecast shots: CHFORECAST=/path/to/CheapHunterForecast (a checkout with its .venv) also starts that
  * repo's made-up demo server (tools/demo_db.py --fake, on 127.0.0.1 only) and pairs the app with it.
- * SHOTS_ONLY=map,spots,... runs only some groups (see GROUPS below). The storage group (Photos & storage) stands in
- * made-up storage answers and a made-up live copy for a demo server that has no storage API yet.
+ * SHOTS_ONLY=map,spots,... runs only some groups (the groups are listed below). The storage group (Photos & storage) stands in
+ * made-up storage answers and a made-up live copy (the demo server has no drive or copies to show). The camlink group
+ * (link a spot to a forecast camera) gives two demo cameras made-up locations on the checked public land, in the
+ * browser only (CAMERA_PLACES). The upload group sends three made-up plain-color photos to the throwaway demo server.
+ * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, upload,
+ * serversettings, camlink, facing, gps.
  *
  * Works like scripts/dev/screenshots.mjs (the README shots):
  * - Serves dist/ with `vite preview` on 127.0.0.1 and drives a headless Chromium with a fresh, throwaway profile at
@@ -72,8 +76,10 @@ const DAY = 86400e3;
 const T0 = Date.UTC(2026, 10, 8, 14, 0); // made-up dates in November 2026
 const SPOTS = [
   { id: 'demo-parking', name: 'Truck parking', icon: 'parking', lat: 36.07455, lon: -84.86655, at: 0 },
-  { id: 'demo-stand', name: 'Ridge stand', icon: 'stand', lat: 36.08135, lon: -84.86225, at: 1,
+  { id: 'demo-stand', name: 'Ridge stand', icon: 'stand', lat: 36.08135, lon: -84.86225, at: 1, facing: 300,
     notes: 'Works on a S or SW wind. Walk in along the creek, then up the spur.' },
+  { id: 'demo-camera', name: 'Creek camera', icon: 'camera', lat: 36.0791, lon: -84.8676, at: 2, facing: 135, fov: 50,
+    notes: 'Faces the crossing. Example data.' },
   { id: 'demo-crossing', name: 'Creek crossing', icon: 'fence', lat: 36.07865, lon: -84.86705, at: 2,
     notes: 'Shallow, rocky bottom. Easy to cross quietly.' },
   { id: 'demo-blind', name: 'Saddle blind', icon: 'blind', lat: 36.0861, lon: -84.8672, at: 2 },
@@ -86,12 +92,19 @@ const SPOTS = [
     game: 'deer', game_subtype: 'buck', weapon: 'bow', antler_points: 8, weight: 165, weight_unit: 'lb',
     taken_at: Date.UTC(2026, 10, 15, 12, 40), notes: 'Came in on the scrape line, 20 yards. Example data.' },
 ];
-const ICON_COLORS = { parking: '#455a64', stand: '#8d5524', fence: '#9e9e9e', blind: '#556b2f', scrape: '#a0522d', bedding: '#7cb342', rub: '#6d4c41', sighting: '#1e88e5', harvest: '#d32f2f' };
+const ICON_COLORS = { camera: '#37474f', parking: '#455a64', stand: '#8d5524', fence: '#9e9e9e', blind: '#556b2f', scrape: '#a0522d', bedding: '#7cb342', rub: '#6d4c41', sighting: '#1e88e5', harvest: '#d32f2f' };
 const TRACK = [
   [36.0748, -84.8663], [36.07455, -84.86655], [36.0761, -84.8669], [36.07865, -84.86705], [36.0797, -84.8655],
   [36.0806, -84.8641], [36.0811, -84.8630], [36.08135, -84.86225],
 ];
 const AREA = [[-84.8622, 36.0852], [-84.8590, 36.0860], [-84.8584, 36.0832], [-84.8611, 36.0824]];
+/**
+ * Made-up locations for two of the demo server's cameras (its demo cameras have none), on the checked public land:
+ * "creek" about 20 m from the Creek camera spot (a link suggestion, and a place that differs from the spot's), and
+ * "meadow" away from every spot ("Forecast cameras without a spot"). Added to the demo server's camera list in the
+ * browser only.
+ */
+const CAMERA_PLACES = { creek: [36.07925, -84.86745], meadow: [36.0905, -84.859] };
 /** Measure: points tapped on screen (CSS px), on empty map left of the spots. */
 const MEASURE_TAPS = [[45, 190], [90, 300], [55, 420], [95, 520]];
 /** Tap here (CSS px) for a land card: empty map, no marker. */
@@ -111,7 +124,7 @@ function checkInside() {
   const degPerPx = 360 / (512 * 2 ** CENTER.zoom);
   const half = [(VIEW.width / 2) * degPerPx * 1.2, (VIEW.height / 2) * degPerPx * Math.cos((CENTER.lat * Math.PI) / 180) * 1.2];
   const pts = [
-    ...SPOTS.map((p) => [p.lat, p.lon]), ...TRACK, ...AREA.map(([lo, la]) => [la, lo]), [GPS.lat, GPS.lon],
+    ...SPOTS.map((p) => [p.lat, p.lon]), ...Object.values(CAMERA_PLACES), ...TRACK, ...AREA.map(([lo, la]) => [la, lo]), [GPS.lat, GPS.lon],
     [CENTER.lat - half[1], CENTER.lon - half[0]], [CENTER.lat + half[1], CENTER.lon + half[0]],
   ];
   for (const [la, lo] of pts) {
@@ -125,7 +138,8 @@ function demoBackup() {
     id: p.id, name: p.name, icon: p.icon, color: ICON_COLORS[p.icon], lat: p.lat, lon: p.lon,
     notes: p.notes ?? null, photo: null, photos: '[]', created: T0 + p.at * DAY, game: p.game ?? null, game_subtype: p.game_subtype ?? null,
     game_other: null, weapon: p.weapon ?? null, weapon_other: null, antler_points: p.antler_points ?? null, weight: p.weight ?? null,
-    weight_unit: p.weight_unit ?? null, taken_at: p.taken_at ?? null,
+    weight_unit: p.weight_unit ?? null, taken_at: p.taken_at ?? null, facing: p.facing ?? null, fov: p.fov ?? null,
+    server_camera: null, server_id: null,
   }));
   const started = T0 + 6 * DAY + 3600e3;
   let distance = 0;
@@ -194,8 +208,8 @@ const PHONE_CHROME = `(() => {
 
 
 // ---------------------------------------------------------------------------------------------- made-up storage status
-// For the Photos & storage shots, while the forecast demo server doesn't answer /api/v1/admin/storage and
-// /api/v1/admin/imports itself (404): made-up answers from here, and a made-up live event stream inside the page.
+// For the Photos & storage shots (the demo server has no drive or copies to show), made-up answers to /api/v1/admin/storage and
+// /api/v1/admin/imports from here, and a made-up live event stream inside the page.
 const MOCK_STORAGE = {
   hardware: { model: 'Raspberry Pi 5 Model B', is_pi: true },
   drive: { present: true, label: 'TRAILCAMS', fs: 'exfat', total_bytes: 1_000_204_886_016, free_bytes: 712_480_000_000, low_space: false },
@@ -224,7 +238,8 @@ const MOCK_IMPORT_STREAM = `(() => {
     const enc = new TextEncoder();
     const body = new ReadableStream({
       start(c) {
-        c.enqueue(enc.encode('event: import\\ndata: ' + ${JSON.stringify(JSON.stringify(MOCK_IMPORT))} + '\\n\\n'));
+        // the made-up copy runs only for the Photos & storage shots (the script sets shots-importing for them)
+        if (localStorage.getItem('shots-importing')) c.enqueue(enc.encode('event: import\\ndata: ' + ${JSON.stringify(JSON.stringify(MOCK_IMPORT))} + '\\n\\n'));
         const t = setInterval(() => c.enqueue(enc.encode('event: ping\\ndata: {}\\n\\n')), 15000);
         init?.signal?.addEventListener('abort', () => { clearInterval(t); try { c.error(new DOMException('aborted', 'AbortError')); } catch {} });
       },
@@ -237,12 +252,16 @@ async function startForecast(work) {
   const repo = process.env.CHFORECAST;
   if (!repo) return null;
   const py = process.env.PYTHON ?? join(repo, '.venv/bin/python');
-  const data = join(work, 'fc-data');
+  const data = join(work, 'fc-drive', 'CheapHunter');
   console.log(`==> Forecast demo server from ${repo} on ${FC_LOCAL}`);
+  if (await fetch(`${FC_LOCAL}/api/v1/health`).then(() => true, () => false)) throw new Error(`something already answers on ${FC_LOCAL}: stop it first`);
   execFileSync(py, [join(repo, 'tools/demo_db.py'), data, '--fake', '--lat', '33.30', '--lon', '-108.45', '--tz', 'America/Denver'], { stdio: 'ignore' });
   const env = {
     ...process.env, PYTHONPATH: join(repo, 'src'), DATA_DIR: data, MODELS_DIR: join(work, 'fc-models'),
-    PHOTO_SOURCE: `local:${join(data, 'photos')}`, WEATHER_ENABLED: 'false', LAT: '33.30', LON: '-108.45', TZ: 'America/Denver',
+    PHOTO_SOURCE: `local:${join(data, 'photos')}`,
+    // the server's "drive" is the folder holding the data folder (named CheapHunter), so the demo photos are the
+    // server's own photo library and Upload photos can save there
+    CHF_DRIVE_DIR: dirname(data), WEATHER_ENABLED: 'false', LAT: '33.30', LON: '-108.45', TZ: 'America/Denver',
     PUBLIC_URL: 'https://forecast.example.com', API_TOKEN: FC_TOKEN, HOME: work, RCLONE_CONFIG: join(work, 'none.conf'),
     ALLOWED_ORIGINS: APP,
   };
@@ -282,9 +301,9 @@ async function main() {
       await new Promise((r) => setTimeout(r, 500));
     }
     fcServer = await startForecast(work);
-    /** The demo server doesn't have the storage API yet: made-up answers stand in for it. */
-    const mockStorage = !!fcServer && (await fetch(`${FC_LOCAL}/api/v1/admin/storage`, { headers: { Authorization: `Bearer ${FC_TOKEN}` } }).then((r) => r.status === 404, () => false));
-    if (mockStorage) console.log('==> The demo server has no storage API: using made-up storage status');
+    /** The demo server has no drive, SFTP inbox or SD card copy to show: made-up answers stand in for its storage API. */
+    const mockStorage = !!fcServer;
+    if (mockStorage) console.log("==> Using made-up storage status (drive, SFTP inbox, a live SD card copy)");
 
     ctx = await chromium.launchPersistentContext(join(work, 'profile'), {
       headless: true, viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
@@ -293,7 +312,7 @@ async function main() {
     await ctx.addInitScript(PHONE_CHROME);
     if (mockStorage) await ctx.addInitScript(MOCK_IMPORT_STREAM);
     /** Forecast server reachable? (false = "the server is down", for the saved-copy shot) */
-    const fc = { up: true };
+    const fc = { up: true, importing: false };
     await ctx.route('**/*', async (route) => {
       const u = new URL(route.request().url());
       // the example forecast addresses: plain http answered from the local demo server, https never answers
@@ -303,8 +322,24 @@ async function main() {
         const mockGet = mockStorage && route.request().method() === 'GET'; // preflights still go to the demo server
         if (mockGet && u.pathname === '/api/v1/admin/storage') return route.fulfill({ json: MOCK_STORAGE, headers: { 'access-control-allow-origin': APP } });
         if (mockGet && u.pathname === '/api/v1/admin/imports')
-          return route.fulfill({ json: { active: MOCK_IMPORT, recent: MOCK_RECENT }, headers: { 'access-control-allow-origin': APP } });
+          return route.fulfill({ json: { active: fc.importing ? MOCK_IMPORT : null, recent: MOCK_RECENT }, headers: { 'access-control-allow-origin': APP } });
+        if (u.pathname === '/app-signin') {
+          // the server's sign-in answer is a redirect to its Settings with a session cookie: the cookie is set for
+          // the example address, and a tiny page in its place goes on to the server's Settings
+          const res = await route.fetch({ url: FC_LOCAL + u.pathname, maxRedirects: 0 });
+          const sid = /^([^=]+)=([^;]*)/.exec(res.headers()['set-cookie'] ?? '');
+          if (process.env.SHOTS_DEBUG) console.error('signin', res.status(), res.headers()['location'], !!sid);
+          if (sid) await ctx.addCookies([{ name: sid[1], value: sid[2], url: FC_HOME, httpOnly: true, sameSite: 'Strict' }]);
+          return route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace('/#settings')</script>` });
+        }
         const res = await route.fetch({ url: FC_LOCAL + u.pathname + u.search });
+        if (route.request().method() === 'GET' && u.pathname === '/api/v1/properties' && res.ok()) {
+          // made-up camera locations on the checked public land, for the spot link shots (admin key only)
+          const props = await res.json();
+          for (const p of Array.isArray(props) ? props : [])
+            for (const c of p.cameras ?? []) if (CAMERA_PLACES[c.camera]) [c.lat, c.lon] = CAMERA_PLACES[c.camera];
+          return route.fulfill({ response: res, json: props, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
+        }
         return route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
       }
       if (!ALLOWED_HOSTS.has(u.hostname)) {
@@ -345,8 +380,10 @@ async function main() {
       await page.waitForTimeout(800);
     };
     const shot = async (name, opts = {}) => {
-      await page.waitForTimeout(opts.wait ?? 400);
-      await page.screenshot({ path: join(pngDir, `${name}.png`), animations: 'disabled' });
+      const pg = opts.page ?? page;
+      await pg.waitForTimeout(opts.wait ?? 400);
+      // clip: part of the screen only (CSS px), e.g. the top of the map for the GPS pill
+      await pg.screenshot({ path: join(pngDir, `${name}.png`), animations: 'disabled', ...(opts.clip ? { clip: opts.clip } : {}) });
       shots.push(name);
       console.log(`  ${name}`);
     };
@@ -666,6 +703,8 @@ async function main() {
       await shot('settings-your-data');
       await scrollTo(visible('ion-content').getByText('Units & display'));
       await shot('settings-units');
+      await scrollTo(visible('ion-content').getByText('Data', { exact: true }));
+      await shot('settings-data');
       await scrollTo(visible('ion-content').getByText('Legal', { exact: true }));
       await shot('settings-data-legal');
       await scrollTo(visible('ion-content').getByText('Your data'));
@@ -746,18 +785,26 @@ async function main() {
       fc.up = true;
     }
 
+    // ------------------------------------------------------------------------ pairing (for the groups below)
+    let paired = want('forecast');
+    const ensurePaired = async () => {
+      if (paired) return;
+      await open('/forecast/pair');
+      await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' }));
+      await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).first().click();
+      await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
+      await alertBtn('Use http').click();
+      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      await settle(3000); // lets the web build's database save the http agreement before the next page load
+      paired = true;
+    };
+
     // ------------------------------------------------------------------------ photos & storage (admin key)
     if (want('storage') && fcServer) {
       console.log('==> Photos & storage');
-      if (!want('forecast')) {
-        await open('/forecast/pair');
-        await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' }));
-        await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).first().click();
-        await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
-        await alertBtn('Use http').click();
-        await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
-        await settle(3000); // lets the web build's database save the http agreement before the next page load
-      }
+      await ensurePaired();
+      fc.importing = true;
+      await page.evaluate(() => localStorage.setItem('shots-importing', '1'));
       await open('/forecast');
       await page.locator('[data-test="import-banner"]').filter({ visible: true }).waitFor({ timeout: 30000 });
       await page.locator('ion-toast').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
@@ -770,6 +817,149 @@ async function main() {
       await shot('storage');
       await scrollTo(visible('ion-content').getByText('Drive', { exact: true }));
       await shot('storage-drive');
+      fc.importing = false;
+      await page.evaluate(() => localStorage.removeItem('shots-importing'));
+    }
+
+    // ------------------------------------------------------------------------ season log (admin key; web: no photos)
+    if (want('season') && fcServer) {
+      console.log('==> Season log');
+      await ensurePaired();
+      await open('/forecast');
+      await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
+      await visible('[data-test="season-row"]').click();
+      await page.waitForURL(/\/forecast\/season/);
+      await visible('[data-test="pills"]').waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      await shot('forecast-season');
+    }
+
+    // ------------------------------------------------------------------------ upload photos (admin key)
+    if (want('upload') && fcServer) {
+      console.log('==> Upload photos');
+      await ensurePaired();
+      await open('/forecast');
+      await scrollTo(visible('[data-test="upload-row"]'), 'center');
+      await shot('forecast-server-tools');
+      await visible('[data-test="upload-row"]').click();
+      await page.waitForURL(/\/forecast\/upload/);
+      await visible('[data-test="where"]').waitFor({ timeout: 30000 });
+      await settle(1200, 15000);
+      await shot('forecast-upload');
+      // three made-up photos (plain color, a made-up date in the file), named as a trail camera names them
+      const photoDir = join(work, 'upload');
+      mkdirSync(photoDir);
+      const py = process.env.PYTHON ?? join(process.env.CHFORECAST, '.venv/bin/python');
+      execFileSync(py, ['-I', '-c', [
+        'import sys', 'from PIL import Image',
+        'for i in range(3):',
+        '    im = Image.new("RGB", (640, 480), (70 + 20 * i, 90, 60)); ex = Image.Exif(); ex[306] = "2026:11:2%d 07:1%d:00" % (i, i)',
+        '    im.save(sys.argv[1] + "/IMG_%04d.JPG" % (i + 1), "JPEG", quality=80, exif=ex)',
+      ].join('\n'), photoDir]);
+      const chooser = page.waitForEvent('filechooser');
+      await visible('[data-test="choose"]').click();
+      await (await chooser).setFiles([1, 2, 3].map((i) => join(photoDir, `IMG_000${i}.JPG`)));
+      await visible('[data-test="picked"]').waitFor({ timeout: 15000 });
+      await scrollTo(visible('ion-content').getByText('Photos', { exact: true }));
+      await shot('forecast-upload-picked', { wait: 800 });
+      // the first upload to a storage asks to accept the server's warning about writing there
+      await visible('[data-test="upload"]').click();
+      await visible('[data-test="warning"]').waitFor({ timeout: 15000 });
+      await scrollTo(visible('[data-test="warning"]'));
+      await shot('forecast-upload-warning', { wait: 800 });
+      await visible('[data-test="accept"]').check();
+      await visible('[data-test="upload"]').click();
+      await visible('[data-test="summary"]').waitFor({ timeout: 90000 });
+      await scrollTo(visible('[data-test="summary"]'), 'center');
+      await shot('forecast-upload-done', { wait: 800 });
+    }
+
+    // ------------------------------------------------------------------------ server settings (admin key)
+    if (want('serversettings') && fcServer) {
+      console.log('==> Server settings');
+      await ensurePaired();
+      await open('/forecast');
+      await scrollTo(visible('[data-test="server-settings"]'), 'center');
+      // the web app opens the server's own Settings page in a new tab, signed in with a one-time code
+      const popup = ctx.waitForEvent('page', { timeout: 30000 });
+      await visible('[data-test="server-settings"]').click();
+      const pop = await popup;
+      await pop.waitForLoadState('load').catch(() => {});
+      await pop.waitForTimeout(5000);
+      // its Cameras & properties tab (the Status tab would show the throwaway demo folder's path)
+      await pop.getByText('Cameras & properties', { exact: true }).first().click();
+      await pop.evaluate(() => window.scrollTo(0, 0));
+      await pop.waitForTimeout(2000);
+      await shot('forecast-server-settings', { page: pop });
+      await pop.close();
+    }
+
+    // ------------------------------------------------------------------------ link a spot to a forecast camera (admin key)
+    const spotRow = (name) => page.locator('.row', { has: page.locator('.name', { hasText: name }) });
+    if (want('camlink') && fcServer) {
+      console.log('==> Link to forecast camera');
+      await ensurePaired();
+      await openMap();
+      await toolbar('Spots');
+      await visible('[data-test="add-for-meadow"]').waitFor({ timeout: 30000 });
+      await scrollTo(visible('.cams-head'), 'center');
+      await shot('spots-cameras-without-spot');
+      await spotRow('Creek camera').click();
+      await visible('[data-test="camlink-suggest"]').waitFor({ timeout: 30000 });
+      await scrollTo(visible('[data-test="camlink-section"]'), 'center');
+      await shot('camlink-suggest');
+      await visible('[data-test="camlink-open"]').click();
+      await visible('[data-test="camlink-pick-creek"]').waitFor({ timeout: 30000 });
+      await shot('camlink-picker', { wait: 800 });
+      await visible('[data-test="camlink-pick-creek"]').click();
+      await visible('[data-test="camlink-sits"]').waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      await scrollTo(visible('[data-test="camlink-section"]'));
+      await shot('camlink-panel');
+      await scrollTo(visible('[data-test="camlink-server-place"]'), 'center');
+      await shot('camlink-server');
+      if (await visible('[data-test="camlink-save"]').count()) {
+        await visible('[data-test="camlink-save"]').click();
+        await page.locator('ion-alert', { hasText: 'Save to the server?' }).waitFor();
+        await shot('camlink-save-confirm', { wait: 900 });
+        await alertBtn('Cancel').click(); // nothing is written to the server
+      }
+      await page.waitForTimeout(600);
+    }
+
+    // ------------------------------------------------------------------------ facing and field of view
+    if (want('facing')) {
+      console.log('==> Facing and field of view');
+      await openMap({ lastCenter: [-84.8673, 36.0791], lastZoom: 17.5 });
+      await shot('map-facing-cones');
+      await openMap();
+      await toolbar('Spots');
+      await spotRow('Creek camera').click();
+      await visible('[data-test="facing-section"]').waitFor();
+      await page.waitForTimeout(1500);
+      await scrollTo(visible('[data-test="facing-section"]'));
+      await shot('spot-facing', { wait: 1500 });
+      await page.goBack();
+      await page.waitForTimeout(800);
+      await spotRow('Saddle blind').click();
+      await visible('[data-test="facing-section"]').waitFor();
+      await scrollTo(visible('[data-test="facing-section"]'));
+      await shot('spot-facing-unset', { wait: 800 });
+    }
+
+    // ------------------------------------------------------------------------ the GPS pill and the GPS page
+    if (want('gps')) {
+      console.log('==> GPS');
+      await openMap();
+      await visible('[data-test="gps-meter"]').waitFor({ timeout: 30000 });
+      await shot('map-gps-pill', { clip: { x: 0, y: 0, width: VIEW.width, height: 150 } });
+      await visible('[data-test="gps-meter"]').click();
+      await page.waitForURL(/\/gps/);
+      for (const acc of [9, 7, 6, 5]) {
+        await ctx.setGeolocation({ latitude: GPS.lat, longitude: GPS.lon, accuracy: acc });
+        await page.waitForTimeout(1500);
+      }
+      await shot('gps-page', { wait: 800 });
     }
 
   } finally {
@@ -780,6 +970,8 @@ async function main() {
       execFileSync('magick', [join(pngDir, `${name}.png`), '-filter', 'Lanczos', '-resize', `${WIDTH}x`, '-strip', '-quality', String(QUALITY), '-define', 'webp:method=6', dst]);
     }
     await ctx?.close().catch(() => {});
+    // stop both servers; one that holds an open event stream may need a firmer stop
+    const alive = (p) => { try { process.kill(-p.pid, 0); return true; } catch { return false; } };
     for (const p of [server, fcServer]) {
       try {
         if (p) process.kill(-p.pid);
@@ -787,6 +979,8 @@ async function main() {
         /* already gone */
       }
     }
+    for (let i = 0; i < 20 && [server, fcServer].some((p) => p && alive(p)); i++) await new Promise((r) => setTimeout(r, 250));
+    for (const p of [server, fcServer]) if (p && alive(p)) try { process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ }
     if (process.env.SHOTS_KEEP_WORK) console.log(`kept ${work}`);
     else rmSync(work, { recursive: true, force: true });
   }

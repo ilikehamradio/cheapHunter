@@ -1,0 +1,20 @@
+---
+title: Change units, dark mode and display
+summary: Tap Settings and scroll to Units & display: appearance (light or dark), imperial or metric, coordinates, legal light and scent cone length.
+keywords: settings, units, metric, imperial, dark mode, appearance, coordinates, scent cone length, legal light
+synonyms: dark mode, night mode, switch to meters, feet or meters, change to metric, make the screen dark
+section: Settings
+order: 10
+image: settings-units.webp
+disclaimers: regs
+---
+1. Tap **Settings** on the toolbar and scroll to **Units & display**.
+2. **Appearance**: **System** follows your phone, or pick **Light** or **Dark**.
+3. **Units**: **Imperial** (feet, miles, acres) or **Metric**.
+4. **Coordinates**: **Decimal**, **Deg Min Sec** or **MGRS**.
+5. **Legal shooting light**: minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule.
+6. **Scent cone length**: how far the scent cone reaches.
+
+![Units and display: appearance, units, coordinates, legal shooting light and scent cone length](../images/settings-units.webp)
+
+![The Settings screen: Hunt tools and Your data](../images/settings.webp)

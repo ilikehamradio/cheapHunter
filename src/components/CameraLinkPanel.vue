@@ -24,6 +24,7 @@ import { settings } from '../lib/settings';
 import { camerasWithPlace, placeDiff } from '../lib/spotLink';
 import UiButton from './ui/UiButton.vue';
 import UiRow from './ui/UiRow.vue';
+import WeatherCredit from './WeatherCredit.vue';
 
 const props = defineProps<{
   spot: Waypoint;
@@ -232,6 +233,10 @@ async function useServers() {
           </div>
         </div>
         <div v-else-if="!loading" class="muted small">No forecast for this camera yet.</div>
+        <p v-if="sits.length" class="note small" data-test="camlink-forecast-note">
+          A guess from your own camera history and the weather, not a promise. Shooting hours are approximate: check your state's regulations.
+          <WeatherCredit source="open-meteo" />, via your server.
+        </p>
       </div>
 
       <div v-if="showActivity" class="block" data-test="camlink-sightings">

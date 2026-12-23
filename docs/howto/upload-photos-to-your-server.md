@@ -1,0 +1,41 @@
+---
+title: Upload trail-camera photos to your forecast server
+summary: With the admin key, tap Upload photos, pick the camera, tap Choose photos, then Upload; they go only to your own server.
+keywords: upload, photos, sd card, trail camera, jpeg, send photos, server, dcim
+synonyms: send photos to my server, get pictures off the sd card, upload trail cam pictures, add photos to the forecast, card reader on phone
+section: Your forecast server
+order: 50
+image: forecast-upload.webp
+disclaimers: server-storage, photos-sharing, regs, http
+---
+Admin key only. Photos go to your own forecast server and nowhere else.
+
+1. On the forecast, scroll to **Server** and tap **Upload photos** (also under the gear).
+2. **Where they go** says where the server saves them.
+3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
+4. Tap **Choose photos**. Open the phone or its SD card (DCIM folder); touch and hold a photo to select several.
+5. Tap **Upload**.
+6. The first time, the server's warning about writing to your storage shows: read it, tick the box and tap
+   **Upload** again.
+7. Keep the screen open until **Done** says how many were added.
+
+![Upload photos: Where they go, Which camera are they from? and Choose photos](../images/forecast-upload.webp)
+
+![Three photos picked, with the Upload 3 photos button](../images/forecast-upload-picked.webp)
+
+![Read this first: the server will write to your storage, with its points and the box to tick](../images/forecast-upload-warning.webp)
+
+![Done: how many photos were added and already there](../images/forecast-upload-done.webp)
+
+- Only JPEG photos (.JPG) are sent, as they are, with their date (the server needs it). Photos already there are
+  skipped, so sending the same ones again is safe.
+- If the signal drops, each photo is tried again. **Try those again** retries any that didn't get through.
+
+<details>
+<summary>More detail</summary>
+
+- With more than one storage, **Save to** picks where they go: each camera's photos go to the storage that already
+  has them unless you pick another.
+- If the server's photo storage is read-only (for example a shared link), the screen says so and how to fix it.
+- Nothing about the photos is kept on the phone. A share key never sees Upload photos.
+</details>

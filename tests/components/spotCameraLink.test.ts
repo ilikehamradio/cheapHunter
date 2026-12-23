@@ -217,6 +217,11 @@ describe('admin key', () => {
     const panel = w.find('[data-test=camlink-panel]');
     expect(panel.text()).toContain('Creek cam');
     expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/Next best sit: .*42%/);
+    // the odds carry the forecast's own notes: a guess, not a promise; check your state's regulations; Open-Meteo credit
+    const note = panel.find('[data-test=camlink-forecast-note]').text();
+    expect(note).toContain('not a promise');
+    expect(note).toContain("check your state's regulations");
+    expect(note).toContain('Weather data by Open-Meteo.com');
     expect(panel.find('[data-test=camlink-sightings]').text()).toContain('doe');
     expect(panel.find('[data-test=camlink-photos-app-only]').text()).toBe(WEB_PHOTOS_NOTE); // the web build
     expect(calls.map((c) => c.path)).toEqual(expect.arrayContaining(['/api/v1/forecast?cameras=cam-a']));

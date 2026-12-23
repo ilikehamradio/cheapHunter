@@ -1,0 +1,31 @@
+---
+title: Add a spot (stand, camera, scrape and more)
+summary: Press and hold the map where you want it, name it, pick a type and tap Save.
+keywords: spot, waypoint, mark, pin, add, new spot, stand, blind, camera, long press
+synonyms: mark a stand, drop a pin, save a location, add waypoint, mark my tree stand, mark a scrape, new marker
+section: Spots
+order: 10
+image: spot-new.webp
+disclaimers: gps-accuracy
+---
+1. **Press and hold** the map where you want the spot, for about a second.
+2. Type a **name** at the top, e.g. "Creek bottom camera".
+3. Pick a **Type** from the grid (see [Choose a spot's type](choose-a-spot-type.md)).
+4. Add **Notes** and **Photos** if you like.
+5. Tap **Save**. (Tap **Cancel** to throw it away. Nothing is saved until you tap Save.)
+
+![A new spot named Creek bottom camera with Navigate here and the Type grid](../images/spot-new.webp)
+
+Other ways to make a spot:
+
+- Tap the **Mark my location** button to mark where you stand (see [Mark where you're standing](mark-your-location.md)).
+- Tap **Spots → Add spot**, then type or paste coordinates.
+- Tap **Save spot** on a search pin or on a location someone sent you.
+
+<details>
+<summary>More detail</summary>
+
+- *Long-press does nothing.* Hold still for about a second; moving your finger cancels it. If you're measuring, tap
+  **Done** first.
+- *Save is grey.* The coordinates aren't valid. Check the red note under the latitude or longitude box.
+</details>

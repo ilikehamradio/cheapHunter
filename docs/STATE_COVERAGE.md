@@ -17,6 +17,10 @@ ID, county and acres in memory, before anything is stored or shown. Public wordi
 
 PAD-US public land (federal, state and local) covers **all 50 states**.
 
+Every one of these layers is assessor-grade tax-map data: lines are approximate, **not a legal survey**, and can be
+out of date or wrong. Public-land coverage says who owns or manages land, not whether hunting or entry is allowed:
+check your state's regulations and the managing agency. See [Disclaimers and safety notes](disclaimers.md).
+
 ## South (to the Mason-Dixon line)
 
 | State | Status | Source and terms |

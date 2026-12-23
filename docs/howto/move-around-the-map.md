@@ -1,0 +1,36 @@
+---
+title: Move around the map
+summary: Drag to move, pinch to zoom, twist to turn; tap land to see what it is and press and hold to make a spot.
+keywords: map, pan, zoom, pinch, rotate, buttons, toolbar, screen, overview
+synonyms: how do i use the map, what are the buttons, zoom in, turn the map, map is upside down, what's on the screen
+section: The map
+order: 10
+image: map-overview.webp
+disclaimers: gps-accuracy, not-survey
+---
+1. Drag with one finger to move the map.
+2. Pinch with two fingers to zoom in and out. Twist two fingers to turn the map.
+3. Tap empty map to see the land there (see [See who manages public land](see-public-land.md)).
+4. **Press and hold** the map to make a new spot there (see [Add a spot](add-a-spot.md)).
+
+![The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom](../images/map-overview.webp)
+
+What's on the screen:
+
+- **Search bar** (top): places, coordinates, parcel IDs and your spots.
+- **Coordinate pill**: the coordinates of the map's center. Tap it to share or copy them.
+- **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](check-gps-accuracy.md).
+- **Round buttons** (right): **Layers**, **My location**, **Mark my location**, **Wind** and, when the map is turned,
+  the **Compass**.
+- **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Hunt Wx** and **Settings**.
+- **Blue dot**: you. **Shaded color**: public land.
+
+<details>
+<summary>More detail</summary>
+
+- *The map is blank or grey.* You have no signal and haven't downloaded this area. See
+  [Download a map for no-signal use](download-an-offline-area.md).
+- *The map keeps jumping back to you.* Following is on. Drag the map once, or see
+  [Follow your location](follow-your-location.md).
+- The compass button only shows when the map is turned. Tap it to put north back up.
+</details>

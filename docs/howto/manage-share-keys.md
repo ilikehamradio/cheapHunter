@@ -1,0 +1,21 @@
+---
+title: Change, revoke or remake a share key
+summary: On Share with someone, tap a key to change what it can see, Make a new key if it was lost, or Revoke key to stop it working.
+keywords: share key, revoke, restore, delete, new key, lost key, change access
+synonyms: stop sharing, take away access, buddy lost the key, revoke a key, remove a friend, change what they see
+section: Your forecast server
+order: 40
+image: forecast-share.webp
+disclaimers: photos-sharing
+---
+Admin key only.
+
+1. On the forecast tap the **gear**, then **Share with someone**. Your keys are listed.
+2. Tap a key:
+   - Change what it can see and tap **Save changes**.
+   - **Make a new key**: same name and access, shown once; the old one stops working at once.
+   - **Revoke key**: it stops working right away and stays in the list, greyed, with **Restore** and **Delete**.
+
+![The Share with someone screen where your share keys are listed](../images/forecast-share.webp)
+
+Revoking stops new access. It can't take back what the person already saw.
