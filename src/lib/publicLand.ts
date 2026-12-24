@@ -93,6 +93,12 @@ export const DESIGNATION_NAMES: Record<string, string> = {
   MIL: 'Military land',
   PUB: 'Public land (BLM)',
   SP: 'State Park',
+  SCA: 'State Conservation Area',
+  SREC: 'State Recreation Area',
+  SW: 'State Wilderness',
+  LP: 'Local Park',
+  LCA: 'Local Conservation Area',
+  LREC: 'Local Recreation Area',
 };
 
 /** "National Forest" for "NF"; anything else as it came. */

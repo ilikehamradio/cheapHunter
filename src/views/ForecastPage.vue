@@ -496,7 +496,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 }
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); /* two to a row on a phone, so "All properties" fits */
   gap: 8px;
 }
 .filter {

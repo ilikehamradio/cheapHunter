@@ -37,6 +37,7 @@ describe('Plain words for jargon', () => {
     const { designationName } = await import('../../src/lib/publicLand');
     expect(designationName('NF')).toBe('National Forest');
     expect(designationName('nwr')).toBe('National Wildlife Refuge');
+    expect(designationName('SCA')).toBe('State Conservation Area');
     expect(designationName('XYZ')).toBe('XYZ');
     const page = src('src/views/ParcelPage.vue');
     expect(page).toContain('label="Type of land" :value="designationName(f.legal)"');
