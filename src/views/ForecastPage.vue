@@ -581,7 +581,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
           v-if="admin"
           icon="calendar-check-outline"
           label="I was at a camera"
-          sub="Pulled a card, filled a feeder, checked a camera: people at the spot change the odds"
+          sub="A card pull, a refill, a check: people change the odds"
           data-test="log-visit"
           :aria-expanded="visitOpen"
           @click="forecastServer.blocked || (visitOpen = !visitOpen)"

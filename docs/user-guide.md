@@ -119,7 +119,7 @@ and [Move around the map](#move-around-the-map).
 - **[Your forecast server](#your-forecast-server)**
   - [Check your server's status and cameras](#check-your-servers-status-and-cameras)
   - [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version)
-  - [Log a visit (feed refill or camera check)](#log-a-visit-feed-refill-or-camera-check)
+  - [Log a visit (I was at a camera)](#log-a-visit-i-was-at-a-camera)
   - [Share your forecast with a hunting buddy](#share-your-forecast-with-a-hunting-buddy)
   - [Change, revoke or remake a share key](#change-revoke-or-remake-a-share-key)
   - [Upload trail-camera photos to your forecast server](#upload-trail-camera-photos-to-your-forecast-server)
@@ -2336,16 +2336,30 @@ Admin access key only.
 
 [Back to contents](#contents)
 
-### Log a visit (feed refill or camera check)
+### Log a visit (I was at a camera)
 
-*With the admin access key, tap Log a visit under Activity on the forecast when you refill a feeder or check a camera.*
+*With the admin access key, tap I was at a camera under Activity on the forecast, pick the camera and what you did, keep Just now or pick another time, and tap Save.*
 
-People at the spot change the odds, and the forecast takes that into account. Admin access key only.
+Deer often stay away for a while after people visit, and the forecast takes that into account. Admin access key
+only.
 
 1. Tap **Forecast** and scroll down to **Activity**.
-2. Tap **Log a visit** when you refill a feeder or check a camera.
+2. Tap **I was at a camera**. The form opens right there.
 
-![The forecast's Activity: Recent activity, Season log and Log a visit](images/forecast-log-visit.webp)
+   ![The forecast's Activity: Recent activity, Season log and I was at a camera](images/forecast-log-visit.webp)
+
+3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
+   If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.
+4. **What did you do?** Optional: **Pulled the card**, **Filled the feeder**, **Checked the camera** or
+   **Something else**.
+5. **When?** **Just now** is picked. Tap **This morning** (8 AM today) or **Yesterday** (this time yesterday), or
+   change the date and time in the box.
+6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
+
+![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](images/forecast-visit-form.webp)
+
+The visit counts for the camera's whole property. To delete one, use your forecast server's web page: **Settings →
+Cameras & properties → Visits to the spot**.
 
 Baiting and feeding rules differ by state and season. Check your state's regulations.
 

@@ -867,7 +867,7 @@ async function main() {
       await vf.waitFor();
       await vf.locator('[data-test="visit-where-select"]').selectOption('c:creek');
       await vf.getByRole('button', { name: 'Pulled the card' }).click();
-      await scrollTo(vf, 'center');
+      await scrollTo(visible('[data-test="log-visit"]'));
       await settle(800);
       await shot('forecast-visit-form');
       await vf.locator('[data-test="visit-cancel"]').click();
