@@ -198,3 +198,12 @@ test('the manual key box says "Access key", like the forecast server (never "tok
   const { readManualInput } = await import('../../src/lib/forecastServer');
   expect(() => readManualInput('https://forecast.example.com', '')).toThrow('Enter the access key.');
 });
+
+test('the privacy note is three short lines, with the rest folded under "More about privacy"', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync('src/views/ForecastPairPage.vue', 'utf8');
+  const note = page.slice(page.indexOf('data-test="pair-privacy"'));
+  expect((note.slice(0, note.indexOf('</ul>')).match(/<li>/g) ?? []).length).toBe(3);
+  expect(note).toMatch(/<details>\s*<summary>More about privacy<\/summary>/);
+  expect(note).toContain('always tries https:// first');
+});

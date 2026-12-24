@@ -323,7 +323,7 @@ describe('Upload photos screen', () => {
     expect(opts.types).toContain('image/jpeg');
     // one type that isn't a picture: Android opens its Files picker, which keeps the camera's own file names
     expect(opts.types.some((t: string) => !t.startsWith('image/') && !t.startsWith('video/'))).toBe(true);
-    expect(btn(w, 'pick-hint').text()).toMatch(/DCIM/);
+    expect(btn(w, 'pick-hint').text()).toMatch(/camera folder \(often called DCIM\)/);
     expect(btn(w, 'picked').text()).toContain('2 photos');
     expect(btn(w, 'picked').text()).toContain("2 files aren't JPEG photos (left out: only JPEG photos are sent)");
     await btn(w, 'upload').trigger('click');

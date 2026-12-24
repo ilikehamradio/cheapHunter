@@ -309,8 +309,8 @@ function again() {
           <div class="pad col">
             <UiButton title="Choose photos" icon="image-multiple-outline" kind="secondary" :disabled="busy" data-test="choose" @click="choose" />
             <p class="muted small" data-test="pick-hint">
-              JPEG photos (.JPG), up to {{ fmtBytes(info.limits.maxFileBytes) }} each, with their own file names. Open the phone or its SD card (DCIM
-              folder) in the list; touch and hold a photo to select several.
+              Camera photos (.JPG files), up to {{ fmtBytes(info.limits.maxFileBytes) }} each. In the picker, open the phone or the SD card, then
+              its camera folder (often called DCIM). Touch and hold a photo to select several.
             </p>
             <p v-if="picked.length || leftOut.notPhoto || leftOut.tooBig" data-test="picked">
               <template v-if="picked.length"><b>{{ picked.length.toLocaleString() }} {{ picked.length === 1 ? 'photo' : 'photos' }}</b> picked ({{ fmtBytes(pickedBytes) }}).</template>

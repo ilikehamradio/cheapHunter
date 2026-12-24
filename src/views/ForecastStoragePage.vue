@@ -160,7 +160,7 @@ async function cancel() {
           </UiSection>
 
           <UiSection title="SFTP inbox">
-            <UiRow icon="folder-network-outline" label="Inbox" :value="sftp?.enabled ? 'On' : 'Off'" :sub="sftp?.enabled ? 'Copy photos to the server from a phone or computer with an SFTP app.' : 'Turn it on in the server\'s web control panel.'" />
+            <UiRow icon="folder-network-outline" label="Inbox" :value="sftp?.enabled ? 'On' : 'Off'" :sub="sftp?.enabled ? 'Copy photos to the server from a phone or computer with an SFTP app.' : 'A folder on the server you can copy photos into over the network with an SFTP (file transfer) app. Turn it on in the server\'s web control panel.'" />
             <template v-if="sftp?.enabled">
               <UiRow v-if="host" label="Address" :value="host" selectable>
                 <template #right><button class="copy" aria-label="Copy the address" @click="copy('Address', host)"><MdiIcon name="content-copy" :size="18" /></button></template>
