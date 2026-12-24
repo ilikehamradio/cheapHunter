@@ -256,7 +256,7 @@ const cameras = computed(() => {
       <UiRow v-if="!showManual" icon="keyboard-outline" label="Enter by hand" @click="showManual = true" />
       <div v-else class="pad actions">
         <input v-model="url" class="ch-input" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://forecast.example.com" aria-label="Server address" />
-        <input v-model="token" class="ch-input mono" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Key (token)" aria-label="Key" />
+        <input v-model="token" class="ch-input mono" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Access key" aria-label="Access key" />
         <UiButton title="Pair" icon="check" :loading="busy === 'pair' && !pasted" :disabled="!!busy || !url.trim() || !token.trim()" @click="useManual" />
       </div>
     </UiSection>

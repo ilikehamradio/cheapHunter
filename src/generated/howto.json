@@ -2106,12 +2106,13 @@
   {
    "slug": "pair-a-forecast-server",
    "title": "Pair the app with your forecast server",
-   "summary": "Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and key.",
+   "summary": "Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and access key.",
    "keywords": [
     "pair",
     "qr code",
     "scan",
     "admin key",
+    "access key",
     "token",
     "forecast server",
     "connect",
@@ -2131,8 +2132,8 @@
     "privacy",
     "forecast-limits"
    ],
-   "text": "1. Tap Forecast on the toolbar (or Settings → Forecast ), then Pair a server . 2. Pick one way: - Scan QR code : in your server's web control panel open Settings , \"Pair CheapHunter (admin)\", and scan the QR code. Or tap Read QR code from a photo for a picture or screenshot of it. - Paste : copy the server's pairing text, tap Paste under \"Or paste the key someone sent you\", then Pair . - Enter by hand : type the server address and the key, then tap Pair . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. The key stays on your phone and isn't included in backups.",
-   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar (or <strong>Settings → Forecast</strong>), then <strong>Pair a server</strong>.</li><li>Pick one way:\n<ul><li><strong>Scan QR code</strong>: in your server's web control panel open <strong>Settings</strong>, &quot;Pair CheapHunter (admin)&quot;, and scan the\nQR code. Or tap <strong>Read QR code from a photo</strong> for a picture or screenshot of it.</li><li><strong>Paste</strong>: copy the server's pairing text, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li><strong>Enter by hand</strong>: type the server address and the key, then tap <strong>Pair</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Pairing text pasted into the box, with the Paste and Pair buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Enter by hand: a server address and a hidden key, with the Pair button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
+   "text": "1. Tap Forecast on the toolbar (or Settings → Forecast ), then Pair a server . 2. Pick one way: - Scan QR code : in your server's web control panel open Settings , \"Pair CheapHunter (admin)\", and scan the QR code. Or tap Read QR code from a photo for a picture or screenshot of it. - Paste : copy the server's pairing text, tap Paste under \"Or paste the key someone sent you\", then Pair . - Enter by hand : type the server address and its access key (the admin key the server shows), then tap Pair . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. The key stays on your phone and isn't included in backups.",
+   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar (or <strong>Settings → Forecast</strong>), then <strong>Pair a server</strong>.</li><li>Pick one way:\n<ul><li><strong>Scan QR code</strong>: in your server's web control panel open <strong>Settings</strong>, &quot;Pair CheapHunter (admin)&quot;, and scan the\nQR code. Or tap <strong>Read QR code from a photo</strong> for a picture or screenshot of it.</li><li><strong>Paste</strong>: copy the server's pairing text, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li><strong>Enter by hand</strong>: type the server address and its <strong>access key</strong> (the admin key the server shows), then tap\n<strong>Pair</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Pairing text pasted into the box, with the Paste and Pair buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Enter by hand: a server address and a hidden access key, with the Pair button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
   },
   {
    "slug": "pair-with-a-share-key",

@@ -738,7 +738,7 @@ async function main() {
 
       await visible('ion-content').getByText('Enter by hand', { exact: true }).click();
       await visible('input[aria-label="Server address"]').fill(FC_PUBLIC);
-      await visible('input[aria-label="Key"]').fill(FC_TOKEN);
+      await visible('input[aria-label="Access key"]').fill(FC_TOKEN);
       await scrollTo(visible('input[aria-label="Server address"]'), 'center');
       await shot('forecast-manual');
       await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).last().click();

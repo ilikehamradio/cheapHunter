@@ -188,3 +188,13 @@ test('"Share with someone" is offered only to the admin pairing', async () => {
   w = await show();
   expect(w.findAll('button').some((b) => b.text().includes('Share with someone'))).toBe(false);
 });
+
+test('the manual key box says "Access key", like the forecast server (never "token")', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const page = readFileSync(resolve(__dirname, '../../src/views/ForecastPairPage.vue'), 'utf8');
+  expect(page).toContain('placeholder="Access key" aria-label="Access key"');
+  expect(page).not.toMatch(/placeholder="[^"]*token/i);
+  const { readManualInput } = await import('../../src/lib/forecastServer');
+  expect(() => readManualInput('https://forecast.example.com', '')).toThrow('Enter the access key.');
+});

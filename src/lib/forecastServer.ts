@@ -212,7 +212,7 @@ export const normalizeServerUrl = (raw: string) => parseServerAddress(raw).url;
 
 function checkToken(raw: unknown): string {
   const t = String(raw ?? '').trim();
-  if (!t) throw new PairingError('Enter the key (token).');
+  if (!t) throw new PairingError('Enter the access key.');
   if (t.length > 512 || /\s/.test(t)) throw new PairingError("That key doesn't look right: copy it again.");
   return t;
 }
