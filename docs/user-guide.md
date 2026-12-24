@@ -66,7 +66,7 @@ and [Move around the map](#move-around-the-map).
   - [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together)
   - [Quick edit a spot from the map (name, facing, field of view)](#quick-edit-a-spot-from-the-map-name-facing-field-of-view)
   - [Move a spot on the map](#move-a-spot-on-the-map)
-  - [See all your spots and filter by type](#see-all-your-spots-and-filter-by-type)
+  - [See all your spots, search them and filter by type](#see-all-your-spots-search-them-and-filter-by-type)
   - [Delete a spot](#delete-a-spot)
   - [Log a harvest](#log-a-harvest)
   - [Log a sighting](#log-a-sighting)
@@ -1095,15 +1095,16 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 [Back to contents](#contents)
 
-### See all your spots and filter by type
+### See all your spots, search them and filter by type
 
-*Tap Spots on the toolbar; tap a type at the top to show only that type, or All.*
+*Tap Spots on the toolbar; type in the search box, or tap a type at the top to show only that type, or All.*
 
 1. Tap **Spots** on the toolbar.
-2. Tap a type at the top (**Tree Stand**, **Harvest**…) to show only that type. Tap **All** to show them all.
-3. Each row shows the type, the game and date for harvests and sightings, the distance and direction from the map
-   center, and the date.
-4. Tap a row to open the spot. Its buttons **share** it, **show it on the map** or **delete** it.
+2. Type in **Search spots** to find one by its name, notes, game or type. Or tap a type at the top (**Tree Stand**,
+   **Harvest**…) to show only that type; tap **All** to show them all.
+3. Each row shows the type, the game and date for harvests and sightings, the distance and direction **from you** (from
+   the map centre when there's no GPS fix yet; the line above the list says which), and the date.
+4. Tap a row to open the spot. The **pin** button shows it on the map; the **⋮** button has **Share** and **Delete**.
 
 ![The spots list with type filters and rows such as Ridge buck, Gobbler sighting and Rub cluster](images/spots-list.webp)
 
@@ -1113,13 +1114,14 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 ### Delete a spot
 
-*On the Spots list tap the red trash can on the row, or open the spot and tap Delete, then confirm.*
+*On the Spots list tap ⋮ on the row and Delete, or open the spot and tap Delete spot, then confirm.*
 
 1. Tap **Spots** on the toolbar.
-2. Tap the red **trash can** on the spot's row (or open the spot and tap **Delete**).
-3. Tap **Delete** to confirm.
+2. Tap **⋮** on the spot's row, then **Delete** (or open the spot and tap **Delete spot**, at the bottom under
+   Location).
+3. Tap **Delete** (in red) to confirm.
 
-![The spots list with share, show on map and red delete buttons on each row](images/spots-list.webp)
+![The spots list with the search box, and the show on map and ⋮ buttons on each row](images/spots-list.webp)
 
 A deleted spot can't be brought back, except from a [backup](#restore-a-backup-or-move-to-a-new-phone) made before you deleted it.
 
@@ -1379,7 +1381,7 @@ Nothing is copied on its own. The buttons only show when the two copies differ.
 
 *Tap the share button on a spot, uncheck what you don't want to send, then tap Share and pick an app.*
 
-1. On the Spots list, tap the share button on a row. Or open the spot and tap **Share**.
+1. On the Spots list, tap **⋮** on a row, then **Share**. Or open the spot and tap **Share** (bottom left).
 2. A checklist shows what will be sent: name, type, game, coordinates with a map link, notes, date marked and photos.
 3. Uncheck anything you don't want to send. A harvest's details (date taken, weapon, points, weight) are listed but
    **not checked**: they only go if you check them.

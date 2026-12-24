@@ -6,12 +6,12 @@ import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
-import { confirmDialog } from '../composables/dialogs';
+import { choose, confirmDialog } from '../composables/dialogs';
 import { shareSpot } from '../composables/shareSpot';
 import { useNav } from '../composables/nav';
 import { bearingDeg, degToCardinal, distanceM, formatDistance } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
-import { deleteWaypoint, iconFor, listWaypoints, spotListLine, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import { deleteWaypoint, iconFor, listWaypoints, spotListLine, spotMatches, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
 import { lastKnownFix } from '../lib/platform/location';
 import { settings } from '../lib/settings';
 import { cachedProperties, forecastServer, getProperties, loadPairing, type ServerProperty } from '../lib/forecastServer';
@@ -21,8 +21,13 @@ const { push, toMap } = useNav();
 const items = ref<Waypoint[]>([]);
 const filter = ref<string | null>(null);
 const properties = ref<ServerProperty[] | null>(null);
+/** Where distances are measured from: your last GPS fix (5 min or newer), else the map centre. */
+const from = ref<{ coord: [number, number]; you: boolean }>({ coord: mapBus.center, you: false });
+const query = ref('');
 onIonViewWillEnter(async () => {
   items.value = await listWaypoints();
+  const fix = await lastKnownFix(5 * 60e3);
+  from.value = fix ? { coord: [fix.lon, fix.lat], you: true } : { coord: mapBus.center, you: false };
   // admin key only (only its camera list has locations): cameras on the forecast server with no spot yet
   if (!forecastServer.loaded) await loadPairing();
   if (forecastServer.pairing?.role !== 'admin') return void (properties.value = null);
@@ -38,11 +43,25 @@ const unspotted = computed(() => {
 const addForCamera = (c: (typeof unspotted.value)[number]) => push(`/spot/new?${new URLSearchParams(newSpotQuery(c))}`);
 
 const used = computed(() => WAYPOINT_ICONS.filter((i) => items.value.some((w) => w.icon === i.id)));
-const shown = computed(() => (filter.value ? items.value.filter((w) => w.icon === filter.value) : items.value));
+const shown = computed(() => {
+  const byType = filter.value ? items.value.filter((w) => w.icon === filter.value) : items.value;
+  const q = query.value.trim().toLowerCase();
+  // the search: name, notes and game (spotMatches), or the type's name
+  return q ? byType.filter((w) => spotMatches(w, q) || iconFor(w.icon).label.toLowerCase().includes(q)) : byType;
+});
 const info = (w: Waypoint) => {
-  const d = distanceM(mapBus.center, [w.lon, w.lat]);
-  return spotListLine(w, `${formatDistance(d, settings.units)} ${degToCardinal(bearingDeg(mapBus.center, [w.lon, w.lat]))}`);
+  const d = distanceM(from.value.coord, [w.lon, w.lat]);
+  return spotListLine(w, `${formatDistance(d, settings.units)} ${degToCardinal(bearingDeg(from.value.coord, [w.lon, w.lat]))}`);
 };
+/** The row's ⋮ menu: Share and Delete (Delete asks again). Show on map keeps its own button. */
+async function rowMenu(w: Waypoint) {
+  const pick = await choose<'share' | 'delete'>(w.name, [
+    { text: 'Share', value: 'share' },
+    { text: 'Delete', value: 'delete', destructive: true },
+  ]);
+  if (pick === 'share') await shareSpot(w);
+  else if (pick === 'delete') await remove(w);
+}
 async function remove(w: Waypoint) {
   if (!(await confirmDialog('Delete spot?', w.name, 'Delete', true))) return;
   await deleteWaypoint(w.id);
@@ -65,14 +84,20 @@ function show(w: Waypoint) {
   <AppPage title="Spots">
     <div style="padding: 16px 16px 8px">
       <UiButton title="Add spot" icon="map-marker-plus-outline" @click="add" />
-      <p class="muted" style="margin: 8px 0 0">Starts at your location (or the map center) and you can type in other coordinates. You can also long-press the map. Distances are from the map center.</p>
+      <p class="muted" style="margin: 8px 0 0">Or press and hold the map where you want one.</p>
+      <div v-if="items.length > 1" class="search">
+        <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
+        <input v-model="query" class="q" type="search" placeholder="Search spots (name, notes, type)" aria-label="Search spots" data-test="spots-search" />
+      </div>
+      <p v-if="items.length" class="muted from" data-test="spots-from">Distances are from {{ from.you ? 'you' : 'the map centre (no GPS fix yet)' }}.</p>
     </div>
     <div v-if="used.length > 1" class="chips" style="padding: 0 16px 8px">
       <UiChip label="All" :active="!filter" @click="filter = null" />
       <UiChip v-for="i in used" :key="i.id" :label="i.label" :active="filter === i.id" :color="i.color" @click="filter = i.id" />
     </div>
+    <UiEmpty v-if="!shown.length && items.length" icon="magnify" title="No matching spots" body="Try other words, or clear the search." />
     <UiEmpty
-      v-if="!shown.length"
+      v-else-if="!shown.length"
       icon="map-marker-plus-outline"
       title="No spots yet"
       body="Mark stands, cameras, scrapes, rubs, bedding, sign and harvests."
@@ -83,9 +108,8 @@ function show(w: Waypoint) {
         <div class="name">{{ w.name }}</div>
         <div class="muted">{{ info(w) }}<template v-if="w.photos.length"> · {{ w.photos.length === 1 ? "1 photo" : `${w.photos.length} photos` }}</template></div>
       </div>
-      <button class="go" :aria-label="`Share ${w.name}`" @click.stop="shareSpot(w)"><MdiIcon name="share-variant-outline" :size="22" color="var(--ch-brand-ink)" /></button>
       <button class="go" aria-label="Show on map" @click.stop="show(w)"><MdiIcon name="map-marker-radius-outline" :size="24" color="var(--ch-brand-ink)" /></button>
-      <button class="go" :aria-label="`Delete ${w.name}`" @click.stop="remove(w)"><MdiIcon name="trash-can-outline" :size="22" color="var(--ch-danger)" /></button>
+      <button class="go" :aria-label="`More for ${w.name}: share or delete`" :data-test="`row-menu-${w.id}`" @click.stop="rowMenu(w)"><MdiIcon name="dots-vertical" :size="24" color="var(--ch-sub)" /></button>
     </div>
     <template v-if="unspotted.length">
       <h2 class="cams-head">Forecast cameras without a spot</h2>
@@ -102,6 +126,30 @@ function show(w: Waypoint) {
 </template>
 
 <style scoped>
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0 12px;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-card);
+}
+.q {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ch-ink);
+  outline: none;
+}
+.from {
+  margin: 8px 0 0;
+}
 .cams-head {
   margin: 18px 16px 6px;
   font-size: 13px;

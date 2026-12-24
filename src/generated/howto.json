@@ -1081,11 +1081,13 @@
   },
   {
    "slug": "browse-and-filter-spots",
-   "title": "See all your spots and filter by type",
-   "summary": "Tap Spots on the toolbar; tap a type at the top to show only that type, or All.",
+   "title": "See all your spots, search them and filter by type",
+   "summary": "Tap Spots on the toolbar; type in the search box, or tap a type at the top to show only that type, or All.",
    "keywords": [
     "spots list",
     "filter",
+    "search",
+    "find a spot",
     "type",
     "list",
     "all spots",
@@ -1101,13 +1103,13 @@
    "section": "Spots",
    "image": "spots-list.webp",
    "disclaimers": [],
-   "text": "1. Tap Spots on the toolbar. 2. Tap a type at the top ( Tree Stand , Harvest …) to show only that type. Tap All to show them all. 3. Each row shows the type, the game and date for harvests and sightings, the distance and direction from the map center, and the date. 4. Tap a row to open the spot. Its buttons share it, show it on the map or delete it.",
-   "html": "<ol><li>Tap <strong>Spots</strong> on the toolbar.</li><li>Tap a type at the top (<strong>Tree Stand</strong>, <strong>Harvest</strong>…) to show only that type. Tap <strong>All</strong> to show them all.</li><li>Each row shows the type, the game and date for harvests and sightings, the distance and direction from the map\ncenter, and the date.</li><li>Tap a row to open the spot. Its buttons <strong>share</strong> it, <strong>show it on the map</strong> or <strong>delete</strong> it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spots-list.webp\" alt=\"The spots list with type filters and rows such as Ridge buck, Gobbler sighting and Rub cluster\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}spots-list-filter.webp\" alt=\"The spots list filtered to Harvest, showing only Ridge buck\" loading=\"lazy\"></p>"
+   "text": "1. Tap Spots on the toolbar. 2. Type in Search spots to find one by its name, notes, game or type. Or tap a type at the top ( Tree Stand , Harvest …) to show only that type; tap All to show them all. 3. Each row shows the type, the game and date for harvests and sightings, the distance and direction from you (from the map centre when there's no GPS fix yet; the line above the list says which), and the date. 4. Tap a row to open the spot. The pin button shows it on the map; the ⋮ button has Share and Delete .",
+   "html": "<ol><li>Tap <strong>Spots</strong> on the toolbar.</li><li>Type in <strong>Search spots</strong> to find one by its name, notes, game or type. Or tap a type at the top (<strong>Tree Stand</strong>,\n<strong>Harvest</strong>…) to show only that type; tap <strong>All</strong> to show them all.</li><li>Each row shows the type, the game and date for harvests and sightings, the distance and direction <strong>from you</strong> (from\nthe map centre when there's no GPS fix yet; the line above the list says which), and the date.</li><li>Tap a row to open the spot. The <strong>pin</strong> button shows it on the map; the <strong>⋮</strong> button has <strong>Share</strong> and <strong>Delete</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spots-list.webp\" alt=\"The spots list with type filters and rows such as Ridge buck, Gobbler sighting and Rub cluster\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}spots-list-filter.webp\" alt=\"The spots list filtered to Harvest, showing only Ridge buck\" loading=\"lazy\"></p>"
   },
   {
    "slug": "delete-a-spot",
    "title": "Delete a spot",
-   "summary": "On the Spots list tap the red trash can on the row, or open the spot and tap Delete, then confirm.",
+   "summary": "On the Spots list tap ⋮ on the row and Delete, or open the spot and tap Delete spot, then confirm.",
    "keywords": [
     "delete",
     "remove",
@@ -1127,8 +1129,8 @@
    "disclaimers": [
     "backup"
    ],
-   "text": "1. Tap Spots on the toolbar. 2. Tap the red trash can on the spot's row (or open the spot and tap Delete ). 3. Tap Delete to confirm. A deleted spot can't be brought back, except from a backup made before you deleted it.",
-   "html": "<ol><li>Tap <strong>Spots</strong> on the toolbar.</li><li>Tap the red <strong>trash can</strong> on the spot's row (or open the spot and tap <strong>Delete</strong>).</li><li>Tap <strong>Delete</strong> to confirm.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spots-list.webp\" alt=\"The spots list with share, show on map and red delete buttons on each row\" loading=\"lazy\"></p>\n<p>A deleted spot can't be brought back, except from a <a href=\"#howto/restore-a-backup\" data-howto=\"restore-a-backup\">backup</a> made before you deleted it.</p>"
+   "text": "1. Tap Spots on the toolbar. 2. Tap ⋮ on the spot's row, then Delete (or open the spot and tap Delete spot , at the bottom under Location). 3. Tap Delete (in red) to confirm. A deleted spot can't be brought back, except from a backup made before you deleted it.",
+   "html": "<ol><li>Tap <strong>Spots</strong> on the toolbar.</li><li>Tap <strong>⋮</strong> on the spot's row, then <strong>Delete</strong> (or open the spot and tap <strong>Delete spot</strong>, at the bottom under\nLocation).</li><li>Tap <strong>Delete</strong> (in red) to confirm.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spots-list.webp\" alt=\"The spots list with the search box, and the show on map and ⋮ buttons on each row\" loading=\"lazy\"></p>\n<p>A deleted spot can't be brought back, except from a <a href=\"#howto/restore-a-backup\" data-howto=\"restore-a-backup\">backup</a> made before you deleted it.</p>"
   },
   {
    "slug": "log-a-harvest",
@@ -1450,8 +1452,8 @@
     "live-locations",
     "photos-sharing"
    ],
-   "text": "1. On the Spots list, tap the share button on a row. Or open the spot and tap Share . 2. A checklist shows what will be sent: name, type, game, coordinates with a map link, notes, date marked and photos. 3. Uncheck anything you don't want to send. A harvest's details (date taken, weapon, points, weight) are listed but not checked : they only go if you check them. 4. Tap Share and pick an app (texts, email, Signal…). - Photos are re-saved first, so their hidden data (GPS position, camera model, times) doesn't go with them. - A spot's link to a forecast camera, and anything from your server, is never shared.",
-   "html": "<ol><li>On the Spots list, tap the share button on a row. Or open the spot and tap <strong>Share</strong>.</li><li>A checklist shows what will be sent: name, type, game, coordinates with a map link, notes, date marked and photos.</li><li>Uncheck anything you don't want to send. A harvest's details (date taken, weapon, points, weight) are listed but\n<strong>not checked</strong>: they only go if you check them.</li><li>Tap <strong>Share</strong> and pick an app (texts, email, Signal…).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spot-share.webp\" alt=\"Share this spot: a note that some states restrict sharing game locations in season, and checkboxes for name, type, coordinates, notes and date marked\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}spot-share-harvest.webp\" alt=\"Sharing a harvest: the harvest details line is unchecked\" loading=\"lazy\"></p>\n<ul><li>Photos are re-saved first, so their hidden data (GPS position, camera model, times) doesn't go with them.</li><li>A spot's link to a forecast camera, and anything from your server, is never shared.</li></ul>"
+   "text": "1. On the Spots list, tap ⋮ on a row, then Share . Or open the spot and tap Share (bottom left). 2. A checklist shows what will be sent: name, type, game, coordinates with a map link, notes, date marked and photos. 3. Uncheck anything you don't want to send. A harvest's details (date taken, weapon, points, weight) are listed but not checked : they only go if you check them. 4. Tap Share and pick an app (texts, email, Signal…). - Photos are re-saved first, so their hidden data (GPS position, camera model, times) doesn't go with them. - A spot's link to a forecast camera, and anything from your server, is never shared.",
+   "html": "<ol><li>On the Spots list, tap <strong>⋮</strong> on a row, then <strong>Share</strong>. Or open the spot and tap <strong>Share</strong> (bottom left).</li><li>A checklist shows what will be sent: name, type, game, coordinates with a map link, notes, date marked and photos.</li><li>Uncheck anything you don't want to send. A harvest's details (date taken, weapon, points, weight) are listed but\n<strong>not checked</strong>: they only go if you check them.</li><li>Tap <strong>Share</strong> and pick an app (texts, email, Signal…).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spot-share.webp\" alt=\"Share this spot: a note that some states restrict sharing game locations in season, and checkboxes for name, type, coordinates, notes and date marked\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}spot-share-harvest.webp\" alt=\"Sharing a harvest: the harvest details line is unchecked\" loading=\"lazy\"></p>\n<ul><li>Photos are re-saved first, so their hidden data (GPS position, camera model, times) doesn't go with them.</li><li>A spot's link to a forecast camera, and anything from your server, is never shared.</li></ul>"
   },
   {
    "slug": "share-your-location",
