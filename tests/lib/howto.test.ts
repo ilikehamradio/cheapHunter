@@ -43,6 +43,14 @@ describe('How-to search', () => {
     ]);
     expect(search(idx, 'track')[0].entry.slug).toBe('b');
   });
+  test('a title with every word of the query ranks first, above keyword and phrase matches', () => {
+    expect(top('move spot', 1)).toEqual(['move-a-spot']);
+    const idx = makeIndex([
+      { slug: 'kw', title: "Change a spot's coordinates", summary: '', keywords: ['move spot'], synonyms: ['move a spot'], text: '' },
+      { slug: 'title', title: 'Move a spot on the map', summary: '', text: '' },
+    ]);
+    expect(search(idx, 'move spot').map((h) => h.entry.slug)).toEqual(['title', 'kw']);
+  });
 });
 
 describe('the How-to bundle', () => {
