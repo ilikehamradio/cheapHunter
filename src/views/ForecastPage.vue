@@ -8,7 +8,6 @@ import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
-import UiChip from '../components/ui/UiChip.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
@@ -234,6 +233,15 @@ async function refresh(ev: CustomEvent) {
   (ev.target as any)?.complete?.();
 }
 
+const multiProps = computed(() => !!properties.value && properties.value.length > 1);
+function pickProperty(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  void chooseProperty(v === '' ? undefined : Number(v));
+}
+function pickCamera(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  void chooseCamera(v === '' ? undefined : v);
+}
 async function chooseProperty(id: number | undefined) {
   if (propertyId.value === id && cameraId.value === undefined) return;
   propertyId.value = id;
@@ -343,17 +351,30 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
         <UiButton v-else-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
       </div>
 
-      <!-- outside the forecast block: offline, a selection with no saved copy can still switch back -->
-      <template v-if="!keyRefused">
-        <div v-if="properties && properties.length > 1" class="pad chips">
-          <UiChip label="All properties" :active="propertyId === undefined" @click="chooseProperty(undefined)" />
-          <UiChip v-for="p in properties" :key="p.property_id" :label="p.name" :active="propertyId === p.property_id" @click="chooseProperty(p.property_id)" />
-        </div>
-        <div v-if="cameraChoices.length > 1" class="pad chips cams" aria-label="Cameras">
-          <UiChip label="All cameras" :active="cameraId === undefined" @click="chooseCamera(undefined)" />
-          <UiChip v-for="c in cameraChoices" :key="c.camera" :label="chipLabels.get(c.camera) ?? c.name" :active="cameraId === c.camera" @click="chooseCamera(c.camera)" />
-        </div>
-      </template>
+      <!-- outside the forecast block: offline, a selection with no saved copy can still switch back. One compact row of
+           drop-downs (property, camera, animal) instead of rows of chips: the best sits come first on screen -->
+      <div v-if="!keyRefused && (multiProps || cameraChoices.length > 1 || (fc && animals.length > 1))" class="pad filters" data-test="filters">
+        <label v-if="multiProps" class="filter">
+          <span class="filter-cap">Property</span>
+          <select :value="propertyId ?? ''" aria-label="Property" data-test="pick-property" @change="pickProperty">
+            <option value="">All properties</option>
+            <option v-for="p in properties!" :key="p.property_id" :value="p.property_id">{{ p.name }}</option>
+          </select>
+        </label>
+        <label v-if="cameraChoices.length > 1" class="filter">
+          <span class="filter-cap">Camera</span>
+          <select :value="cameraId ?? ''" aria-label="Cameras" data-test="pick-camera" @change="pickCamera">
+            <option value="">All cameras</option>
+            <option v-for="c in cameraChoices" :key="c.camera" :value="c.camera">{{ chipLabels.get(c.camera) ?? c.name }}</option>
+          </select>
+        </label>
+        <label v-if="fc && animals.length > 1" class="filter">
+          <span class="filter-cap">Animal</span>
+          <select v-model="animal" aria-label="Animal" data-test="pick-animal">
+            <option v-for="k in animals" :key="k" :value="k">{{ fc.animals[k].name }}</option>
+          </select>
+        </label>
+      </div>
 
       <div v-if="loading && !fc" class="loading"><span class="spinner" /> Loading forecast…</div>
 
@@ -361,10 +382,6 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
         <div v-if="statusNote" class="banner">{{ statusNote }}</div>
 
         <template v-if="animals.length">
-          <div class="pad chips">
-            <UiChip v-for="k in animals" :key="k" :label="fc.animals[k].name" :active="animal === k" @click="animal = k" />
-          </div>
-
           <UiSection :title="`Best sits · ${current?.name ?? ''}`">
             <div v-for="(w, i) in windows" :key="`${w.start}-${w.property_id ?? ''}`" class="win">
               <span class="rank">{{ i + 1 }}</span>
@@ -383,6 +400,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
           </UiSection>
 
           <UiSection v-if="grid.length" :title="`Next ${grid.length} days${gridProperty ? ' · ' + gridProperty : ''}`">
+            <div v-if="gridProperty" class="pad muted small" data-test="grid-which">Shows {{ gridProperty }} only. Pick a property above to see another.</div>
             <div class="grid">
               <div v-for="d in grid" :key="d.date" class="grid-row">
                 <span class="grid-day">{{ d.label }}</span>
@@ -476,9 +494,32 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   line-height: 1.45;
   color: var(--ch-sub);
 }
-/* right under the property chips; on its own (a guest key with one property) it keeps its padding */
-.chips + .cams {
-  padding-top: 0;
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.filter-cap {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ch-sub);
+}
+.filter select {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-card);
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 15px;
 }
 .conn {
   margin: 8px 16px 0;

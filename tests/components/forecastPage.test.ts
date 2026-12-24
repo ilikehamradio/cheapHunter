@@ -289,7 +289,7 @@ const twoProps = [
   { property_id: 2, name: 'South tract', cameras: [{ camera: 'cam-c', name: 'Creek' }] },
 ];
 
-test('offline: the property and camera chips still show, from the saved list', async () => {
+test('offline: the property and camera choices still show, from the saved list', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   properties = { status: 200, body: twoProps };
   enterHooks.length = 0;
@@ -306,28 +306,22 @@ test('offline: the property and camera chips still show, from the saved list', a
   expect(w.text()).toContain('South tract');
   expect(w.text()).toContain('All cameras');
   expect(w.text()).toContain('Trail');
-  // a property with no saved copy: the chips stay, so you can switch back
-  const south = w.findAll('button').find((b) => b.text() === 'South tract');
-  await south!.trigger('click');
+  // a property with no saved copy: the choices stay, so you can switch back
+  await w.get('[data-test=pick-property]').setValue('2');
   await flushPromises();
   expect(w.text()).toContain('All properties');
 });
 
-test('a guest with one property: the camera chips keep their padding under the http label', async () => {
+test('a guest with one property: only the camera choice, no property choice; all in one compact row of drop-downs', async () => {
   down.add('https:');
   await pair(manualPairing('http://192.168.1.20:8080', 'chs_test-share-token'), { confirmInsecure: async () => true });
   properties = { status: 200, body: [twoProps[0]] };
   const w = await show();
   expect(w.text()).toContain('Not encrypted (http)');
-  const cams = w.get('[aria-label="Cameras"]');
-  expect(w.text()).not.toContain('All properties');
-  expect(cams.element.previousElementSibling?.classList.contains('chips')).toBe(false);
-  // the rule that removes the top padding applies only right under the property chips
-  const sfc = readFileSync('src/views/ForecastPage.vue', 'utf8');
-  expect(sfc).toMatch(/\.chips \+ \.cams \{\s*padding-top: 0;/);
-  expect(sfc).not.toMatch(/^\.cams \{/m);
+  expect(w.find('[data-test=pick-property]').exists()).toBe(false);
+  expect(w.get('[data-test=filters] [data-test=pick-camera]').text()).toContain('All cameras');
+  expect(w.findAll('button.chip')).toHaveLength(0);
 });
-
 test('a paired server reset to first-run setup: the explanation, Pair again, no old forecast', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   enterHooks.length = 0;
