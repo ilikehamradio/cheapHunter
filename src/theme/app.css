@@ -204,3 +204,8 @@ ion-action-sheet .action-sheet-destructive {
 ion-toast {
   --button-color: #a5d6a7;
 }
+
+/* Back from another app: a one-frame change that makes the WebView draw the page again (lib/resumeRecovery.ts). */
+html.ch-repaint body {
+  opacity: 0.999;
+}

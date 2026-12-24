@@ -7,6 +7,7 @@ import { getDb } from './lib/db';
 import { listenForSharedLocations } from './lib/incomingLocation';
 import { downloads } from './lib/regions';
 import { loadSettings } from './lib/settings';
+import { installResumeRecovery } from './lib/resumeRecovery';
 import { initTheme } from './lib/theme';
 import { tracking } from './lib/tracking';
 import { router } from './router';
@@ -29,6 +30,8 @@ async function boot() {
   await tracking.init().catch(() => {});
   await router.isReady();
   app.mount('#app');
+  // back from another app: never a black or empty screen
+  installResumeRecovery();
   // links / text other apps send to Cheap Hunter (Android "open with" and share sheet)
   listenForSharedLocations(router);
   // Android: back up to the file the user chose when their data changed

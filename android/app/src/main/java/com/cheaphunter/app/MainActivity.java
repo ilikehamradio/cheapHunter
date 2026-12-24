@@ -1,7 +1,10 @@
 package com.cheaphunter.app;
 
 import android.os.Bundle;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -16,5 +19,39 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WindowBackgroundPlugin.class);
         registerPlugin(ServerPagePlugin.class);
         super.onCreate(savedInstanceState);
+        if (bridge != null) bridge.addWebViewListener(new RendererRecovery(this));
+    }
+
+    /**
+     * Back from another app: have the WebView draw itself again. Some phones hand back a web view that shows nothing
+     * (a black screen) until something on the page changes; the page does its own repaint too (lib/resumeRecovery.ts).
+     */
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (bridge == null || bridge.getWebView() == null) return;
+        WebView web = bridge.getWebView();
+        web.post(web::invalidate);
+    }
+
+    /**
+     * The page's renderer can be stopped by Android while the app is in the background (to free memory), or can crash.
+     * A WebView whose renderer is gone can't draw anything again, and without this Android closes the whole app. A new
+     * screen with a fresh WebView instead: the app opens again on the map, with everything saved still there.
+     */
+    static final class RendererRecovery extends WebViewListener {
+        private final MainActivity activity;
+
+        RendererRecovery(MainActivity activity) {
+            this.activity = activity;
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (activity.isFinishing() || activity.isDestroyed()) return true;
+            // the dead WebView is taken down (detached, then destroyed by the bridge) as the screen is rebuilt
+            activity.runOnUiThread(activity::recreate);
+            return true;
+        }
     }
 }

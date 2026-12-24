@@ -52,6 +52,8 @@ import {
   groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
 import { groupStacks, guessLabelWidth, placeLabels, type Placed, type ScreenSpot } from '../map/stacking';
+import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
+import { onAppResume } from '../lib/resumeRecovery';
 import '../map/markers.css';
 
 const FORMATS: CoordFormat[] = ['dd', 'dms', 'mgrs'];
@@ -104,6 +106,8 @@ async function reloadMarkups() {
 // ---------- the selected spot (see composables/spotSelection.ts) ----------
 /** The map page is the one showing (Ionic keeps it alive under the others). */
 const mapShowing = ref(false);
+let glWatch: GlWatch | null = null;
+let stopResume: (() => void) | null = null;
 onIonViewWillLeave(() => (mapShowing.value = false));
 /** Spots stacked under one tap ("Which spot?"), or null. */
 const choosing = ref<Waypoint[] | null>(null);
@@ -225,6 +229,8 @@ onIonViewDidEnter(() => {
   mapShowing.value = true;
   void reloadMarkups();
   map.value?.resize();
+  // its drawing surface may have been taken away while another screen or app was in front
+  glWatch?.check();
   if (pendingFly) fly(pendingFly);
 });
 watch(() => tracking.version, async () => (tracksFc.value = await visibleTracksGeoJSON()));
@@ -482,6 +488,9 @@ onMounted(() => {
   m.touchPitch.disable();
   m.addControl(new maplibregl.ScaleControl({ unit: settings.units === 'metric' ? 'metric' : 'imperial' }), 'bottom-left');
   map.value = m;
+  // back in the app: redraw the map, or get its WebGL surface back (map/glRecovery.ts)
+  glWatch = watchMapContext(m, { onScreen: () => mapShowing.value && document.visibilityState !== 'hidden', giveUp: () => reloadOnce() });
+  stopResume = onAppResume(() => glWatch?.check());
   if (import.meta.env.DEV) (window as unknown as { __map: MlMap }).__map = m; // for driving the map in tests
 
   // no signal: the map says so (the Offline pill), rather than just going blank
@@ -592,6 +601,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf);
+  glWatch?.stop();
+  stopResume?.();
   cancelAnimationFrame(stackFrame);
   clearTimeout(viewTimer);
   clearTimeout(saveViewTimer);
