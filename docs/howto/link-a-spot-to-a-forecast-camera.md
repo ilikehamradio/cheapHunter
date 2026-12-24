@@ -8,7 +8,7 @@ order: 10
 image: camlink-picker.webp
 disclaimers: photos-sharing, forecast-limits, privacy
 ---
-Optional, for **Trail Camera** spots, once you've [paired a forecast server](pair-a-forecast-server.md).
+Optional, for **Trail Camera** spots, once you've [connected a forecast server](pair-a-forecast-server.md).
 
 1. Open the Trail Camera spot and scroll to **Forecast camera**.
 2. Tap **Link to forecast camera**.

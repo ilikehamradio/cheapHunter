@@ -28,7 +28,7 @@ disclaimers: forecast-limits, regs, weather-credit
    has a button for each (only the grid changes); on one property or camera it names it, such as **West Fork · to
    see another place, change Cameras at the top**.
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
-   the top right (see [Check, re-check or unpair your forecast server](check-or-change-the-pairing.md)).
+   the top right (see [Test or disconnect your forecast server](check-or-change-the-pairing.md)).
 
 ![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather, its chance of a visit as a big percent on the right and a See this morning link](../images/forecast.webp)
 

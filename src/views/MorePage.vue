@@ -18,6 +18,7 @@ import {
 } from '../lib/backup';
 import { deleteAllTiles } from '../lib/basemaps';
 import { storageStats } from '../lib/db';
+import { formatCoord } from '../lib/geo';
 import { clearBrowseCache } from '../lib/landData';
 import { mapBus } from '../lib/mapBus';
 import { exportGpx } from '../lib/markups';
@@ -168,6 +169,8 @@ const changeEncryption = () =>
     await setAutoBackupPassword(password || null);
     await runAutoBackup(true);
   });
+/** How to show map positions: each choice shows an example (a made-up point), not the format's name. */
+const COORD_EXAMPLE = { dd: formatCoord(-92.5, 38.5, 'dd'), dms: formatCoord(-92.5, 38.5, 'dms').split(' ')[0] };
 const backUpNow = () => guard(() => runAutoBackup(true));
 const stopAuto = () =>
   guard(async () => {
@@ -178,7 +181,7 @@ async function clearCache() {
   await clearBrowseCache(downloads.regions.map((r) => r.bbox));
   mapBus.bumpData();
   stats.value = await storageStats();
-  await toast('Browsing cache cleared');
+  await toast('Space freed: downloaded areas kept');
 }
 async function deleteTiles() {
   if (await confirmDialog('Delete all map tiles?', 'Land data, spots and tracks are kept. Re-run your offline areas to restore imagery.', 'Delete', true)) {
@@ -268,11 +271,12 @@ async function deleteTiles() {
           <UiChip label="Imperial (ft, mi, ac)" :active="settings.units === 'imperial'" @click="setSettings({ units: 'imperial' })" />
           <UiChip label="Metric" :active="settings.units === 'metric'" @click="setSettings({ units: 'metric' })" />
         </div>
-        <div class="muted">Coordinates</div>
-        <div class="chips">
-          <UiChip label="Decimal" :active="settings.coordFormat === 'dd'" @click="setSettings({ coordFormat: 'dd' })" />
-          <UiChip label="Deg Min Sec" :active="settings.coordFormat === 'dms'" @click="setSettings({ coordFormat: 'dms' })" />
-          <UiChip label="MGRS" :active="settings.coordFormat === 'mgrs'" @click="setSettings({ coordFormat: 'mgrs' })" />
+        <!-- an example of each, not the format's name (the stored values stay dd / dms / mgrs) -->
+        <div class="muted">How to show map positions</div>
+        <div class="chips" data-testid="coord-formats">
+          <UiChip :label="COORD_EXAMPLE.dd" :active="settings.coordFormat === 'dd'" @click="setSettings({ coordFormat: 'dd' })" />
+          <UiChip :label="COORD_EXAMPLE.dms" :active="settings.coordFormat === 'dms'" @click="setSettings({ coordFormat: 'dms' })" />
+          <UiChip label="Military grid" :active="settings.coordFormat === 'mgrs'" @click="setSettings({ coordFormat: 'mgrs' })" />
         </div>
         <div class="muted">Legal shooting light (minutes before sunrise / after sunset)</div>
         <div class="chips">
@@ -298,11 +302,13 @@ async function deleteTiles() {
 
     <UiSection title="Data">
       <UiRow icon="database-cog-outline" label="Data sources" sub="States, public land, add your county" @click="push('/sources')" />
-      <UiRow label="Save land data while browsing" sub="Areas you view online stay available offline">
-        <template #right><UiSwitch :model-value="settings.autoCache" label="Save land data while browsing" @update:model-value="setSettings({ autoCache: $event })" /></template>
+      <UiRow label="Keep the land I look at for no-signal use" sub="Land lines you look at online stay on the phone for when you have no signal">
+        <template #right
+          ><UiSwitch :model-value="settings.autoCache" label="Keep the land I look at for no-signal use" @update:model-value="setSettings({ autoCache: $event })"
+        /></template>
       </UiRow>
       <UiRow label="Stored land records" :value="`${(stats.parcels ?? 0).toLocaleString()} parcels · ${(stats.pub ?? 0).toLocaleString()} public`" />
-      <UiRow icon="broom" label="Clear browsing cache" sub="Keeps your downloaded offline areas" @click="clearCache" />
+      <UiRow icon="broom" label="Free up space" sub="Forgets land you only looked at. Keeps your downloaded offline areas." @click="clearCache" />
       <UiRow icon="trash-can-outline" label="Delete all offline map tiles" @click="deleteTiles" />
     </UiSection>
 

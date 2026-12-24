@@ -2,7 +2,7 @@
 title: The "unencrypted connection" question (http)
 summary: If your server only answers over plain http, the app asks before using it: a mild question on your home network, a strong two-step warning anywhere else.
 keywords: http, https, unencrypted, not encrypted, warning, home network, reverse proxy
-synonyms: use an unencrypted connection, not safe on the internet, http warning, stop using http, is it safe
+synonyms: use an unencrypted connection, not safe on the internet, http warning, stop using http, is it safe, home network only, turn off home-network mode
 section: Forecast
 order: 40
 image: forecast-http-home.webp
@@ -21,6 +21,8 @@ Cheap Hunter always tries a secure **https://** connection first. Nothing is sen
 
 ![Send your key unencrypted? with Cancel and Use http anyway](../images/forecast-http-strong-2.webp)
 
-You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to
+On the Server screen (**Server** at the top right of the forecast), the **Connection** row then says **Home network
+only** (or **Not secure** outside your home network), and **Turn off home-network mode** goes back to https or
+disconnects. You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to
 http. See the server's
 [reverse-proxy guide](https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md).

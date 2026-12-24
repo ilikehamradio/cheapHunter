@@ -9,6 +9,10 @@ const alerts = vi.hoisted(() => [] as { header?: string; message?: string; butto
 const answer = vi.hoisted(() => ({ role: 'confirm' as string }));
 const opened = vi.hoisted(() => [] as string[]);
 const scanned = vi.hoisted(() => ({ text: null as string | null }));
+/** The Android back handler the page registers (for "Other ways to connect"). */
+const backHandlers = vi.hoisted(() => [] as ((next: () => void) => void)[]);
+/** The route's query (the Forecast tab's choices open this screen at their step). */
+const query = vi.hoisted(() => ({ value: {} as Record<string, string> }));
 vi.mock('@ionic/vue', () => ({
   onIonViewWillEnter: (f: () => void) => onMounted(f),
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
@@ -19,6 +23,7 @@ vi.mock('@ionic/vue', () => ({
       return { present: async () => {}, onDidDismiss: async () => ({ role: confirm ? answer.role : 'cancel' }) };
     }),
   },
+  useBackButton: vi.fn((_p: number, f: (next: () => void) => void) => backHandlers.push(f)),
   toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
   actionSheetController: { create: vi.fn() },
 }));
@@ -27,6 +32,10 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 }));
 vi.mock('../../src/lib/platform/share', () => ({ openExternal: vi.fn(async (u: string) => opened.push(u)) }));
 vi.mock('../../src/lib/qrDecode', () => ({ scanQrWithCamera: vi.fn(async () => scanned.text) }));
+vi.mock('vue-router', async (orig) => {
+  const { routeLocationKey } = await orig<typeof import('vue-router')>();
+  return { routeLocationKey };
+});
 
 import { forecastServer, manualPairing, pair, SETUP_MESSAGE, SETUP_REQUIRED_MESSAGE } from '../../src/lib/forecastServer';
 import ForecastPairPage from '../../src/views/ForecastPairPage.vue';
@@ -43,6 +52,8 @@ beforeEach(async () => {
   opened.length = 0;
   answer.role = 'confirm';
   scanned.text = null;
+  backHandlers.length = 0;
+  query.value = {};
   unclaimed = false;
   (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
     const path = new URL(url).pathname;
@@ -59,7 +70,8 @@ const mounted: { unmount: () => void }[] = [];
 afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 
 async function show() {
-  const w = mount(ForecastPairPage);
+  const { routeLocationKey } = await import('vue-router');
+  const w = mount(ForecastPairPage, { global: { provide: { [routeLocationKey as symbol]: { query: query.value } } } });
   mounted.push(w);
   await flushPromises();
   return w;
@@ -67,25 +79,33 @@ async function show() {
 const button = (w: Awaited<ReturnType<typeof show>>, title: string, nth = 0) => w.findAll('button').filter((b) => b.text() === title)[nth];
 const fetched = () => (globalThis.fetch as any).mock.calls.length;
 
+/** Pick a way under "How do you want to connect?" (if the question is showing). */
+async function choose(w: Awaited<ReturnType<typeof show>>, way: 'scan' | 'paste' | 'type') {
+  const b = w.find(`[data-test="connect-${way}"]`);
+  if (b.exists()) await b.trigger('click');
+}
+
 async function paste(w: Awaited<ReturnType<typeof show>>, text: string) {
+  await choose(w, 'paste');
   await w.find('textarea').setValue(text);
-  await button(w, 'Pair', 0).trigger('click');
+  await button(w, 'Connect').trigger('click');
   await flushPromises();
 }
 
 async function typeIn(w: Awaited<ReturnType<typeof show>>, url: string, token: string) {
-  await button(w, 'Enter by hand')?.trigger('click');
+  await choose(w, 'type');
   const [u, t] = w.findAll('input');
   await u.setValue(url);
   await t.setValue(token);
-  await button(w, 'Pair', 1).trigger('click');
+  await button(w, 'Connect').trigger('click');
   await flushPromises();
 }
 
 test('a scanned setup link: explained, then opened in the browser; nothing is fetched', async () => {
   scanned.text = LINK;
   const w = await show();
-  await button(w, 'Scan QR code').trigger('click');
+  await choose(w, 'scan');
+  await button(w, 'Scan with the camera').trigger('click');
   await flushPromises();
   expect(alerts[0].header).toBe("This server isn't set up yet");
   expect(alerts[0].message).toContain(SETUP_MESSAGE);
@@ -176,9 +196,82 @@ test('a guest pastes the whole message from the Share sheet and pairs read-only'
   const { shareMessage } = await import('../../src/lib/forecastServer');
   const msg = shareMessage({ v: 1, kind: 'cheaphunter-forecast', url: URL_, token: 'chs_made-up-guest-key', role: 'share' });
   const w = await show();
-  expect(w.text()).toContain('Someone sent you a share key?');
+  expect(w.text()).toContain('Someone sent me a key');
   await paste(w, msg);
   expect(forecastServer.pairing).toMatchObject({ url: URL_, token: 'chs_made-up-guest-key', role: 'share' });
+});
+
+// The exact messages the forecast server now sends (webapp/app.js shareMessage and plain.js pairingText), made-up keys.
+const SERVER_SHARE_MESSAGE =
+  "Here's a read-only key for my CheapHunter Forecast server. In the CheapHunter app, tap Forecast (if it's connected to a server already, " +
+  'tap Server at the top right), then Someone sent me a key, and paste this whole message. Or open https://forecast.example.com in a web ' +
+  'browser and sign in with the key (the part starting with chs_). Keep it to yourself: anyone who has it can read what I shared.\n\n' +
+  '{"v":1,"kind":"cheaphunter-forecast","url":"https://forecast.example.com","token":"chs_made-up-buddy-key","role":"share"}';
+const SERVER_PAIRING_TEXT =
+  "To connect my phone to my CheapHunter Forecast server: open CheapHunter, tap Forecast (if it's connected to a server already, tap " +
+  'Server at the top right), then Someone sent me a key, and paste this whole message. It holds the admin access key: never send it to ' +
+  'anyone else.\n\n{"v":1,"kind":"cheaphunter-forecast","url":"https://forecast.example.com","token":"test-token","role":"admin","fp":"made-up-fingerprint"}';
+
+test("A10: the forecast server's buddy message, pasted whole, connects read-only", async () => {
+  const w = await show();
+  await paste(w, SERVER_SHARE_MESSAGE);
+  expect(forecastServer.pairing).toMatchObject({ url: URL_, token: 'chs_made-up-buddy-key', role: 'share' });
+});
+
+test("A10: the forecast server's own \"message to send to your phone\", pasted whole, connects as admin", async () => {
+  const w = await show();
+  await paste(w, SERVER_PAIRING_TEXT);
+  expect(forecastServer.pairing).toMatchObject({ url: URL_, token: 'test-token', role: 'admin' });
+});
+
+test('A10: the app\'s own Share message is word for word the server\'s', async () => {
+  const { shareMessage } = await import('../../src/lib/forecastServer');
+  expect(shareMessage({ v: 1, kind: 'cheaphunter-forecast', url: URL_, token: 'chs_made-up-buddy-key', role: 'share' })).toBe(SERVER_SHARE_MESSAGE);
+});
+
+test('A10: not connected, one question and three big choices; each opens one short step with a way back', async () => {
+  const w = await show();
+  expect(w.text()).toContain('How do you want to connect?');
+  const titles = w.findAll('[data-test="connect-choices"] .way .title').map((t) => t.text());
+  expect(titles).toEqual(['Scan the code', 'Someone sent me a key', 'Type the address']);
+  // nothing else to fill in until a way is picked
+  expect(w.find('textarea').exists()).toBe(false);
+  expect(w.find('input').exists()).toBe(false);
+  for (const [way, step] of [['scan', 'step-scan'], ['paste', 'step-paste'], ['type', 'step-type']] as const) {
+    await choose(w, way);
+    expect(w.find(`[data-test="${step}"]`).exists()).toBe(true);
+    expect(w.find('[data-test="connect-choices"]').exists()).toBe(false);
+    await w.get('[data-test="other-ways"]').trigger('click');
+    expect(w.find('[data-test="connect-choices"]').exists()).toBe(true);
+  }
+});
+
+test('A10: Android back on a step returns to the question; on the question it leaves the screen', async () => {
+  const w = await show();
+  await choose(w, 'paste');
+  const next = vi.fn();
+  backHandlers.at(-1)!(next);
+  await flushPromises();
+  expect(w.find('[data-test="connect-choices"]').exists()).toBe(true);
+  expect(next).not.toHaveBeenCalled();
+  backHandlers.at(-1)!(next);
+  expect(next).toHaveBeenCalled();
+});
+
+test("A10: opened from the Forecast tab's choice (?way=type), the screen starts at that step", async () => {
+  query.value = { way: 'type' };
+  const w = await show();
+  expect(w.find('[data-test="step-type"]').exists()).toBe(true);
+  query.value = { way: 'nonsense' };
+  const w2 = await show();
+  expect(w2.find('[data-test="connect-choices"]').exists()).toBe(true);
+});
+
+test('A10: connected already, the same three choices are under "Connect to another server"', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  expect(w.text()).toContain('Connect to another server');
+  expect(w.findAll('[data-test="connect-choices"] .way .title').map((t) => t.text())).toEqual(['Scan the code', 'Someone sent me a key', 'Type the address']);
 });
 
 test('"Share with someone" is offered only to the admin pairing', async () => {

@@ -1109,12 +1109,18 @@ export function sharePairing(k: Pick<NewShareKey, 'token' | 'pairing'>, serverUr
   return { v: 1, kind: KIND, url: serverUrl, token: k.token, role: 'share' };
 }
 
-/** The message for the phone's Share sheet: plain steps, then the pairing data the guest pastes. */
+/**
+ * The message for the phone's Share sheet: plain steps, then the pairing data the guest pastes. Word for word the
+ * forecast server's own message (app.js shareMessage), so a buddy gets the same steps from either.
+ */
 export function shareMessage(p: PairingPayload): string {
   return (
-    "Here's a read-only key for my CheapHunter Forecast server. In the Cheap Hunter app, tap Forecast on the map's toolbar, tap " +
-    'Server at the top right, then paste this whole message under "Or paste the key someone sent you" and tap Pair. Keep it to yourself: ' +
-    'anyone who has it can read what I shared.\n\n' +
+    "Here's a read-only key for my CheapHunter Forecast server. In the CheapHunter app, tap Forecast " +
+    "(if it's connected to a server already, tap Server at the top right), then Someone sent me a key, " +
+    'and paste this whole message. Or open ' +
+    (p.url || "the server's address") +
+    ' in a web browser and sign in with the key (the part starting with chs_). ' +
+    'Keep it to yourself: anyone who has it can read what I shared.\n\n' +
     JSON.stringify(p)
   );
 }

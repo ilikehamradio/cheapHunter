@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Clipboard } from '@capacitor/clipboard';
-import { onIonViewWillEnter } from '@ionic/vue';
-import { computed, onMounted, ref } from 'vue';
-import ForecastSetupGuideLink from '../components/ForecastSetupGuideLink.vue';
+import { onIonViewWillEnter, useBackButton } from '@ionic/vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
+import { routeLocationKey } from 'vue-router';
+import ForecastConnectChoices, { type ConnectWay } from '../components/ForecastConnectChoices.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -26,8 +27,32 @@ const busy = ref<'scan' | 'pair' | 'check' | 'settings' | null>(null);
 const pasted = ref('');
 const url = ref('');
 const token = ref('');
-const showManual = ref(false);
 const paired = computed(() => forecastServer.pairing);
+
+/**
+ * The way picked under "How do you want to connect?" (null: the question). The Forecast tab's own choices open this
+ * screen at their step (?way=scan|paste|type); "Other ways to connect" and Android back return to the question.
+ */
+const way = ref<ConnectWay | null>(null);
+const route = inject(routeLocationKey, null);
+const WAYS: ConnectWay[] = ['scan', 'paste', 'type'];
+function wayFromRoute() {
+  const q = route?.query?.way;
+  if (typeof q === 'string' && (WAYS as string[]).includes(q)) way.value = q as ConnectWay;
+}
+function pick(w: ConnectWay | null) {
+  way.value = w;
+}
+// Android back on a step: back to the question (above the router's own back); otherwise the usual back
+let backReg: { unregister: () => void } | null = null;
+onMounted(() => {
+  const b = useBackButton(150, (next: () => void) => {
+    if (way.value) way.value = null;
+    else next();
+  }) as unknown;
+  backReg = b && typeof (b as any).unregister === 'function' ? (b as any) : null;
+});
+onBeforeUnmount(() => backReg?.unregister());
 
 const admin = computed(() => paired.value?.role === 'admin');
 
@@ -50,6 +75,7 @@ async function loadStatus() {
 }
 
 onMounted(async () => {
+  wayFromRoute();
   if (!forecastServer.loaded) await loadPairing();
 });
 // each time the screen shows (first time, and back from Upload, Storage or Server settings)
@@ -103,12 +129,13 @@ async function connect(payload: PairingPayload) {
   try {
     const { pairing, warnings } = await pair(payload, { confirmInsecure });
     pasted.value = url.value = token.value = '';
-    await toast(pairing.role === 'admin' ? 'Paired as admin' : 'Paired with a read-only share key');
-    if (warnings.length) await showAlert('Paired', warnings.join('\n\n'));
+    way.value = null;
+    await toast(pairing.role === 'admin' ? 'Connected with the admin access key' : 'Connected with a read-only share key');
+    if (warnings.length) await showAlert('Connected', warnings.join('\n\n'));
     router.navigate('/forecast', 'back', 'replace');
   } catch (e) {
-    if (e instanceof PairingCanceled) await toast('Not paired');
-    else await showAlert(isSetupRequired(e) ? "This server isn't set up yet" : "Couldn't pair", explainError(e));
+    if (e instanceof PairingCanceled) await toast('Not connected');
+    else await showAlert(isSetupRequired(e) ? "This server isn't set up yet" : "Couldn't connect", explainError(e));
   } finally {
     busy.value = null;
   }
@@ -177,12 +204,12 @@ async function check() {
   busy.value = 'check';
   try {
     const p = await recheckConnection({ confirmInsecure });
-    await toast(p.role === 'admin' ? 'Admin access key: OK' : 'Read-only share key: OK');
+    await toast(p.role === 'admin' ? 'Connection and admin access key: OK' : 'Connection and read-only share key: OK');
     void loadStatus();
   } catch (e) {
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
     else if (e instanceof PairingCanceled) await toast('Nothing changed');
-    else await showAlert('Check failed', explainError(e));
+    else await showAlert('The test failed', explainError(e));
   } finally {
     busy.value = null;
   }
@@ -203,37 +230,59 @@ async function settings() {
 }
 
 async function forget() {
-  if (!(await confirmDialog('Unpair this server?', 'Cheap Hunter forgets the address, the key and the saved forecast. The server itself is not changed.', 'Unpair', true)))
+  if (
+    !(await confirmDialog(
+      'Disconnect from this server?',
+      'Cheap Hunter forgets the address, the key and the saved forecast. The server itself is not changed: you can connect again later.',
+      'Disconnect',
+      true,
+    ))
+  )
     return;
   await unpair();
-  await toast('Unpaired');
+  await toast('Disconnected');
 }
 
 
 async function stopHttp() {
   if (
     !(await confirmDialog(
-      'Stop using http?',
-      "Cheap Hunter forgets your agreement and uses https if the server has it now. If it doesn't, the server is unpaired: set up https on it, then pair again.",
-      'Stop using http',
+      `${httpOffLabel.value}?`,
+      "Cheap Hunter forgets that you allowed the unencrypted link (http) and uses the server's secure link (https) if it has one now. If it doesn't, Cheap Hunter disconnects from it: set up https on the server, then connect again.",
+      httpOffLabel.value,
       true,
     ))
   )
     return;
   const r = await withdrawHttp();
-  await toast(r === 'https' ? 'Now using https' : 'Unpaired: the server has no https');
+  await toast(r === 'https' ? 'Now using the secure link (https)' : 'Disconnected: the server has no secure link (https)');
 }
 
+/**
+ * The Connection row in everyday words. The http risk stays said plainly (the https-first policy): safe only on a
+ * home network, and never over the internet; the app moves to https on its own when the server offers it.
+ */
 const connection = computed(() => {
   const p = paired.value;
   if (!p) return null;
-  if (!usesHttp(p)) return { value: 'Encrypted (https)', sub: undefined };
-  const when = p.insecure ? new Date(p.insecure.agreedAt).toLocaleDateString() : null;
-  return {
-    value: 'Not encrypted (http)',
-    sub: p.insecure ? `You agreed on ${when}${p.insecure.level === 'home' ? ' (home network)' : ''}. The app switches to https on its own when the server has it.` : 'Re-check the connection to continue.',
-  };
+  if (!usesHttp(p)) return { icon: 'shield-check-outline', value: 'Secure', sub: 'Encrypted (https): safe at home and over the internet.' };
+  const when = p.insecure ? ` You allowed it on ${new Date(p.insecure.agreedAt).toLocaleDateString()}.` : '';
+  if (p.insecure?.level === 'home')
+    return {
+      icon: 'home-outline',
+      value: 'Home network only',
+      sub: `Safe on your home Wi-Fi. Not safe over the internet: the app switches to a secure link (https) on its own when the server offers one.${when}`,
+    };
+  if (p.insecure)
+    return {
+      icon: 'shield-alert-outline',
+      value: 'Not secure',
+      sub: `Not encrypted (http): anyone on the network between you and the server can copy your key. Set up https on the server; the app switches to it on its own.${when}`,
+    };
+  return { icon: 'shield-alert-outline', value: 'Not secure', sub: 'Not encrypted (http). Test the connection to continue.' };
 });
+/** The row (and dialog) that withdraws the http agreement. */
+const httpOffLabel = computed(() => (paired.value?.insecure?.level === 'home' ? 'Turn off home-network mode' : 'Stop using the unencrypted link'));
 
 const scopes = computed(() => paired.value?.scopes?.join(', ') || 'forecast');
 const cameras = computed(() => {
@@ -250,7 +299,43 @@ const cameras = computed(() => {
   <AppPage title="Forecast server">
     <div v-if="forecastServer.notice && !paired" class="notice">{{ forecastServer.notice }}</div>
     <div v-if="forecastServer.blocked && paired" class="notice bad">{{ forecastServer.blocked }}</div>
-    <UiSection v-if="paired" title="Paired">
+    <!-- a way picked: only its one short step, with an obvious way back to the question -->
+    <template v-if="way">
+      <button type="button" class="back-link" data-test="other-ways" @click="pick(null)">
+        <MdiIcon name="chevron-left" :size="22" /> Other ways to connect
+      </button>
+      <UiSection v-if="way === 'scan'" :title="paired ? 'Connect to another server' : ''" data-test="step-scan">
+        <h2 class="step-h">Scan the code</h2>
+        <p class="t">Your own server: open its web page and tap <b>Connect your phone</b>. A hunting buddy: ask them to show you the code for your key.</p>
+        <div class="pad actions">
+          <UiButton title="Scan with the camera" icon="qrcode-scan" :loading="busy === 'scan'" :disabled="!!busy" @click="scan('camera')" />
+          <UiButton title="Use a photo of the code" kind="secondary" icon="image-outline" :disabled="!!busy" @click="scan('gallery')" />
+        </div>
+      </UiSection>
+      <UiSection v-else-if="way === 'paste'" :title="paired ? 'Connect to another server' : ''" data-test="step-paste">
+        <h2 class="step-h">Someone sent me a key</h2>
+        <p class="t">Paste the whole message they sent you, words and all.</p>
+        <div class="pad actions">
+          <textarea v-model="pasted" class="ch-input mono" rows="5" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Paste the whole message here" aria-label="The message with the key" />
+          <div class="row2">
+            <UiButton title="Paste" kind="secondary" icon="clipboard-text-outline" :disabled="!!busy" @click="pasteFromClipboard" />
+            <UiButton title="Connect" icon="check" :loading="busy === 'pair'" :disabled="!!busy || !pasted.trim()" @click="usePasted" />
+          </div>
+        </div>
+      </UiSection>
+      <UiSection v-else :title="paired ? 'Connect to another server' : ''" data-test="step-type">
+        <h2 class="step-h">Type the address</h2>
+        <p class="t">On your server's web page, tap <b>Connect your phone</b>, then <b>Type the address instead</b>: it shows both.</p>
+        <div class="pad actions">
+          <input v-model="url" class="ch-input" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://forecast.example.com" aria-label="Server address" />
+          <input v-model="token" class="ch-input mono" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Access key" aria-label="Access key" />
+          <UiButton title="Connect" icon="check" :loading="busy === 'pair'" :disabled="!!busy || !url.trim() || !token.trim()" @click="useManual" />
+        </div>
+      </UiSection>
+    </template>
+
+    <template v-else>
+    <UiSection v-if="paired" title="Connected">
       <UiRow icon="server-network" label="Server" :value="paired.url" selectable />
       <UiRow
         icon="shield-account-outline"
@@ -259,7 +344,8 @@ const cameras = computed(() => {
         :sub="paired.role === 'share' ? `${paired.label ? paired.label + ' · ' : ''}${scopes} · ${cameras}` : 'Full access to this server'"
       />
       <!-- the http warning lives here, with the connection it's about (not on the forecast) -->
-      <UiRow v-if="connection" icon="shield-account-outline" label="Connection" :value="connection.value" :sub="connection.sub" data-test="connection-row" />
+      <!-- the state in the label (not squeezed into a right-hand value beside the long note) -->
+      <UiRow v-if="connection" :icon="connection.icon" :label="`Connection: ${connection.value}`" :sub="connection.sub" data-test="connection-row" />
     </UiSection>
 
     <UiSection v-if="admin" title="Server tools" data-test="server-tools">
@@ -316,51 +402,28 @@ const cameras = computed(() => {
       />
     </UiSection>
 
-    <UiSection v-if="paired" title="Check or unpair">
-      <UiRow icon="refresh" :label="busy === 'check' ? 'Checking…' : 'Re-check connection and key'" @click="busy || check()" />
-      <UiRow v-if="usesHttp(paired)" icon="link-variant-off" label="Stop using http" sub="Use https if the server has it, else unpair" @click="stopHttp" />
-      <UiRow icon="link-variant-off" label="Unpair" @click="forget" />
+    <UiSection v-if="paired" title="Test or disconnect">
+      <UiRow icon="refresh" :label="busy === 'check' ? 'Testing…' : 'Test the connection'" sub="Checks the address and the key" @click="busy || check()" />
+      <UiRow
+        v-if="usesHttp(paired)"
+        icon="link-variant-off"
+        :label="httpOffLabel"
+        sub="Use the server's secure link (https) if it has one; if not, disconnect"
+        data-test="http-off"
+        @click="stopHttp"
+      />
+      <UiRow icon="link-variant-off" label="Disconnect from this server" data-test="disconnect" @click="forget" />
     </UiSection>
 
-    <UiSection :title="paired ? 'Pair with another server' : 'Pair with your server'">
-      <p class="t">
-        <b>Someone sent you a share key?</b> Scan their QR code below, or paste the whole message they sent you into the box under
-        "Or paste the key someone sent you".
-      </p>
-      <p class="t">
-        <b>Your own server?</b> CheapHunter Forecast is a server you run yourself for your trail cameras. In its web control panel, open
-        Settings, "Pair CheapHunter (admin)", and scan the QR code shown there. A new server first shows a setup link: scan or paste it here and Cheap
-        Hunter opens it in your browser.
-      </p>
-      <ForecastSetupGuideLink class="t" />
-      <div class="pad actions">
-        <UiButton title="Scan QR code" icon="qrcode-scan" :loading="busy === 'scan'" :disabled="!!busy" @click="scan('camera')" />
-        <UiButton title="Read QR code from a photo" kind="secondary" icon="image-outline" :disabled="!!busy" @click="scan('gallery')" />
-      </div>
+    <UiSection v-if="paired" title="Connect to another server">
+      <ForecastConnectChoices @pick="pick" />
     </UiSection>
-
-    <UiSection title="Or paste the key someone sent you">
-      <div class="pad actions">
-        <textarea v-model="pasted" class="ch-input mono" rows="4" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Paste the whole message or pairing text here" aria-label="Pairing text" />
-        <div class="row2">
-          <UiButton title="Paste" kind="secondary" icon="clipboard-text-outline" :disabled="!!busy" @click="pasteFromClipboard" />
-          <UiButton title="Pair" icon="check" :loading="busy === 'pair' && !!pasted" :disabled="!!busy || !pasted.trim()" @click="usePasted" />
-        </div>
-      </div>
-    </UiSection>
-
-    <UiSection title="Or type the address and key">
-      <UiRow v-if="!showManual" icon="keyboard-outline" label="Enter by hand" @click="showManual = true" />
-      <div v-else class="pad actions">
-        <input v-model="url" class="ch-input" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://forecast.example.com" aria-label="Server address" />
-        <input v-model="token" class="ch-input mono" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Access key" aria-label="Access key" />
-        <UiButton title="Pair" icon="check" :loading="busy === 'pair' && !pasted" :disabled="!!busy || !url.trim() || !token.trim()" @click="useManual" />
-      </div>
-    </UiSection>
+    <ForecastConnectChoices v-else class="first-choices" @pick="pick" />
+    </template>
 
     <div class="muted note" data-test="pair-privacy">
       <ul>
-        <li>The app talks only to the server you pair.</li>
+        <li>The app talks only to the server you connect.</li>
         <li>Photos are never saved on the phone.</li>
         <li>The key stays on this phone and isn't in backups.</li>
       </ul>
@@ -419,6 +482,29 @@ const cameras = computed(() => {
 .notice.bad {
   background: var(--ch-danger-soft);
   color: var(--ch-danger);
+}
+.back-link {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: 8px 8px 0;
+  padding: 0 8px 0 2px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ch-brand-ink);
+}
+.step-h {
+  margin: 0;
+  padding: 12px 14px 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+.first-choices {
+  padding: 8px 16px 0;
 }
 .t {
   margin: 0;

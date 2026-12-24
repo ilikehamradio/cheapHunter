@@ -17,7 +17,8 @@ Admin access key only. A share key is read-only: they see only what you check.
 4. Under **Which cameras**, pick **All cameras** or **Only the ones I pick**.
 5. Tap **Make share key**.
 6. The key is shown **once**: let them scan the QR code, or tap **Copy** or **Share** and pick an app.
-7. They pair with it as in [Use a share key someone sent you](pair-with-a-share-key.md).
+7. In the app they tap **Forecast**, then **Someone sent me a key** (or **Scan the code**), as in
+   [Use a share key someone sent you](pair-with-a-share-key.md).
 
 ![Share with someone: who it's for, Forecast on and Activity off, all cameras or only the ones you pick, and Make share key](../images/forecast-share.webp)
 

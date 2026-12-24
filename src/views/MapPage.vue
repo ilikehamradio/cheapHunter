@@ -586,7 +586,7 @@ watch(
 );
 
 const pinLandKey = ref<string | null>(null);
-const FORMAT_NAMES: Record<CoordFormat, string> = { dd: 'decimal degrees', dms: 'degrees, minutes, seconds', mgrs: 'MGRS' };
+const FORMAT_NAMES: Record<CoordFormat, string> = { dd: 'decimal degrees', dms: 'degrees, minutes, seconds', mgrs: 'military grid (MGRS)' };
 const centerText = computed(() => formatCoord(mapBus.center[0], mapBus.center[1], settings.coordFormat));
 
 /** Whose coordinates the pill shows (lib/coordShare.ts): you while following with a fix, else the map center. */

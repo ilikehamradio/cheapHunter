@@ -27,6 +27,7 @@ vi.mock('@ionic/vue', () => ({
       return { present: async () => {}, onDidDismiss: async () => ({ role: confirm ? answer.role : 'cancel' }) };
     }),
   },
+  useBackButton: vi.fn(),
   toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
   actionSheetController: { create: vi.fn() },
 }));
@@ -94,12 +95,12 @@ async function show() {
 }
 const row = (w: Awaited<ReturnType<typeof show>>, label: string) => w.findAll('button').find((b) => b.text().includes(label));
 
-test('admin: every server tool that left the forecast is here, plus status, the connection and Unpair (no dead ends)', async () => {
+test('admin: every server tool that left the forecast is here, plus status, the connection and Disconnect (no dead ends)', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   const tools = w.get('[data-test="server-tools"]').text();
   for (const t of ['Share with someone', 'Upload photos', 'Photos & storage', 'Server settings', 'Open web control panel']) expect(tools).toContain(t);
-  for (const t of ['Re-check connection and key', 'Unpair', 'Pair with another server']) expect(w.text()).toContain(t);
+  for (const t of ['Test the connection', 'Disconnect from this server', 'Connect to another server']) expect(w.text()).toContain(t);
   await row(w, 'Upload photos')!.trigger('click');
   await row(w, 'Photos & storage')!.trigger('click');
   await row(w, 'Share with someone')!.trigger('click');
@@ -110,16 +111,25 @@ test('admin: every server tool that left the forecast is here, plus status, the 
   expect(opened).toEqual([`${URL_}/`]);
 });
 
-test('the order: Paired, Server tools, Status, Check or unpair, then the pairing options', async () => {
+test('the order: Connected, Server tools, Status, Test or disconnect, then Connect to another server', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   const t = w.text();
   const at = (x: string) => t.indexOf(x);
-  expect(at('Paired')).toBeGreaterThanOrEqual(0);
-  expect(at('Paired')).toBeLessThan(at('Server tools'));
+  expect(at('Connected')).toBeGreaterThanOrEqual(0);
+  expect(at('Connected')).toBeLessThan(at('Server tools'));
   expect(at('Server tools')).toBeLessThan(at('Status'));
-  expect(at('Status')).toBeLessThan(at('Check or unpair'));
-  expect(at('Check or unpair')).toBeLessThan(at('Pair with another server'));
+  expect(at('Status')).toBeLessThan(at('Test or disconnect'));
+  expect(at('Test or disconnect')).toBeLessThan(at('Connect to another server'));
+});
+
+test('A23: no network jargon on the Server screen ("http", "unpair", "re-check") outside the risk notes', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const rows = w.findAll('.label').map((l) => l.text()).join(' | ');
+  expect(rows).not.toMatch(/https?\b|unpair|re-check|\bpair\b/i);
+  const heads = w.findAll('h2').map((h) => h.text()).join(' | ');
+  expect(heads).not.toMatch(/https?\b|unpair|\bpair/i);
 });
 
 test('admin: the server status, photo times by the day only (never a time of day: not a live game alert)', async () => {
@@ -140,7 +150,7 @@ test('a share key: no status and no admin tools, never asks for the status', asy
   expect(w.find('[data-test="server-status"]').exists()).toBe(false);
   const buttons = w.findAll('button').map((b) => b.text()).join(' | ');
   for (const t of ['Upload photos', 'Photos & storage', 'Server settings', 'Open web control panel', 'Check for new versions']) expect(buttons).not.toContain(t);
-  expect(w.text()).toContain('Re-check connection and key');
+  expect(w.text()).toContain('Test the connection');
   const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).pathname);
   expect(paths).not.toContain('/api/v1/status');
 });
@@ -154,20 +164,48 @@ test('offline: the tools still show (no status), no crash', async () => {
   expect(w.get('[data-test="server-tools"]').text()).toContain('Upload photos');
 });
 
-test('the "Not encrypted (http)" note lives here, on the Connection row', async () => {
+test('A23: an http server on the home network says "Home network only", with the risk kept in plain words', async () => {
   down.add('https:');
   await pair(manualPairing('http://192.168.1.20:8080', 'test-token'), { confirmInsecure: async () => true });
   const w = await show();
-  const c = w.get('[data-test="connection-row"]');
-  expect(c.text()).toContain('Not encrypted (http)');
-  expect(w.text()).toContain('Stop using http');
+  const c = w.get('[data-test="connection-row"]').text();
+  expect(c).toContain('Home network only');
+  expect(c).toContain('Safe on your home Wi-Fi. Not safe over the internet');
+  expect(c).toMatch(/switches to a secure link \(https\) on its own/);
+  expect(c).toMatch(/You allowed it on /);
+  expect(w.get('[data-test="http-off"]').text()).toContain('Turn off home-network mode');
 });
 
-test('an https server: "Encrypted (https)", no http note', async () => {
+test('A23: an http server outside the home network says "Not secure" and why', async () => {
+  down.add('https:');
+  await pair(manualPairing('http://forecast.example.com:8080', 'test-token'), { confirmInsecure: async () => true });
+  const w = await show();
+  const c = w.get('[data-test="connection-row"]').text();
+  expect(c).toContain('Not secure');
+  expect(c).toMatch(/anyone on the network between you and the server can copy your key/);
+  expect(w.get('[data-test="http-off"]').text()).toContain('Stop using the unencrypted link');
+});
+
+test('A23: an https server: "Secure", no http rows', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
-  expect(w.get('[data-test="connection-row"]').text()).toContain('Encrypted (https)');
-  expect(w.text()).not.toContain('Not encrypted');
+  expect(w.get('[data-test="connection-row"]').text()).toContain('Secure');
+  expect(w.text()).not.toContain('Not secure');
+  expect(w.find('[data-test="http-off"]').exists()).toBe(false);
+});
+
+test('A23: Disconnect asks in plain words; canceling keeps the server', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  answer.role = 'cancel';
+  await w.get('[data-test="disconnect"]').trigger('click');
+  await flushPromises();
+  expect(alerts.at(-1)?.header).toBe('Disconnect from this server?');
+  expect(forecastServer.pairing).not.toBeNull();
+  answer.role = 'confirm';
+  await w.get('[data-test="disconnect"]').trigger('click');
+  await flushPromises();
+  expect(forecastServer.pairing).toBeNull();
 });
 
 test('photos waiting for a camera: the status says so and leads to Server settings (admin only)', async () => {

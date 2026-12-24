@@ -8,6 +8,7 @@ vi.mock('@ionic/vue', () => ({
   onIonViewWillEnter: (f: () => void) => onMounted(f),
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: { create: vi.fn(async () => ({ present: async () => {}, onDidDismiss: async () => ({ role: 'cancel' }) })) },
+  useBackButton: vi.fn(),
   toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
   actionSheetController: { create: vi.fn() },
 }));

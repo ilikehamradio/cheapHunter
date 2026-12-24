@@ -105,17 +105,17 @@ and [Move around the map](#move-around-the-map).
 - **[Offline maps](#offline-maps)**
   - [Download a map for no-signal use](#download-a-map-for-no-signal-use)
   - [Pause, refresh or delete an offline area](#pause-refresh-or-delete-an-offline-area)
-  - [Free up space or keep land data while browsing](#free-up-space-or-keep-land-data-while-browsing)
+  - [Free up space or keep the land you look at](#free-up-space-or-keep-the-land-you-look-at)
 - **[Forecast](#forecast)**
   - [Get a trail-cam forecast server (what it is)](#get-a-trail-cam-forecast-server-what-it-is)
-  - [Pair the app with your forecast server](#pair-the-app-with-your-forecast-server)
+  - [Connect the app to your forecast server](#connect-the-app-to-your-forecast-server)
   - [Use a share key someone sent you](#use-a-share-key-someone-sent-you)
   - [The "unencrypted connection" question (http)](#the-unencrypted-connection-question-http)
   - [Read the trail-cam forecast](#read-the-trail-cam-forecast)
   - [See recent visits and sightings](#see-recent-visits-and-sightings)
   - [Look back through the season log](#look-back-through-the-season-log)
   - [See the forecast with no signal or when the server is down](#see-the-forecast-with-no-signal-or-when-the-server-is-down)
-  - [Check, re-check or unpair your forecast server](#check-re-check-or-unpair-your-forecast-server)
+  - [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)
 - **[Your forecast server](#your-forecast-server)**
   - [Check your server's status and cameras](#check-your-servers-status-and-cameras)
   - [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version)
@@ -1320,7 +1320,7 @@ The cone is drawn at map scale: about 30 m long for a camera, 100 m for a stand 
 
 *On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows that camera's odds and sightings.*
 
-Optional, for **Trail Camera** spots, once you've [paired a forecast server](#pair-the-app-with-your-forecast-server).
+Optional, for **Trail Camera** spots, once you've [connected a forecast server](#connect-the-app-to-your-forecast-server).
 
 1. Open the Trail Camera spot and scroll to **Forecast camera**.
 2. Tap **Link to forecast camera**.
@@ -1518,12 +1518,13 @@ The coordinates and time are drawn onto the picture. Think before sharing photos
 
 ### Show coordinates as decimal, degrees-minutes-seconds or MGRS
 
-*Tap the coordinate pill and Show as…, or pick Decimal, Deg Min Sec or MGRS under More, Units & display.*
+*Tap the coordinate pill and Show as…, or pick an example under More, Units & display, How to show map positions.*
 
 1. Tap **More** and scroll to **Units & display**.
-2. Under **Coordinates**, tap **Decimal** (36.08000, -84.86400), **Deg Min Sec** or **MGRS**.
+2. Under **How to show map positions**, tap the example that looks right: **38.50000, -92.50000** (decimal degrees),
+   **38°30'0.0"N** (degrees, minutes, seconds) or **Military grid** (MGRS).
 
-![Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length](images/settings-units.webp)
+![Units and display: appearance, units, How to show map positions with an example of each, legal shooting light and scent cone length](images/settings-units.webp)
 
 Or tap **Share** on the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands all three.
 
@@ -1953,18 +1954,19 @@ piece. Then go on from step 4.
 
 [Back to contents](#contents)
 
-### Free up space or keep land data while browsing
+### Free up space or keep the land you look at
 
-*Under More, Data: Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles.*
+*Under More, Data: Keep the land I look at for no-signal use, Stored land records, Free up space and Delete all offline map tiles.*
 
 1. Tap **More** and scroll to **Data**.
-2. **Save land data while browsing** (on by default) keeps land data for areas you look at with signal.
+2. **Keep the land I look at for no-signal use** (on by default) keeps the land lines of areas you look at with signal,
+   for when you have none.
 3. **Stored land records** shows how many parcels and public-land units are on your phone.
-4. **Clear browsing cache** frees space and keeps your downloaded offline areas.
+4. **Free up space** forgets land you only looked at and keeps your downloaded offline areas.
 5. **Delete all offline map tiles** frees the most space. Land data, spots and tracks are kept; you'll need signal or
    new downloads for map imagery.
 
-![More, Data: Data sources, Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles](images/settings-data.webp)
+![More, Data: Data sources, Keep the land I look at for no-signal use, Stored land records, Free up space and Delete all offline map tiles](images/settings-data.webp)
 
 [Back to contents](#contents)
 
@@ -1972,7 +1974,7 @@ piece. Then go on from step 4.
 
 ### Get a trail-cam forecast server (what it is)
 
-*CheapHunter Forecast is an optional server you run yourself for your trail cameras; see its setup guide, then pair it here.*
+*CheapHunter Forecast is an optional server you run yourself for your trail cameras; see its setup guide, then connect it here.*
 
 **This part is optional.** CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a
 Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal.
@@ -1980,12 +1982,15 @@ Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour s
 1. Set up the server with the
    [CheapHunter Forecast setup guide](https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md).
 2. A brand-new server shows a one-time **setup link** (in its log or from the installer). In Cheap Hunter tap
-   **Forecast**, **Pair a server**, and scan or paste the link. Cheap Hunter opens it in your browser (https links
-   only).
-3. Finish the setup in the browser. At the end it shows a pairing code:
-   [pair with it](#pair-the-app-with-your-forecast-server).
+   **Forecast**, then **Scan the code** (or **Someone sent me a key** to paste it). Cheap Hunter opens it in your
+   browser (https links only).
+3. Finish the setup in the browser. At the end it shows a code:
+   [connect with it](#connect-the-app-to-your-forecast-server).
 
-![Forecast: No forecast server paired, with the Pair a server button and the link to the setup guide](images/forecast-unpaired.webp)
+![Forecast: How do you want to connect? Scan the code, Someone sent me a key, Type the address, and What is a forecast server?](images/forecast-unpaired.webp)
+
+On the Forecast screen, **What is a forecast server?** under the three choices says the same in short, with the link to
+the setup guide.
 
 <details>
 <summary>More detail</summary>
@@ -2006,25 +2011,27 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
 
 [Back to contents](#contents)
 
-### Pair the app with your forecast server
+### Connect the app to your forecast server
 
-*Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and access key.*
+*Tap Forecast, then Scan the code (on your server's page, tap Connect your phone), or Type the address and access key.*
 
-1. Tap **Forecast** on the toolbar (or **More → Forecast**), then **Pair a server**.
-2. Pick one way:
-   - **Scan QR code**: in your server's web control panel open **Settings**, "Pair CheapHunter (admin)", and scan the
-     QR code. Or tap **Read QR code from a photo** for a picture or screenshot of it.
-   - **Paste**: copy the server's pairing text, tap **Paste** under "Or paste the key someone sent you", then **Pair**.
-   - **Enter by hand**: type the server address and its **access key** (the admin access key the server shows), then tap
-     **Pair**.
+1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap **Server** at the top right and scroll
+   to **Connect to another server**.
+2. Under **How do you want to connect?**, pick one:
+   - **Scan the code**: on your server's web page, tap **Connect your phone**. Then tap **Scan with the camera**, or
+     **Use a photo of the code** for a picture or screenshot of it.
+   - **Someone sent me a key**: for the message your server copies for your phone ("Can't scan? Copy a message to send
+     to your phone"). Paste the whole message, then tap **Connect**.
+   - **Type the address**: on your server's page, tap **Connect your phone**, then **Type the address instead**. Type
+     the address and the **access key** it shows, then tap **Connect**.
 3. If the server only answers over plain http, the app asks first: see
    [The "unencrypted connection" question](#the-unencrypted-connection-question-http).
 
-![Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons](images/forecast-pair.webp)
+**Other ways to connect** at the top of each step goes back to the three choices.
 
-![Pairing text pasted into the box, with the Paste and Pair buttons](images/forecast-paste.webp)
+![Scan the code: Scan with the camera and Use a photo of the code, with Other ways to connect above](images/forecast-pair.webp)
 
-![Enter by hand: a server address and a hidden access key, with the Pair button](images/forecast-manual.webp)
+![Type the address: a server address and a hidden access key, with the Connect button](images/forecast-manual.webp)
 
 The key stays on your phone and isn't included in backups.
 
@@ -2038,14 +2045,15 @@ The key stays on your phone and isn't included in backups.
 
 ### Use a share key someone sent you
 
-*Tap Forecast, Pair a server, then scan their QR code or paste the whole message they sent under Or paste the key someone sent you.*
+*Tap Forecast, then Someone sent me a key, and paste the whole message they sent; or Scan the code they show you.*
 
-1. Tap **Forecast** on the toolbar, then **Pair a server**.
-2. Scan the QR code they showed or sent you (**Scan QR code**, or **Read QR code from a photo**). Or copy the whole
-   message they sent, tap **Paste** under "Or paste the key someone sent you", then **Pair**.
+1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap **Server** at the top right and scroll
+   to **Connect to another server**.
+2. Tap **Someone sent me a key**, paste the whole message they sent you (words and all), then tap **Connect**. Or,
+   standing together, tap **Scan the code** and scan the code they show you.
 3. The forecast opens, showing only what they chose to share.
 
-![The pairing text pasted into the box under Or paste the key someone sent you, with Paste and Pair](images/forecast-paste.webp)
+![Someone sent me a key: the whole message pasted into the box, with Paste and Connect](images/forecast-paste.webp)
 
 A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your
 personal use: don't pass it or the key on.
@@ -2075,7 +2083,9 @@ Cheap Hunter always tries a secure **https://** connection first. Nothing is sen
 
 ![Send your key unencrypted? with Cancel and Use http anyway](images/forecast-http-strong-2.webp)
 
-You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to
+On the Server screen (**Server** at the top right of the forecast), the **Connection** row then says **Home network
+only** (or **Not secure** outside your home network), and **Turn off home-network mode** goes back to https or
+disconnects. You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to
 http. See the server's
 [reverse-proxy guide](https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md).
 
@@ -2109,7 +2119,7 @@ http. See the server's
    has a button for each (only the grid changes); on one property or camera it names it, such as **West Fork · to
    see another place, change Cameras at the top**.
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
-   the top right (see [Check, re-check or unpair your forecast server](#check-re-check-or-unpair-your-forecast-server)).
+   the top right (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)).
 
 ![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather, its chance of a visit as a big percent on the right and a See this morning link](images/forecast.webp)
 
@@ -2208,7 +2218,7 @@ key only if the server's owner allowed it.
 - *"Couldn't reach the server".* Check your signal. If the server is only on your home network, it can't be reached
   away from home.
 - *"Pair again".* The key was changed or removed on the server. Get a new pairing code and
-  [pair again](#pair-the-app-with-your-forecast-server). A key the server no longer accepts deletes the saved copy.
+  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy.
 - *The web app can't connect but the phone app can.* The server must allow the web app (CORS): see the server's setup
   guide.
 </details>
@@ -2219,21 +2229,26 @@ key only if the server's owner allowed it.
 
 [Back to contents](#contents)
 
-### Check, re-check or unpair your forecast server
+### Test or disconnect your forecast server
 
-*Tap Server at the top right of the forecast to see the server, key and connection, re-check it, stop using http, or unpair.*
+*Tap Server at the top right of the forecast to see the server, key and connection, test it, turn off home-network mode, or disconnect.*
 
 1. On the forecast, tap **Server** at the top right.
-2. Under **Paired**: **Server**, **Key** (Admin or Read-only share) and **Connection** (*Encrypted (https)* or
-   *Not encrypted (http)*).
-3. Under **Check or unpair**, **Re-check connection and key** tests it now.
-4. **Stop using http** switches to https if the server has it, or unpairs.
-5. **Unpair** forgets the server and deletes the saved forecast.
+2. Under **Connected**: **Server**, **Key** (Admin or Read-only share) and **Connection**:
+   - *Secure*: encrypted (https), safe at home and over the internet.
+   - *Home network only*: safe on your home Wi-Fi, not over the internet. The app switches to a secure link on its own
+     when the server offers one.
+   - *Not secure*: an unencrypted link outside your home network. Set up https on the server.
+3. Under **Test or disconnect**, **Test the connection** checks the address and the key now.
+4. **Turn off home-network mode** (or **Stop using the unencrypted link**) uses the server's secure link (https) if it
+   has one, or disconnects.
+5. **Disconnect from this server** forgets the server and deletes the saved forecast. The server itself isn't
+   changed.
 
-![Paired: the server address, the key (Admin) and a not-encrypted home-network connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
+![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
 
-The key and the saved forecast stay on the phone and aren't in backups. To pair another server, use the pairing
-options lower on the same screen. With the admin access key, the same screen also has the server's
+The key and the saved forecast stay on the phone and aren't in backups. To connect another server, use **Connect to
+another server** lower on the same screen. With the admin access key, the same screen also has the server's
 [status](#check-your-servers-status-and-cameras) and its tools.
 
 > **Good to know**
@@ -2329,7 +2344,8 @@ Admin access key only. A share key is read-only: they see only what you check.
 4. Under **Which cameras**, pick **All cameras** or **Only the ones I pick**.
 5. Tap **Make share key**.
 6. The key is shown **once**: let them scan the QR code, or tap **Copy** or **Share** and pick an app.
-7. They pair with it as in [Use a share key someone sent you](#use-a-share-key-someone-sent-you).
+7. In the app they tap **Forecast**, then **Someone sent me a key** (or **Scan the code**), as in
+   [Use a share key someone sent you](#use-a-share-key-someone-sent-you).
 
 ![Share with someone: who it's for, Forecast on and Activity off, all cameras or only the ones you pick, and Make share key](images/forecast-share.webp)
 
@@ -2641,16 +2657,17 @@ left out. A GPX file isn't a backup: use [Back up my data](#back-up-your-spots-a
 
 ### Change units, dark mode and display
 
-*Tap More and scroll to Units & display: appearance (light or dark), imperial or metric, coordinates, legal light and scent cone length.*
+*Tap More and scroll to Units & display: appearance (light or dark), imperial or metric, how to show map positions, legal light and scent cone length.*
 
 1. Tap **More** on the toolbar and scroll to **Units & display**.
 2. **Appearance**: **System** follows your phone, or pick **Light** or **Dark**.
 3. **Units**: **Imperial** (feet, miles, acres) or **Metric**.
-4. **Coordinates**: **Decimal**, **Deg Min Sec** or **MGRS**.
+4. **How to show map positions**: tap an example, decimal (**38.50000, -92.50000**), degrees-minutes-seconds
+   (**38°30'0.0"N**) or **Military grid** (MGRS).
 5. **Legal shooting light**: minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule.
 6. **Scent cone length**: how far the scent cone reaches.
 
-![Units and display: appearance, units, coordinates, legal shooting light and scent cone length](images/settings-units.webp)
+![Units and display: appearance, units, how to show map positions, legal shooting light and scent cone length](images/settings-units.webp)
 
 ![The More page: Hunting tools first, then Help, then your data and settings](images/settings.webp)
 
@@ -2853,7 +2870,7 @@ Said no before? Close Cheap Hunter, open it again and tap **My location**: iPhon
 1. Check your signal.
 2. Check that the server is on.
 3. Away from home, a server that's only on your home network can't be reached. The saved forecast still shows.
-4. **"Pair again"**: the key was changed or removed on the server. [Pair again](#pair-the-app-with-your-forecast-server) with a new
+4. **"Pair again"**: the key was changed or removed on the server. [Pair again](#connect-the-app-to-your-forecast-server) with a new
    pairing code.
 5. Tap **Re-check connection** to try now.
 

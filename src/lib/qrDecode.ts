@@ -89,6 +89,6 @@ export async function scanQrWithCamera(from: 'camera' | 'gallery' = 'camera'): P
   if (!r) return null;
   const blob = await (await fetch(r.webPath ?? r.uri!)).blob();
   const text = await decodeQrImage(blob);
-  if (!text) throw new Error('No QR code found in that photo. Fill the frame with the code and hold steady, or paste the pairing text instead.');
+  if (!text) throw new Error('No QR code found in that photo. Fill the frame with the code and hold steady, or go back to Other ways to connect and type the address.');
   return text;
 }

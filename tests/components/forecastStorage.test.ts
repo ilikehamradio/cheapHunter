@@ -25,11 +25,12 @@ vi.mock('@ionic/vue', () => {
         return { present: async () => {}, onDidDismiss: async () => ({ role: confirm ? dialogs.answer : 'cancel' }) };
       }),
     },
+    useBackButton: vi.fn(),
     toastController: { create: vi.fn(async (o: any) => (dialogs.toasts.push(o.message), { present: async () => {} })) },
     actionSheetController: { create: vi.fn() },
   };
 });
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), routeLocationKey: Symbol('route') }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));

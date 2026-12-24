@@ -1335,8 +1335,8 @@
     "forecast-limits",
     "privacy"
    ],
-   "text": "Optional, for Trail Camera spots, once you've paired a forecast server. 1. Open the Trail Camera spot and scroll to Forecast camera . 2. Tap Link to forecast camera . 3. Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it faces, nearest first. 4. The spot now shows that camera's forecast and sightings. Tap Save to keep the link. - Only cameras your key can see are listed. A camera already linked to another spot says so. - The link stays on this phone. It's never sent when you share the spot. - To remove it, tap Unlink on the spot's camera panel, then Save .",
-   "html": "<p>Optional, for <strong>Trail Camera</strong> spots, once you've <a href=\"#howto/pair-a-forecast-server\" data-howto=\"pair-a-forecast-server\">paired a forecast server</a>.</p>\n<ol><li>Open the Trail Camera spot and scroll to <strong>Forecast camera</strong>.</li><li>Tap <strong>Link to forecast camera</strong>.</li><li>Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it\nfaces, nearest first.</li><li>The spot now shows <a href=\"#howto/see-a-cameras-forecast-on-its-spot\" data-howto=\"see-a-cameras-forecast-on-its-spot\">that camera's forecast and sightings</a>. Tap <strong>Save</strong>\nto keep the link.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}camlink-picker.webp\" alt=\"Link to forecast camera: the server's cameras by property, Creek crossing 70 ft from this spot, faces SE\" loading=\"lazy\"></p>\n<ul><li>Only cameras your key can see are listed. A camera already linked to another spot says so.</li><li>The link stays on this phone. It's never sent when you share the spot.</li><li>To remove it, tap <strong>Unlink</strong> on the spot's camera panel, then <strong>Save</strong>.</li></ul>"
+   "text": "Optional, for Trail Camera spots, once you've connected a forecast server. 1. Open the Trail Camera spot and scroll to Forecast camera . 2. Tap Link to forecast camera . 3. Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it faces, nearest first. 4. The spot now shows that camera's forecast and sightings. Tap Save to keep the link. - Only cameras your key can see are listed. A camera already linked to another spot says so. - The link stays on this phone. It's never sent when you share the spot. - To remove it, tap Unlink on the spot's camera panel, then Save .",
+   "html": "<p>Optional, for <strong>Trail Camera</strong> spots, once you've <a href=\"#howto/pair-a-forecast-server\" data-howto=\"pair-a-forecast-server\">connected a forecast server</a>.</p>\n<ol><li>Open the Trail Camera spot and scroll to <strong>Forecast camera</strong>.</li><li>Tap <strong>Link to forecast camera</strong>.</li><li>Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it\nfaces, nearest first.</li><li>The spot now shows <a href=\"#howto/see-a-cameras-forecast-on-its-spot\" data-howto=\"see-a-cameras-forecast-on-its-spot\">that camera's forecast and sightings</a>. Tap <strong>Save</strong>\nto keep the link.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}camlink-picker.webp\" alt=\"Link to forecast camera: the server's cameras by property, Creek crossing 70 ft from this spot, faces SE\" loading=\"lazy\"></p>\n<ul><li>Only cameras your key can see are listed. A camera already linked to another spot says so.</li><li>The link stays on this phone. It's never sent when you share the spot.</li><li>To remove it, tap <strong>Unlink</strong> on the spot's camera panel, then <strong>Save</strong>.</li></ul>"
   },
   {
    "slug": "accept-a-camera-link-suggestion",
@@ -1542,7 +1542,7 @@
   {
    "slug": "change-coordinate-format",
    "title": "Show coordinates as decimal, degrees-minutes-seconds or MGRS",
-   "summary": "Tap the coordinate pill and Show as…, or pick Decimal, Deg Min Sec or MGRS under More, Units & display.",
+   "summary": "Tap the coordinate pill and Show as…, or pick an example under More, Units & display, How to show map positions.",
    "keywords": [
     "coordinate format",
     "decimal",
@@ -1561,8 +1561,8 @@
    "section": "Sharing",
    "image": "settings-units.webp",
    "disclaimers": [],
-   "text": "1. Tap More and scroll to Units & display . 2. Under Coordinates , tap Decimal (36.08000, -84.86400), Deg Min Sec or MGRS . Or tap Share on the coordinate pill on the map and tap Show as … to switch on the spot. Search understands all three.",
-   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Units &amp; display</strong>.</li><li>Under <strong>Coordinates</strong>, tap <strong>Decimal</strong> (36.08000, -84.86400), <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p>Or tap <strong>Share</strong> on the coordinate pill on the map and tap <strong>Show as …</strong> to switch on the spot. Search understands all three.</p>"
+   "text": "1. Tap More and scroll to Units & display . 2. Under How to show map positions , tap the example that looks right: 38.50000, -92.50000 (decimal degrees), 38°30'0.0\"N (degrees, minutes, seconds) or Military grid (MGRS). Or tap Share on the coordinate pill on the map and tap Show as … to switch on the spot. Search understands all three.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Units &amp; display</strong>.</li><li>Under <strong>How to show map positions</strong>, tap the example that looks right: <strong>38.50000, -92.50000</strong> (decimal degrees),\n<strong>38°30'0.0&quot;N</strong> (degrees, minutes, seconds) or <strong>Military grid</strong> (MGRS).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, How to show map positions with an example of each, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p>Or tap <strong>Share</strong> on the coordinate pill on the map and tap <strong>Show as …</strong> to switch on the spot. Search understands all three.</p>"
   },
   {
    "slug": "open-a-location-someone-sent",
@@ -2087,14 +2087,16 @@
   },
   {
    "slug": "free-up-storage-space",
-   "title": "Free up space or keep land data while browsing",
-   "summary": "Under More, Data: Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles.",
+   "title": "Free up space or keep the land you look at",
+   "summary": "Under More, Data: Keep the land I look at for no-signal use, Stored land records, Free up space and Delete all offline map tiles.",
    "keywords": [
     "storage",
     "space",
     "cache",
     "clear cache",
+    "free up space",
     "delete tiles",
+    "keep the land i look at",
     "save land data while browsing",
     "stored land records"
    ],
@@ -2108,13 +2110,13 @@
    "section": "Offline maps",
    "image": "settings-data.webp",
    "disclaimers": [],
-   "text": "1. Tap More and scroll to Data . 2. Save land data while browsing (on by default) keeps land data for areas you look at with signal. 3. Stored land records shows how many parcels and public-land units are on your phone. 4. Clear browsing cache frees space and keeps your downloaded offline areas. 5. Delete all offline map tiles frees the most space. Land data, spots and tracks are kept; you'll need signal or new downloads for map imagery.",
-   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Data</strong>.</li><li><strong>Save land data while browsing</strong> (on by default) keeps land data for areas you look at with signal.</li><li><strong>Stored land records</strong> shows how many parcels and public-land units are on your phone.</li><li><strong>Clear browsing cache</strong> frees space and keeps your downloaded offline areas.</li><li><strong>Delete all offline map tiles</strong> frees the most space. Land data, spots and tracks are kept; you'll need signal or\nnew downloads for map imagery.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-data.webp\" alt=\"More, Data: Data sources, Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles\" loading=\"lazy\"></p>"
+   "text": "1. Tap More and scroll to Data . 2. Keep the land I look at for no-signal use (on by default) keeps the land lines of areas you look at with signal, for when you have none. 3. Stored land records shows how many parcels and public-land units are on your phone. 4. Free up space forgets land you only looked at and keeps your downloaded offline areas. 5. Delete all offline map tiles frees the most space. Land data, spots and tracks are kept; you'll need signal or new downloads for map imagery.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Data</strong>.</li><li><strong>Keep the land I look at for no-signal use</strong> (on by default) keeps the land lines of areas you look at with signal,\nfor when you have none.</li><li><strong>Stored land records</strong> shows how many parcels and public-land units are on your phone.</li><li><strong>Free up space</strong> forgets land you only looked at and keeps your downloaded offline areas.</li><li><strong>Delete all offline map tiles</strong> frees the most space. Land data, spots and tracks are kept; you'll need signal or\nnew downloads for map imagery.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-data.webp\" alt=\"More, Data: Data sources, Keep the land I look at for no-signal use, Stored land records, Free up space and Delete all offline map tiles\" loading=\"lazy\"></p>"
   },
   {
    "slug": "set-up-a-forecast-server",
    "title": "Get a trail-cam forecast server (what it is)",
-   "summary": "CheapHunter Forecast is an optional server you run yourself for your trail cameras; see its setup guide, then pair it here.",
+   "summary": "CheapHunter Forecast is an optional server you run yourself for your trail cameras; see its setup guide, then connect it here.",
    "keywords": [
     "forecast server",
     "cheaphunter forecast",
@@ -2130,7 +2132,8 @@
     "trail cam forecast",
     "set up the server",
     "setup link",
-    "no forecast server paired"
+    "no forecast server paired",
+    "what is a forecast server"
    ],
    "section": "Forecast",
    "image": "forecast-unpaired.webp",
@@ -2139,31 +2142,34 @@
     "privacy",
     "photos-sharing"
    ],
-   "text": "This part is optional. CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal. 1. Set up the server with the CheapHunter Forecast setup guide. 2. A brand-new server shows a one-time setup link (in its log or from the installer). In Cheap Hunter tap Forecast , Pair a server , and scan or paste the link. Cheap Hunter opens it in your browser (https links only). 3. Finish the setup in the browser. At the end it shows a pairing code: pair with it. More detail A plain-http setup link isn't opened: anyone on the network could read its one-time code and take over the server. On your home network, type the link into your browser yourself, or set up https first (see the server's reverse-proxy guide). What the forecast means is in the forecast user guide. Your server and its photos are yours: Cheap Hunter's authors don't run it and see nothing from it.",
-   "html": "<p><strong>This part is optional.</strong> CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a\nRaspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal.</p>\n<ol><li>Set up the server with the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">CheapHunter Forecast setup guide</a>.</li><li>A brand-new server shows a one-time <strong>setup link</strong> (in its log or from the installer). In Cheap Hunter tap\n<strong>Forecast</strong>, <strong>Pair a server</strong>, and scan or paste the link. Cheap Hunter opens it in your browser (https links\nonly).</li><li>Finish the setup in the browser. At the end it shows a pairing code:\n<a href=\"#howto/pair-a-forecast-server\" data-howto=\"pair-a-forecast-server\">pair with it</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-unpaired.webp\" alt=\"Forecast: No forecast server paired, with the Pair a server button and the link to the setup guide\" loading=\"lazy\"></p>\n<details>\n<summary>More detail</summary>\n<p>A plain-http setup link isn't opened: anyone on the network could read its one-time code and take over the server.\nOn your home network, type the link into your browser yourself, or set up https first (see the server's\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md\" target=\"_blank\" rel=\"noopener noreferrer\">reverse-proxy guide</a>).\nWhat the forecast means is in the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">forecast user guide</a>.\nYour server and its photos are yours: Cheap Hunter's authors don't run it and see nothing from it.</p>\n</details>"
+   "text": "This part is optional. CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal. 1. Set up the server with the CheapHunter Forecast setup guide. 2. A brand-new server shows a one-time setup link (in its log or from the installer). In Cheap Hunter tap Forecast , then Scan the code (or Someone sent me a key to paste it). Cheap Hunter opens it in your browser (https links only). 3. Finish the setup in the browser. At the end it shows a code: connect with it. On the Forecast screen, What is a forecast server? under the three choices says the same in short, with the link to the setup guide. More detail A plain-http setup link isn't opened: anyone on the network could read its one-time code and take over the server. On your home network, type the link into your browser yourself, or set up https first (see the server's reverse-proxy guide). What the forecast means is in the forecast user guide. Your server and its photos are yours: Cheap Hunter's authors don't run it and see nothing from it.",
+   "html": "<p><strong>This part is optional.</strong> CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a\nRaspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal.</p>\n<ol><li>Set up the server with the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">CheapHunter Forecast setup guide</a>.</li><li>A brand-new server shows a one-time <strong>setup link</strong> (in its log or from the installer). In Cheap Hunter tap\n<strong>Forecast</strong>, then <strong>Scan the code</strong> (or <strong>Someone sent me a key</strong> to paste it). Cheap Hunter opens it in your\nbrowser (https links only).</li><li>Finish the setup in the browser. At the end it shows a code:\n<a href=\"#howto/pair-a-forecast-server\" data-howto=\"pair-a-forecast-server\">connect with it</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-unpaired.webp\" alt=\"Forecast: How do you want to connect? Scan the code, Someone sent me a key, Type the address, and What is a forecast server?\" loading=\"lazy\"></p>\n<p>On the Forecast screen, <strong>What is a forecast server?</strong> under the three choices says the same in short, with the link to\nthe setup guide.</p>\n<details>\n<summary>More detail</summary>\n<p>A plain-http setup link isn't opened: anyone on the network could read its one-time code and take over the server.\nOn your home network, type the link into your browser yourself, or set up https first (see the server's\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md\" target=\"_blank\" rel=\"noopener noreferrer\">reverse-proxy guide</a>).\nWhat the forecast means is in the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">forecast user guide</a>.\nYour server and its photos are yours: Cheap Hunter's authors don't run it and see nothing from it.</p>\n</details>"
   },
   {
    "slug": "pair-a-forecast-server",
-   "title": "Pair the app with your forecast server",
-   "summary": "Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and access key.",
+   "title": "Connect the app to your forecast server",
+   "summary": "Tap Forecast, then Scan the code (on your server's page, tap Connect your phone), or Type the address and access key.",
    "keywords": [
     "pair",
+    "connect",
     "qr code",
     "scan",
+    "scan the code",
     "admin access key",
     "admin key",
     "access key",
     "token",
     "forecast server",
-    "connect",
-    "address"
+    "address",
+    "type the address"
    ],
    "synonyms": [
     "connect to my server",
     "scan the qr code",
     "link the app to my server",
     "pairing code",
-    "how do i connect the forecast"
+    "how do i connect the forecast",
+    "pair the app"
    ],
    "section": "Forecast",
    "image": "forecast-pair.webp",
@@ -2172,13 +2178,13 @@
     "privacy",
     "forecast-limits"
    ],
-   "text": "1. Tap Forecast on the toolbar (or More → Forecast ), then Pair a server . 2. Pick one way: - Scan QR code : in your server's web control panel open Settings , \"Pair CheapHunter (admin)\", and scan the QR code. Or tap Read QR code from a photo for a picture or screenshot of it. - Paste : copy the server's pairing text, tap Paste under \"Or paste the key someone sent you\", then Pair . - Enter by hand : type the server address and its access key (the admin access key the server shows), then tap Pair . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. The key stays on your phone and isn't included in backups.",
-   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar (or <strong>More → Forecast</strong>), then <strong>Pair a server</strong>.</li><li>Pick one way:\n<ul><li><strong>Scan QR code</strong>: in your server's web control panel open <strong>Settings</strong>, &quot;Pair CheapHunter (admin)&quot;, and scan the\nQR code. Or tap <strong>Read QR code from a photo</strong> for a picture or screenshot of it.</li><li><strong>Paste</strong>: copy the server's pairing text, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li><strong>Enter by hand</strong>: type the server address and its <strong>access key</strong> (the admin access key the server shows), then tap\n<strong>Pair</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Pairing text pasted into the box, with the Paste and Pair buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Enter by hand: a server address and a hidden access key, with the Pair button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
+   "text": "1. Tap Forecast on the toolbar. If it's connected to a server already, tap Server at the top right and scroll to Connect to another server . 2. Under How do you want to connect? , pick one: - Scan the code : on your server's web page, tap Connect your phone . Then tap Scan with the camera , or Use a photo of the code for a picture or screenshot of it. - Someone sent me a key : for the message your server copies for your phone (\"Can't scan? Copy a message to send to your phone\"). Paste the whole message, then tap Connect . - Type the address : on your server's page, tap Connect your phone , then Type the address instead . Type the address and the access key it shows, then tap Connect . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. Other ways to connect at the top of each step goes back to the three choices. The key stays on your phone and isn't included in backups.",
+   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar. If it's connected to a server already, tap <strong>Server</strong> at the top right and scroll\nto <strong>Connect to another server</strong>.</li><li>Under <strong>How do you want to connect?</strong>, pick one:\n<ul><li><strong>Scan the code</strong>: on your server's web page, tap <strong>Connect your phone</strong>. Then tap <strong>Scan with the camera</strong>, or\n<strong>Use a photo of the code</strong> for a picture or screenshot of it.</li><li><strong>Someone sent me a key</strong>: for the message your server copies for your phone (&quot;Can't scan? Copy a message to send\nto your phone&quot;). Paste the whole message, then tap <strong>Connect</strong>.</li><li><strong>Type the address</strong>: on your server's page, tap <strong>Connect your phone</strong>, then <strong>Type the address instead</strong>. Type\nthe address and the <strong>access key</strong> it shows, then tap <strong>Connect</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p><strong>Other ways to connect</strong> at the top of each step goes back to the three choices.</p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Scan the code: Scan with the camera and Use a photo of the code, with Other ways to connect above\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Type the address: a server address and a hidden access key, with the Connect button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
   },
   {
    "slug": "pair-with-a-share-key",
    "title": "Use a share key someone sent you",
-   "summary": "Tap Forecast, Pair a server, then scan their QR code or paste the whole message they sent under Or paste the key someone sent you.",
+   "summary": "Tap Forecast, then Someone sent me a key, and paste the whole message they sent; or Scan the code they show you.",
    "keywords": [
     "share key",
     "read-only",
@@ -2186,7 +2192,8 @@
     "friend",
     "paste",
     "qr code",
-    "guest"
+    "guest",
+    "someone sent me a key"
    ],
    "synonyms": [
     "my buddy sent me a key",
@@ -2201,8 +2208,8 @@
     "forecast-limits",
     "http"
    ],
-   "text": "1. Tap Forecast on the toolbar, then Pair a server . 2. Scan the QR code they showed or sent you ( Scan QR code , or Read QR code from a photo ). Or copy the whole message they sent, tap Paste under \"Or paste the key someone sent you\", then Pair . 3. The forecast opens, showing only what they chose to share. A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your personal use: don't pass it or the key on.",
-   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar, then <strong>Pair a server</strong>.</li><li>Scan the QR code they showed or sent you (<strong>Scan QR code</strong>, or <strong>Read QR code from a photo</strong>). Or copy the whole\nmessage they sent, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li>The forecast opens, showing only what they chose to share.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"The pairing text pasted into the box under Or paste the key someone sent you, with Paste and Pair\" loading=\"lazy\"></p>\n<p>A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your\npersonal use: don't pass it or the key on.</p>"
+   "text": "1. Tap Forecast on the toolbar. If it's connected to a server already, tap Server at the top right and scroll to Connect to another server . 2. Tap Someone sent me a key , paste the whole message they sent you (words and all), then tap Connect . Or, standing together, tap Scan the code and scan the code they show you. 3. The forecast opens, showing only what they chose to share. A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your personal use: don't pass it or the key on.",
+   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar. If it's connected to a server already, tap <strong>Server</strong> at the top right and scroll\nto <strong>Connect to another server</strong>.</li><li>Tap <strong>Someone sent me a key</strong>, paste the whole message they sent you (words and all), then tap <strong>Connect</strong>. Or,\nstanding together, tap <strong>Scan the code</strong> and scan the code they show you.</li><li>The forecast opens, showing only what they chose to share.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Someone sent me a key: the whole message pasted into the box, with Paste and Connect\" loading=\"lazy\"></p>\n<p>A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your\npersonal use: don't pass it or the key on.</p>"
   },
   {
    "slug": "use-an-http-server",
@@ -2222,15 +2229,17 @@
     "not safe on the internet",
     "http warning",
     "stop using http",
-    "is it safe"
+    "is it safe",
+    "home network only",
+    "turn off home-network mode"
    ],
    "section": "Forecast",
    "image": "forecast-http-home.webp",
    "disclaimers": [
     "http"
    ],
-   "text": "Cheap Hunter always tries a secure https:// connection first. Nothing is sent with your key until you agree. 1. On your home network (an address like 192.168.x.x or 10.x.x.x ) you get one mild question. Tap Use http if that's your server. 2. Anywhere else (an internet address or a host name) you get a strong warning in two steps: Continue , then Use http anyway . Better: tap Cancel and set up https on the server. You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to http. See the server's reverse-proxy guide.",
-   "html": "<p>Cheap Hunter always tries a secure <strong>https://</strong> connection first. Nothing is sent with your key until you agree.</p>\n<ol><li><strong>On your home network</strong> (an address like <code>192.168.x.x</code> or <code>10.x.x.x</code>) you get one mild question. Tap <strong>Use http</strong>\nif that's your server.</li><li><strong>Anywhere else</strong> (an internet address or a host name) you get a strong warning in two steps: <strong>Continue</strong>, then\n<strong>Use http anyway</strong>. Better: tap <strong>Cancel</strong> and set up https on the server.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-http-home.webp\" alt=\"Use an unencrypted connection? 192.168.1.50 didn't answer over https, but it does over plain http\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-http-strong-1.webp\" alt=\"Unencrypted connection: not safe on the internet, with Cancel and Continue\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-http-strong-2.webp\" alt=\"Send your key unencrypted? with Cancel and Use http anyway\" loading=\"lazy\"></p>\n<p>You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to\nhttp. See the server's\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md\" target=\"_blank\" rel=\"noopener noreferrer\">reverse-proxy guide</a>.</p>"
+   "text": "Cheap Hunter always tries a secure https:// connection first. Nothing is sent with your key until you agree. 1. On your home network (an address like 192.168.x.x or 10.x.x.x ) you get one mild question. Tap Use http if that's your server. 2. Anywhere else (an internet address or a host name) you get a strong warning in two steps: Continue , then Use http anyway . Better: tap Cancel and set up https on the server. On the Server screen ( Server at the top right of the forecast), the Connection row then says Home network only (or Not secure outside your home network), and Turn off home-network mode goes back to https or disconnects. You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to http. See the server's reverse-proxy guide.",
+   "html": "<p>Cheap Hunter always tries a secure <strong>https://</strong> connection first. Nothing is sent with your key until you agree.</p>\n<ol><li><strong>On your home network</strong> (an address like <code>192.168.x.x</code> or <code>10.x.x.x</code>) you get one mild question. Tap <strong>Use http</strong>\nif that's your server.</li><li><strong>Anywhere else</strong> (an internet address or a host name) you get a strong warning in two steps: <strong>Continue</strong>, then\n<strong>Use http anyway</strong>. Better: tap <strong>Cancel</strong> and set up https on the server.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-http-home.webp\" alt=\"Use an unencrypted connection? 192.168.1.50 didn't answer over https, but it does over plain http\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-http-strong-1.webp\" alt=\"Unencrypted connection: not safe on the internet, with Cancel and Continue\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-http-strong-2.webp\" alt=\"Send your key unencrypted? with Cancel and Use http anyway\" loading=\"lazy\"></p>\n<p>On the Server screen (<strong>Server</strong> at the top right of the forecast), the <strong>Connection</strong> row then says <strong>Home network\nonly</strong> (or <strong>Not secure</strong> outside your home network), and <strong>Turn off home-network mode</strong> goes back to https or\ndisconnects. You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to\nhttp. See the server's\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md\" target=\"_blank\" rel=\"noopener noreferrer\">reverse-proxy guide</a>.</p>"
   },
   {
    "slug": "read-the-forecast",
@@ -2268,8 +2277,8 @@
     "regs",
     "weather-credit"
    ],
-   "text": "1. Tap Forecast on the toolbar. 2. At the top, Cameras: picks what the whole forecast is for: everything ( All properties , or All cameras with one property), one property ( All cameras at West Fork ) or one camera. The Season log shows the same choice. Under it, Animal picks, e.g., Any deer , Buck or Turkey . Each shows only when there's more than one to choose from. 3. Tap a drop-down to change it. 4. Best sits : the best 2-hour windows this week, best first. Under the time, how it compares in plain words (such as 4 times better than usual ) and the weather then (such as 27°F · clear · calm ). On the right, just a big number: the rough chance of at least one visit in those 2 hours (such as 42% ). It never shows more than 99%: nothing is certain. 5. Tap a best sit (or its See this morning › , See this afternoon › or See this evening › ; a night sit says See these hours › ) to see it on the grid: its two hours get a thick outline, the first one's words open in the bubble, and the grid scrolls into view. 6. Next 7 days : one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed out. Tap a square to see that hour in words: the day and hour, how good it is, the chance, the weather and the property (\"Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West Fork.\"). Tap it again, or ✕ , to close it. The grid shows one property at a time: on All properties it has a button for each (only the grid changes); on one property or camera it names it, such as West Fork · to see another place, change Cameras at the top . 7. Activity and Notes follow. Pull down to refresh. The server's status and tools are behind Server at the top right (see Check, re-check or unpair your forecast server). The forecast's weather is \"Weather data by Open-Meteo.com\" (CC BY 4.0), fetched by your server.",
-   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar.</li><li>At the top, <strong>Cameras:</strong> picks what the whole forecast is for: everything (<strong>All properties</strong>, or <strong>All\ncameras</strong> with one property), one property (<strong>All cameras at West Fork</strong>) or one camera. The Season log shows the\nsame choice. Under it, <strong>Animal</strong> picks, e.g., <strong>Any deer</strong>, <strong>Buck</strong> or <strong>Turkey</strong>. Each shows only when\nthere's more than one to choose from.</li><li>Tap a drop-down to change it.</li><li><strong>Best sits</strong>: the best 2-hour windows this week, best first. Under the time, how it compares in plain words\n(such as <strong>4 times better than usual</strong>) and the weather then (such as <em>27°F · clear · calm</em>). On the right, just\na big number: the rough chance of at least one visit in those 2 hours (such as <strong>42%</strong>). It never shows more than\n99%: nothing is certain.</li><li><strong>Tap a best sit</strong> (or its <strong>See this morning ›</strong>, <strong>See this afternoon ›</strong> or <strong>See this evening ›</strong>; a night sit\nsays <strong>See these hours ›</strong>) to see it on the grid: its two hours get a thick outline, the first one's words open\nin the bubble, and the grid scrolls into view.</li><li><strong>Next 7 days</strong>: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed\nout. <strong>Tap a square</strong> to see that hour in words: the day and hour, how good it is, the chance, the weather and\nthe property (&quot;Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West\nFork.&quot;). Tap it again, or <strong>✕</strong>, to close it. The grid shows one property at a time: on <strong>All properties</strong> it\nhas a button for each (only the grid changes); on one property or camera it names it, such as <strong>West Fork · to\nsee another place, change Cameras at the top</strong>.</li><li><strong>Activity</strong> and <strong>Notes</strong> follow. Pull down to refresh. The server's status and tools are behind <strong>Server</strong> at\nthe top right (see <a href=\"#howto/check-or-change-the-pairing\" data-howto=\"check-or-change-the-pairing\">Check, re-check or unpair your forecast server</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast.webp\" alt=\"Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather, its chance of a visit as a big percent on the right and a See this morning link\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-week.webp\" alt=\"Next 7 days after tapping the best sit: a button for each property with West Fork picked, a colored grid of hours for each day, the sit's two hours outlined, and the first hour in words in a bubble above the grid with a close button\" loading=\"lazy\"></p>\n<p>The forecast's weather is &quot;Weather data by Open-Meteo.com&quot; (CC BY 4.0), fetched by your server.</p>"
+   "text": "1. Tap Forecast on the toolbar. 2. At the top, Cameras: picks what the whole forecast is for: everything ( All properties , or All cameras with one property), one property ( All cameras at West Fork ) or one camera. The Season log shows the same choice. Under it, Animal picks, e.g., Any deer , Buck or Turkey . Each shows only when there's more than one to choose from. 3. Tap a drop-down to change it. 4. Best sits : the best 2-hour windows this week, best first. Under the time, how it compares in plain words (such as 4 times better than usual ) and the weather then (such as 27°F · clear · calm ). On the right, just a big number: the rough chance of at least one visit in those 2 hours (such as 42% ). It never shows more than 99%: nothing is certain. 5. Tap a best sit (or its See this morning › , See this afternoon › or See this evening › ; a night sit says See these hours › ) to see it on the grid: its two hours get a thick outline, the first one's words open in the bubble, and the grid scrolls into view. 6. Next 7 days : one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed out. Tap a square to see that hour in words: the day and hour, how good it is, the chance, the weather and the property (\"Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West Fork.\"). Tap it again, or ✕ , to close it. The grid shows one property at a time: on All properties it has a button for each (only the grid changes); on one property or camera it names it, such as West Fork · to see another place, change Cameras at the top . 7. Activity and Notes follow. Pull down to refresh. The server's status and tools are behind Server at the top right (see Test or disconnect your forecast server). The forecast's weather is \"Weather data by Open-Meteo.com\" (CC BY 4.0), fetched by your server.",
+   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar.</li><li>At the top, <strong>Cameras:</strong> picks what the whole forecast is for: everything (<strong>All properties</strong>, or <strong>All\ncameras</strong> with one property), one property (<strong>All cameras at West Fork</strong>) or one camera. The Season log shows the\nsame choice. Under it, <strong>Animal</strong> picks, e.g., <strong>Any deer</strong>, <strong>Buck</strong> or <strong>Turkey</strong>. Each shows only when\nthere's more than one to choose from.</li><li>Tap a drop-down to change it.</li><li><strong>Best sits</strong>: the best 2-hour windows this week, best first. Under the time, how it compares in plain words\n(such as <strong>4 times better than usual</strong>) and the weather then (such as <em>27°F · clear · calm</em>). On the right, just\na big number: the rough chance of at least one visit in those 2 hours (such as <strong>42%</strong>). It never shows more than\n99%: nothing is certain.</li><li><strong>Tap a best sit</strong> (or its <strong>See this morning ›</strong>, <strong>See this afternoon ›</strong> or <strong>See this evening ›</strong>; a night sit\nsays <strong>See these hours ›</strong>) to see it on the grid: its two hours get a thick outline, the first one's words open\nin the bubble, and the grid scrolls into view.</li><li><strong>Next 7 days</strong>: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed\nout. <strong>Tap a square</strong> to see that hour in words: the day and hour, how good it is, the chance, the weather and\nthe property (&quot;Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West\nFork.&quot;). Tap it again, or <strong>✕</strong>, to close it. The grid shows one property at a time: on <strong>All properties</strong> it\nhas a button for each (only the grid changes); on one property or camera it names it, such as <strong>West Fork · to\nsee another place, change Cameras at the top</strong>.</li><li><strong>Activity</strong> and <strong>Notes</strong> follow. Pull down to refresh. The server's status and tools are behind <strong>Server</strong> at\nthe top right (see <a href=\"#howto/check-or-change-the-pairing\" data-howto=\"check-or-change-the-pairing\">Test or disconnect your forecast server</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast.webp\" alt=\"Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather, its chance of a visit as a big percent on the right and a See this morning link\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-week.webp\" alt=\"Next 7 days after tapping the best sit: a button for each property with West Fork picked, a colored grid of hours for each day, the sit's two hours outlined, and the first hour in words in a bubble above the grid with a close button\" loading=\"lazy\"></p>\n<p>The forecast's weather is &quot;Weather data by Open-Meteo.com&quot; (CC BY 4.0), fetched by your server.</p>"
   },
   {
    "slug": "see-recent-activity",
@@ -2369,27 +2378,30 @@
   },
   {
    "slug": "check-or-change-the-pairing",
-   "title": "Check, re-check or unpair your forecast server",
-   "summary": "Tap Server at the top right of the forecast to see the server, key and connection, re-check it, stop using http, or unpair.",
+   "title": "Test or disconnect your forecast server",
+   "summary": "Tap Server at the top right of the forecast to see the server, key and connection, test it, turn off home-network mode, or disconnect.",
    "keywords": [
     "pairing",
     "unpair",
+    "disconnect",
     "re-check",
+    "test the connection",
     "connection",
     "key",
     "admin",
     "read-only",
     "server",
-    "gear",
-    "settings",
-    "not encrypted"
+    "home network only",
+    "not secure"
    ],
    "synonyms": [
     "disconnect the server",
     "forget server",
     "change server",
     "which key am i using",
-    "stop using http"
+    "stop using http",
+    "unpair",
+    "turn off home-network mode"
    ],
    "section": "Forecast",
    "image": "forecast-paired.webp",
@@ -2397,8 +2409,8 @@
     "http",
     "privacy"
    ],
-   "text": "1. On the forecast, tap Server at the top right. 2. Under Paired : Server , Key (Admin or Read-only share) and Connection ( Encrypted (https) or Not encrypted (http) ). 3. Under Check or unpair , Re-check connection and key tests it now. 4. Stop using http switches to https if the server has it, or unpairs. 5. Unpair forgets the server and deletes the saved forecast. The key and the saved forecast stay on the phone and aren't in backups. To pair another server, use the pairing options lower on the same screen. With the admin access key, the same screen also has the server's status and its tools.",
-   "html": "<ol><li>On the forecast, tap <strong>Server</strong> at the top right.</li><li>Under <strong>Paired</strong>: <strong>Server</strong>, <strong>Key</strong> (Admin or Read-only share) and <strong>Connection</strong> (<em>Encrypted (https)</em> or\n<em>Not encrypted (http)</em>).</li><li>Under <strong>Check or unpair</strong>, <strong>Re-check connection and key</strong> tests it now.</li><li><strong>Stop using http</strong> switches to https if the server has it, or unpairs.</li><li><strong>Unpair</strong> forgets the server and deletes the saved forecast.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paired.webp\" alt=\"Paired: the server address, the key (Admin) and a not-encrypted home-network connection, then the Server tools: Share with someone, Upload photos and more\" loading=\"lazy\"></p>\n<p>The key and the saved forecast stay on the phone and aren't in backups. To pair another server, use the pairing\noptions lower on the same screen. With the admin access key, the same screen also has the server's\n<a href=\"#howto/check-your-server-status\" data-howto=\"check-your-server-status\">status</a> and its tools.</p>"
+   "text": "1. On the forecast, tap Server at the top right. 2. Under Connected : Server , Key (Admin or Read-only share) and Connection : - Secure : encrypted (https), safe at home and over the internet. - Home network only : safe on your home Wi-Fi, not over the internet. The app switches to a secure link on its own when the server offers one. - Not secure : an unencrypted link outside your home network. Set up https on the server. 3. Under Test or disconnect , Test the connection checks the address and the key now. 4. Turn off home-network mode (or Stop using the unencrypted link ) uses the server's secure link (https) if it has one, or disconnects. 5. Disconnect from this server forgets the server and deletes the saved forecast. The server itself isn't changed. The key and the saved forecast stay on the phone and aren't in backups. To connect another server, use Connect to another server lower on the same screen. With the admin access key, the same screen also has the server's status and its tools.",
+   "html": "<ol><li>On the forecast, tap <strong>Server</strong> at the top right.</li><li>Under <strong>Connected</strong>: <strong>Server</strong>, <strong>Key</strong> (Admin or Read-only share) and <strong>Connection</strong>:\n<ul><li><em>Secure</em>: encrypted (https), safe at home and over the internet.</li><li><em>Home network only</em>: safe on your home Wi-Fi, not over the internet. The app switches to a secure link on its own\nwhen the server offers one.</li><li><em>Not secure</em>: an unencrypted link outside your home network. Set up https on the server.</li></ul></li><li>Under <strong>Test or disconnect</strong>, <strong>Test the connection</strong> checks the address and the key now.</li><li><strong>Turn off home-network mode</strong> (or <strong>Stop using the unencrypted link</strong>) uses the server's secure link (https) if it\nhas one, or disconnects.</li><li><strong>Disconnect from this server</strong> forgets the server and deletes the saved forecast. The server itself isn't\nchanged.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paired.webp\" alt=\"Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more\" loading=\"lazy\"></p>\n<p>The key and the saved forecast stay on the phone and aren't in backups. To connect another server, use <strong>Connect to\nanother server</strong> lower on the same screen. With the admin access key, the same screen also has the server's\n<a href=\"#howto/check-your-server-status\" data-howto=\"check-your-server-status\">status</a> and its tools.</p>"
   },
   {
    "slug": "check-your-server-status",
@@ -2505,8 +2517,8 @@
     "live-locations",
     "forecast-limits"
    ],
-   "text": "Admin access key only. A share key is read-only: they see only what you check. 1. On the forecast, tap Server at the top right, then Share with someone under Server tools . 2. Type who it's for. 3. Under What they can see , check Forecast and, if you choose, Activity . Activity shows a state-law notice and asks first. 4. Under Which cameras , pick All cameras or Only the ones I pick . 5. Tap Make share key . 6. The key is shown once : let them scan the QR code, or tap Copy or Share and pick an app. 7. They pair with it as in Use a share key someone sent you. Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys. More detail The full step-by-step, from the app and from the server's web page, is in Share keys in the forecast user guide.",
-   "html": "<p>Admin access key only. A share key is read-only: they see only what you check.</p>\n<ol><li>On the forecast, tap <strong>Server</strong> at the top right, then <strong>Share with someone</strong> under <strong>Server tools</strong>.</li><li>Type who it's for.</li><li>Under <strong>What they can see</strong>, check <strong>Forecast</strong> and, if you choose, <strong>Activity</strong>. Activity shows a state-law notice\nand asks first.</li><li>Under <strong>Which cameras</strong>, pick <strong>All cameras</strong> or <strong>Only the ones I pick</strong>.</li><li>Tap <strong>Make share key</strong>.</li><li>The key is shown <strong>once</strong>: let them scan the QR code, or tap <strong>Copy</strong> or <strong>Share</strong> and pick an app.</li><li>They pair with it as in <a href=\"#howto/pair-with-a-share-key\" data-howto=\"pair-with-a-share-key\">Use a share key someone sent you</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-share.webp\" alt=\"Share with someone: who it's for, Forecast on and Activity off, all cameras or only the ones you pick, and Make share key\" loading=\"lazy\"></p>\n<p>Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys.</p>\n<details>\n<summary>More detail</summary>\n<p>The full step-by-step, from the app and from the server's web page, is in\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md#share-keys\" target=\"_blank\" rel=\"noopener noreferrer\">Share keys in the forecast user guide</a>.</p>\n</details>"
+   "text": "Admin access key only. A share key is read-only: they see only what you check. 1. On the forecast, tap Server at the top right, then Share with someone under Server tools . 2. Type who it's for. 3. Under What they can see , check Forecast and, if you choose, Activity . Activity shows a state-law notice and asks first. 4. Under Which cameras , pick All cameras or Only the ones I pick . 5. Tap Make share key . 6. The key is shown once : let them scan the QR code, or tap Copy or Share and pick an app. 7. In the app they tap Forecast , then Someone sent me a key (or Scan the code ), as in Use a share key someone sent you. Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys. More detail The full step-by-step, from the app and from the server's web page, is in Share keys in the forecast user guide.",
+   "html": "<p>Admin access key only. A share key is read-only: they see only what you check.</p>\n<ol><li>On the forecast, tap <strong>Server</strong> at the top right, then <strong>Share with someone</strong> under <strong>Server tools</strong>.</li><li>Type who it's for.</li><li>Under <strong>What they can see</strong>, check <strong>Forecast</strong> and, if you choose, <strong>Activity</strong>. Activity shows a state-law notice\nand asks first.</li><li>Under <strong>Which cameras</strong>, pick <strong>All cameras</strong> or <strong>Only the ones I pick</strong>.</li><li>Tap <strong>Make share key</strong>.</li><li>The key is shown <strong>once</strong>: let them scan the QR code, or tap <strong>Copy</strong> or <strong>Share</strong> and pick an app.</li><li>In the app they tap <strong>Forecast</strong>, then <strong>Someone sent me a key</strong> (or <strong>Scan the code</strong>), as in\n<a href=\"#howto/pair-with-a-share-key\" data-howto=\"pair-with-a-share-key\">Use a share key someone sent you</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-share.webp\" alt=\"Share with someone: who it's for, Forecast on and Activity off, all cameras or only the ones you pick, and Make share key\" loading=\"lazy\"></p>\n<p>Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys.</p>\n<details>\n<summary>More detail</summary>\n<p>The full step-by-step, from the app and from the server's web page, is in\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md#share-keys\" target=\"_blank\" rel=\"noopener noreferrer\">Share keys in the forecast user guide</a>.</p>\n</details>"
   },
   {
    "slug": "manage-share-keys",
@@ -2829,7 +2841,7 @@
   {
    "slug": "change-units-and-display",
    "title": "Change units, dark mode and display",
-   "summary": "Tap More and scroll to Units & display: appearance (light or dark), imperial or metric, coordinates, legal light and scent cone length.",
+   "summary": "Tap More and scroll to Units & display: appearance (light or dark), imperial or metric, how to show map positions, legal light and scent cone length.",
    "keywords": [
     "settings",
     "units",
@@ -2856,8 +2868,8 @@
    "disclaimers": [
     "regs"
    ],
-   "text": "1. Tap More on the toolbar and scroll to Units & display . 2. Appearance : System follows your phone, or pick Light or Dark . 3. Units : Imperial (feet, miles, acres) or Metric . 4. Coordinates : Decimal , Deg Min Sec or MGRS . 5. Legal shooting light : minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule. 6. Scent cone length : how far the scent cone reaches.",
-   "html": "<ol><li>Tap <strong>More</strong> on the toolbar and scroll to <strong>Units &amp; display</strong>.</li><li><strong>Appearance</strong>: <strong>System</strong> follows your phone, or pick <strong>Light</strong> or <strong>Dark</strong>.</li><li><strong>Units</strong>: <strong>Imperial</strong> (feet, miles, acres) or <strong>Metric</strong>.</li><li><strong>Coordinates</strong>: <strong>Decimal</strong>, <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li><li><strong>Legal shooting light</strong>: minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule.</li><li><strong>Scent cone length</strong>: how far the scent cone reaches.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}settings.webp\" alt=\"The More page: Hunting tools first, then Help, then your data and settings\" loading=\"lazy\"></p>"
+   "text": "1. Tap More on the toolbar and scroll to Units & display . 2. Appearance : System follows your phone, or pick Light or Dark . 3. Units : Imperial (feet, miles, acres) or Metric . 4. How to show map positions : tap an example, decimal ( 38.50000, -92.50000 ), degrees-minutes-seconds ( 38°30'0.0\"N ) or Military grid (MGRS). 5. Legal shooting light : minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule. 6. Scent cone length : how far the scent cone reaches.",
+   "html": "<ol><li>Tap <strong>More</strong> on the toolbar and scroll to <strong>Units &amp; display</strong>.</li><li><strong>Appearance</strong>: <strong>System</strong> follows your phone, or pick <strong>Light</strong> or <strong>Dark</strong>.</li><li><strong>Units</strong>: <strong>Imperial</strong> (feet, miles, acres) or <strong>Metric</strong>.</li><li><strong>How to show map positions</strong>: tap an example, decimal (<strong>38.50000, -92.50000</strong>), degrees-minutes-seconds\n(<strong>38°30'0.0&quot;N</strong>) or <strong>Military grid</strong> (MGRS).</li><li><strong>Legal shooting light</strong>: minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule.</li><li><strong>Scent cone length</strong>: how far the scent cone reaches.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, how to show map positions, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}settings.webp\" alt=\"The More page: Hunting tools first, then Help, then your data and settings\" loading=\"lazy\"></p>"
   },
   {
    "slug": "support-the-project",
@@ -3292,24 +3304,24 @@
   "conditions.webp": "c79772716ff1",
   "disclaimer.webp": "fbd2c73a6856",
   "forecast-activity.webp": "71b9d99ac865",
-  "forecast-http-home.webp": "11b179d5ffc2",
-  "forecast-http-strong-1.webp": "8943c8a5b457",
-  "forecast-http-strong-2.webp": "812a83b29028",
+  "forecast-http-home.webp": "c1b558f74b60",
+  "forecast-http-strong-1.webp": "6e916189090a",
+  "forecast-http-strong-2.webp": "00f0fe2e98c3",
   "forecast-import-banner.webp": "8b391884370d",
   "forecast-log-visit.webp": "cd45939f8630",
-  "forecast-manual.webp": "ed814ee9bd0a",
+  "forecast-manual.webp": "9230bc71248d",
   "forecast-offline.webp": "b071b8ac5e8f",
-  "forecast-pair.webp": "9171d3d6789b",
-  "forecast-paired.webp": "3dc59412eb10",
-  "forecast-paste.webp": "a5c253a68159",
+  "forecast-pair.webp": "f72359357789",
+  "forecast-paired.webp": "ecde3113d9c9",
+  "forecast-paste.webp": "8d65c63a136d",
   "forecast-season-day.webp": "9fcb0dbe25aa",
   "forecast-season.webp": "0350708c0ef7",
   "forecast-server-settings.webp": "5ac286748618",
   "forecast-server-tools.webp": "976d0b4c1ce9",
-  "forecast-server.webp": "f6a541c758c0",
+  "forecast-server.webp": "6cc8aaede229",
   "forecast-share.webp": "7bbfc1bf0ac8",
-  "forecast-unpaired.webp": "b8c78c6f1664",
-  "forecast-update-check.webp": "94632e6a85fd",
+  "forecast-unpaired.webp": "610df2fb90d2",
+  "forecast-update-check.webp": "bf6221bf556f",
   "forecast-upload-done.webp": "ac49af3fce28",
   "forecast-upload-picked.webp": "c06606a50e1e",
   "forecast-upload-warning.webp": "e8c15e9b47d4",
@@ -3361,9 +3373,9 @@
   "search-places.webp": "d369e9bc2f39",
   "search-spots.webp": "379fc89767ab",
   "settings-data-legal.webp": "f6cff8ab9f79",
-  "settings-data.webp": "5f889a165e7f",
+  "settings-data.webp": "6e9de5ad3776",
   "settings-help.webp": "e062fab6d9f4",
-  "settings-units.webp": "5a5608a32715",
+  "settings-units.webp": "a3be1cf599b5",
   "settings-your-data.webp": "cb6e0dad3c3c",
   "settings.webp": "e062fab6d9f4",
   "spot-facing-exact.webp": "628d3f84b455",

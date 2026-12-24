@@ -2,13 +2,12 @@
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
 import { computed, nextTick, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import ForecastSetupGuideLink from '../components/ForecastSetupGuideLink.vue';
+import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
-import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { promptDialog, showAlert, toast } from '../composables/dialogs';
@@ -415,15 +414,12 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
     </ion-refresher>
 
     <div v-if="forecastServer.notice && !pairing" class="banner warn">{{ forecastServer.notice }}</div>
-    <UiEmpty
-      v-if="forecastServer.loaded && !pairing"
-      icon="paw"
-      title="No forecast server paired"
-      body="CheapHunter Forecast is a server you run yourself for your trail cameras. Pair it to see the best times to sit, by animal."
-    >
-      <UiButton title="Pair a server" icon="qrcode-scan" @click="push('/forecast/pair')" />
-      <ForecastSetupGuideLink class="setup-guide-note" />
-    </UiEmpty>
+    <!-- not connected: the same one question as the Server screen; each choice opens its one short step there. The
+         words match the forecast server's own steps ("tap Forecast, then Scan the code"). -->
+    <div v-if="forecastServer.loaded && !pairing" class="unpaired" data-test="unpaired">
+      <p class="unpaired-lead">See the best times to sit, by animal, from your own trail cameras.</p>
+      <ForecastConnectChoices @pick="(w) => push(`/forecast/pair?way=${w}`)" />
+    </div>
 
     <template v-else-if="pairing">
       <button v-if="admin && imports.active" class="banner import" data-test="import-banner" @click="push('/forecast/storage')">
@@ -636,10 +632,15 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   font-weight: 600;
   color: var(--ch-brand-ink);
 }
-.setup-guide-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
+.unpaired {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px 2px 0;
+}
+.unpaired-lead {
+  margin: 4px 16px 0;
+  font-size: 15px;
+  line-height: 1.4;
   color: var(--ch-sub);
 }
 .filters {

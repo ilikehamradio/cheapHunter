@@ -15,6 +15,7 @@ vi.mock('../../src/lib/platform/share', async (orig) => ({
     return true;
   }),
 }));
+const pushed = vi.hoisted(() => [] as string[]);
 vi.mock('@ionic/vue', () => {
   const pass = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', { class: name }, slots.default?.()) });
   return {
@@ -22,7 +23,7 @@ vi.mock('@ionic/vue', () => {
       enterHooks.push(f);
       onMounted(f);
     },
-    useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
+    useIonRouter: () => ({ push: vi.fn((p: string) => pushed.push(p)), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
     IonRefresher: pass('ion-refresher'),
     IonRefresherContent: pass('ion-refresher-content'),
     onIonViewDidLeave: (f: () => void) => leaveHooks.push(f),
@@ -125,10 +126,18 @@ async function show() {
   return w;
 }
 
-test('not paired: offers pairing, no forecast', async () => {
+test('not paired (A10): one question, three big choices in the server\'s own words; each opens its step', async () => {
+  pushed.length = 0;
   const w = await show();
-  expect(w.text()).toContain('No forecast server paired');
-  expect(w.text()).toContain('Pair a server');
+  const c = w.get('[data-test="connect-choices"]');
+  expect(c.text()).toContain('How do you want to connect?');
+  const titles = c.findAll('button').map((b) => b.find('.title').text());
+  // the forecast server tells people: "tap Forecast, then Scan the code / Someone sent me a key / Type the address"
+  expect(titles).toEqual(['Scan the code', 'Someone sent me a key', 'Type the address']);
+  for (const way of ['scan', 'paste', 'type']) await w.get(`[data-test="connect-${way}"]`).trigger('click');
+  expect(pushed).toEqual(['/forecast/pair?way=scan', '/forecast/pair?way=paste', '/forecast/pair?way=type']);
+  expect(w.text()).not.toMatch(/\bpair(ed|ing)?\b/i); // no jargon before the first button
+  expect(w.find('[data-test="filters"]').exists()).toBe(false);
 });
 
 test('not paired: links to the forecast server setup guide, opened in the system browser', async () => {

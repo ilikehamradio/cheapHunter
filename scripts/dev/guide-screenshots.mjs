@@ -784,18 +784,21 @@ async function main() {
     if (want('forecast') && fcServer) {
       console.log('==> Forecast');
       await open('/forecast');
-      await page.getByText('No forecast server paired').waitFor();
+      // not connected (A10): one question, three big choices; each opens its one short step on the Server screen
+      await visible('[data-test="connect-choices"]').waitFor();
       await shot('forecast-unpaired');
-      await page.getByText('Pair a server').click();
-      await page.getByText('Pair with your server').waitFor();
+      await visible('[data-test="connect-scan"]').click();
+      await page.waitForURL(/\/forecast\/pair/);
+      await visible('[data-test="step-scan"]').waitFor();
       await shot('forecast-pair', { wait: 800 });
 
-      await visible('ion-content').getByText('Enter by hand', { exact: true }).click();
+      await visible('[data-test="other-ways"]').click();
+      await visible('[data-test="connect-type"]').click();
       await visible('input[aria-label="Server address"]').fill(FC_PUBLIC);
       await visible('input[aria-label="Access key"]').fill(FC_TOKEN);
       await scrollTo(visible('input[aria-label="Server address"]'), 'center');
       await shot('forecast-manual');
-      await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).last().click();
+      await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
       await page.locator('ion-alert', { hasText: 'not safe on the internet' }).waitFor({ timeout: 30000 });
       await shot('forecast-http-strong-1', { wait: 900 });
       await alertBtn('Continue').click();
@@ -804,12 +807,17 @@ async function main() {
       await alertBtn('Cancel').click();
       await page.waitForTimeout(800);
 
-      await open('/forecast/pair');
-      const payload = JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' });
+      await open('/forecast/pair?way=paste');
+      // the server's own "message to send to your phone" (plain.js pairingText), pasted whole
+      const payload =
+        "To connect my phone to my CheapHunter Forecast server: open CheapHunter, tap Forecast (if it's connected to a server already, tap " +
+        'Server at the top right), then Someone sent me a key, and paste this whole message. It holds the admin access key: never send it ' +
+        'to anyone else.\n\n' +
+        JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' });
       await visible('textarea').fill(payload);
       await scrollTo(visible('textarea'), 'center');
       await shot('forecast-paste');
-      await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).first().click();
+      await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
       await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
       await shot('forecast-http-home', { wait: 900 });
       await alertBtn('Use http').click();
@@ -847,7 +855,7 @@ async function main() {
       await shot('forecast-activity', { wait: 1000 });
 
       await open('/forecast/pair');
-      await visible('ion-content').getByText('Paired', { exact: true }).waitFor();
+      await visible('ion-content').getByText('Connected', { exact: true }).waitFor();
       await shot('forecast-paired');
       // the admin's Share with someone screen, only looked at (no key is made)
       await visible('ion-content').getByText('Share with someone', { exact: true }).click();
@@ -868,9 +876,9 @@ async function main() {
     let paired = want('forecast');
     const ensurePaired = async () => {
       if (paired) return;
-      await open('/forecast/pair');
+      await open('/forecast/pair?way=paste');
       await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' }));
-      await visible('ion-content').locator('ion-button, button', { hasText: 'Pair' }).first().click();
+      await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
       await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
       await alertBtn('Use http').click();
       await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
