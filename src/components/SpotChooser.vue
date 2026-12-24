@@ -68,6 +68,7 @@ const emit = defineEmits<{ pick: [w: Waypoint]; cancel: [] }>();
   display: flex;
   flex-direction: column;
   max-height: 40vh;
+  min-height: 0; /* a card capped short (small phone): the list scrolls, the title and Cancel stay */
   overflow-y: auto;
 }
 .item {

@@ -159,3 +159,13 @@
 .spot-selected .wp-group .wp-pin {
   opacity: 0.85;
 }
+/* a marker under the controls over the map (search bar, pills, map buttons, card, toolbar; see MapPage's fadeCovered):
+   what peeks out is faded, so it plainly sits behind them, and it takes no taps */
+.maplibregl-marker.under-ui > * {
+  opacity: 0.3;
+  transition: opacity 0.15s;
+}
+.maplibregl-marker.under-ui,
+.maplibregl-marker.under-ui * {
+  pointer-events: none !important;
+}

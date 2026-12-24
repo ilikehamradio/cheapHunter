@@ -78,7 +78,7 @@ describe('presentToast', () => {
     expect(makers).toEqual([join('src', 'composables', 'dialogs.ts')]);
   });
   test('the bottom stacks are marked: the map (toolbar, card, measure panel), the area frame panel, the camera picker', () => {
-    expect(readFileSync('src/views/MapPage.vue', 'utf8')).toContain('<div ref="bottomEl" class="bottom" data-toast-anchor>');
+    expect(readFileSync('src/views/MapPage.vue', 'utf8')).toContain('<div ref="bottomEl" class="bottom" data-toast-anchor :style=');
     expect(readFileSync('src/components/AreaSelectPanel.vue', 'utf8')).toContain('<div class="panel" data-toast-anchor>');
     expect(readFileSync('src/components/CameraLinkPicker.vue', 'utf8')).toContain('<div class="sheet" data-toast-anchor>');
   });

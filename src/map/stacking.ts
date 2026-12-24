@@ -68,6 +68,13 @@ export function groupStacks(spots: ScreenSpot[], keepApart: string | null = null
 /** A box on screen (pixels). */
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/**
+ * A marker under the controls over the map (the search bar, the pills, the map buttons, the card or toolbar): it overlaps
+ * one of them by more than `slack` px. Such a marker fades and takes no taps (see MapPage's fadeCovered), so a pin
+ * half under the search bar plainly sits behind it, and a tap beside the bar never picks a pin hidden under it.
+ */
+export const underOverlay = (pin: Box, overlays: readonly Box[], slack = 2) =>
+  overlays.some((o) => pin.x0 + slack < o.x1 && o.x0 + slack < pin.x1 && pin.y0 + slack < o.y1 && o.y0 + slack < pin.y1);
 
 /** Pin geometry (see markers.css): 30 px across, centered on the spot; the label hangs below, centered. */
 export const PIN_R = 15;

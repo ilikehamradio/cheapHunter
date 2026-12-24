@@ -23,6 +23,9 @@ disclaimers: gps-accuracy, share-location
    - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
+On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into **More**
+(three dots), and a tall card scrolls inside so its buttons stay above the toolbar.
+
 ![Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button](../images/map-spot-selected.webp)
 
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list

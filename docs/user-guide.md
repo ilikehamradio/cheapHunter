@@ -334,7 +334,8 @@ What's on the screen:
 - **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
-  the **Compass**.
+  the **Compass**. On a small phone with a card open, the buttons that don't fit above the card go into **More**
+  (three dots): tap it to pick one.
 - **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
 - **Blue dot**: you. **Shaded color**: public land.
 
@@ -346,6 +347,8 @@ What's on the screen:
 - *The map keeps jumping back to you.* Following is on. Drag the map once, or see
   [Follow your location](#follow-your-location-on-the-map).
 - The compass button only shows when the map is turned. Tap it to put north back up.
+- *A spot looks faded at the edge of the search bar or a button.* It's behind them. Drag the map to bring it out. A
+  faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.
 </details>
 
 > **Good to know**
@@ -1005,6 +1008,9 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
    - **Move**: drag it to a new place. See [Move a spot on the map](#move-a-spot-on-the-map).
    - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
+
+On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into **More**
+(three dots), and a tall card scrolls inside so its buttons stay above the toolbar.
 
 ![Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button](images/map-spot-selected.webp)
 
@@ -1689,7 +1695,8 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 
 *Tap the Scent cone button on the map: a cone is drawn downwind from you, or from the spot you picked, with the wind, which way your scent drifts and where the cone starts.*
 
-1. Tap the **Scent cone** button on the map (the wavy lines).
+1. Tap the **Scent cone** button on the map (the wavy lines). On a small phone with a card open, it may be under
+   **More** (three dots).
 2. A cone is drawn **downwind** from you: where your scent goes. The label says the wind and which way your scent
    drifts ("Wind SW 6 mph · scent → NE"). Under that it says where the cone starts: **From: you**.
    With a spot picked on the map (its card open), the cone is drawn from that spot instead (**From:** and the spot's
@@ -1726,7 +1733,8 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 
 ![The Location section with Show scent cone from here at the bottom](images/spot-location.webp)
 
-Or on the map: tap the spot (its card opens), then tap the **Scent cone** button. The cone starts at the picked spot,
+Or on the map: tap the spot (its card opens), then tap the **Scent cone** button (on a small phone it may be under
+**More**, the three dots, while the card is open). The cone starts at the picked spot,
 and moves along when you pick another one. The wind label names it (**From: Ridge stand**), and the map moves so the
 cone shows clear of the buttons on the right.
 

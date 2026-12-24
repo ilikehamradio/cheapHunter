@@ -52,9 +52,10 @@ import {
 import {
   groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
-import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, type Box, type Placed, type ScreenSpot } from '../map/stacking';
+import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
 import { areaLabelPoint, guessAreaLabel, lineLabelPoint, type Pt } from '../map/labelAnchors';
 import { controlsBottom } from '../map/mapControls';
+import { cardCap, FAB_CLEAR_PX, fitFabs } from '../map/fabFit';
 import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
 import { onAppResume } from '../lib/resumeRecovery';
 import '../map/markers.css';
@@ -176,17 +177,48 @@ function clearMapArea(m: MlMap, bottom: number) {
   const right = fabs && fabs.width ? fabs.left - box.left - 6 : box.width;
   return { left: 0, right, top: 100, bottom };
 }
-/** Room for the selected spot's card: from the map buttons down to the bottom bar, so it never covers them. */
+/**
+ * Short phones: the tallest a card may be (px), so at least Layers and More stay clear above it (see map/fabFit.ts). The
+ * card scrolls inside past that, and its bottom (with its actions) always sits just above the toolbar.
+ */
 const cardRoom = ref<number | null>(null);
-function measureCardRoom() {
+/** The round map buttons, top to bottom (the compass only while the map is turned). */
+type FabId = 'layers' | 'locate' | 'mark' | 'scent' | 'compass';
+const fabIds = computed<FabId[]>(() => ['layers', 'locate', 'mark', 'scent', ...(showCompassRose.value ? (['compass'] as const) : [])]);
+/** The map buttons that fit above the card or panel at the bottom, and those behind More (null: all fit). */
+const fabFit = ref<{ shown: FabId[]; more: FabId[] } | null>(null);
+const fabOn = (id: FabId) => !fabFit.value || fabFit.value.shown.includes(id);
+/** Cap the card, then show the map buttons that fit above it (or the measure panel, or the toolbar); the rest go in More. */
+function fitControls() {
   const b = bottomEl.value;
-  const card = b?.querySelector('.spot-card');
-  const f = b?.parentElement?.querySelector('.fabs');
-  if (!b || !card) return;
+  const fabs = b?.parentElement?.querySelector('.fabs');
+  if (!b || !fabs) return void (fabFit.value = null);
+  const fabsTop = fabs.getBoundingClientRect().top;
   // the card grows upward from where its bottom sits (just above the toolbar)
-  const bottom = card.getBoundingClientRect().bottom;
-  const top = f ? f.getBoundingClientRect().bottom + 8 : b.parentElement!.getBoundingClientRect().top + 100;
-  cardRoom.value = Math.max(180, Math.round(bottom - top));
+  const slot = b.querySelector('.card-slot');
+  cardRoom.value = slot ? cardCap(slot.getBoundingClientRect().bottom, fabsTop, fabIds.value.length) : null;
+  const tops = [...b.querySelectorAll(':scope > :not(.card-slot), .card-slot > *')]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width && r.height)
+    .map((r) => r.top);
+  const fit = tops.length ? fitFabs(fabIds.value, Math.min(...tops) - FAB_CLEAR_PX - fabsTop) : null;
+  fabFit.value = fit && fit.shown.length < fabIds.value.length ? fit : null;
+}
+/** More (short phones): the map buttons that didn't fit, in a list. */
+async function onFabMore() {
+  const label: Record<FabId, string> = {
+    layers: 'Map layers',
+    locate: headingUp.value ? 'Following you, heading up' : follow.value ? 'Following you, north up' : 'My location',
+    mark: 'Mark spot at my location',
+    scent: mapBus.scentCone ? 'Hide the scent cone' : 'Show the scent cone',
+    compass: 'North up',
+  };
+  const pick = await choose<FabId>('Map buttons', (fabFit.value?.more ?? []).map((id) => ({ text: label[id], value: id })));
+  if (pick === 'layers') router.push('/layers');
+  else if (pick === 'locate') void onLocatePress();
+  else if (pick === 'mark') void markMyLocation();
+  else if (pick === 'scent') mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' });
+  else if (pick === 'compass') northUp();
 }
 // a spot's quick edit ends when its card goes (another spot, closed, measuring or navigating)
 watch([() => selectedSpot.value?.id, () => mapBus.mode, navigating], ([id]) => {
@@ -637,7 +669,9 @@ onMounted(() => {
   // the + on the map center hides while it's on the selected pin; the wind label says when the cone is off screen
   m.on('move', checkCenterMark);
   m.on('moveend', checkConeShown);
-  m.on('resize', measureCardRoom);
+  m.on('resize', fitControls);
+  // markers sliding under the search bar, the pills, the buttons or the card fade and take no taps
+  m.on('move', queueFadeCovered);
   m.on('dragstart', (e) => {
     userMovedMap = true;
     // a two-finger pinch also starts a "drag"; while navigating that's a zoom, not scouting
@@ -884,7 +918,8 @@ function overlayBoxes(m: MlMap): Box[] {
   const box = m.getContainer().getBoundingClientRect();
   const wrap = m.getContainer().parentElement;
   const els = [
-    ...(wrap?.querySelectorAll('.top > *') ?? []),
+    // the pills one by one, not their row (it spans the whole width once it wraps on a narrow phone)
+    ...(wrap?.querySelectorAll('.top > :not(.coord-row), .coord-row > *') ?? []),
     wrap?.querySelector('.fabs'),
     bottomEl.value, // the card, panel or toolbar, and the gesture bar strip under it
   ];
@@ -1037,6 +1072,30 @@ function layoutStacks(m: MlMap) {
     return [pinBox(p.x, p.y, p.selected), ...(side ? [labelBox(p.x, p.y, p.w, p.selected, side)] : [])];
   });
   queueAreaLabels();
+  queueFadeCovered();
+}
+/**
+ * Markers (spots, badges, the search pin, your dot) that slide under the search bar, the pills, the map buttons or the
+ * card fade, and take no taps: a pin peeking out from under the bar plainly sits behind it, and a tap beside the bar
+ * never picks a pin hidden under it (see underOverlay and .under-ui in markers.css). Every frame while the map moves.
+ */
+let fadeFrame = 0;
+function queueFadeCovered() {
+  if (fadeFrame) return;
+  fadeFrame = requestAnimationFrame(() => {
+    fadeFrame = 0;
+    if (map.value) fadeCovered(map.value);
+  });
+}
+function fadeCovered(m: MlMap) {
+  const box = m.getContainer().getBoundingClientRect();
+  const over = overlayBoxes(m);
+  for (const el of m.getContainer().querySelectorAll<HTMLElement>('.maplibregl-marker')) {
+    const r = (el.querySelector('.wp-pin') ?? el).getBoundingClientRect();
+    if (!r.width || !r.height) continue; // a stacked spot (its badge stands in) or one off the page
+    const pin = { x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top };
+    el.classList.toggle('under-ui', underOverlay(pin, over));
+  }
 }
 // spots' field-of-view cones (drawn on the map, so they turn and scale with it): the selected spot's only, if one is
 watch(
@@ -1119,6 +1178,8 @@ function measureControls() {
   const v = controlsBottom(wrap.getBoundingClientRect().bottom, tops, 0);
   ctrlBottom.value = v || null;
   cardOpen.value = !!b.querySelector('.card-slot > *');
+  fitControls();
+  queueFadeCovered();
 }
 /** A card is up (a spot, a parcel, the chooser): the corner controls step out of sight until it closes (they'd peek out
  *  beside it); its X brings them back. */
@@ -1139,6 +1200,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   overlayWatch?.disconnect();
   cancelAnimationFrame(areaFrame);
+  cancelAnimationFrame(fadeFrame);
 });
 watch(() => mapBus.mode, () => void nextTick(overlaysChanged));
 function navPadding(m: MlMap): maplibregl.PaddingOptions {
@@ -1290,6 +1352,8 @@ watch(facing, (on) => {
 });
 /** The compass shows whenever the map isn't north-up (rotated by hand), and always in heading-up / facing mode. */
 const showCompassRose = computed(() => facing.value || Math.abs(((mapBearing.value % 360) + 540) % 360 - 180) > 0.5);
+// the compass came or went: fit the map buttons again (see fitControls)
+watch(fabIds, () => void nextTick(fitControls));
 function northUp() {
   if (headingUp.value) headingUpOn.value = false; // keeps following, north up
   else if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
@@ -1473,10 +1537,11 @@ function fly(t: typeof mapBus.flyTarget) {
         <!-- right controls -->
         <div v-if="!navigating" class="fabs">
           <!-- each round button has a short label under it, so nothing needs guessing -->
-          <button class="fab-item" aria-label="Map layers" data-test="fab-layers" @click="router.push('/layers')">
+          <button v-show="fabOn('layers')" class="fab-item" aria-label="Map layers" data-test="fab-layers" @click="router.push('/layers')">
             <span class="fab"><MdiIcon name="layers-outline" /></span><span class="fab-label">Layers</span>
           </button>
           <button
+            v-show="fabOn('locate')"
             class="fab-item"
             data-test="fab-locate"
             :aria-label="headingUp ? 'Following you, heading up' : follow ? 'Following you, north up' : 'My location'"
@@ -1487,10 +1552,11 @@ function fly(t: typeof mapBus.flyTarget) {
             </span>
             <span class="fab-label">{{ headingUp ? 'Heading up' : follow ? 'Following' : 'My location' }}</span>
           </button>
-          <button class="fab-item" aria-label="Mark spot: a spot at your location" data-test="fab-mark" @click="markMyLocation">
+          <button v-show="fabOn('mark')" class="fab-item" aria-label="Mark spot: a spot at your location" data-test="fab-mark" @click="markMyLocation">
             <span class="fab"><MdiIcon name="map-marker-plus" /></span><span class="fab-label">Mark spot</span>
           </button>
           <button
+            v-show="fabOn('scent')"
             class="fab-item"
             aria-label="Scent cone"
             data-test="fab-scent"
@@ -1499,11 +1565,15 @@ function fly(t: typeof mapBus.flyTarget) {
             <span class="fab" :class="{ active: !!mapBus.scentCone }"><MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" /></span>
             <span class="fab-label">Scent cone</span>
           </button>
-          <CompassRose v-if="showCompassRose" :bearing="mapBearing" :size="46" @press="northUp" />
+          <CompassRose v-if="showCompassRose" v-show="fabOn('compass')" :bearing="mapBearing" :size="46" @press="northUp" />
+          <!-- a short phone with a card open: the buttons that don't fit above it, in a list -->
+          <button v-if="fabFit?.more.length" class="fab-item" aria-label="More map buttons" data-test="fab-more" @click="onFabMore">
+            <span class="fab"><MdiIcon name="dots-horizontal" /></span><span class="fab-label">More</span>
+          </button>
         </div>
 
         <!-- bottom -->
-        <div ref="bottomEl" class="bottom" data-toast-anchor>
+        <div ref="bottomEl" class="bottom" data-toast-anchor :style="cardRoom ? { '--card-room': `${cardRoom}px` } : undefined">
           <!-- the spot chooser and the selected spot's card come first: a parcel or search pin card only without them -->
           <div v-if="choosing && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SpotChooser :spots="choosing" @pick="chooseSpot" @cancel="choosing = null" />
@@ -1511,10 +1581,9 @@ function fly(t: typeof mapBus.flyTarget) {
           <div v-else-if="selectedSpot && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SpotCard
               :spot="selectedSpot"
-              :style="cardRoom ? { '--card-room': `${cardRoom}px` } : undefined"
               @close="mapBus.selectSpot(null)"
               @measure="measureFromSpot(selectedSpot)"
-              @adjust="(measureCardRoom(), liftForAdjust())"
+              @adjust="liftForAdjust"
               @saved="reloadMarkups"
             />
           </div>
@@ -1843,6 +1912,14 @@ function fly(t: typeof mapBus.flyTarget) {
 .card-slot {
   margin-bottom: 10px;
   pointer-events: none;
+}
+/* a card (spot, parcel, "Which spot?", search pin) is never taller than the room left under the map buttons
+   (--card-room, see fitControls): it scrolls inside, so nothing in it runs behind the toolbar */
+.card-slot > * {
+  max-height: var(--card-room, 70vh);
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .measure {
   background: var(--ch-dark);

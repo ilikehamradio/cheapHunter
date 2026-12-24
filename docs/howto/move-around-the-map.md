@@ -21,7 +21,8 @@ What's on the screen:
 - **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](check-gps-accuracy.md).
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
-  the **Compass**.
+  the **Compass**. On a small phone with a card open, the buttons that don't fit above the card go into **More**
+  (three dots): tap it to pick one.
 - **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
 - **Blue dot**: you. **Shaded color**: public land.
 
@@ -33,4 +34,6 @@ What's on the screen:
 - *The map keeps jumping back to you.* Following is on. Drag the map once, or see
   [Follow your location](follow-your-location.md).
 - The compass button only shows when the map is turned. Tap it to put north back up.
+- *A spot looks faded at the edge of the search bar or a button.* It's behind them. Drag the map to bring it out. A
+  faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.
 </details>

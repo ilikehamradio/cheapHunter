@@ -14,7 +14,8 @@ disclaimers: weather-credit
 
 ![The Location section with Show scent cone from here at the bottom](../images/spot-location.webp)
 
-Or on the map: tap the spot (its card opens), then tap the **Scent cone** button. The cone starts at the picked spot,
+Or on the map: tap the spot (its card opens), then tap the **Scent cone** button (on a small phone it may be under
+**More**, the three dots, while the card is open). The cone starts at the picked spot,
 and moves along when you pick another one. The wind label names it (**From: Ridge stand**), and the map moves so the
 cone shows clear of the buttons on the right.
 

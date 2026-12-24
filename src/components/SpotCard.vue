@@ -150,7 +150,7 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   >
     <div class="head">
       <span class="spot-icon" :style="{ background: spot.color || ic.color }"><MdiIcon :name="ic.icon" :size="20" color="#fff" /></span>
-      <div style="flex: 1; min-width: 0">
+      <div class="head-text" style="flex: 1; min-width: 0">
         <template v-if="!adjusting">
           <div class="title">{{ spot.name }}</div>
           <div class="sub">{{ sub }}</div>
@@ -244,7 +244,8 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   flex-direction: column;
   gap: 0;
   padding: 14px 10px 8px 14px;
-  /* never taller than the room between the map buttons and the toolbar (MapPage sets it); the panel scrolls */
+  /* never taller than the room MapPage leaves under the map buttons (--card-room): the quick edit's panel scrolls
+     first, then the whole card */
   max-height: var(--card-room, 70vh);
   box-sizing: border-box;
 }
@@ -350,6 +351,20 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
 .head {
   display: flex;
   gap: 12px;
+}
+/* a card capped short (small phone, long name): the name and details scroll; the icon, the ✕ and the action row below
+   stay in sight */
+.spot-card:not(.adjusting) > .head {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.spot-card:not(.adjusting) > .head > .head-text {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.spot-acts,
+.note {
+  flex-shrink: 0;
 }
 .spot-icon {
   width: 38px;
