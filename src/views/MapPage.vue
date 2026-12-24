@@ -29,6 +29,7 @@ import { ensureMapRuntime } from '../map/setup';
 import { MOVE_ZOOM } from '../map/moveHandle';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { stopTrackAsked } from '../composables/trackStop';
+import { swallowGhostTap } from '../lib/ghostTap';
 import { coordMenu as buildCoordMenu, coordSource, SOURCE_CAPTION } from '../lib/coordShare';
 import { chooseFromGallery } from '../lib/platform/gallery';
 import { copyText, shareImage, shareText } from '../lib/platform/share';
@@ -552,7 +553,11 @@ onMounted(() => {
     clearTimeout(pressTimer);
     if (e.originalEvent.touches.length !== 1) return;
     const at = e.lngLat;
-    pressTimer = setTimeout(() => dropAt(at), 600);
+    pressTimer = setTimeout(() => {
+      // the finger is still down: its lift mustn't tap a button on the new spot screen
+      if (mapBus.mode === 'browse' && !dropping) swallowGhostTap();
+      void dropAt(at);
+    }, 600);
   });
   for (const ev of ['touchend', 'touchmove', 'touchcancel', 'movestart'] as const) {
     m.on(ev, (e) => {
