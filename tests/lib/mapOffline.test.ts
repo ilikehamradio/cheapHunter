@@ -42,3 +42,25 @@ test('the main map counts its basemap tiles, shows the pill (to the downloaded a
   expect(land).toContain("navigator.onLine === false) return;");
   expect(land).toContain("window.addEventListener('online', onOnline)");
 });
+
+// The offline-area estimate speaks the user's units and leaves out tile counts.
+import { offlineEstimateText } from '../../src/lib/mapOffline';
+describe('offlineEstimateText', () => {
+  it('uses acres, then square miles, in imperial', () => {
+    expect(offlineEstimateText(1, 3.24, 'imperial')).toBe('About 247 acres · about 3.2 MB, plus land data');
+    expect(offlineEstimateText(100, 42, 'imperial')).toBe('About 39 sq mi · about 42 MB, plus land data');
+    expect(offlineEstimateText(100, 42, 'imperial')).not.toMatch(/tile|km/);
+  });
+  it('uses hectares, then km², in metric', () => {
+    expect(offlineEstimateText(0.5, 1, 'metric')).toBe('About 50 ha · about 1.0 MB, plus land data');
+    expect(offlineEstimateText(12, 1, 'metric')).toBe('About 12 km² · about 1.0 MB, plus land data');
+  });
+});
+
+describe('Offline maps storage line', () => {
+  it('counts with plain, correctly plural words', () => {
+    const src = readFileSync('src/views/DownloadsPage.vue', 'utf8');
+    expect(src).not.toMatch(/public land units/);
+    expect(src).toMatch(/plural\(stats\.pub \?\? 0, 'public land area'\)/);
+  });
+});

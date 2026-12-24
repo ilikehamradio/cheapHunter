@@ -39,3 +39,18 @@ export function offlineState(s: { online: boolean; tileFails: number } = mapNet)
 }
 
 export const OFFLINE_TEXT = { offline: 'Offline · downloaded areas only', tiles: 'No map signal · downloaded areas only' } as const;
+
+/**
+ * The offline-area estimate in plain words and the user's units: the area (acres, or square miles past 640 acres;
+ * hectares or km² in metric) and the download size. Tile counts mean nothing to a hunter, so they're left out.
+ */
+export function offlineEstimateText(km2: number, mb: number, units: 'imperial' | 'metric'): string {
+  const round = (v: number) => (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US'));
+  let area: string;
+  if (units === 'metric') area = km2 < 1 ? `${round(km2 * 100)} ha` : `${round(km2)} km²`;
+  else {
+    const acres = km2 * 247.105;
+    area = acres < 640 ? `${round(acres)} acres` : `${round(km2 / 2.58999)} sq mi`;
+  }
+  return `About ${area} · about ${round(mb)} MB, plus land data`;
+}

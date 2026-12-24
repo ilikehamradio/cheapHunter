@@ -1809,7 +1809,7 @@ elevation.
 4. Type a **name**, e.g. "Deer camp".
 5. Pick the **Map detail**: **Standard**, **Detailed** or **Max detail**. More detail is a bigger download.
 6. Pick the **Basemaps** to save: Topo, Satellite, Shaded Relief. Satellite is the biggest.
-7. Check the size estimate and tap **Download**.
+7. Check the estimate (the area in acres or square miles, and about how many MB) and tap **Download**.
 
 ![Framing the area: name Catoosa ridge, map detail Standard, basemap Topo, the size estimate and Download](images/offline-frame.webp)
 

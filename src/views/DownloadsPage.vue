@@ -14,6 +14,7 @@ import { settings } from '../lib/settings';
 
 const { toMap } = useNav();
 const stats = ref({ n: 0, parcels: 0, pub: 0 });
+const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 onIonViewWillEnter(async () => {
   await downloads.refresh();
   stats.value = await storageStats();
@@ -48,7 +49,7 @@ const statusText = (r: Region) =>
     <div class="intro">
       <p class="muted" style="margin: 0">
         Downloaded areas work with no cell signal: map imagery, property lines, parcel IDs and public land.<br />
-        Stored: {{ (stats.parcels ?? 0).toLocaleString() }} parcels · {{ (stats.pub ?? 0).toLocaleString() }} public land units
+        Saved on this phone: {{ plural(stats.parcels ?? 0, 'tax parcel') }} · {{ plural(stats.pub ?? 0, 'public land area') }}
       </p>
       <UiButton title="Download a new area" icon="map-marker-radius-outline" @click="addArea" />
     </div>

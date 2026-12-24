@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { showAlert } from '../composables/dialogs';
 import { BASEMAPS, estimateTiles, type BasemapId } from '../lib/basemaps';
 import { bboxArea } from '../lib/geo';
+import { offlineEstimateText } from '../lib/mapOffline';
 import { mapBus } from '../lib/mapBus';
 import { downloads } from '../lib/regions';
 import { settings } from '../lib/settings';
@@ -21,6 +22,8 @@ const maps = ref<BasemapId[]>([settings.basemap]);
 
 const est = computed(() => (mapBus.bounds ? estimateTiles(mapBus.bounds, maxZoom.value, maps.value) : { tiles: 0, mb: 0 }));
 const km2 = computed(() => (mapBus.bounds ? bboxArea(mapBus.bounds) : 0));
+/** "About 270 acres · about 0.4 MB, plus land data", in the units chosen in Settings (no tile counts). */
+const estimateText = computed(() => offlineEstimateText(km2.value, est.value.mb, settings.units));
 const tooBig = computed(() => est.value.tiles > 120000);
 const toggle = (id: BasemapId) => (maps.value = maps.value.includes(id) ? maps.value.filter((x) => x !== id) : [...maps.value, id]);
 
@@ -54,12 +57,7 @@ async function go() {
     <div class="chips">
       <UiChip v-for="b in BASEMAPS" :key="b.id" :label="b.name" :active="maps.includes(b.id)" @click="toggle(b.id)" />
     </div>
-    <div class="muted" style="margin-top: 10px">
-      ~{{ km2 < 10 ? km2.toFixed(1) : Math.round(km2).toLocaleString() }} km² · {{ est.tiles.toLocaleString() }} tiles · ~{{
-        est.mb < 10 ? est.mb.toFixed(1) : Math.round(est.mb)
-      }}
-      MB + land data
-    </div>
+    <div class="muted" style="margin-top: 10px" data-test="offline-estimate">{{ estimateText }}</div>
     <div v-if="tooBig" style="color: var(--ch-danger); margin-top: 4px">Too large — zoom in or lower the detail.</div>
     <div class="actions">
       <UiButton title="Cancel" kind="secondary" style="flex: 1" @click="emit('done')" />
