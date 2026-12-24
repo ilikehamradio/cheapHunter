@@ -2501,7 +2501,7 @@
   {
    "slug": "share-the-forecast",
    "title": "Share your forecast with a hunting buddy",
-   "summary": "With the admin access key, tap Share with someone, say who it's for, check what they can see and which cameras, then Make share key.",
+   "summary": "With the admin access key, tap Share with someone, type your buddy's name, check what they can see and which places, then Make a key to send.",
    "keywords": [
     "share key",
     "share forecast",
@@ -2509,7 +2509,10 @@
     "read-only",
     "qr code",
     "activity",
-    "cameras"
+    "cameras",
+    "which places",
+    "best times to hunt",
+    "which days animals came"
    ],
    "synonyms": [
     "let my buddy see the forecast",
@@ -2525,8 +2528,8 @@
     "live-locations",
     "forecast-limits"
    ],
-   "text": "Admin access key only. A share key is read-only: they see only what you check. 1. On the forecast, tap Server at the top right, then Share with someone under Server tools . 2. Type who it's for. 3. Under What they can see , check Forecast and, if you choose, Activity . Activity shows a state-law notice and asks first. 4. Under Which cameras , pick All cameras or Only the ones I pick . 5. Tap Make share key . 6. The key is shown once : let them scan the QR code, or tap Copy or Share and pick an app. 7. In the app they tap Forecast , then Someone sent me a key (or Scan the code ), as in Use a share key someone sent you. Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys. More detail The full step-by-step, from the app and from the server's web page, is in Share keys in the forecast user guide.",
-   "html": "<p>Admin access key only. A share key is read-only: they see only what you check.</p>\n<ol><li>On the forecast, tap <strong>Server</strong> at the top right, then <strong>Share with someone</strong> under <strong>Server tools</strong>.</li><li>Type who it's for.</li><li>Under <strong>What they can see</strong>, check <strong>Forecast</strong> and, if you choose, <strong>Activity</strong>. Activity shows a state-law notice\nand asks first.</li><li>Under <strong>Which cameras</strong>, pick <strong>All cameras</strong> or <strong>Only the ones I pick</strong>.</li><li>Tap <strong>Make share key</strong>.</li><li>The key is shown <strong>once</strong>: let them scan the QR code, or tap <strong>Copy</strong> or <strong>Share</strong> and pick an app.</li><li>In the app they tap <strong>Forecast</strong>, then <strong>Someone sent me a key</strong> (or <strong>Scan the code</strong>), as in\n<a href=\"#howto/pair-with-a-share-key\" data-howto=\"pair-with-a-share-key\">Use a share key someone sent you</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-share.webp\" alt=\"Share with someone: who it's for, Forecast on and Activity off, all cameras or only the ones you pick, and Make share key\" loading=\"lazy\"></p>\n<p>Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys.</p>\n<details>\n<summary>More detail</summary>\n<p>The full step-by-step, from the app and from the server's web page, is in\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md#share-keys\" target=\"_blank\" rel=\"noopener noreferrer\">Share keys in the forecast user guide</a>.</p>\n</details>"
+   "text": "Admin access key only. A share key is read-only: they see only what you check. The words are the same as on your server's web page (Settings, Sharing & access). 1. On the forecast, tap Server at the top right, then Share with someone under Server tools . 2. Under Buddy's name , type a name. 3. Under What can they see? , tap the rows you want: - Best times to hunt (the forecast and best sits): on for you. - Which days animals came (the season log, without photos): it shows a state-law notice and asks first. - Trail-camera photos : off. Photos are turned on only from your server's web page, where you read the photo-sharing warning first; tapping it here offers to open that page. 4. Under Which places? , pick All my places , one property, or Pick cameras… and check properties or single cameras. 5. Tap Make a key to send . 6. The key is shown once : let them scan the QR code, or tap Copy or Share and pick an app. 7. In the app they tap Forecast , then Someone sent me a key (or Scan the code ), as in Use a share key someone sent you. Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys. More detail The full step-by-step, from the app and from the server's web page, is in Share keys in the forecast user guide.",
+   "html": "<p>Admin access key only. A share key is read-only: they see only what you check. The words are the same as on your\nserver's web page (Settings, Sharing &amp; access).</p>\n<ol><li>On the forecast, tap <strong>Server</strong> at the top right, then <strong>Share with someone</strong> under <strong>Server tools</strong>.</li><li>Under <strong>Buddy's name</strong>, type a name.</li><li>Under <strong>What can they see?</strong>, tap the rows you want:\n<ul><li><strong>Best times to hunt</strong> (the forecast and best sits): on for you.</li><li><strong>Which days animals came</strong> (the season log, without photos): it shows a state-law notice and asks first.</li><li><strong>Trail-camera photos</strong>: off. Photos are turned on only from your server's web page, where you read the\nphoto-sharing warning first; tapping it here offers to open that page.</li></ul></li><li>Under <strong>Which places?</strong>, pick <strong>All my places</strong>, one property, or <strong>Pick cameras…</strong> and check properties or\nsingle cameras.</li><li>Tap <strong>Make a key to send</strong>.</li><li>The key is shown <strong>once</strong>: let them scan the QR code, or tap <strong>Copy</strong> or <strong>Share</strong> and pick an app.</li><li>In the app they tap <strong>Forecast</strong>, then <strong>Someone sent me a key</strong> (or <strong>Scan the code</strong>), as in\n<a href=\"#howto/pair-with-a-share-key\" data-howto=\"pair-with-a-share-key\">Use a share key someone sent you</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-share.webp\" alt=\"Share with someone: Buddy's name, What can they see? with Best times to hunt on and Which days animals came and Trail-camera photos off, Which places? All my places, and Make a key to send\" loading=\"lazy\"></p>\n<p>Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys.</p>\n<details>\n<summary>More detail</summary>\n<p>The full step-by-step, from the app and from the server's web page, is in\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md#share-keys\" target=\"_blank\" rel=\"noopener noreferrer\">Share keys in the forecast user guide</a>.</p>\n</details>"
   },
   {
    "slug": "manage-share-keys",
@@ -2554,8 +2557,8 @@
    "disclaimers": [
     "photos-sharing"
    ],
-   "text": "Admin access key only. 1. On the forecast, tap Server at the top right, then Share with someone . Your keys are listed. 2. Tap a key: - Change what it can see and tap Save changes . - Make a new key : same name and access, shown once; the old one stops working at once. - Revoke key : it stops working right away and stays in the list, grayed, with Restore and Delete . Revoking stops new access. It can't take back what the person already saw.",
-   "html": "<p>Admin access key only.</p>\n<ol><li>On the forecast, tap <strong>Server</strong> at the top right, then <strong>Share with someone</strong>. Your keys are listed.</li><li>Tap a key:\n<ul><li>Change what it can see and tap <strong>Save changes</strong>.</li><li><strong>Make a new key</strong>: same name and access, shown once; the old one stops working at once.</li><li><strong>Revoke key</strong>: it stops working right away and stays in the list, grayed, with <strong>Restore</strong> and <strong>Delete</strong>.</li></ul></li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-share.webp\" alt=\"The Share with someone screen where your share keys are listed\" loading=\"lazy\"></p>\n<p>Revoking stops new access. It can't take back what the person already saw.</p>"
+   "text": "Admin access key only. 1. On the forecast, tap Server at the top right, then Share with someone . Your keys are listed. 2. Tap a key: - Change What can they see? or Which places? and tap Save changes . A key whose photos you turned on on the web page keeps them; uncheck Trail-camera photos (or Which days animals came ) to stop them. - Make a new key : same name and access, shown once; the old one stops working at once. - Revoke key : it stops working right away and stays in the list, grayed, with Restore and Delete . Revoking stops new access. It can't take back what the person already saw.",
+   "html": "<p>Admin access key only.</p>\n<ol><li>On the forecast, tap <strong>Server</strong> at the top right, then <strong>Share with someone</strong>. Your keys are listed.</li><li>Tap a key:\n<ul><li>Change <strong>What can they see?</strong> or <strong>Which places?</strong> and tap <strong>Save changes</strong>. A key whose photos you turned on\non the web page keeps them; uncheck <strong>Trail-camera photos</strong> (or <strong>Which days animals came</strong>) to stop them.</li><li><strong>Make a new key</strong>: same name and access, shown once; the old one stops working at once.</li><li><strong>Revoke key</strong>: it stops working right away and stays in the list, grayed, with <strong>Restore</strong> and <strong>Delete</strong>.</li></ul></li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-share.webp\" alt=\"The Share with someone screen where your share keys are listed\" loading=\"lazy\"></p>\n<p>Revoking stops new access. It can't take back what the person already saw.</p>"
   },
   {
    "slug": "upload-photos-to-your-server",
@@ -3327,7 +3330,7 @@
   "forecast-server-settings.webp": "5ac286748618",
   "forecast-server-tools.webp": "976d0b4c1ce9",
   "forecast-server.webp": "6cc8aaede229",
-  "forecast-share.webp": "7bbfc1bf0ac8",
+  "forecast-share.webp": "bbe4a99307c0",
   "forecast-unpaired.webp": "610df2fb90d2",
   "forecast-update-check.webp": "bf6221bf556f",
   "forecast-upload-done.webp": "ac49af3fce28",

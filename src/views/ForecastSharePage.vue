@@ -21,7 +21,8 @@ import { copyText, shareText } from '../lib/platform/share';
 const pairing = computed(() => forecastServer.pairing);
 const admin = computed(() => pairing.value?.role === 'admin');
 
-const blank = (): ShareForm => ({ label: '', forecast: true, activity: false, all: true, properties: [], cameras: [] });
+// a new key: Best times to hunt only, all places; never photos
+const blank = (): ShareForm => ({ label: '', forecast: true, activity: false, photos: false, places: 'all', properties: [], cameras: [] });
 const form = ref<ShareForm>(blank());
 const keys = ref<ShareKey[] | null>(null);
 const notice = ref<string | undefined>();
@@ -37,20 +38,22 @@ const createdHeading = ref('');
 const editing = ref<number | null>(null);
 const editForm = ref<ShareForm>(blank());
 
-const toDraft = (f: ShareForm): ShareKeyDraft => ({
-  label: f.label,
-  scopes: [f.forecast ? 'forecast' : '', f.activity ? 'activity' : ''].filter(Boolean) as ShareScope[],
-  properties: f.all ? null : f.properties,
-  cameras: f.all ? null : f.cameras,
-});
-const fromKey = (k: ShareKey): ShareForm => ({
-  label: k.label,
-  forecast: k.scopes.includes('forecast'),
-  activity: k.scopes.includes('activity'),
-  all: k.properties === null && k.cameras === null,
-  properties: k.properties ?? [],
-  cameras: k.cameras ?? [],
-});
+// Which places?: "all", one whole property ("p<id>"), or "pick" (the properties and cameras checked)
+const toDraft = (f: ShareForm): ShareKeyDraft => {
+  const one = /^p(\d+)$/.exec(f.places);
+  return {
+    label: f.label,
+    // photos only ever stay on (a key that has them); this screen can't turn them on
+    scopes: [f.forecast ? 'forecast' : '', f.activity ? 'activity' : '', f.photos && f.activity ? 'photos' : ''].filter(Boolean) as ShareScope[],
+    properties: f.places === 'all' ? null : one ? [+one[1]] : f.properties,
+    cameras: f.places === 'all' ? null : one ? [] : f.cameras,
+  };
+};
+const fromKey = (k: ShareKey): ShareForm => {
+  const ps = k.properties ?? [], cs = k.cameras ?? [];
+  const places = k.properties === null && k.cameras === null ? 'all' : ps.length === 1 && !cs.length && (properties.value?.length ?? 0) > 1 ? `p${ps[0]}` : 'pick';
+  return { label: k.label, forecast: k.scopes.includes('forecast'), activity: k.scopes.includes('activity'), photos: k.scopes.includes('photos'), places, properties: ps, cameras: cs };
+};
 
 async function load() {
   loadError.value = null;
@@ -259,12 +262,12 @@ const keySub = (k: ShareKey) =>
           </p>
           <img v-if="qr" class="qr" :src="qr" alt="QR code with the share key" />
           <p v-else class="muted small">
-            No QR code: the server's public address isn't set (web control panel: Settings, Server settings, Public address). Use Share or Copy instead; the message
+            No QR code: the server's public address isn't set (on its web page: Settings, Connect your phone, Change the server's address). Use Share or Copy instead; the message
             uses the address this phone reaches the server at.
           </p>
           <p v-if="created.pairing_warning" class="muted small">{{ httpWarning(created.pairing_warning) }}</p>
           <p class="muted small">
-            Standing together? They scan the code in their Cheap Hunter app. Far away? Tap Share and pick how to send it (a text, an email): nothing is sent until you
+            Standing together? In their CheapHunter app they tap Forecast, then Scan the code. Far away? Tap Share and pick how to send it (a text, an email): nothing is sent until you
             choose.
           </p>
           <UiButton title="Share…" icon="share-variant" @click="shareIt" />
@@ -274,19 +277,20 @@ const keySub = (k: ShareKey) =>
       </UiSection>
 
       <p v-if="!created" class="pad t">
-        Give a hunting buddy read-only access: they see only what you check, never your settings or photos, and you can change or revoke it any time.
+        Give a hunting buddy read-only access: they see only what you check, never your settings, and no photos unless you turn on Trail-camera photos
+        for them. You can change it or revoke it any time.
       </p>
 
-      <UiSection v-if="!created" title="Make a share key">
+      <UiSection v-if="!created" title="Share with a buddy">
         <div class="pad stack">
           <ShareKeyForm v-model="form" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" id-prefix="new" />
-          <UiButton class="big" title="Make share key" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (!form.forecast && !form.activity)" @click="make" />
+          <UiButton class="big" title="Make a key to send" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (!form.forecast && !form.activity)" @click="make" />
         </div>
       </UiSection>
 
       <UiSection title="Your share keys">
         <p v-if="loadError" class="pad t bad">{{ loadError }}</p>
-        <p v-else-if="keys && !keys.length" class="pad t muted">No share keys yet.</p>
+        <p v-else-if="keys && !keys.length" class="pad t muted">You aren't sharing with anyone yet.</p>
         <template v-for="k in keys ?? []" :key="k.key_id">
           <UiRow
             :icon="k.revoked_at ? 'cancel' : 'shield-account-outline'"
@@ -312,7 +316,8 @@ const keySub = (k: ShareKey) =>
     </template>
 
     <p class="muted note">
-      A share key is read-only: it can't change settings, see photos or make other keys. Forecasts are a guess, not a promise, and shooting hours are approximate:
+      A share key is read-only: it can't change settings or make other keys, and it sees photos only if you turned on Trail-camera photos for it on the web
+      page, after its warning. Forecasts are a guess, not a promise, and shooting hours are approximate:
       check your state's regulations. Some states restrict sharing recent game sightings or trail-camera data during hunting season.
     </p>
   </AppPage>

@@ -2371,21 +2371,26 @@ Baiting and feeding rules differ by state and season. Check your state's regulat
 
 ### Share your forecast with a hunting buddy
 
-*With the admin access key, tap Share with someone, say who it's for, check what they can see and which cameras, then Make share key.*
+*With the admin access key, tap Share with someone, type your buddy's name, check what they can see and which places, then Make a key to send.*
 
-Admin access key only. A share key is read-only: they see only what you check.
+Admin access key only. A share key is read-only: they see only what you check. The words are the same as on your
+server's web page (Settings, Sharing & access).
 
 1. On the forecast, tap **Server** at the top right, then **Share with someone** under **Server tools**.
-2. Type who it's for.
-3. Under **What they can see**, check **Forecast** and, if you choose, **Activity**. Activity shows a state-law notice
-   and asks first.
-4. Under **Which cameras**, pick **All cameras** or **Only the ones I pick**.
-5. Tap **Make share key**.
+2. Under **Buddy's name**, type a name.
+3. Under **What can they see?**, tap the rows you want:
+   - **Best times to hunt** (the forecast and best sits): on for you.
+   - **Which days animals came** (the season log, without photos): it shows a state-law notice and asks first.
+   - **Trail-camera photos**: off. Photos are turned on only from your server's web page, where you read the
+     photo-sharing warning first; tapping it here offers to open that page.
+4. Under **Which places?**, pick **All my places**, one property, or **Pick cameras…** and check properties or
+   single cameras.
+5. Tap **Make a key to send**.
 6. The key is shown **once**: let them scan the QR code, or tap **Copy** or **Share** and pick an app.
 7. In the app they tap **Forecast**, then **Someone sent me a key** (or **Scan the code**), as in
    [Use a share key someone sent you](#use-a-share-key-someone-sent-you).
 
-![Share with someone: who it's for, Forecast on and Activity off, all cameras or only the ones you pick, and Make share key](images/forecast-share.webp)
+![Share with someone: Buddy's name, What can they see? with Best times to hunt on and Which days animals came and Trail-camera photos off, Which places? All my places, and Make a key to send](images/forecast-share.webp)
 
 Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys.
 
@@ -2412,7 +2417,8 @@ Admin access key only.
 
 1. On the forecast, tap **Server** at the top right, then **Share with someone**. Your keys are listed.
 2. Tap a key:
-   - Change what it can see and tap **Save changes**.
+   - Change **What can they see?** or **Which places?** and tap **Save changes**. A key whose photos you turned on
+     on the web page keeps them; uncheck **Trail-camera photos** (or **Which days animals came**) to stop them.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.
    - **Revoke key**: it stops working right away and stays in the list, grayed, with **Restore** and **Delete**.
 

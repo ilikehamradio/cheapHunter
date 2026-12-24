@@ -82,8 +82,12 @@ test('a share key (403) is told plainly; nothing is retried over another route',
 
 test('the form is checked before anything is sent', () => {
   expect(() => shareKeyBody(draft({ label: '  ' }))).toThrow(PairingError);
-  expect(() => shareKeyBody(draft({ scopes: [] }))).toThrow(/at least one thing/);
-  expect(() => shareKeyBody(draft({ properties: [], cameras: [] }))).toThrow(/property or camera/);
+  expect(() => shareKeyBody(draft({ scopes: [] }))).toThrow(/Best times to hunt or Which days animals came/);
+  expect(() => shareKeyBody(draft({ scopes: ['photos'] }))).toThrow(PairingError);          // photos alone show nothing
+  expect(() => shareKeyBody(draft({ properties: [], cameras: [] }))).toThrow(/camera or place/);
+  // photos only with activity (a key that has them keeps them); without activity they're dropped
+  expect(shareKeyBody(draft({ scopes: ['photos', 'activity', 'forecast'] })).scopes).toEqual(['forecast', 'activity', 'photos']);
+  expect(shareKeyBody(draft({ scopes: ['forecast', 'photos'] })).scopes).toEqual(['forecast']);
   expect(shareKeyBody(draft({ properties: [2, 2], cameras: [] }))).toMatchObject({ properties: [2], cameras: null });
   expect(shareKeyBody(draft({ scopes: ['activity', 'activity', 'admin' as any] })).scopes).toEqual(['activity']);
   expect(shareKeyBody(draft({ label: 'x'.repeat(200) })).label).toHaveLength(80);
@@ -117,8 +121,9 @@ test('the QR code is shown only as an image, and only if it is SVG', () => {
 
 test('what a key can see, in plain words', () => {
   const props = [{ property_id: 1, name: 'Gila ridge', cameras: [{ camera: 'cam-a', name: 'Creek crossing' }] }];
-  expect(describeShareKey({ scopes: ['forecast'], properties: null, cameras: null })).toBe('Forecast · all cameras');
-  expect(describeShareKey({ scopes: ['forecast', 'activity'], properties: [1], cameras: ['cam-a'] }, props)).toBe('Forecast and Activity · Gila ridge, Creek crossing');
+  expect(describeShareKey({ scopes: ['forecast'], properties: null, cameras: null })).toBe('Best times to hunt · all my places');
+  expect(describeShareKey({ scopes: ['forecast', 'activity'], properties: [1], cameras: ['cam-a'] }, props)).toBe('Best times to hunt and Which days animals came · Gila ridge, Creek crossing');
+  expect(describeShareKey({ scopes: ['activity', 'photos', 'forecast'], properties: null, cameras: null })).toBe('Best times to hunt, Which days animals came and Trail-camera photos · all my places');
 });
 
 test('restore, delete and a new key for a lost one; an older server deletes on revoke and says it is too old to remake', async () => {

@@ -1,12 +1,13 @@
-// The "Share with someone" screen (admin pairing): make a key, see it once (QR, Copy, Share sheet), the Activity
-// state-law notice and its confirm, edit, remake (a lost key), revoke, restore and delete with a confirm, and nothing
+// The "Share with someone" screen (admin pairing): make a key, see it once (QR, Copy, Share sheet), the web page's
+// words and big rows (Best times to hunt, Which days animals came and its state-law notice and confirm, Trail-camera
+// photos turned on only on the web page), Which places?, edit, remake (a lost key), revoke, restore and delete with a confirm, and nothing
 // for a share key. All made up.
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
 
 const alerts = vi.hoisted(() => [] as { header?: string; message?: string; buttons?: unknown[] }[]);
 const answer = vi.hoisted(() => ({ role: 'confirm' as string }));
-const shared = vi.hoisted(() => ({ texts: [] as string[], copied: [] as string[] }));
+const shared = vi.hoisted(() => ({ texts: [] as string[], copied: [] as string[], opened: [] as string[] }));
 vi.mock('@ionic/vue', () => ({
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: {
@@ -25,6 +26,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 vi.mock('../../src/lib/platform/share', () => ({
   shareText: vi.fn(async (t: string) => (shared.texts.push(t), 'shared')),
   copyText: vi.fn(async (t: string) => void shared.copied.push(t)),
+  openExternal: vi.fn(async (u: string) => (shared.opened.push(u), true)),
 }));
 
 import { ACTIVITY_NOTICE, forecastServer } from '../../src/lib/forecastServer';
@@ -39,7 +41,7 @@ const sent: { method: string; path: string; body?: any }[] = [];
 beforeEach(() => {
   alerts.length = 0;
   answer.role = 'confirm';
-  shared.texts.length = shared.copied.length = 0;
+  shared.texts.length = shared.copied.length = shared.opened.length = 0;
   sent.length = 0;
   keys = [{ key_id: 1, label: 'Hunting buddy', scopes: ['forecast'], properties: null, cameras: null, created_at: '2026-12-01T08:00:00', last_used_at: null }];
   forecastServer.loaded = true;
@@ -52,7 +54,10 @@ beforeEach(() => {
     sent.push({ method, path, body });
     const res = (status: number, b?: any) => ({ ok: status < 400, status, json: async () => b });
     if (path === '/api/v1/properties')
-      return res(200, [{ property_id: 1, name: 'Gila ridge', cameras: [{ camera: 'cam-a', name: 'Creek crossing' }, { camera: 'cam-b', name: 'Saddle' }] }]);
+      return res(200, [
+        { property_id: 1, name: 'Gila ridge', cameras: [{ camera: 'cam-a', name: 'Creek crossing' }, { camera: 'cam-b', name: 'Saddle' }] },
+        { property_id: 2, name: 'West Fork', cameras: [{ camera: 'cam-c', name: 'Water hole' }] },
+      ]);
     if (path === '/api/v1/share-keys' && method === 'GET') return res(200, { scopes: { forecast: 'F', activity: 'A' }, activity_notice: ACTIVITY_NOTICE, keys });
     if (path === '/api/v1/share-keys' && method === 'POST') {
       const k = { key_id: 2, ...body, created_at: '2026-12-20T08:00:00', last_used_at: null };
@@ -94,16 +99,21 @@ async function show() {
 type W = Awaited<ReturnType<typeof show>>;
 const button = (w: W, title: string) => w.findAll('button').find((b) => b.text() === title);
 const switchFor = (w: W, label: string, nth = 0) => w.findAll(`input[aria-label="${label}"]`)[nth];
+const FORECAST = 'Best times to hunt', ACTIVITY = 'Which days animals came', PHOTOS = 'Trail-camera photos', MAKE = 'Make a key to send';
 
-test('make a key for someone: forecast on, activity off by default; shown once with QR, Copy and Share', async () => {
+test('make a key for someone: Best times to hunt on, the rest off by default; shown once with QR, Copy and Share', async () => {
   const w = await show();
   expect(w.text()).toContain('Hunting buddy');
   expect(w.text()).toContain('not used yet');
-  expect((switchFor(w, 'Forecast').element as HTMLInputElement).checked).toBe(true);
-  expect((switchFor(w, 'Activity').element as HTMLInputElement).checked).toBe(false);
-  expect(button(w, 'Make share key')!.attributes('disabled')).toBeDefined(); // no label yet
+  expect((switchFor(w, FORECAST).element as HTMLInputElement).checked).toBe(true);
+  expect((switchFor(w, ACTIVITY).element as HTMLInputElement).checked).toBe(false);
+  expect((switchFor(w, PHOTOS).element as HTMLInputElement).checked).toBe(false);
+  expect(w.text()).toContain("What can they see?");
+  expect(w.text()).toContain("Buddy's name");
+  expect((w.find('[data-test="places"]').element as HTMLSelectElement).value).toBe('all');
+  expect(button(w, MAKE)!.attributes('disabled')).toBeDefined(); // no label yet
   await w.find('#new-label').setValue('Neighbor');
-  await button(w, 'Make share key')!.trigger('click');
+  await button(w, MAKE)!.trigger('click');
   await flushPromises();
   expect(sent.find((s) => s.method === 'POST')?.body).toEqual({ label: 'Neighbor', scopes: ['forecast'], properties: null, cameras: null });
   expect(w.text()).toContain('This key is shown only now');
@@ -121,30 +131,42 @@ test('make a key for someone: forecast on, activity off by default; shown once w
   expect(w.html()).not.toContain(NEW_KEY);
 });
 
-test('turning Activity on shows the state-law notice and needs a confirm', async () => {
+test('turning Which days animals came on shows the state-law notice and needs a confirm', async () => {
   const w = await show();
   answer.role = 'cancel';
-  await switchFor(w, 'Activity').setValue(true);
+  await switchFor(w, ACTIVITY).setValue(true);
   await flushPromises();
   expect(alerts.at(-1)?.message).toContain(ACTIVITY_NOTICE);
-  expect((switchFor(w, 'Activity').element as HTMLInputElement).checked).toBe(false);
+  expect((switchFor(w, ACTIVITY).element as HTMLInputElement).checked).toBe(false);
   answer.role = 'confirm';
-  await switchFor(w, 'Activity').setValue(true);
+  await switchFor(w, ACTIVITY).setValue(true);
   await flushPromises();
-  expect((switchFor(w, 'Activity').element as HTMLInputElement).checked).toBe(true);
+  expect((switchFor(w, ACTIVITY).element as HTMLInputElement).checked).toBe(true);
   expect(w.find('.law').text()).toBe(ACTIVITY_NOTICE);
   await w.find('#new-label').setValue('Neighbor');
-  await button(w, 'Make share key')!.trigger('click');
+  await button(w, MAKE)!.trigger('click');
   await flushPromises();
   expect(sent.find((s) => s.method === 'POST')?.body.scopes).toEqual(['forecast', 'activity']);
+});
+
+test('Which places?: one whole property, or Pick cameras… and single cameras', async () => {
+  const w = await show();
+  await w.find('#new-label').setValue('Neighbor');
+  const opts = w.findAll('[data-test="places"] option').map((o) => o.text());
+  expect(opts).toEqual(['All my places', 'Gila ridge', 'West Fork', 'Pick cameras…']);
+  await w.find('[data-test="places"]').setValue('p2');
+  expect(w.text()).not.toContain('Saddle');                          // no camera list for a whole property
+  await button(w, MAKE)!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({ properties: [2], cameras: null });
 });
 
 test('only chosen cameras', async () => {
   const w = await show();
   await w.find('#new-label').setValue('Neighbor');
-  await w.findAll('input[type="radio"]')[1].setValue(true);
+  await w.find('[data-test="places"]').setValue('pick');
   await w.findAll('input[type="checkbox"]').find((c) => c.element.parentElement!.textContent!.includes('Saddle'))!.setValue(true);
-  await button(w, 'Make share key')!.trigger('click');
+  await button(w, MAKE)!.trigger('click');
   await flushPromises();
   expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({ properties: null, cameras: ['cam-b'] });
 });
@@ -168,7 +190,7 @@ test('edit what a key can see; revoke keeps it listed, then restore or delete, e
   await button(w, 'Revoke key')!.trigger('click');
   await flushPromises();
   expect(sent.find((s) => s.path.endsWith('/revoke'))).toMatchObject({ method: 'POST', path: '/api/v1/share-keys/1/revoke' });
-  expect(w.text()).toContain('Revoked · Forecast');                    // still listed, grayed
+  expect(w.text()).toContain('Revoked · Best times to hunt');                    // still listed, grayed
   expect(w.find('.keyrow.revoked').exists()).toBe(true);
 
   await w.findAll('button').find((b) => b.text().includes('Hunting club'))!.trigger('click');
@@ -190,7 +212,7 @@ test('edit what a key can see; revoke keeps it listed, then restore or delete, e
   await button(w, 'Delete')!.trigger('click');
   await flushPromises();
   expect(sent.find((s) => s.method === 'DELETE')?.path).toBe('/api/v1/share-keys/1');
-  expect(w.text()).toContain('No share keys yet');
+  expect(w.text()).toContain("You aren't sharing with anyone yet");
 });
 
 test('a lost key: Make a new key asks first, then shows the new key once with Copy', async () => {
@@ -216,7 +238,7 @@ test('a lost key: Make a new key asks first, then shows the new key once with Co
 test('a new key says plainly it was made, and for whom', async () => {
   const w = await show();
   await w.find('#new-label').setValue('Neighbor');
-  await button(w, 'Make share key')!.trigger('click');
+  await button(w, MAKE)!.trigger('click');
   await flushPromises();
   expect(w.find('h3.made').text()).toBe('Key made for Neighbor');
 });
@@ -224,7 +246,7 @@ test('a new key says plainly it was made, and for whom', async () => {
 test('a share-key pairing sees no share tools and calls nothing', async () => {
   forecastServer.pairing = { url: URL_, token: 'chs_guest', role: 'share', pairedAt: 1 };
   const w = await show();
-  expect(button(w, 'Make share key')).toBeUndefined();
+  expect(button(w, MAKE)).toBeUndefined();
   expect(w.text()).toContain("Only the server's admin can share it");
   expect(sent).toEqual([]);
   expect(w.text()).toContain("check your state's regulations");
@@ -244,7 +266,7 @@ test('the screen kept open while another key is paired: an admin access key now 
 test("another server paired while a new key is on screen: that server's key and list are gone, the new server's asked for", async () => {
   const w = await show();
   await w.find('#new-label').setValue('Neighbor');
-  await button(w, 'Make share key')!.trigger('click');
+  await button(w, MAKE)!.trigger('click');
   await flushPromises();
   expect(w.text()).toContain('This key is shown only now');
   const asked = sent.filter((s) => s.method === 'GET' && s.path === '/api/v1/share-keys').length;
@@ -268,4 +290,45 @@ test("when the property list can't be loaded, the form says so instead of \"does
   const w = await show();
   expect(w.text()).toContain("Can't load your properties right now");
   expect(w.text()).not.toContain("This server doesn't list properties");
+});
+
+test('Trail-camera photos: never on for a new key; checking it points to the web page and leaves it off', async () => {
+  const w = await show();
+  answer.role = 'cancel';
+  await switchFor(w, PHOTOS).setValue(true);
+  await flushPromises();
+  expect(alerts.at(-1)?.header).toBe('Turn on photos on the web page');
+  expect(alerts.at(-1)?.message).toContain('photo-sharing warning');
+  expect((switchFor(w, PHOTOS).element as HTMLInputElement).checked).toBe(false);
+  expect(shared.opened).toEqual([]);
+  answer.role = 'confirm';
+  await switchFor(w, PHOTOS).setValue(true);
+  await flushPromises();
+  expect(shared.opened).toEqual([`${URL_}/#settings/sharing`]);    // the owner's own server, Sharing & access
+  expect((switchFor(w, PHOTOS).element as HTMLInputElement).checked).toBe(false);
+  await w.find('#new-label').setValue('Neighbor');
+  await button(w, MAKE)!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'POST')?.body.scopes).toEqual(['forecast']);
+});
+
+test('a key with photos keeps them when edited here; unchecking Which days animals came turns them off too', async () => {
+  keys = [{ key_id: 1, label: 'Photo buddy', scopes: ['forecast', 'activity', 'photos'], properties: [1], cameras: null, created_at: '2026-12-01T08:00:00', last_used_at: null }];
+  const w = await show();
+  expect(w.text()).toContain('Best times to hunt, Which days animals came and Trail-camera photos · Gila ridge');
+  await w.findAll('button').find((b) => b.text().includes('Photo buddy'))!.trigger('click');
+  expect((switchFor(w, PHOTOS, 1).element as HTMLInputElement).checked).toBe(true);
+  expect((w.find('#k1-places').element as HTMLSelectElement).value).toBe('p1');
+  await w.find('#k1-label').setValue('Photo club');
+  await button(w, 'Save changes')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'PATCH')?.body).toEqual({ label: 'Photo club', scopes: ['forecast', 'activity', 'photos'], properties: [1], cameras: null });
+  sent.length = 0;
+  await w.findAll('button').find((b) => b.text().includes('Photo club'))!.trigger('click');
+  await switchFor(w, ACTIVITY, 1).setValue(false);
+  await flushPromises();
+  expect((switchFor(w, PHOTOS, 1).element as HTMLInputElement).checked).toBe(false);
+  await button(w, 'Save changes')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((s) => s.method === 'PATCH')?.body.scopes).toEqual(['forecast']);
 });

@@ -993,7 +993,19 @@ export function localIso(d = new Date()): string {
 // enforces it: a share key gets 403 on all of these. The server keeps only a hash of each key, so the key itself
 // is in the POST answer only: it's shown once on screen and never saved on this phone.
 
-export type ShareScope = 'forecast' | 'activity';
+/**
+ * forecast: Best times to hunt; activity: Which days animals came; photos: Trail-camera photos. Photos are turned on
+ * only on the server's web page, where the owner accepts the photo-sharing warning: the app keeps them on a key that
+ * already has them (the server keeps the acceptance), and can turn them off, never on.
+ */
+export type ShareScope = 'forecast' | 'activity' | 'photos';
+
+/** What a buddy can see, in the forecast web page's words (its Settings → Sharing & access): a title, one line under it. */
+export const SHARE_SCOPE_WORDS: Record<ShareScope, [string, string]> = {
+  forecast: ['Best times to hunt', 'The forecast and best sits'],
+  activity: ['Which days animals came', 'The season log, without photos'],
+  photos: ['Trail-camera photos', 'Only if you trust them: some states limit sharing these. Turned on from the web page.'],
+};
 
 /** A share key as listed: never the key itself (the server can't show it again). */
 export type ShareKey = {
@@ -1051,12 +1063,14 @@ function scrubKey(k: any): ShareKey {
 /** The body the server takes: a trimmed label, known scopes, and limits only when something is picked. */
 export function shareKeyBody(d: ShareKeyDraft): ShareKeyDraft {
   const label = d.label.trim();
-  if (!label) throw new PairingError('Say who the key is for, e.g. Hunting buddy.');
-  const scopes = [...new Set(d.scopes)].filter((s) => s === 'forecast' || s === 'activity');
-  if (!scopes.length) throw new PairingError('Check at least one thing they can see.');
+  if (!label) throw new PairingError("Type your buddy's name, e.g. Hunting buddy.");
+  const asked = new Set(d.scopes);
+  // photos only with activity (they're the photos of its visits); the server refuses them without the acceptance
+  const scopes = (['forecast', 'activity', 'photos'] as ShareScope[]).filter((s) => asked.has(s) && (s !== 'photos' || asked.has('activity')));
+  if (!scopes.some((s) => s !== 'photos')) throw new PairingError('Check what they can see: at least Best times to hunt or Which days animals came.');
   const props = d.properties?.length ? [...new Set(d.properties)] : null;
   const cams = d.cameras?.length ? [...new Set(d.cameras)] : null;
-  if ((d.properties !== null || d.cameras !== null) && !props && !cams) throw new PairingError('Pick at least one property or camera, or choose All cameras.');
+  if ((d.properties !== null || d.cameras !== null) && !props && !cams) throw new PairingError('Check at least one camera or place, or pick All my places.');
   return { label: label.slice(0, 80), scopes, properties: props, cameras: cams };
 }
 
@@ -1143,8 +1157,9 @@ export function qrImageSrc(svg: string | null | undefined): string | null {
 
 /** What a key can see, in plain words. */
 export function describeShareKey(k: Pick<ShareKey, 'scopes' | 'properties' | 'cameras'>, props?: ServerProperty[] | null): string {
-  const what = [k.scopes.includes('forecast') ? 'Forecast' : '', k.scopes.includes('activity') ? 'Activity' : ''].filter(Boolean).join(' and ') || 'Nothing';
-  if (k.properties === null && k.cameras === null) return `${what} · all cameras`;
+  const names = (['forecast', 'activity', 'photos'] as ShareScope[]).filter((s) => k.scopes.includes(s)).map((s) => SHARE_SCOPE_WORDS[s][0]);
+  const what = names.length ? (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]) : 'Nothing';
+  if (k.properties === null && k.cameras === null) return `${what} · all my places`;
   const pname = (id: number) => props?.find((p) => p.property_id === id)?.name ?? `property ${id}`;
   const cname = (c: string) => camerasIn(props).find((x) => x.camera === c)?.name ?? c;
   const parts = [...(k.properties ?? []).map(pname), ...(k.cameras ?? []).map(cname)];
