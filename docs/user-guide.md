@@ -708,8 +708,9 @@ information.
 
 *On a parcel's Details, use the Permission tracker to set the status and type the landowner's name, phone and notes yourself.*
 
-The permission tracker is your own notebook. **You type everything in yourself**; none of it comes from land records,
-and it stays on your phone.
+The permission tracker is your own notebook. **You type everything in yourself**; none of it comes from land records.
+It's saved on your phone and in your backups. A backup without a password can be read by anyone who has the file, so
+add a password when you back up.
 
 1. Tap a parcel, then **Details**.
 2. Scroll to **Permission tracker**.
@@ -718,7 +719,11 @@ and it stays on your phone.
 4. If you like, type the landowner's name, phone, email and notes.
 5. Tap **Save**. With a phone number, a **Call** button appears.
 
-![The permission tracker: status buttons, boxes for name, phone, email and notes, a Save button, and Written permission](images/land-permission-tracker.webp)
+![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission](images/land-permission-tracker.webp)
+
+The note above the boxes says where they're saved; **Backup settings** opens Settings, where you back up. On a New
+Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only
+save details the landowner gave you for this purpose.
 
 The tracker is on parcel screens only, not on public land.
 
@@ -769,7 +774,7 @@ Get permission in writing where your state requires it; the app only keeps the c
 
 ![The Landowner Contacts screen, here with no landowners tracked yet](images/land-contacts-empty.webp)
 
-Everything in the list is what you typed yourself. It stays on your phone unless you share it or back it up.
+Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.
 
 > **Good to know**
 >
@@ -2458,8 +2463,9 @@ seeing your admin access key.
 
 *Tap Settings, Back up my data, add a password if you like, tap Back up and save the file somewhere safe.*
 
-Your spots, photos, tracks, areas, landowner contacts, permission documents and settings live **only on your
-phone**. Back them up now and then.
+Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents
+and settings live **only on your phone**, and a backup holds all of them. Back them up now and then, with a password
+if you can: without one, anyone who has the file can read it.
 
 1. Tap **Settings**, then **Back up my data**.
 2. Type a password to encrypt the backup, or leave it blank for none. **A forgotten password can't be recovered.**
@@ -2848,7 +2854,7 @@ Ask for permission respectfully and lawfully: never harass, stalk or threaten an
 ### What leaves your phone
 
 Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Your spots, tracks, notes, photos,
-landowner contacts and downloaded maps stay on your phone (or in your browser, for the web app). To work, the app
+landowner contacts and downloaded maps stay on your phone (or in your browser, for the web app) and in backups you make. To work, the app
 asks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or
 county GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap
 Nominatim), plus your own forecast server if you pair one. Nothing else is sent. See *Settings → Privacy* for the
@@ -2907,8 +2913,8 @@ harvest as your state requires.
 
 ### Backups hold your data
 
-A backup file holds your spots and their photos, tracks, areas, landowner contacts, permission documents and
-settings. Keep it private, and add a password to encrypt it. **A forgotten password can't be recovered.** If you
+A backup file holds your spots and their photos, tracks, areas, landowner contacts (the names, phones and emails you
+typed), permission documents and settings. Without a password, anyone who has the file can read it. Keep it private, and add a password to encrypt it. **A forgotten password can't be recovered.** If you
 save it to a storage app (Google Drive, Proton Drive, Dropbox…), that app keeps it under its own terms.
 
 ### Your server writes to your storage

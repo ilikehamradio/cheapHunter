@@ -18,7 +18,7 @@ async function copyEmail() {
     <UiSection title="Your data">
       <p class="t">
         Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Everything you save (spots, tracks, contacts, notes, photos,
-        downloaded maps and property lines) stays on your phone, or in your browser for the web app, until you delete it or share it yourself.
+        downloaded maps and property lines) stays on your phone, or in your browser for the web app, and in backups you make, until you delete it or share it yourself.
       </p>
       <p class="t">To work, the app asks these public services for data, and they see the request and your internet address:</p>
       <ul>
@@ -69,8 +69,10 @@ async function copyEmail() {
         site (some are run by the office’s vendor) in your browser; what you do there is between you and that site.
       </p>
       <p class="t">
-        What you add yourself in the permission tracker (a landowner’s name, phone number, notes or signed permission documents) stays on your phone
-        and is never sent anywhere by the app, unless you share it or make a backup yourself (a backup can be protected with a password). Treat it like your phone’s contacts.
+        What you add yourself in the permission tracker (a landowner’s name, phone number, email, notes or signed permission documents) is saved on your phone
+        and in every backup you make, including automatic backups. A backup is readable by anyone who has the file unless you add a password. The app never
+        sends it anywhere else, unless you share it yourself. Treat it like your phone’s contacts. In New Jersey, some people’s names and contact details are
+        protected by law (Daniel’s Law): only save details the landowner gave you for this purpose.
       </p>
     </UiSection>
 

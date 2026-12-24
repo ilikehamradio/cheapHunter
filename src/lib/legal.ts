@@ -25,7 +25,7 @@ export const DISCLAIMER_SECTIONS: { heading: string; body: string }[] = [
   {
     heading: 'Who owns the land',
     body:
-      'Cheap Hunter never keeps or shows who owns private land from land records; anything you type or attach in the permission tracker stays on your phone. The official record button opens the official county or state record site (some are run by the office\'s vendor) in your browser; Cheap Hunter is not affiliated with or endorsed by those offices or their vendors, does not control what they show, and their records may be out of date. Always confirm ownership with the county (the assessor, recorder or register of deeds) before you ask for permission or rely on it. Ask for permission respectfully and lawfully: do not harass, stalk or threaten anyone.',
+      'Cheap Hunter never keeps or shows who owns private land from land records; anything you type or attach in the permission tracker is saved on your phone and in backups you make. The official record button opens the official county or state record site (some are run by the office\'s vendor) in your browser; Cheap Hunter is not affiliated with or endorsed by those offices or their vendors, does not control what they show, and their records may be out of date. Always confirm ownership with the county (the assessor, recorder or register of deeds) before you ask for permission or rely on it. Ask for permission respectfully and lawfully: do not harass, stalk or threaten anyone.',
   },
   {
     heading: 'Location, navigation, weather and times',

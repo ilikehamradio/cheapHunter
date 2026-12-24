@@ -202,8 +202,9 @@ async function deleteTiles() {
         @click="busy || backUp()"
       />
       <div class="pad muted">
-        Backups contain your spots, contacts and permission documents. Add a password to protect the file, and keep it private. A
-        forgotten password can't be recovered.
+        Backups contain your spots, landowner contacts (the names, phones and emails you typed), notes and permission documents. Without a
+        password, anyone who gets the file can read them: add a password to protect it, and keep it private. A forgotten password can't be
+        recovered.
       </div>
       <UiRow
         icon="cloud-download-outline"

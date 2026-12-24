@@ -271,6 +271,15 @@ export const CONTACT_STATUSES = [
   { id: 'denied', label: 'Denied', color: '#c62828' },
 ] as const;
 
+/**
+ * Shown right at the tracker's name, phone and email boxes. What the user types there is kept on the phone and goes
+ * into every backup (encrypted only if the backup has a password). Nothing exports, shares or syncs it.
+ */
+export const CONTACT_STORAGE_NOTE = 'Saved only on this phone and in your backups. Backups aren’t locked unless you add a password when you back up.';
+/** The stronger note on New Jersey parcels (Daniel's Law). */
+export const CONTACT_NJ_NOTE =
+  'New Jersey: some people’s names and contact details are protected by law (Daniel’s Law). Only save details the landowner gave you for this purpose.';
+
 export type ContactRow = { feature_key: string; owner: string | null; status: string; phone: string | null; email: string | null; notes: string | null; updated: number };
 
 export async function getContact(key: string) {

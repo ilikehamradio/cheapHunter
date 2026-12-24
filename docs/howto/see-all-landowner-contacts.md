@@ -14,4 +14,4 @@ disclaimers: owner-data
 
 ![The Landowner Contacts screen, here with no landowners tracked yet](../images/land-contacts-empty.webp)
 
-Everything in the list is what you typed yourself. It stays on your phone unless you share it or back it up.
+Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.

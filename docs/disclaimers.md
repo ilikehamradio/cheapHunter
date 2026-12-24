@@ -41,7 +41,7 @@ Ask for permission respectfully and lawfully: never harass, stalk or threaten an
 Short: Your data stays on your phone; the app only asks public map, land, weather and search services for what you use.
 
 Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Your spots, tracks, notes, photos,
-landowner contacts and downloaded maps stay on your phone (or in your browser, for the web app). To work, the app
+landowner contacts and downloaded maps stay on your phone (or in your browser, for the web app) and in backups you make. To work, the app
 asks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or
 county GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap
 Nominatim), plus your own forecast server if you pair one. Nothing else is sent. See *Settings → Privacy* for the
@@ -118,8 +118,8 @@ harvest as your state requires.
 
 Short: A backup holds all your data: keep it private and add a password (a forgotten password can't be recovered).
 
-A backup file holds your spots and their photos, tracks, areas, landowner contacts, permission documents and
-settings. Keep it private, and add a password to encrypt it. **A forgotten password can't be recovered.** If you
+A backup file holds your spots and their photos, tracks, areas, landowner contacts (the names, phones and emails you
+typed), permission documents and settings. Without a password, anyone who has the file can read it. Keep it private, and add a password to encrypt it. **A forgotten password can't be recovered.** If you
 save it to a storage app (Google Drive, Proton Drive, Dropbox…), that app keeps it under its own terms.
 
 ## Your server writes to your storage {#server-storage}

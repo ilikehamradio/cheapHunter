@@ -4,6 +4,7 @@
  */
 import {
   mdiAccountBoxMultipleOutline,
+  mdiCellphoneLock,
   mdiAccountSearchOutline,
   mdiHomeSearchOutline,
   mdiAlertOutline,
@@ -241,6 +242,7 @@ export const ICONS: Record<string, string> = {
   'upload': mdiUpload,
   'ruler': mdiRuler,
   'scale-balance': mdiScaleBalance,
+  'cellphone-lock': mdiCellphoneLock,
   license: mdiLicense,
   'coffee-outline': mdiCoffeeOutline,
   'shield-account-outline': mdiShieldAccountOutline,

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import OfficialRecordButton from '../components/OfficialRecordButton.vue';
 import PermissionDocs from '../components/PermissionDocs.vue';
 import AppPage from '../components/ui/AppPage.vue';
+import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
@@ -16,7 +17,7 @@ import { allSources } from '../lib/landData';
 import { mapBus } from '../lib/mapBus';
 import { isNewJerseyParcel } from '../lib/newJersey';
 import { loadParcelLand, PUBLIC_LAND_CHECK, type ParcelLand } from '../lib/parcelLand';
-import { CONTACT_STATUSES, deleteContact, getContact, saveContact } from '../lib/markups';
+import { CONTACT_NJ_NOTE, CONTACT_STATUSES, CONTACT_STORAGE_NOTE, deleteContact, getContact, saveContact } from '../lib/markups';
 import { copyText, openExternal, shareText } from '../lib/platform/share';
 import { ACCESS_LABELS, designationName, LAND_COLORS, LAND_LABELS } from '../lib/publicLand';
 import { settings } from '../lib/settings';
@@ -28,7 +29,7 @@ import { NJ_WITHHELD, type Bbox, type DataSource } from '../lib/sources';
  * "Who owns this?" opens the county's or state's own record in the browser.
  */
 const route = useRoute();
-const { back, toMap } = useNav();
+const { back, push, toMap } = useNav();
 const f = ref<FeatureRow | null>(null);
 const src = ref<DataSource | null>(null);
 const land = ref<ParcelLand | null>(null);
@@ -161,17 +162,38 @@ async function share() {
           <UiChip v-for="c in CONTACT_STATUSES" :key="c.id" :label="c.label" :active="status === c.id" :color="c.color" @click="status = c.id" />
         </div>
         <div class="form">
-          <input v-model="contactName" class="ch-input" autocapitalize="words" placeholder="Landowner’s name (you type it)" />
-          <input v-model="phone" class="ch-input" type="tel" placeholder="Phone (if you get it)" />
-          <input v-model="email" class="ch-input" type="email" autocapitalize="none" placeholder="Email" />
-          <textarea v-model="notes" class="ch-input" placeholder="Notes: who you talked to, rules, dates…" />
+          <div class="keep" :class="{ nj: withheld }" role="note" data-test="contact-note">
+            <p v-if="withheld" class="nj-text" data-test="contact-nj-note">
+              <MdiIcon name="scale-balance" :size="18" /> <span>{{ CONTACT_NJ_NOTE }}</span>
+            </p>
+            <p>
+              <MdiIcon name="cellphone-lock" :size="18" /> <span>{{ CONTACT_STORAGE_NOTE }}</span>
+            </p>
+            <button type="button" class="keep-link" data-test="backup-settings" @click="push('/more')">Backup settings ›</button>
+          </div>
+          <label class="field">
+            <span class="field-label">Landowner’s name</span>
+            <input v-model="contactName" class="ch-input" autocapitalize="words" placeholder="You type it" />
+          </label>
+          <label class="field">
+            <span class="field-label">Phone</span>
+            <input v-model="phone" class="ch-input" type="tel" placeholder="If you get it" />
+          </label>
+          <label class="field">
+            <span class="field-label">Email</span>
+            <input v-model="email" class="ch-input" type="email" autocapitalize="none" placeholder="If you get it" />
+          </label>
+          <label class="field">
+            <span class="field-label">Notes</span>
+            <textarea v-model="notes" class="ch-input" placeholder="Who you talked to, rules, dates…" />
+          </label>
           <div style="display: flex; gap: 8px">
             <UiButton style="flex: 1" :title="saved ? 'Saved' : 'Save'" :icon="saved ? 'check' : 'content-save-outline'" @click="save" />
             <UiButton v-if="phone" title="Call" kind="secondary" icon="phone" @click="openExternal(`tel:${phone}`)" />
           </div>
           <PermissionDocs :feature-key="f.key" @change="(tracked = true), mapBus.bumpData()" />
           <UiButton v-if="tracked" title="Remove from contacts" kind="danger" icon="trash-can-outline" @click="removeContact" />
-          <div class="muted">Your own notes. They stay on this phone.</div>
+          <div class="muted">Your own notes: nothing here comes from land records.</div>
         </div>
       </UiSection>
 
@@ -232,6 +254,50 @@ async function share() {
 .link {
   color: var(--ch-brand-ink);
   font-weight: 600;
+}
+.keep {
+  border-left: 4px solid var(--ch-brand);
+  background: var(--ch-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  color: var(--ch-ink);
+}
+.keep.nj {
+  border-left-color: #e2a100;
+  background: rgba(226, 161, 0, 0.14);
+}
+.keep p {
+  margin: 0 0 6px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.keep p:last-of-type {
+  margin-bottom: 0;
+}
+.nj-text {
+  font-weight: 600;
+}
+.keep-link {
+  background: none;
+  border: 0;
+  padding: 0 0 0 26px;
+  min-height: 40px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ch-brand-ink);
+  cursor: pointer;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ch-sub);
 }
 .form {
   padding: 12px;

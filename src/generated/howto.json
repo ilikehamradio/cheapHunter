@@ -608,8 +608,8 @@
     "not-survey",
     "not-legal-advice"
    ],
-   "text": "The permission tracker is your own notebook. You type everything in yourself ; none of it comes from land records, and it stays on your phone. 1. Tap a parcel, then Details . 2. Scroll to Permission tracker . 3. Tap a status: Not contacted , Letter sent , Called / visited , Waiting on reply , Permission granted or Denied . 4. If you like, type the landowner's name, phone, email and notes. 5. Tap Save . With a phone number, a Call button appears. The tracker is on parcel screens only, not on public land.",
-   "html": "<p>The permission tracker is your own notebook. <strong>You type everything in yourself</strong>; none of it comes from land records,\nand it stays on your phone.</p>\n<ol><li>Tap a parcel, then <strong>Details</strong>.</li><li>Scroll to <strong>Permission tracker</strong>.</li><li>Tap a status: <strong>Not contacted</strong>, <strong>Letter sent</strong>, <strong>Called / visited</strong>, <strong>Waiting on reply</strong>, <strong>Permission\ngranted</strong> or <strong>Denied</strong>.</li><li>If you like, type the landowner's name, phone, email and notes.</li><li>Tap <strong>Save</strong>. With a phone number, a <strong>Call</strong> button appears.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-permission-tracker.webp\" alt=\"The permission tracker: status buttons, boxes for name, phone, email and notes, a Save button, and Written permission\" loading=\"lazy\"></p>\n<p>The tracker is on parcel screens only, not on public land.</p>"
+   "text": "The permission tracker is your own notebook. You type everything in yourself ; none of it comes from land records. It's saved on your phone and in your backups. A backup without a password can be read by anyone who has the file, so add a password when you back up. 1. Tap a parcel, then Details . 2. Scroll to Permission tracker . 3. Tap a status: Not contacted , Letter sent , Called / visited , Waiting on reply , Permission granted or Denied . 4. If you like, type the landowner's name, phone, email and notes. 5. Tap Save . With a phone number, a Call button appears. The note above the boxes says where they're saved; Backup settings opens Settings, where you back up. On a New Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only save details the landowner gave you for this purpose. The tracker is on parcel screens only, not on public land.",
+   "html": "<p>The permission tracker is your own notebook. <strong>You type everything in yourself</strong>; none of it comes from land records.\nIt's saved on your phone and in your backups. A backup without a password can be read by anyone who has the file, so\nadd a password when you back up.</p>\n<ol><li>Tap a parcel, then <strong>Details</strong>.</li><li>Scroll to <strong>Permission tracker</strong>.</li><li>Tap a status: <strong>Not contacted</strong>, <strong>Letter sent</strong>, <strong>Called / visited</strong>, <strong>Waiting on reply</strong>, <strong>Permission\ngranted</strong> or <strong>Denied</strong>.</li><li>If you like, type the landowner's name, phone, email and notes.</li><li>Tap <strong>Save</strong>. With a phone number, a <strong>Call</strong> button appears.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-permission-tracker.webp\" alt=\"The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission\" loading=\"lazy\"></p>\n<p>The note above the boxes says where they're saved; <strong>Backup settings</strong> opens Settings, where you back up. On a New\nJersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only\nsave details the landowner gave you for this purpose.</p>\n<p>The tracker is on parcel screens only, not on public land.</p>"
   },
   {
    "slug": "keep-written-permission",
@@ -664,8 +664,8 @@
    "disclaimers": [
     "owner-data"
    ],
-   "text": "1. Tap Settings , then Landowner contacts . 2. Tap a status at the top to filter, or All . 3. Tap a row to open that parcel. Everything in the list is what you typed yourself. It stays on your phone unless you share it or back it up.",
-   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Landowner contacts</strong>.</li><li>Tap a status at the top to filter, or <strong>All</strong>.</li><li>Tap a row to open that parcel.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-contacts-empty.webp\" alt=\"The Landowner Contacts screen, here with no landowners tracked yet\" loading=\"lazy\"></p>\n<p>Everything in the list is what you typed yourself. It stays on your phone unless you share it or back it up.</p>"
+   "text": "1. Tap Settings , then Landowner contacts . 2. Tap a status at the top to filter, or All . 3. Tap a row to open that parcel. Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.",
+   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Landowner contacts</strong>.</li><li>Tap a status at the top to filter, or <strong>All</strong>.</li><li>Tap a row to open that parcel.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-contacts-empty.webp\" alt=\"The Landowner Contacts screen, here with no landowners tracked yet\" loading=\"lazy\"></p>\n<p>Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.</p>"
   },
   {
    "slug": "color-parcels-by-permission",
@@ -2701,8 +2701,8 @@
     "backup",
     "web-app"
    ],
-   "text": "Your spots, photos, tracks, areas, landowner contacts, permission documents and settings live only on your phone . Back them up now and then. 1. Tap Settings , then Back up my data . 2. Type a password to encrypt the backup, or leave it blank for none. A forgotten password can't be recovered. 3. Tap Back up . 4. Pick where to save or send the file: Drive, iCloud, email, a messaging app… Your forecast server's key and saved forecast aren't in backups.",
-   "html": "<p>Your spots, photos, tracks, areas, landowner contacts, permission documents and settings live <strong>only on your\nphone</strong>. Back them up now and then.</p>\n<ol><li>Tap <strong>Settings</strong>, then <strong>Back up my data</strong>.</li><li>Type a password to encrypt the backup, or leave it blank for none. <strong>A forgotten password can't be recovered.</strong></li><li>Tap <strong>Back up</strong>.</li><li>Pick where to save or send the file: Drive, iCloud, email, a messaging app…</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"Your data: Back up my data, Restore from a backup, and Export spots, tracks and areas (GPX)\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}backup-password.webp\" alt=\"Password (optional): leave blank for no password. A forgotten password can't be recovered.\" loading=\"lazy\"></p>\n<p>Your forecast server's key and saved forecast aren't in backups.</p>"
+   "text": "Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents and settings live only on your phone , and a backup holds all of them. Back them up now and then, with a password if you can: without one, anyone who has the file can read it. 1. Tap Settings , then Back up my data . 2. Type a password to encrypt the backup, or leave it blank for none. A forgotten password can't be recovered. 3. Tap Back up . 4. Pick where to save or send the file: Drive, iCloud, email, a messaging app… Your forecast server's key and saved forecast aren't in backups.",
+   "html": "<p>Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents\nand settings live <strong>only on your phone</strong>, and a backup holds all of them. Back them up now and then, with a password\nif you can: without one, anyone who has the file can read it.</p>\n<ol><li>Tap <strong>Settings</strong>, then <strong>Back up my data</strong>.</li><li>Type a password to encrypt the backup, or leave it blank for none. <strong>A forgotten password can't be recovered.</strong></li><li>Tap <strong>Back up</strong>.</li><li>Pick where to save or send the file: Drive, iCloud, email, a messaging app…</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"Your data: Back up my data, Restore from a backup, and Export spots, tracks and areas (GPX)\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}backup-password.webp\" alt=\"Password (optional): leave blank for no password. A forgotten password can't be recovered.\" loading=\"lazy\"></p>\n<p>Your forecast server's key and saved forecast aren't in backups.</p>"
   },
   {
    "slug": "restore-a-backup",
@@ -3161,7 +3161,7 @@
   "privacy": {
    "title": "What leaves your phone",
    "short": "Your data stays on your phone; the app only asks public map, land, weather and search services for what you use.",
-   "html": "<p>Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Your spots, tracks, notes, photos,\nlandowner contacts and downloaded maps stay on your phone (or in your browser, for the web app). To work, the app\nasks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or\ncounty GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap\nNominatim), plus your own forecast server if you pair one. Nothing else is sent. See <em>Settings → Privacy</em> for the\nfull list.</p>"
+   "html": "<p>Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Your spots, tracks, notes, photos,\nlandowner contacts and downloaded maps stay on your phone (or in your browser, for the web app) and in backups you make. To work, the app\nasks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or\ncounty GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap\nNominatim), plus your own forecast server if you pair one. Nothing else is sent. See <em>Settings → Privacy</em> for the\nfull list.</p>"
   },
   "weather-credit": {
    "title": "Weather credits",
@@ -3206,7 +3206,7 @@
   "backup": {
    "title": "Backups hold your data",
    "short": "A backup holds all your data: keep it private and add a password (a forgotten password can't be recovered).",
-   "html": "<p>A backup file holds your spots and their photos, tracks, areas, landowner contacts, permission documents and\nsettings. Keep it private, and add a password to encrypt it. <strong>A forgotten password can't be recovered.</strong> If you\nsave it to a storage app (Google Drive, Proton Drive, Dropbox…), that app keeps it under its own terms.</p>"
+   "html": "<p>A backup file holds your spots and their photos, tracks, areas, landowner contacts (the names, phones and emails you\ntyped), permission documents and settings. Without a password, anyone who has the file can read it. Keep it private, and add a password to encrypt it. <strong>A forgotten password can't be recovered.</strong> If you\nsave it to a storage app (Google Drive, Proton Drive, Dropbox…), that app keeps it under its own terms.</p>"
   },
   "server-storage": {
    "title": "Your server writes to your storage",
@@ -3281,10 +3281,10 @@
   "land-contacts-empty.webp": "e3a2ce01ccf0",
   "land-data-sources.webp": "ee295656ab90",
   "land-parcel-card.webp": "5d33851120c9",
-  "land-parcel-details.webp": "12534343d8c8",
+  "land-parcel-details.webp": "72ba35143c85",
   "land-parcel-lines.webp": "349e37ac8519",
-  "land-parcel-location.webp": "de452c96a52e",
-  "land-permission-tracker.webp": "b5fd9d71c99b",
+  "land-parcel-location.webp": "8addb9fdf40d",
+  "land-permission-tracker.webp": "8d96084dc79f",
   "land-public-card.webp": "bed894515351",
   "land-public-details.webp": "1184ed03e56c",
   "layers-legend.webp": "d16ab57f1ff3",
