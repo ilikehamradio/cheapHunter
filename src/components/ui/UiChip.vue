@@ -7,7 +7,7 @@ defineEmits<{ click: [] }>();
   <button
     class="chip"
     :class="{ active }"
-    :style="active ? { background: color ?? 'var(--ch-brand-ink)', borderColor: color ?? 'var(--ch-brand-ink)' } : undefined"
+    :style="active ? { background: color ?? 'var(--ch-brand)', borderColor: color ?? 'var(--ch-brand)' } : undefined"
     @click="$emit('click')"
   >
     {{ label }}
