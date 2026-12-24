@@ -2,7 +2,7 @@
 // and the wording when only the key changes. Ionic's dialogs are stubbed; the fake server and keys are made up.
 import { Preferences } from '@capacitor/preferences';
 import { flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, onMounted } from 'vue';
 
 const alerts = vi.hoisted(() => [] as { header?: string; message?: string; buttons?: unknown[] }[]);
 /** What the next confirm dialogs answer. */
@@ -10,6 +10,7 @@ const answer = vi.hoisted(() => ({ role: 'confirm' as string }));
 const opened = vi.hoisted(() => [] as string[]);
 const scanned = vi.hoisted(() => ({ text: null as string | null }));
 vi.mock('@ionic/vue', () => ({
+  onIonViewWillEnter: (f: () => void) => onMounted(f),
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: {
     create: vi.fn(async (o: { header?: string; message?: string; buttons?: unknown[] }) => {

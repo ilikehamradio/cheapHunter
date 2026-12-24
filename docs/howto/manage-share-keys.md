@@ -10,7 +10,7 @@ disclaimers: photos-sharing
 ---
 Admin access key only.
 
-1. On the forecast tap the **gear**, then **Share with someone**. Your keys are listed.
+1. On the forecast, tap **Server** at the top right, then **Share with someone**. Your keys are listed.
 2. Tap a key:
    - Change what it can see and tap **Save changes**.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.

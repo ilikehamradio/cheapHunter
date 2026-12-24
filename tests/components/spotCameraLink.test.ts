@@ -219,6 +219,10 @@ describe('admin access key', () => {
     const panel = w.find('[data-test=camlink-panel]');
     expect(panel.text()).toContain('Creek cam');
     expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/Next best sit: .*42%/);
+    // in plain words, as on the forecast and the web app (F4): never "×"
+    expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/42% · 4 times better than usual/);
+    expect(panel.find('[data-test=camlink-sits]').text()).toContain('A usual hour in shooting light: 5%');
+    expect(panel.find('[data-test=camlink-sits]').text()).not.toMatch(/×|hourly odds/);
     // the odds carry the forecast's own notes: a guess, not a promise; check your state's regulations; Open-Meteo credit
     const note = panel.find('[data-test=camlink-forecast-note]').text();
     expect(note).toContain('not a promise');

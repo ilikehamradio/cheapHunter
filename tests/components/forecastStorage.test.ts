@@ -256,8 +256,9 @@ describe('forecast screen (admin)', () => {
     const w = await show(ForecastPage);
     const banner = () => w.find('[data-test="import-banner"]');
     expect(banner().text()).toBe('Importing photos: 25%');
-    expect(w.text()).toContain('Photos & storage');
-    expect(w.find('[data-test="server-settings"]').exists()).toBe(true);
+    // the tools themselves are on the Server screen now (A12), not in the forecast's scroll
+    expect(w.text()).not.toContain('Photos & storage');
+    expect(w.find('[data-test="server-settings"]').exists()).toBe(false);
     expect(calls).not.toContain('GET /api/v1/admin/storage');
     await send({ bytes_done: 2_000_000_000 });
     expect(banner().text()).toBe('Importing photos: 50%');

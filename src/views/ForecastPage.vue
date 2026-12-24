@@ -11,24 +11,22 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
-import UiSwitch from '../components/ui/UiSwitch.vue';
-import { confirmDialog, promptDialog, showAlert, toast } from '../composables/dialogs';
+import { promptDialog, showAlert, toast } from '../composables/dialogs';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
-  animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
+  animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
-  DowngradeBlocked, openServerSettings, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
-  type ServerStatus,
+  DowngradeBlocked, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  type Heat, type Selection, type ServerProperty, type ServerStatus,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
-import { openExternal } from '../lib/platform/share';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { cameraLabels } from '../lib/serverUpload';
 import { canSeePhotos } from '../lib/serverPhotos';
-import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
+import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
 
 const { push } = useNav();
@@ -62,7 +60,6 @@ const selection = computed<Selection | undefined>(() => selectionFor(propertyId.
 const cameraChoices = computed(() => camerasIn(properties.value, propertyId.value));
 /** Camera names as shown: two cameras with the same name also show their folder, so they never look like one. */
 const chipLabels = computed(() => cameraLabels(cameraChoices.value));
-const statusLabels = computed(() => cameraLabels(status.value?.cameras ?? []));
 const showActivity = computed(() => canSeeActivity(pairing.value));
 const fc = computed(() => result.value?.forecast ?? null);
 const animals = computed(() => (fc.value ? animalOrder(fc.value) : []));
@@ -88,8 +85,15 @@ const gridPickLabel = computed(() => {
   if (!gridPick.value) return null;
   const [date, hour] = gridPick.value.split('|');
   const h = grid.value.find((d) => d.date === date)?.hours.find((x) => x.hour === Number(hour));
-  return h ? gridHourLabel(date, h, multiProps.value ? gridPropertyName.value : undefined) : null;
+  return h ? hourSays(date, h, multiProps.value ? gridPropertyName.value : undefined) : null;
 });
+/** The grid property's weather by hour, for the plain words in the bubble. */
+const gridWeather = computed(() => weatherByHour(fc.value, gridPropertyId.value));
+/** One square in plain words, the same as the web app's bubble: "Fri, Dec 25, 6–7 PM. Best time: 3 times better than usual, about 32%. …" */
+const hourSays = (date: string, h: DayRow['hours'][number], property?: string) =>
+  gridHourLabel(date, h, { property, usual: current.value?.usual, wx: h.ts ? gridWeather.value.get(h.ts.slice(0, 13)) : undefined, now: now.value });
+/** A best sit's odds and weather in plain words, as on the web app's cards. */
+const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)));
 /** A tap on a square picks it; a tap on the picked one again closes its bubble. */
 const tapCell = (date: string, hour: number) => (gridPick.value = gridPick.value === `${date}|${hour}` ? null : `${date}|${hour}`);
 watch([animal, propertyId, cameraId], () => (gridPick.value = null));
@@ -148,6 +152,7 @@ async function sideLoads() {
     // keep what we had
   }
   if (admin.value) {
+    hiddenUpdate.value = await dismissedUpdate();
     try {
       status.value = await getStatus();
     } catch {
@@ -311,56 +316,15 @@ async function addVisit() {
   }
 }
 
-const opening = ref(false);
-/** The server's own web Settings inside the app, signed in with a one-time code (never the key). Admin only. */
-async function openSettings() {
-  opening.value = true;
-  try {
-    await openServerSettings();
-    void sideLoads(); // back from Server settings: e.g. photos waiting for a camera have one now
-  } catch (e) {
-    await showAlert("Couldn't open the server's settings", explainError(e));
-  } finally {
-    opening.value = false;
-  }
-}
-
-/** Check for new versions (the server's own setting, off by default; serverUpdates.ts): read from the status. */
-const update = computed(() => updateInfo(status.value));
-/** The version hidden with the notice's ✕ (saved on the phone): it stays hidden until a newer one is out. */
+/** The version hidden with the update notice's ✕ on the Server screen (saved on the phone). */
 const hiddenUpdate = ref<string | null>(null);
-void dismissedUpdate().then((v) => (hiddenUpdate.value = v));
-const updateNotice = computed(() => visibleUpdateLine(update.value, hiddenUpdate.value));
-async function hideUpdateNotice() {
-  const v = update.value.latest;
-  if (!v) return;
-  hiddenUpdate.value = v;
-  await dismissUpdate(v);
-}
-const savingUpdate = ref(false);
-async function toggleUpdateCheck(on: boolean) {
-  if (savingUpdate.value) return;
-  savingUpdate.value = true;
-  try {
-    const u = await setUpdateCheck(on);
-    if (status.value) status.value = { ...status.value, update_check: u.enabled, update_available: u.available, latest_version: u.latest, checked_at: u.checkedAt };
-    await toast(on ? 'Check for new versions: on' : 'Check for new versions: off');
-  } catch (e) {
-    await showAlert("Couldn't change the setting", explainError(e));
-  } finally {
-    savingUpdate.value = false;
-  }
-}
-/** The steps for updating: the server's own How-to page, in the browser (no key needed, works without internet). */
-async function openUpdateHowTo() {
-  if (pairing.value) await openExternal(howToUpdateUrl(pairing.value.url));
-}
-
-async function openPanel() {
-  if (!pairing.value) return;
-  if (await confirmDialog('Open the web control panel?', `Opens ${pairing.value.url} in your browser. Sign in there with the admin access key.`, 'Open'))
-    await openExternal(`${pairing.value.url}/`);
-}
+/**
+ * Something on the Server screen needs a look (admin only): a new version not yet hidden, photos waiting for a
+ * camera, or no location set (no weather forecast). Shown as a dot on the Server button; the details are there.
+ */
+const serverAttention = computed(
+  () => admin.value && !!status.value && (!!visibleUpdateLine(updateInfo(status.value), hiddenUpdate.value) || !!waitingNote.value || status.value.location_set === false),
+);
 
 /** "about 1.9 visits", "1 visit": the server sends the raw average (1.8846…). */
 const perDay = (n: number) => {
@@ -374,7 +338,17 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 <template>
   <AppPage title="Forecast">
     <template #actions>
-      <button class="icon-btn" aria-label="Forecast server" @click="push('/forecast/pair')"><MdiIcon name="cog-outline" /></button>
+      <!-- a word, not a bare gear: it opens pairing and the server's tools (not the app's settings). A dot: something
+           there needs a look (a new version, photos waiting for a camera, no location set) -->
+      <button
+        type="button"
+        class="server-btn"
+        :aria-label="serverAttention ? 'Server: something needs a look' : 'Server'"
+        data-test="server-button"
+        @click="push('/forecast/pair')"
+      >
+        Server<span v-if="serverAttention" class="server-dot" data-test="server-dot" aria-hidden="true" />
+      </button>
     </template>
     <ion-refresher v-if="pairing" slot="fixed" @ion-refresh="refresh">
       <ion-refresher-content />
@@ -392,7 +366,6 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
     </UiEmpty>
 
     <template v-else-if="pairing">
-      <div v-if="usesHttp(pairing)" class="conn">Not encrypted (http)</div>
       <button v-if="admin && imports.active" class="banner import" data-test="import-banner" @click="push('/forecast/storage')">
         <span><MdiIcon name="sd" :size="18" /> {{ importLabel }}</span>
         <MdiIcon name="chevron-right" :size="18" />
@@ -450,6 +423,8 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
               <div class="win-body">
                 <div class="win-day">{{ fmtWindow(w).day }}</div>
                 <div class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></div>
+                <div v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</div>
+                <div v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</div>
               </div>
               <span class="win-p" data-test="win-p"><b>{{ sitPct(w.p) }}</b><span class="win-p-label"> chance of a visit</span></span>
             </div>
@@ -483,7 +458,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
                     class="cell"
                     :class="{ past: h.past, picked: gridPick === `${d.date}|${h.hour}` }"
                     :style="{ background: cellColor(h, d.best), gridColumn: h.hour + 1 }"
-                    :aria-label="gridHourLabel(d.date, h)"
+                    :aria-label="hourSays(d.date, h)"
                     :aria-pressed="gridPick === `${d.date}|${h.hour}`"
                     @click="tapCell(d.date, h.hour)"
                   />
@@ -504,8 +479,11 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
             </div>
           </UiSection>
         </template>
+      </template>
 
-        <UiSection v-if="showActivity" title="Activity">
+      <!-- outside the forecast block: the activity pages and Log a visit work even while the forecast can't load -->
+      <UiSection v-if="!keyRefused && (showActivity || admin)" title="Activity" data-test="activity-section">
+        <template v-if="showActivity">
           <UiRow icon="history" label="Recent activity" sub="Visits and sightings, text only (no photos)" @click="openActivity()" />
           <UiRow
             icon="calendar-month-outline"
@@ -514,59 +492,20 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
             data-test="season-row"
             @click="openActivity('season')"
           />
-        </UiSection>
+        </template>
+        <UiRow
+          v-if="admin"
+          icon="calendar-check-outline"
+          :label="logging ? 'Logging…' : 'Log a visit'"
+          sub="Feed refill or check: people at the spot change the odds"
+          data-test="log-visit"
+          @click="logging || forecastServer.blocked || addVisit()"
+        />
+      </UiSection>
 
-        <UiSection v-if="notes.length" title="Notes">
-          <p v-for="(n, i) in notes" :key="i" class="pad note-line">{{ n }}</p>
-        </UiSection>
-      </template>
-
-      <template v-if="admin">
-        <UiSection title="Server">
-          <template v-if="status">
-            <div v-if="updateNotice" class="update-notice">
-              <UiRow
-                class="update-notice-row"
-                icon="update"
-                icon-color="var(--ch-brand-ink)"
-                :label="updateNotice"
-                sub="Tap for the steps to update your server"
-                data-test="update-notice"
-                @click="openUpdateHowTo"
-              />
-              <button type="button" class="update-x" aria-label="Hide until the next version" data-test="update-notice-hide" @click="hideUpdateNotice">
-                <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
-              </button>
-            </div>
-            <UiRow label="Photos up to" :value="dayOnly(status.data_as_of)" />
-            <UiRow label="Forecast built" :value="dayOnly(status.forecast_built_at)" />
-            <UiRow
-              v-if="status.queue"
-              label="Photo queue"
-              :value="`${status.queue.pending ?? 0} waiting${status.queue.errors ? ` · ${status.queue.errors} failed` : ''}`"
-            />
-            <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no weather forecast" />
-            <UiRow
-              v-if="waitingNote"
-              icon="alert-outline"
-              :label="waitingNote"
-              sub="Pick one in Server settings → Folders & cameras."
-              data-test="waiting-for-camera"
-              @click="opening || openSettings()"
-            />
-            <UiRow v-for="c in status.cameras ?? []" :key="c.camera" icon="cctv" :label="statusLabels.get(c.camera) ?? (c.name || c.camera)" :value="`${(c.photos ?? 0).toLocaleString()} ${c.photos === 1 ? 'photo' : 'photos'}`" :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined" />
-            <UiRow v-if="update.enabled !== null" icon="update" :label="UPDATE_CHECK_LABEL" :sub="UPDATE_CHECK_SUB" data-test="update-check-row">
-              <template #right><UiSwitch :model-value="update.enabled === true" :label="UPDATE_CHECK_LABEL" data-test="update-check-switch" @update:model-value="toggleUpdateCheck" /></template>
-            </UiRow>
-          </template>
-          <UiRow icon="calendar-check-outline" :label="logging ? 'Logging…' : 'Log a visit'" sub="Feed refill or check: people at the spot change the odds" @click="logging || forecastServer.blocked || addVisit()" />
-          <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="push('/forecast/share')" />
-          <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="push('/forecast/upload')" />
-          <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="push('/forecast/storage')" />
-          <UiRow icon="cog-outline" :label="opening ? 'Opening…' : 'Server settings'" sub="The server's own settings page, signed in as admin" data-test="server-settings" @click="opening || openSettings()" />
-          <UiRow icon="open-in-new" label="Open web control panel" sub="Cameras, share keys and settings, in your browser" @click="openPanel" />
-        </UiSection>
-      </template>
+      <UiSection v-if="fc && notes.length" title="Notes">
+        <p v-for="(n, i) in notes" :key="i" class="pad note-line">{{ n }}</p>
+      </UiSection>
 
       <p class="muted foot">
         Forecast from your CheapHunter Forecast server ({{ pairing.url }}), based on your own camera history and the weather. It's a guess,
@@ -579,31 +518,38 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 </template>
 
 <style scoped>
-.update-notice {
-  display: flex;
-  align-items: center;
-  border-bottom: 1px solid var(--ch-line);
-}
-.update-notice .update-notice-row {
-  flex: 1;
-  min-width: 0;
-  border-bottom: 0;
-  padding-right: 4px;
-}
-.update-x {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin-right: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 50%;
+.server-btn {
+  position: relative;
+  min-height: 44px;
+  padding: 0 14px;
+  margin: 0 4px;
+  border: 1.5px solid var(--ch-brand-ink);
+  border-radius: 22px;
   background: none;
+  color: var(--ch-brand-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
 }
-.update-x:active {
+.server-btn:active {
   background: var(--ch-soft);
+}
+.server-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ch-danger);
+}
+.win-odds {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ch-brand-ink);
 }
 .setup-guide-note {
   margin: 8px 0 0;
@@ -637,11 +583,6 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   color: var(--ch-ink);
   font: inherit;
   font-size: 15px;
-}
-.conn {
-  margin: 8px 16px 0;
-  font-size: 12px;
-  color: var(--ch-sub);
 }
 .banner {
   margin: 12px 16px 0;

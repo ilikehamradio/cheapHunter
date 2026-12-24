@@ -27,6 +27,7 @@ import { inspectUrl, riskOf } from './platform/homeNetwork';
 import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from './platform/http';
 import { clearServerPage, openServerPage } from './platform/serverPage';
 import { normalizeFacing, normalizeFov } from './facing';
+import { cap, hourSpan, oddsLead, oddsWords, qOfRatio, weatherWords } from './plainWords';
 
 export type Role = 'admin' | 'share';
 
@@ -1111,8 +1112,8 @@ export function sharePairing(k: Pick<NewShareKey, 'token' | 'pairing'>, serverUr
 /** The message for the phone's Share sheet: plain steps, then the pairing data the guest pastes. */
 export function shareMessage(p: PairingPayload): string {
   return (
-    "Here's a read-only key for my CheapHunter Forecast server. In the Cheap Hunter app, tap Forecast on the map's toolbar, tap the " +
-    'gear, then paste this whole message under "Or paste the key someone sent you" and tap Pair. Keep it to yourself: ' +
+    "Here's a read-only key for my CheapHunter Forecast server. In the Cheap Hunter app, tap Forecast on the map's toolbar, tap " +
+    'Server at the top right, then paste this whole message under "Or paste the key someone sent you" and tap Pair. Keep it to yourself: ' +
     'anyone who has it can read what I shared.\n\n' +
     JSON.stringify(p)
   );
@@ -1276,7 +1277,7 @@ export function animalOrder(fc: ForecastResponse): string[] {
 }
 
 /**
- * The Server section's note for photos at the top of a storage that wait for a camera, or null when there are none
+ * The Server screen's note for photos at the top of a storage that wait for a camera, or null when there are none
  * (or the server is older and doesn't say).
  */
 export function waitingForCameraNote(st?: { waiting_for_camera?: unknown } | null): string | null {
@@ -1324,7 +1325,7 @@ export function fmtWindow(w: ForecastWindow): { day: string; time: string } {
   return { day: a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), time: `${t(a)} – ${t(b)}` };
 }
 
-export type DayRow = { date: string; label: string; hours: { hour: number; p: number; heat?: Heat; past?: boolean }[]; best: number };
+export type DayRow = { date: string; label: string; hours: { hour: number; ts?: string; p: number; heat?: Heat; past?: boolean }[]; best: number };
 
 /**
  * An animal's hourly odds grouped by day, for the 7-day grid. Given `now`, days before today are left out and
@@ -1345,7 +1346,7 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
     }
     const start = parseLocal(h.ts);
     const past = !!now && start.getTime() + 3600e3 <= now.getTime();
-    row.hours.push({ hour: start.getHours(), p: h.p, heat: h.heat, ...(past ? { past } : {}) });
+    row.hours.push({ hour: start.getHours(), ts: h.ts, p: h.p, heat: h.heat, ...(past ? { past } : {}) });
     row.best = Math.max(row.best, h.p);
   }
   return [...by.values()];
@@ -1354,14 +1355,53 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
 /** The 7-day grid's colors, in plain words (its legend): cold is "quiet", warm "busy", hot "best". */
 export const HEAT_WORDS: Record<Heat, string> = { cold: 'quiet', usual: 'usual', warm: 'busy', hot: 'best' };
 
+/** The grid's server colors as the web app's color bands (plainWords oddsLead): the bubble's words match the square. */
+const HEAT_Q: Record<Heat, number> = { cold: 1, usual: 3, warm: 4, hot: 5 };
+
 /**
- * A tapped square of the 7-day grid, in words (a phone has no hover, so the hour and % show in a bubble):
- * "Thu 6 PM · 32% · best · West Fork".
+ * A tapped square of the 7-day grid, in plain words, the same as the web app's bubble (a phone has no hover):
+ * "Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West Fork."
+ * usual: the animal's usual hour in shooting light (the odds compare with it); wx: that hour's weather (and
+ * whether it's in shooting light); now: to say "Today". No "×2.6" and no air pressure.
  */
-export function gridHourLabel(date: string, h: DayRow['hours'][number], property?: string): string {
-  const day = parseLocal(date).toLocaleDateString([], { weekday: 'short' });
-  const hour = h.hour === 0 ? '12 AM' : h.hour === 12 ? '12 PM' : h.hour < 12 ? `${h.hour} AM` : `${h.hour - 12} PM`;
-  return [`${day} ${hour}`, pct(h.p), h.heat ? HEAT_WORDS[h.heat] : null, h.past ? 'passed' : null, property || null].filter(Boolean).join(' · ');
+export function gridHourLabel(
+  date: string,
+  h: DayRow['hours'][number],
+  o: { property?: string; usual?: number; wx?: ForecastHour | null; now?: Date } = {},
+): string {
+  const today = !!o.now && localIso(o.now).slice(0, 10) === date;
+  const when = `${today ? 'Today' : parseLocal(date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${hourSpan(h.hour)}.`;
+  const where = o.property ? `${o.property}.` : '';
+  if (h.past) return [when, 'Already past.', where].filter(Boolean).join(' ');
+  // in shooting light unless the server says it isn't
+  const live = o.wx?.shooting_light !== false;
+  const chance = `about ${Math.max(1, Math.min(99, Math.round(100 * h.p)))}%`;
+  let rating: string;
+  if (o.usual && o.usual > 0) {
+    const r = h.p / o.usual;
+    rating = `${live ? oddsLead(h.heat ? HEAT_Q[h.heat] : qOfRatio(r), r) : cap(oddsWords(r))}, ${chance}.`;
+  } else rating = h.heat ? `${cap(HEAT_WORDS[h.heat])}, ${chance}.` : `${cap(chance)}.`;
+  const wx = weatherWords(o.wx).join(', ');
+  return [when, rating, wx ? `${cap(wx)}.` : '', live ? '' : 'Outside shooting light.', where].filter(Boolean).join(' ');
+}
+
+/**
+ * A best sit's odds and weather in plain words, as on the web app's cards: "3 times better than usual" and
+ * "27°F · clear · calm". p: the window's chance of a visit in its 2 hours; usual: a usual hour in shooting light.
+ */
+export function sitWords(p: number, usual: number | undefined, wx?: ForecastHour | null): { odds: string | null; weather: string | null } {
+  // the 2 hours' usual chance, as the web app works it out
+  const u2 = usual && usual > 0 ? 1 - (1 - usual) * (1 - usual) : 0;
+  const w = weatherWords(wx);
+  return { odds: u2 > 0 ? cap(oddsWords(p / u2)) : null, weather: w.length ? w.join(' · ') : null };
+}
+
+/** The forecast's weather hours (one property's when it has its own) by hour ("YYYY-MM-DDTHH"), for the plain words. */
+export function weatherByHour(fc: ForecastResponse | null | undefined, propertyId?: number): Map<string, ForecastHour> {
+  const hours = (propertyId !== undefined ? fc?.properties?.find((p) => p.property_id === propertyId)?.hours : undefined) ?? fc?.hours ?? [];
+  const m = new Map<string, ForecastHour>();
+  for (const h of hours) if (h && typeof h.ts === 'string') m.set(h.ts.slice(0, 13), h);
+  return m;
 }
 
 /** Windows that haven't ended yet (an old saved copy can hold some that have). */

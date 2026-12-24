@@ -1355,12 +1355,13 @@ A camera with a Trail Camera spot within about 50 m isn't listed: that spot is o
 
 1. Open a Trail Camera spot that's [linked](#link-a-camera-spot-to-your-forecast-server) to a camera.
 2. Scroll to **Forecast camera**:
-   - **Forecast at this camera**: the next best sit for each animal, with its odds.
+   - **Forecast at this camera**: the next best sit for each animal, with its chance and its odds in plain words
+     (such as "4 times better than usual").
    - **Sightings, last 14 days**: a bar for each day and counts by animal (keys allowed activity).
    - **Recent photos**: in the Android app only, for keys allowed photos.
 3. Tap **Open in Forecast** or **Season log** for more about this camera.
 
-![The camera panel: Creek crossing, Forecast at this camera with next best sits for Any deer, Buck and Doe, and Sightings, last 14 days](images/camlink-panel.webp)
+![The camera panel: Creek crossing, Forecast at this camera with next best sits for Any deer, Buck and Doe, each with its chance and "3 times better than usual", and Sightings, last 14 days](images/camlink-panel.webp)
 
 - It's fetched while the spot is open. Nothing from the server is saved with the spot.
 - The web app shows "Photos show in the Android app, not in the web app." On an iPhone, open your server's web page
@@ -2049,17 +2050,21 @@ http. See the server's
    **All cameras**) and **Animal**, e.g. **Any deer**, **Buck** or **Turkey**. Each shows only when there's more than
    one to choose from.
 3. Tap a drop-down to change it.
-4. **Best sits**: the best 2-hour windows this week, best first. On the right, just a big number: the rough chance of
-   at least one visit in those 2 hours (such as **42%**). It never shows more than 99%: nothing is certain.
+4. **Best sits**: the best 2-hour windows this week, best first. Under the time, how it compares in plain words
+   (such as **4 times better than usual**) and the weather then (such as *27°F · clear · calm*). On the right, just
+   a big number: the rough chance of at least one visit in those 2 hours (such as **42%**). It never shows more than
+   99%: nothing is certain.
 5. Scroll to **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are
-   grayed out. **Tap a square** to see that hour: a bubble shows the day, the hour, the chance and the property
-   ("Thu 6 PM · 32% · best · West Fork"). Tap it again to close it. With more than one property, **Showing:** in the
+   grayed out. **Tap a square** to see that hour in words: the day and hour, how good it is, the chance, the weather
+   and the property ("Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West
+   Fork."). Tap it again to close it. With more than one property, **Showing:** in the
    card says which property the grid is for; tap it to pick another.
-6. **Notes** has the server's notes. Pull down to refresh.
+6. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
+   the top right (see [Check, re-check or unpair your forecast server](#check-re-check-or-unpair-your-forecast-server)).
 
-![Forecast: the Property, Camera and Animal drop-downs, and Best sits with dates and times, and each one's chance of a visit as a big percent on the right](images/forecast.webp)
+![Forecast: the Server button at the top right, the Property, Camera and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather and its chance of a visit as a big percent on the right](images/forecast.webp)
 
-![Next 7 days: a colored grid of hours for each day](images/forecast-week.webp)
+![Next 7 days: a colored grid of hours for each day, with a tapped square's hour in words in a bubble above it](images/forecast-week.webp)
 
 The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched by your server.
 
@@ -2162,18 +2167,20 @@ key only if the server's owner allowed it.
 
 ### Check, re-check or unpair your forecast server
 
-*Tap the gear at the top right of the forecast to see the server, key and connection, re-check it, stop using http, or unpair.*
+*Tap Server at the top right of the forecast to see the server, key and connection, re-check it, stop using http, or unpair.*
 
-1. On the forecast, tap the **gear** at the top right.
-2. Under **Paired**: **Server**, **Key** (Admin or Read-only share) and **Connection**.
-3. **Re-check connection and key** tests it now.
+1. On the forecast, tap **Server** at the top right.
+2. Under **Paired**: **Server**, **Key** (Admin or Read-only share) and **Connection** (*Encrypted (https)* or
+   *Not encrypted (http)*).
+3. Under **Check or unpair**, **Re-check connection and key** tests it now.
 4. **Stop using http** switches to https if the server has it, or unpairs.
 5. **Unpair** forgets the server and deletes the saved forecast.
 
-![Paired: the server address, the key (Admin), a not-encrypted home-network connection, Re-check connection and key, Stop using http and Unpair](images/forecast-paired.webp)
+![Paired: the server address, the key (Admin) and a not-encrypted home-network connection, then the Status: photos up to, forecast built, photo queue and cameras](images/forecast-paired.webp)
 
 The key and the saved forecast stay on the phone and aren't in backups. To pair another server, use the pairing
-options lower on the same screen.
+options lower on the same screen. With the admin access key, the same screen also has the server's
+[status](#check-your-servers-status-and-cameras) and its tools.
 
 > **Good to know**
 >
@@ -2186,39 +2193,42 @@ options lower on the same screen.
 
 ### Check your server's status and cameras
 
-*With the admin access key, the forecast's Server section shows photos up to, forecast built, the photo queue and each camera's photo count.*
+*With the admin access key, tap Server on the forecast: Status shows photos up to, forecast built, the photo queue and each camera's photo count.*
 
 Admin access key only.
 
-1. Tap **Forecast** and scroll to **Server**.
-2. **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
+1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
+2. Under **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
-![The Server section: photos up to today, forecast built today, the photo queue and cameras with photo counts](images/forecast-server.webp)
+![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](images/forecast-server.webp)
 
-![The Server section's tools: Log a visit, Share with someone, Upload photos, Photos & storage, Server settings and Open web control panel](images/forecast-server-tools.webp)
+Below it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Open web control
+panel and Check for new versions.
+
+![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Open web control panel and Check for new versions](images/forecast-server-tools.webp)
 
 A newer server version? See [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version).
 
-"No location set: no weather forecast" means the server needs its location: set it in
+"No location set: no weather forecast" means the server needs its location: tap it to set it in
 [Server settings](#change-your-servers-settings-from-the-app).
 
 [Back to contents](#contents)
 
 ### Find out when your forecast server has a new version
 
-*With the admin access key, turn on Check for new versions in the forecast's Server section; "Version X is out" shows there when there's one.*
+*With the admin access key, tap Server on the forecast and turn on Check for new versions; "Version X is out" shows there when there's one.*
 
 Admin access key only.
 
-1. Tap **Forecast** and scroll to **Server**.
-2. Turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
+1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
+2. Under **Server tools**, turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
    Settings → Status), and it's off until you turn it on.
-3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of the Server section.
+3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**.
    Tap it: your server's own update steps open in your browser. Not now? Tap its **✕**: it stays hidden until
    the next version is out.
 
-![The Server section: Version 0.1.30 is out (you have 0.1.29) with its X to hide it, tap for the steps to update your server, and the Check for new versions switch turned on](images/forecast-update-check.webp)
+![The Server screen's Status: Version 0.1.30 is out (you have 0.1.29) with its X to hide it and tap for the steps to update your server, above the photos up to, forecast built and photo queue](images/forecast-update-check.webp)
 
 - Your server does the checking, once a day, asking GitHub for the newest version number. Cheap Hunter itself
   never contacts GitHub for this, and nothing about you is sent.
@@ -2235,14 +2245,14 @@ Admin access key only.
 
 ### Log a visit (feed refill or camera check)
 
-*With the admin access key, tap Log a visit in the forecast's Server section when you refill a feeder or check a camera.*
+*With the admin access key, tap Log a visit under Activity on the forecast when you refill a feeder or check a camera.*
 
 People at the spot change the odds, and the forecast takes that into account. Admin access key only.
 
-1. Tap **Forecast** and scroll to **Server**.
+1. Tap **Forecast** and scroll down to **Activity**.
 2. Tap **Log a visit** when you refill a feeder or check a camera.
 
-![The Server section with Log a visit at the top of its tools](images/forecast-server-tools.webp)
+![The forecast's Activity: Recent activity, Season log and Log a visit](images/forecast-log-visit.webp)
 
 Baiting and feeding rules differ by state and season. Check your state's regulations.
 
@@ -2258,7 +2268,7 @@ Baiting and feeding rules differ by state and season. Check your state's regulat
 
 Admin access key only. A share key is read-only: they see only what you check.
 
-1. On the forecast tap the **gear** at the top right, then **Share with someone** (also in the Server section).
+1. On the forecast, tap **Server** at the top right, then **Share with someone** under **Server tools**.
 2. Type who it's for.
 3. Under **What they can see**, check **Forecast** and, if you choose, **Activity**. Activity shows a state-law notice
    and asks first.
@@ -2292,7 +2302,7 @@ The full step-by-step, from the app and from the server's web page, is in
 
 Admin access key only.
 
-1. On the forecast tap the **gear**, then **Share with someone**. Your keys are listed.
+1. On the forecast, tap **Server** at the top right, then **Share with someone**. Your keys are listed.
 2. Tap a key:
    - Change what it can see and tap **Save changes**.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.
@@ -2310,11 +2320,11 @@ Revoking stops new access. It can't take back what the person already saw.
 
 ### Upload trail-camera photos to your forecast server
 
-*With the admin access key, tap Upload photos, pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
+*With the admin access key, tap Server on the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
 
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
-1. On the forecast, scroll to **Server** and tap **Upload photos** (also under the gear).
+1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
 2. **Where they go** says where the server saves them.
 3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
 4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
@@ -2360,11 +2370,11 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 ### Check your server's photo drive and copies
 
-*With the admin access key, tap Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.*
+*With the admin access key, tap Server on the forecast, then Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.*
 
 Admin access key only.
 
-1. On the forecast, scroll to **Server** and tap **Photos & storage** (also under the gear).
+1. On the forecast, tap **Server** at the top right, then **Photos & storage** under **Server tools**.
 2. **Copying now** shows a copy live while the screen is open: what it's doing (*Copying photos from card CAM1…*,
    *Done — safe to remove the card*), a progress bar, files copied, speed and time left.
 3. **Stop copying** stops it (the app asks first). Photos already copied stay on the drive.
@@ -2434,11 +2444,11 @@ Photos not yet copied stay on the card, so you can copy them later.
 
 ### Change your server's settings from the app
 
-*With the admin access key, tap Server settings: the server's own Settings page opens, already signed in as admin.*
+*With the admin access key, tap Server on the forecast, then Server settings: the server's own Settings page opens, already signed in as admin.*
 
 Admin access key only.
 
-1. On the forecast, scroll to **Server** and tap **Server settings** (also under the gear).
+1. On the forecast, tap **Server** at the top right, then **Server settings** under **Server tools**.
 2. The server's own **Settings** page opens, already signed in as admin. Change anything the web page can: cameras,
    location, photo source, models, backups and more.
 3. Tap **Done** or Back to leave. The sign-in is ended and its cookie cleared.
@@ -2460,13 +2470,13 @@ Admin access key only.
 
 ### Open your server's web control panel
 
-*With the admin access key, tap Open web control panel in the forecast's Server section; your server's web page opens in your browser.*
+*With the admin access key, tap Server on the forecast, then Open web control panel; your server's web page opens in your browser.*
 
-1. On the forecast, scroll to **Server**.
-2. Tap **Open web control panel**. Your server's web page opens in your browser.
+1. On the forecast, tap **Server** at the top right.
+2. Under **Server tools**, tap **Open web control panel**. Your server's web page opens in your browser.
 3. Sign in there as the page asks.
 
-![The Server section's tools with Open web control panel at the bottom](images/forecast-server-tools.webp)
+![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Open web control panel and Check for new versions](images/forecast-server-tools.webp)
 
 Use the browser for anything the in-app [Server settings](#change-your-servers-settings-from-the-app) can't do, such as downloads or
 seeing your admin access key.

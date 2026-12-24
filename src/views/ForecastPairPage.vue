@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { Clipboard } from '@capacitor/clipboard';
+import { onIonViewWillEnter } from '@ionic/vue';
 import { computed, onMounted, ref } from 'vue';
 import ForecastSetupGuideLink from '../components/ForecastSetupGuideLink.vue';
 import AppPage from '../components/ui/AppPage.vue';
+import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
+import UiSwitch from '../components/ui/UiSwitch.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
-  DowngradeBlocked, explainError, forecastServer, isSetupRequired, loadPairing, pair, PairingCanceled, PairingError, readManualInput, readPairingInput,
+  dayOnly, DowngradeBlocked, explainError, forecastServer, getStatus, isSetupRequired, loadPairing, pair, waitingForCameraNote, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
   openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { openExternal } from '../lib/platform/share';
 import { scanQrWithCamera } from '../lib/qrDecode';
+import { cameraLabels } from '../lib/serverUpload';
+import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 
 const { router } = useNav();
 const busy = ref<'scan' | 'pair' | 'check' | 'settings' | null>(null);
@@ -24,9 +29,70 @@ const token = ref('');
 const showManual = ref(false);
 const paired = computed(() => forecastServer.pairing);
 
-onMounted(() => {
-  if (!forecastServer.loaded) void loadPairing();
+const admin = computed(() => paired.value?.role === 'admin');
+
+/** The server's status (admin only): what it holds, its cameras, and anything that needs a look. */
+const status = ref<ServerStatus | null>(null);
+const statusLabels = computed(() => cameraLabels(status.value?.cameras ?? []));
+/** Photos at the top of a storage the server won't read until a camera is picked for them. */
+const waitingNote = computed(() => waitingForCameraNote(status.value));
+async function loadStatus() {
+  if (!admin.value || forecastServer.blocked) {
+    status.value = null;
+    return;
+  }
+  hiddenUpdate.value = await dismissedUpdate();
+  try {
+    status.value = await getStatus();
+  } catch {
+    status.value = null; // offline: the tools below still show
+  }
+}
+
+onMounted(async () => {
+  if (!forecastServer.loaded) await loadPairing();
 });
+// each time the screen shows (first time, and back from Upload, Storage or Server settings)
+onIonViewWillEnter(async () => {
+  if (!forecastServer.loaded) await loadPairing();
+  await loadStatus();
+});
+
+/** Check for new versions (the server's own setting, off by default; serverUpdates.ts): read from the status. */
+const update = computed(() => updateInfo(status.value));
+/** The version hidden with the notice's ✕ (saved on the phone): it stays hidden until a newer one is out. */
+const hiddenUpdate = ref<string | null>(null);
+const updateNotice = computed(() => visibleUpdateLine(update.value, hiddenUpdate.value));
+async function hideUpdateNotice() {
+  const v = update.value.latest;
+  if (!v) return;
+  hiddenUpdate.value = v;
+  await dismissUpdate(v);
+}
+const savingUpdate = ref(false);
+async function toggleUpdateCheck(on: boolean) {
+  if (savingUpdate.value) return;
+  savingUpdate.value = true;
+  try {
+    const u = await setUpdateCheck(on);
+    if (status.value) status.value = { ...status.value, update_check: u.enabled, update_available: u.available, latest_version: u.latest, checked_at: u.checkedAt };
+    await toast(on ? 'Check for new versions: on' : 'Check for new versions: off');
+  } catch (e) {
+    await showAlert("Couldn't change the setting", explainError(e));
+  } finally {
+    savingUpdate.value = false;
+  }
+}
+/** The steps for updating: the server's own How-to page, in the browser (no key needed, works without internet). */
+async function openUpdateHowTo() {
+  if (paired.value) await openExternal(howToUpdateUrl(paired.value.url));
+}
+
+async function openPanel() {
+  if (!paired.value) return;
+  if (await confirmDialog('Open the web control panel?', `Opens ${paired.value.url} in your browser. Sign in there with the admin access key.`, 'Open'))
+    await openExternal(`${paired.value.url}/`);
+}
 
 async function connect(payload: PairingPayload) {
   if (paired.value) {
@@ -112,6 +178,7 @@ async function check() {
   try {
     const p = await recheckConnection({ confirmInsecure });
     await toast(p.role === 'admin' ? 'Admin access key: OK' : 'Read-only share key: OK');
+    void loadStatus();
   } catch (e) {
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
     else if (e instanceof PairingCanceled) await toast('Nothing changed');
@@ -126,6 +193,7 @@ async function settings() {
   busy.value = 'settings';
   try {
     await openServerSettings();
+    void loadStatus(); // back from Server settings: e.g. photos waiting for a camera have one now
   } catch (e) {
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
     else await showAlert("Couldn't open the server's settings", explainError(e));
@@ -190,36 +258,65 @@ const cameras = computed(() => {
         :value="paired.role === 'admin' ? 'Admin' : 'Read-only share'"
         :sub="paired.role === 'share' ? `${paired.label ? paired.label + ' · ' : ''}${scopes} · ${cameras}` : 'Full access to this server'"
       />
-      <UiRow v-if="connection" icon="shield-account-outline" label="Connection" :value="connection.value" :sub="connection.sub" />
+      <!-- the http warning lives here, with the connection it's about (not on the forecast) -->
+      <UiRow v-if="connection" icon="shield-account-outline" label="Connection" :value="connection.value" :sub="connection.sub" data-test="connection-row" />
+    </UiSection>
+
+    <UiSection v-if="admin && status" title="Status" data-test="server-status">
+      <div v-if="updateNotice" class="update-notice">
+        <UiRow
+          class="update-notice-row"
+          icon="update"
+          icon-color="var(--ch-brand-ink)"
+          :label="updateNotice"
+          sub="Tap for the steps to update your server"
+          data-test="update-notice"
+          @click="openUpdateHowTo"
+        />
+        <button type="button" class="update-x" aria-label="Hide until the next version" data-test="update-notice-hide" @click="hideUpdateNotice">
+          <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
+        </button>
+      </div>
+      <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no weather forecast" sub="Set it in Server settings → Location & time." data-test="no-location" @click="busy || settings()" />
       <UiRow
-        v-if="paired.role === 'admin'"
-        icon="share-variant"
-        label="Share with someone"
-        sub="Make a read-only key for a hunting buddy"
-        @click="router.push('/forecast/share')"
+        v-if="waitingNote"
+        icon="alert-outline"
+        :label="waitingNote"
+        sub="Pick one in Server settings → Folders & cameras."
+        data-test="waiting-for-camera"
+        @click="busy || settings()"
       />
+      <UiRow label="Photos up to" :value="dayOnly(status.data_as_of)" />
+      <UiRow label="Forecast built" :value="dayOnly(status.forecast_built_at)" />
+      <UiRow v-if="status.queue" label="Photo queue" :value="`${status.queue.pending ?? 0} waiting${status.queue.errors ? ` · ${status.queue.errors} failed` : ''}`" />
       <UiRow
-        v-if="paired.role === 'admin'"
-        icon="upload"
-        label="Upload photos"
-        sub="Send trail-camera photos from this phone to your server"
-        @click="router.push('/forecast/upload')"
+        v-for="c in status.cameras ?? []"
+        :key="c.camera"
+        icon="cctv"
+        :label="statusLabels.get(c.camera) ?? (c.name || c.camera)"
+        :value="`${(c.photos ?? 0).toLocaleString()} ${c.photos === 1 ? 'photo' : 'photos'}`"
+        :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined"
       />
+    </UiSection>
+
+    <UiSection v-if="admin" title="Server tools" data-test="server-tools">
+      <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="router.push('/forecast/share')" />
+      <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="router.push('/forecast/upload')" />
+      <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="router.push('/forecast/storage')" />
       <UiRow
-        v-if="paired.role === 'admin'"
-        icon="harddisk"
-        label="Photos & storage"
-        sub="Drive space, SFTP inbox and SD card copies"
-        @click="router.push('/forecast/storage')"
-      />
-      <UiRow
-        v-if="paired.role === 'admin'"
         icon="cog-outline"
         :label="busy === 'settings' ? 'Opening…' : 'Server settings'"
         sub="The server's own settings page, signed in as admin"
         data-test="server-settings"
         @click="busy || settings()"
       />
+      <UiRow icon="open-in-new" label="Open web control panel" sub="Cameras, share keys and settings, in your browser" data-test="web-panel" @click="openPanel" />
+      <UiRow v-if="update.enabled !== null" icon="update" :label="UPDATE_CHECK_LABEL" :sub="UPDATE_CHECK_SUB" data-test="update-check-row">
+        <template #right><UiSwitch :model-value="update.enabled === true" :label="UPDATE_CHECK_LABEL" data-test="update-check-switch" @update:model-value="toggleUpdateCheck" /></template>
+      </UiRow>
+    </UiSection>
+
+    <UiSection v-if="paired" title="Check or unpair">
       <UiRow icon="refresh" :label="busy === 'check' ? 'Checking…' : 'Re-check connection and key'" @click="busy || check()" />
       <UiRow v-if="usesHttp(paired)" icon="link-variant-off" label="Stop using http" sub="Use https if the server has it, else unpair" @click="stopHttp" />
       <UiRow icon="link-variant-off" label="Unpair" @click="forget" />
@@ -285,6 +382,32 @@ const cameras = computed(() => {
 </template>
 
 <style scoped>
+.update-notice {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--ch-line);
+}
+.update-notice .update-notice-row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+  padding-right: 4px;
+}
+.update-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.update-x:active {
+  background: var(--ch-soft);
+}
 .notice {
   margin: 12px 16px 0;
   padding: 10px 12px;

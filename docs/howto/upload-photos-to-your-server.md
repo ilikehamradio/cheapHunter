@@ -1,6 +1,6 @@
 ---
 title: Upload trail-camera photos to your forecast server
-summary: With the admin access key, tap Upload photos, pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.
+summary: With the admin access key, tap Server on the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.
 keywords: upload, photos, sd card, trail camera, jpeg, send photos, server, dcim
 synonyms: send photos to my server, get pictures off the sd card, upload trail cam pictures, add photos to the forecast, card reader on phone
 section: Your forecast server
@@ -10,7 +10,7 @@ disclaimers: server-storage, photos-sharing, regs, http
 ---
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
-1. On the forecast, scroll to **Server** and tap **Upload photos** (also under the gear).
+1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
 2. **Where they go** says where the server saves them.
 3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
 4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often

@@ -10,7 +10,7 @@ disclaimers: photos-sharing, live-locations, forecast-limits
 ---
 Admin access key only. A share key is read-only: they see only what you check.
 
-1. On the forecast tap the **gear** at the top right, then **Share with someone** (also in the Server section).
+1. On the forecast, tap **Server** at the top right, then **Share with someone** under **Server tools**.
 2. Type who it's for.
 3. Under **What they can see**, check **Forecast** and, if you choose, **Activity**. Activity shows a state-law notice
    and asks first.

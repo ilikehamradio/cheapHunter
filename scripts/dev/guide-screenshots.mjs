@@ -811,22 +811,30 @@ async function main() {
       await settle(1500);
       await shot('forecast');
       await scrollTo(visible('ion-content').getByText(/^Next \d+ days/));
-      // a tapped square: outlined, its hour and % in the bubble (tomorrow, 6 PM)
-      await visible('.grid .grid-row:nth-child(2) .cell[aria-label*=" 6 PM "]').click();
+      // a tapped square: outlined, its hour and odds in plain words in the bubble (tomorrow, 6–7 PM)
+      await visible('.grid .grid-row:nth-child(2) .cell[aria-label*=" 6–7 PM."]').click();
       await shot('forecast-week', { wait: 400 });
-      await scrollTo(visible('ion-content').getByText('Server', { exact: true }));
+      // the Server button at the top right: the server's status and tools (A12)
+      await visible('[data-test="server-button"]').click();
+      await page.waitForURL(/\/forecast\/pair/);
+      await visible('[data-test="server-status"]').waitFor({ timeout: 30000 });
+      await settle(1500);
+      await scrollTo(visible('[data-test="server-status"]'));
       await shot('forecast-server');
       // Check for new versions on, with a made-up newer version (MOCK_UPDATE): the notice and the switch
       fc.update = true;
-      await open('/forecast');
-      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      await open('/forecast/pair');
       await visible('[data-test="update-notice"]').waitFor({ timeout: 30000 });
-      await scrollTo(visible('ion-content').getByText('Server', { exact: true }));
+      await scrollTo(visible('[data-test="server-status"]'));
       await settle(1500);
       await shot('forecast-update-check');
       fc.update = false;
       await open('/forecast');
       await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      // Activity on the forecast: Recent activity, Season log and (admin) Log a visit
+      await scrollTo(visible('[data-test="activity-section"]'), 'center');
+      await settle(1200);
+      await shot('forecast-log-visit');
 
       await visible('ion-content').getByText('Recent activity', { exact: true }).click();
       await page.getByText(/^Last \d+ days/).waitFor({ timeout: 30000 });
@@ -908,8 +916,9 @@ async function main() {
     if (want('upload') && fcServer) {
       console.log('==> Upload photos');
       await ensurePaired();
-      await open('/forecast');
-      await scrollTo(visible('[data-test="upload-row"]'), 'center');
+      await open('/forecast/pair');
+      await scrollTo(visible('[data-test="server-tools"]'));
+      await settle(1200, 15000);
       await shot('forecast-server-tools');
       await visible('[data-test="upload-row"]').click();
       await page.waitForURL(/\/forecast\/upload/);
@@ -948,7 +957,7 @@ async function main() {
     if (want('serversettings') && fcServer) {
       console.log('==> Server settings');
       await ensurePaired();
-      await open('/forecast');
+      await open('/forecast/pair');
       await scrollTo(visible('[data-test="server-settings"]'), 'center');
       // the web app opens the server's own Settings page in a new tab, signed in with a one-time code
       const popup = ctx.waitForEvent('page', { timeout: 30000 });

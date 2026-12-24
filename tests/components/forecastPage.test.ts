@@ -146,22 +146,48 @@ test('paired: no setup guide link on the forecast', async () => {
   expect(w.find('[data-test="forecast-setup-guide"]').exists()).toBe(false);
 });
 
-test('admin: best sits plus server tools', async () => {
+test('admin (A12): best sits, Log a visit under Activity; the server tools sit behind a labeled Server button', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   expect(w.text()).toContain('Best sits');
   expect(w.text()).toContain('42%');
-  expect(w.text()).toContain('Log a visit');
-  expect(w.text()).toContain('Open web control panel');
-  expect(w.text()).toContain('2 waiting');
+  expect(w.get('[data-test="activity-section"]').text()).toContain('Log a visit');
   // the server's raw average, rounded for people
   expect(w.text()).toContain('Lately 1.9 visits a day.');
   expect(w.text()).not.toContain('1.884');
-  // photo times: the day only, never a time of day or minutes (not a live game alert)
-  expect(w.text()).toContain('3 photos');
-  expect(w.text()).toContain('Last photo: Today');
-  expect(w.text()).not.toMatch(/ago|minutes?|d{1,2}:d{2}/);
   expect(w.text()).toMatch(/check your state's regulations/);
+  // the admin rows live on the Server screen now, not in the forecast's scroll
+  for (const gone of ['Open web control panel', 'Server settings', 'Upload photos', 'Photos & storage', 'Check for new versions', 'Share with someone', '2 waiting', 'Photos up to'])
+    expect(w.text()).not.toContain(gone);
+  expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
+  // a word, not a bare gear, and it opens the Server screen
+  const btn = w.get('[data-test="server-button"]');
+  expect(btn.text()).toBe('Server');
+  expect(btn.attributes('aria-label')).toBe('Server');
+  expect(btn.find('svg').exists()).toBe(false);
+  expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
+});
+
+test('a share key also gets the Server button (pairing, Re-check, Unpair), with no admin rows on the forecast', async () => {
+  await pair(manualPairing(URL_, 'chs_test-share-token'));
+  const w = await show();
+  expect(w.get('[data-test="server-button"]').text()).toBe('Server');
+  expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
+});
+
+test('best sits in plain words (F4): "N times better than usual" and the hour’s weather, never "×" or air pressure', async () => {
+  const original = forecast.hours;
+  forecast.hours = [{ ts: `${TOMORROW}T16:00:00`, temp_f: 27.4, cloud_pct: 10, precip_in: 0, wind_mph: 6, pressure_inhg: 29.8, shooting_light: true }] as any;
+  try {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    // 42% in 2 hours against a usual 5% hour (9.75% in 2 hours): 4.3 times as likely
+    expect(w.get('[data-test="win-odds"]').text()).toBe('4 times better than usual');
+    expect(w.get('[data-test="win-wx"]').text()).toBe('27°F · clear · light wind');
+    expect(w.text()).not.toMatch(/×|inHg|29\.8|pressure/);
+  } finally {
+    forecast.hours = original;
+  }
 });
 
 test('best sits: the chance is just a big N% on the right (the words for screen readers only), never 100%', async () => {
@@ -197,34 +223,31 @@ test('best sits: long names wrap beside the chance, never under it; the chance k
   expect(css).toMatch(/\.win-p-label \{\s*position: absolute;\s*width: 1px;\s*height: 1px;\s*overflow: hidden;\s*clip: rect\(0 0 0 0\);/);
 });
 
-test('photos waiting for a camera: the Server section says so and leads to Server settings (admin only)', async () => {
-  statusExtra = { waiting_for_camera: { total: 12, storages: [{ storage: 2, photos: 12 }] } };
-  await pair(manualPairing(URL_, 'test-token'));
+test('something on the Server screen needs a look: a dot on the Server button (admin only), the details stay there', async () => {
+  for (const extra of [
+    { waiting_for_camera: { total: 12, storages: [{ storage: 2, photos: 12 }] } },
+    { location_set: false },
+    { version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30' },
+  ]) {
+    statusExtra = extra;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="server-dot"]').exists()).toBe(true);
+    expect(w.get('[data-test="server-button"]').attributes('aria-label')).toBe('Server: something needs a look');
+    expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
+    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+    w.unmount();
+    mounted.splice(mounted.indexOf(w), 1);
+  }
+  // a version hidden with the notice's ✕ on the Server screen: no dot for it
+  await Preferences.set({ key: 'forecastUpdateDismissed', value: '0.1.30' });
   const w = await show();
-  const row = w.find('[data-test="waiting-for-camera"]');
-  expect(row.exists()).toBe(true);
-  expect(row.text()).toContain('12 photos at the top of a storage are waiting for a camera.');
-  expect(row.text()).toContain('Pick one in Server settings → Folders & cameras.');
-  expect(row.element.tagName).toBe('BUTTON');
-  const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
-  await row.trigger('click');
-  await flushPromises();
-  const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).pathname);
-  expect(paths).toContain('/api/v1/admin/web-signin');
-  submit.mockRestore();
-  w.unmount();
-});
-
-test('photos waiting for a camera: nothing shown for none, or from a server that does not say', async () => {
-  await pair(manualPairing(URL_, 'test-token'));
-  let w = await show();
-  expect(w.text()).toContain('Photo queue');
-  expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
-  w.unmount();
-  statusExtra = { waiting_for_camera: { total: 0, storages: [] } };
-  w = await show();
-  expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
-  w.unmount();
+  expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
+  // never for a share key
+  statusExtra = { location_set: false };
+  await pair(manualPairing(URL_, 'chs_test-share-token'));
+  const g = await show();
+  expect(g.find('[data-test="server-dot"]').exists()).toBe(false);
 });
 
 test('share key: forecast only, no edit controls or admin links', async () => {
@@ -267,10 +290,11 @@ test('7-day grid (A13): a tap on a square shows its hour and % in a bubble (a ph
   expect(pick.findAll('option').map((o) => o.text())).toEqual(['North tract', 'South tract']);
   expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
   const cell = w.get('button.cell');
-  const day = new Date(`${TOMORROW}T16:00:00`).toLocaleDateString([], { weekday: 'short' });
-  expect(cell.attributes('aria-label')).toBe(`${day} 4 PM · 20% · best`);
+  const day = new Date(`${TOMORROW}T16:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  // plain words, the same as the web app's bubble (F4): 20% against a usual 5% hour
+  expect(cell.attributes('aria-label')).toBe(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%.`);
   await cell.trigger('click');
-  expect(w.get('[data-test="grid-bubble"]').text()).toBe(`${day} 4 PM · 20% · best · North tract`);
+  expect(w.get('[data-test="grid-bubble"]').text()).toBe(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%. North tract.`);
   expect(cell.classes()).toContain('picked');
   expect(cell.attributes('aria-pressed')).toBe('true');
   expect(w.find('[title]').exists()).toBe(false); // no hover-only tooltip left
@@ -279,12 +303,27 @@ test('7-day grid (A13): a tap on a square shows its hour and % in a bubble (a ph
   expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
 });
 
-test('gridHourLabel: day, hour, %, plain-words color, the property', async () => {
+test('gridHourLabel: day, hour span, the odds in plain words, %, weather, the property (the web app’s wording)', async () => {
   const { gridHourLabel } = await import('../../src/lib/forecastServer');
-  const day = new Date(`${TOMORROW}T00:00:00`).toLocaleDateString([], { weekday: 'short' });
-  expect(gridHourLabel(TOMORROW, { hour: 18, p: 0.32, heat: 'hot' }, 'West Fork')).toBe(`${day} 6 PM · 32% · best · West Fork`);
-  expect(gridHourLabel(TOMORROW, { hour: 0, p: 0.05, heat: 'cold' })).toBe(`${day} 12 AM · 5% · quiet`);
-  expect(gridHourLabel(TOMORROW, { hour: 12, p: 0.1, heat: 'warm', past: true })).toBe(`${day} 12 PM · 10% · busy · passed`);
+  const day = new Date(`${TOMORROW}T00:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const wx = { ts: `${TOMORROW}T18:00:00`, temp_f: 33.6, cloud_pct: 80, precip_in: 0, wind_mph: 14, pressure_inhg: 30.1 };
+  expect(gridHourLabel(TOMORROW, { hour: 18, p: 0.32, heat: 'hot' }, { property: 'West Fork', usual: 0.05, wx })).toBe(
+    `${day}, 6–7 PM. Best time: 6 times better than usual, about 32%. 34°F, cloudy, breezy. West Fork.`,
+  );
+  expect(gridHourLabel(TOMORROW, { hour: 0, p: 0.01, heat: 'cold' }, { usual: 0.05 })).toBe(`${day}, 12–1 AM. Slow: much worse than usual, about 1%.`);
+  expect(gridHourLabel(TOMORROW, { hour: 11, p: 0.08, heat: 'warm' }, { usual: 0.05 })).toBe(`${day}, 11 AM–12 PM. Good time: better than usual, about 8%.`);
+  expect(gridHourLabel(TOMORROW, { hour: 9, p: 0.05, heat: 'usual' }, { usual: 0.05 })).toBe(`${day}, 9–10 AM. About usual, about 5%.`);
+  // outside shooting light: the odds, no "Best time" lead, and says so
+  expect(gridHourLabel(TOMORROW, { hour: 21, p: 0.2, heat: 'hot' }, { usual: 0.05, wx: { ts: '', shooting_light: false } })).toBe(
+    `${day}, 9–10 PM. 4 times better than usual, about 20%. Outside shooting light.`,
+  );
+  expect(gridHourLabel(TOMORROW, { hour: 12, p: 0.1, heat: 'warm', past: true }, { usual: 0.05 })).toBe(`${day}, 12–1 PM. Already past.`);
+  // an older saved copy without the usual hour: the color word
+  expect(gridHourLabel(TOMORROW, { hour: 12, p: 0.1, heat: 'warm' })).toBe(`${day}, 12–1 PM. Busy, about 10%.`);
+  // today says so; never 100% or 0%
+  const today = new Date(`${TOMORROW}T12:00:00`);
+  expect(gridHourLabel(TOMORROW, { hour: 7, p: 0.999 }, { usual: 0.05, now: today })).toBe('Today, 7–8 AM. Best time: 20 times better than usual, about 99%.');
+  expect(gridHourLabel(TOMORROW, { hour: 7, p: 0.001 }, { now: today })).toBe('Today, 7–8 AM. About 1%.');
 });
 
 test('regression: after pairing another server, the old server\'s forecast is not shown', async () => {
@@ -299,12 +338,12 @@ test('regression: after pairing another server, the old server\'s forecast is no
   expect(w.text()).toContain('server had a problem');
 });
 
-test('an agreed http server: a quiet "Not encrypted (http)" label, no dialogs, even across visits and outages', async () => {
+test('an agreed http server: no dialogs, even across visits and outages; the "Not encrypted" note is on the Server screen only (A12)', async () => {
   down.add('https:');
   await pair(manualPairing('http://192.168.1.20:8080', 'test-token'), { confirmInsecure: async () => true });
   enterHooks.length = 0;
   const w = await show();
-  expect(w.text()).toContain('Not encrypted (http)');
+  expect(w.text()).not.toContain('Not encrypted');
   expect(w.text()).toContain('42%');
   down.add('http:'); // server off
   await enterHooks.at(-1)!();
@@ -386,7 +425,7 @@ test('a guest with one property: only the camera choice, no property choice; all
   await pair(manualPairing('http://192.168.1.20:8080', 'chs_test-share-token'), { confirmInsecure: async () => true });
   properties = { status: 200, body: [twoProps[0]] };
   const w = await show();
-  expect(w.text()).toContain('Not encrypted (http)');
+  expect(w.text()).not.toContain('Not encrypted');
   expect(w.find('[data-test=pick-property]').exists()).toBe(false);
   expect(w.get('[data-test=filters] [data-test=pick-camera]').text()).toContain('All cameras');
   expect(w.findAll('button.chip')).toHaveLength(0);
@@ -440,97 +479,6 @@ async function ageSaved(hours: number) {
   const db = await getDb();
   await db.run("UPDATE kv SET updated = ? WHERE k LIKE 'forecast-server:%|forecast|%'", Date.now() - hours * 3600e3);
 }
-
-describe('check for new versions (the server’s setting)', () => {
-  const NEWER = { version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-12-20T09:00:00',
-    release_url: 'https://github.com/ilikehamradio/CheapHunterForecast/releases/tag/v0.1.30' };
-
-  test('a newer version: a small notice in the Server section that opens the server’s How-to', async () => {
-    statusExtra = NEWER;
-    opened.length = 0;
-    await pair(manualPairing(URL_, 'test-token'));
-    const w = await show();
-    const row = w.get('[data-test="update-notice"]');
-    expect(row.text()).toContain('Version 0.1.30 is out (you have 0.1.29)');
-    expect(row.text()).toContain('Tap for the steps to update your server');
-    await row.trigger('click');
-    await flushPromises();
-    expect(opened).toEqual(['https://forecast.example.com/howto#update-the-server']);
-    const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).host);
-    expect(paths.every((h: string) => h === 'forecast.example.com')).toBe(true); // never GitHub
-  });
-
-  test('the notice’s ✕ hides it until the next version, kept on the phone', async () => {
-    statusExtra = NEWER;
-    opened.length = 0;
-    await pair(manualPairing(URL_, 'test-token'));
-    let w = await show();
-    const x = w.get('[data-test="update-notice-hide"]');
-    expect(x.attributes('aria-label')).toBe('Hide until the next version');
-    await x.trigger('click');
-    await flushPromises();
-    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
-    expect(opened).toEqual([]); // the ✕ doesn't also open the How-to
-    expect(w.find('[data-test="update-check-row"]').exists()).toBe(true); // the switch stays
-    expect((await Preferences.get({ key: 'forecastUpdateDismissed' })).value).toBe('0.1.30');
-    w.unmount();
-    w = await show(); // the page again: still hidden
-    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
-    w.unmount();
-    statusExtra = { ...NEWER, latest_version: '0.1.31' }; // a newer one: shown again
-    w = await show();
-    expect(w.get('[data-test="update-notice"]').text()).toContain('Version 0.1.31 is out');
-  });
-
-  test('the switch shows the setting and turns it on through the admin API', async () => {
-    statusExtra = { version: '0.1.29', update_check: false, update_available: false, latest_version: null, checked_at: null };
-    await pair(manualPairing(URL_, 'test-token'));
-    const w = await show();
-    const row = w.get('[data-test="update-check-row"]');
-    expect(row.text()).toContain('Check for new versions');
-    expect(row.text()).toContain('Nothing about you is sent.');
-    const box = row.get('input[type="checkbox"]');
-    expect((box.element as HTMLInputElement).checked).toBe(false);
-    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
-    (box.element as HTMLInputElement).checked = true;
-    await box.trigger('change');
-    await flushPromises();
-    const put = (globalThis.fetch as any).mock.calls.find((c: any[]) => c[1]?.method === 'PUT');
-    expect(new URL(put[0]).pathname).toBe('/api/v1/admin/update-check');
-    expect(JSON.parse(put[1].body)).toEqual({ enabled: true });
-    expect((w.get('[data-test="update-check-row"] input').element as HTMLInputElement).checked).toBe(true);
-  });
-
-  test('an older server without the setting: no switch, no notice', async () => {
-    await pair(manualPairing(URL_, 'test-token'));
-    const w = await show();
-    expect(w.text()).toContain('Photo queue');
-    expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
-    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
-  });
-
-  test('a share key: never the switch or the notice', async () => {
-    statusExtra = NEWER;
-    await pair(manualPairing(URL_, 'chs_test-share-token'));
-    const w = await show();
-    expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
-    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
-  });
-
-  test('offline: no crash, no notice, no switch', async () => {
-    statusExtra = NEWER;
-    await pair(manualPairing(URL_, 'test-token'));
-    let w = await show();
-    w.unmount();
-    mounted.splice(mounted.indexOf(w), 1);
-    down.add('https:');
-    down.add('http:');
-    w = await show();
-    expect(w.text()).toContain('Best sits');
-    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
-    expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
-  });
-});
 
 describe('offline', () => {
   const original = structuredClone(forecast.animals.deer_all);

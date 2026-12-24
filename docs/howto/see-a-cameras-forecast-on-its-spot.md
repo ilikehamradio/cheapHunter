@@ -10,12 +10,13 @@ disclaimers: forecast-limits, photos-sharing, regs
 ---
 1. Open a Trail Camera spot that's [linked](link-a-spot-to-a-forecast-camera.md) to a camera.
 2. Scroll to **Forecast camera**:
-   - **Forecast at this camera**: the next best sit for each animal, with its odds.
+   - **Forecast at this camera**: the next best sit for each animal, with its chance and its odds in plain words
+     (such as "4 times better than usual").
    - **Sightings, last 14 days**: a bar for each day and counts by animal (keys allowed activity).
    - **Recent photos**: in the Android app only, for keys allowed photos.
 3. Tap **Open in Forecast** or **Season log** for more about this camera.
 
-![The camera panel: Creek crossing, Forecast at this camera with next best sits for Any deer, Buck and Doe, and Sightings, last 14 days](../images/camlink-panel.webp)
+![The camera panel: Creek crossing, Forecast at this camera with next best sits for Any deer, Buck and Doe, each with its chance and "3 times better than usual", and Sightings, last 14 days](../images/camlink-panel.webp)
 
 - It's fetched while the spot is open. Nothing from the server is saved with the spot.
 - The web app shows "Photos show in the Android app, not in the web app." On an iPhone, open your server's web page

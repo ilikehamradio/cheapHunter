@@ -1,10 +1,11 @@
 // The "Server settings" entry on the forecast server screen: the admin access key only, never a share key.
 import { Preferences } from '@capacitor/preferences';
 import { flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, onMounted } from 'vue';
 
 const opened = vi.hoisted(() => [] as { url: string; code: string }[]);
 vi.mock('@ionic/vue', () => ({
+  onIonViewWillEnter: (f: () => void) => onMounted(f),
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: { create: vi.fn(async () => ({ present: async () => {}, onDidDismiss: async () => ({ role: 'cancel' }) })) },
   toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
