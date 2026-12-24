@@ -1455,9 +1455,9 @@ export function camerasIn(props: ServerProperty[] | null | undefined, propertyId
 
 /** What the forecast screen asks for: one camera, else one property, else everything the key can see. */
 /**
- * The forecast's property and camera choice, one for the app: the Forecast screen's Property and Camera pickers and
- * the Season log's Cameras picker are the same choice in two places (the server's web page does the same with its
- * "Showing" picker). Kept in memory only, for this launch; undefined: everything this key can see.
+ * The forecast's property and camera choice, one for the app: the "Cameras:" picker on the Forecast screen and on
+ * the Season log is the same choice in two places (cameraPick.ts; the server's web page has one "Cameras:" picker for
+ * its whole page). Kept in memory only, for this launch; undefined: everything this key can see.
  */
 export const forecastPick = reactive<{ propertyId?: number; cameraId?: string }>({});
 

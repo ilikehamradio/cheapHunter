@@ -270,37 +270,140 @@ test('a key the server now calls share loses admin tools even if saved as admin'
   expect(w.text()).not.toContain('Log a visit');
 });
 
-test('property picker shows only when the server lists properties', async () => {
+test('the Cameras picker (F6) shows only when there are two cameras to choose from; "All properties" when they span several', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   let w = await show();
+  expect(w.find('[data-test=pick-cameras]').exists()).toBe(false);
   expect(w.text()).not.toContain('All properties');
-  properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [] }, { property_id: 2, name: 'South tract', cameras: [] }] };
+  properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [{ camera: 'cam-a', name: 'Feeder' }] }, { property_id: 2, name: 'South tract', cameras: [{ camera: 'cam-c', name: 'Creek' }] }] };
   w = await show();
-  expect(w.text()).toContain('All properties');
-  expect(w.text()).toContain('South tract');
+  const cams = w.get('[data-test=cams]');
+  // clear and bold "Cameras:", one drop-down for places and cameras (no separate property or camera picker)
+  expect(cams.get('.cam-word').text()).toBe('Cameras:');
+  expect(w.findAll('select').map((x) => x.attributes('data-test'))).not.toContain('pick-property');
+  const opts = cams.findAll('option').map((o) => o.text());
+  expect(opts).toEqual(['All properties', 'All cameras at North tract', 'Feeder', 'All cameras at South tract', 'Creek']);
+  expect(cams.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['North tract', 'South tract']);
 });
 
-test('7-day grid (A13): a tap on a square shows its hour and % in a bubble (a phone has no hover); the property picker is in the card', async () => {
+test('7-day grid (A13): a tap on a square shows its hour and % in a bubble (a phone has no hover); ✕ closes it', async () => {
   properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [] }, { property_id: 2, name: 'South tract', cameras: [] }] };
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   expect(w.get('[data-test="grid-which"]').text()).toContain('Tap a square to see that hour.');
-  const pick = w.get('[data-test="grid-property"]');
-  expect((pick.element as HTMLSelectElement).value).toBe('1');
-  expect(pick.findAll('option').map((o) => o.text())).toEqual(['North tract', 'South tract']);
+  // no second picker in the grid's card (F6): the Cameras picker at the top rules it
+  expect(w.find('[data-test="grid-property"]').exists()).toBe(false);
   expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
   const cell = w.get('button.cell');
   const day = new Date(`${TOMORROW}T16:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   // plain words, the same as the web app's bubble (F4): 20% against a usual 5% hour
   expect(cell.attributes('aria-label')).toBe(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%.`);
   await cell.trigger('click');
-  expect(w.get('[data-test="grid-bubble"]').text()).toBe(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%. North tract.`);
+  expect(w.get('[data-test="grid-bubble"]').text()).toContain(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%. North tract.`);
   expect(cell.classes()).toContain('picked');
   expect(cell.attributes('aria-pressed')).toBe('true');
   expect(w.find('[title]').exists()).toBe(false); // no hover-only tooltip left
   // the same square again closes the bubble
   await cell.trigger('click');
   expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
+  // and so does its ✕
+  await cell.trigger('click');
+  await w.get('[data-test="grid-bubble-close"]').trigger('click');
+  expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
+  expect(cell.classes()).not.toContain('picked');
+});
+
+/** A forecast for two properties (blocks of their own), with a best sit at each. */
+function twoPropForecast() {
+  const a = { name: 'Any deer', usual: 0.05, windows: [{ start: `${TOMORROW}T07:00:00`, end: `${TOMORROW}T09:00:00`, p: 0.5, property_id: 2, property: 'Clear Creek' }, { start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.42, property_id: 1, property: 'West Fork' }],
+    hours: [{ ts: `${TOMORROW}T16:00:00`, p: 0.2, heat: 'hot' }] };
+  const hrs = (h0: number) => [0, 1, 2].map((k) => ({ ts: `${TOMORROW}T${String(h0 + k).padStart(2, '0')}:00:00`, p: 0.2, heat: 'hot' }));
+  return { ...forecast, animals: { deer_all: a }, properties: [
+    { property_id: 1, name: 'West Fork', hours: [], animals: { deer_all: { ...a, windows: [a.windows[1]], hours: hrs(16) } } },
+    { property_id: 2, name: 'Clear Creek', hours: [], animals: { deer_all: { ...a, windows: [a.windows[0]], hours: hrs(7) } } },
+  ] };
+}
+const twoPropList = [
+  { property_id: 1, name: 'West Fork', cameras: [{ camera: 'cam-a', name: 'North ridge' }] },
+  { property_id: 2, name: 'Clear Creek', cameras: [{ camera: 'cam-c', name: 'Creek bottom' }] },
+];
+async function withForecast<T>(body: any, run: () => Promise<T>) {
+  const real = (globalThis.fetch as any).getMockImplementation();
+  (globalThis.fetch as any).mockImplementation(async (url: string, init: any) =>
+    new URL(url).pathname === '/api/v1/forecast' ? { ok: true, status: 200, json: async () => body } : real(url, init));
+  return run();
+}
+
+test('best-sit cards are buttons (F7): "See this morning ›" / "this evening"; a tap switches the grid, outlines the 2 hours, opens the bubble, scrolls', async () => {
+  properties = { status: 200, body: twoPropList };
+  await pair(manualPairing(URL_, 'test-token'));
+  const scrolled: any[] = [];
+  const orig = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, o?: any) { scrolled.push({ el: this, o }); } as any;
+  let reduce = false;
+  const mm = window.matchMedia;
+  (window as any).matchMedia = (q: string) => ({ matches: q.includes('reduce') && reduce, media: q });
+  try {
+    await withForecast(twoPropForecast(), async () => {
+      const w = await show();
+      const cards = w.findAll('button[data-test="win"]');
+      expect(cards).toHaveLength(2);
+      expect(cards.map((c) => c.get('[data-test="win-see"]').text())).toEqual(['See this morning \u203a', 'See this evening \u203a']);
+      // on "All properties": the grid has a tab for each place, the best sit's first; no "change Cameras" heading
+      const tabs = () => w.get('[data-test="grid-tabs"]').findAll('button');
+      expect(tabs().map((b) => b.text())).toEqual(['West Fork', 'Clear Creek']);
+      expect(tabs().map((b) => b.attributes('aria-pressed'))).toEqual(['false', 'true']);
+      expect(w.find('[data-test="grid-heading"]').exists()).toBe(false);
+      // a tab shows that place's grid only
+      await tabs()[0].trigger('click');
+      expect(tabs()[0].attributes('aria-pressed')).toBe('true');
+      expect(w.find(`[data-ts="${TOMORROW}T16"]`).exists()).toBe(true);
+      // the 7 AM card: back to Clear Creek, 7 and 8 AM outlined, the bubble on 7 AM, scrolled to it (smoothly)
+      await cards[0].trigger('click');
+      await flushPromises();
+      expect(tabs()[1].attributes('aria-pressed')).toBe('true');
+      const go = w.findAll('button.cell.go').map((c) => c.attributes('data-ts'));
+      expect(go).toEqual([`${TOMORROW}T07`, `${TOMORROW}T08`]);
+      expect(w.get(`[data-ts="${TOMORROW}T07"]`).classes()).toContain('picked');
+      expect(w.get('[data-test="grid-bubble"]').text()).toContain('7–8 AM');
+      expect(w.get('[data-test="grid-bubble"]').text()).toContain('Clear Creek');
+      expect(scrolled.at(-1).el.getAttribute('data-ts')).toBe(`${TOMORROW}T07`);
+      expect(scrolled.at(-1).o).toMatchObject({ block: 'center', behavior: 'smooth' });
+      // ✕ clears the bubble and the outline (an obvious way back)
+      await w.get('[data-test="grid-bubble-close"]').trigger('click');
+      expect(w.findAll('button.cell.go')).toHaveLength(0);
+      // reduced motion: no smooth scroll
+      reduce = true;
+      await w.findAll('button[data-test="win"]')[1].trigger('click');
+      await flushPromises();
+      expect(tabs()[0].attributes('aria-pressed')).toBe('true');
+      expect(w.findAll('button.cell.go').map((c) => c.attributes('data-ts'))).toEqual([`${TOMORROW}T16`, `${TOMORROW}T17`]);
+      expect(scrolled.at(-1).o).toMatchObject({ behavior: 'auto' });
+    });
+  } finally {
+    HTMLElement.prototype.scrollIntoView = orig;
+    (window as any).matchMedia = mm;
+  }
+});
+
+test('one place or camera picked (F6): the grid shows a plain heading and how to see another place, no tabs', async () => {
+  properties = { status: 200, body: twoPropList };
+  await pair(manualPairing(URL_, 'test-token'));
+  const one = (() => { const f = twoPropForecast(); return { ...f, properties: undefined, animals: f.properties[0].animals }; })();
+  await withForecast(one, async () => {
+    const w = await show();
+    await w.get('[data-test=pick-cameras]').setValue('p:1');
+    await flushPromises();
+    expect(w.find('[data-test="grid-tabs"]').exists()).toBe(false);
+    expect(w.get('[data-test="grid-heading"]').text()).toBe('West Fork · to see another place, change Cameras at the top');
+    await w.get('[data-test=pick-cameras]').setValue('c:cam-a');
+    await flushPromises();
+    expect(w.get('[data-test="grid-heading"]').text()).toBe('West Fork · North ridge · to see another place, change Cameras at the top');
+    // a tap on a card still outlines its hours (no tab to switch)
+    await w.get('button[data-test="win"]').trigger('click');
+    await flushPromises();
+    expect(w.findAll('button.cell.go').map((c) => c.attributes('data-ts'))).toEqual([`${TOMORROW}T16`, `${TOMORROW}T17`]);
+  });
 });
 
 test('gridHourLabel: day, hour span, the odds in plain words, %, weather, the property (the web app’s wording)', async () => {
@@ -415,19 +518,19 @@ test('offline: the property and camera choices still show, from the saved list',
   expect(w.text()).toContain('All cameras');
   expect(w.text()).toContain('Trail');
   // a property with no saved copy: the choices stay, so you can switch back
-  await w.get('[data-test=pick-property]').setValue('2');
+  await w.get('[data-test=pick-cameras]').setValue('p:2');
   await flushPromises();
   expect(w.text()).toContain('All properties');
 });
 
-test('a guest with one property: only the camera choice, no property choice; all in one compact row of drop-downs', async () => {
+test('a guest with one property: the Cameras picker lists its cameras, "All cameras" first, no property choice', async () => {
   down.add('https:');
   await pair(manualPairing('http://192.168.1.20:8080', 'chs_test-share-token'), { confirmInsecure: async () => true });
   properties = { status: 200, body: [twoProps[0]] };
   const w = await show();
   expect(w.text()).not.toContain('Not encrypted');
-  expect(w.find('[data-test=pick-property]').exists()).toBe(false);
-  expect(w.get('[data-test=filters] [data-test=pick-camera]').text()).toContain('All cameras');
+  expect(w.find('optgroup').exists()).toBe(false);
+  expect(w.get('[data-test=filters] [data-test=pick-cameras]').findAll('option').map((o) => o.text())).toEqual(['All cameras', 'Feeder', 'Trail']);
   expect(w.findAll('button.chip')).toHaveLength(0);
 });
 test("the Season log's Cameras picker is the same choice: changed there, the forecast follows it on return", async () => {
@@ -436,18 +539,18 @@ test("the Season log's Cameras picker is the same choice: changed there, the for
   enterHooks.length = 0;
   leaveHooks.length = 0;
   const w = await show();
-  expect((w.get('[data-test=pick-camera]').element as HTMLSelectElement).value).toBe('');
+  expect((w.get('[data-test=pick-cameras]').element as HTMLSelectElement).value).toBe('all');
   await Promise.all(leaveHooks.map((f) => f()));
   forecastPick.propertyId = 1;
   forecastPick.cameraId = 'cam-b';
   (globalThis.fetch as any).mockClear();
   await enterHooks.at(-1)!();
   await flushPromises();
-  expect((w.get('[data-test=pick-camera]').element as HTMLSelectElement).value).toBe('cam-b');
+  expect((w.get('[data-test=pick-cameras]').element as HTMLSelectElement).value).toBe('c:cam-b');
   const asked = (globalThis.fetch as any).mock.calls.map((c: any[]) => c[0] as string).filter((u: string) => u.includes('/api/v1/forecast'));
   expect(asked.some((u: string) => u.includes('cameras=cam-b'))).toBe(true);
   // and a pick here is the Season log's too
-  await w.get('[data-test=pick-camera]').setValue('');
+  await w.get('[data-test=pick-cameras]').setValue('all');
   await flushPromises();
   expect(forecastPick.cameraId).toBeUndefined();
 });

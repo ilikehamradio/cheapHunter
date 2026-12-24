@@ -1,6 +1,6 @@
 /**
  * The forecast in plain words, word for word the same as the CheapHunter Forecast web app
- * (src/chforecast/webapp/plain.js on the server: oddsWords, oddsLead, weatherWords, hourSpan), so the app and the
+ * (src/chforecast/webapp/plain.js on the server: oddsWords, oddsLead, weatherWords, hourSpan, sitLink), so the app and the
  * server's own pages say the same thing. No "×2.6" and no air pressure.
  */
 
@@ -48,4 +48,13 @@ export function hourSpan(h: number): string {
   const ap = (x: number) => (x < 12 ? 'AM' : 'PM');
   const c = (x: number) => x % 12 || 12;
   return ap(h) === ap(n) ? `${c(h)}–${c(n)} ${ap(n)}` : `${c(h)} ${ap(h)}–${c(n)} ${ap(n)}`;
+}
+
+/**
+ * The link on a best-sit card, by the hour the sit starts (h, 0-23): "See this morning ›" for a 7 AM sit, "See this
+ * evening ›" for one at 4 PM; night sits get "See these hours ›".
+ */
+export function sitLink(h: number): string {
+  const part = h >= 4 && h < 11 ? 'this morning' : h >= 11 && h < 15 ? 'this afternoon' : h >= 15 && h < 20 ? 'this evening' : 'these hours';
+  return `See ${part} \u203a`;
 }

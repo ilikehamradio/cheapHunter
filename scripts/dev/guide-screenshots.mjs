@@ -810,10 +810,9 @@ async function main() {
       await page.locator('ion-toast').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
       await settle(1500);
       await shot('forecast');
-      await scrollTo(visible('ion-content').getByText(/^Next \d+ days/));
-      // a tapped square: outlined, its hour and odds in plain words in the bubble (tomorrow, 6–7 PM)
-      await visible('.grid .grid-row:nth-child(2) .cell[aria-label*=" 6–7 PM."]').click();
-      await shot('forecast-week', { wait: 400 });
+      // the best sit tapped (F7): the grid outlines its two hours, its first hour in plain words in the bubble
+      await visible('button[data-test="win"]').first().click();
+      await shot('forecast-week', { wait: 1200 });
       // the Server button at the top right: the server's status and tools (A12)
       await visible('[data-test="server-button"]').click();
       await page.waitForURL(/\/forecast\/pair/);
@@ -904,7 +903,7 @@ async function main() {
       await page.waitForURL(/\/forecast\/season/);
       await visible('[data-test="calendar"]').waitFor({ timeout: 30000 });
       await settle(1500, 15000);
-      // the month and camera pickers over this month's calendar, then the photos of the day picked
+      // the Cameras picker at the top, the month pickers over this month's calendar, then the photos of the day picked
       await scrollTo(visible('[data-test="season-title"]'));
       await shot('forecast-season');
       await scrollTo(visible('[data-test="day-panel"]'));

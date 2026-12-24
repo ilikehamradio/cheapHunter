@@ -1,5 +1,5 @@
 // The forecast in plain words: word for word the CheapHunter Forecast web app's (webapp/plain.js), so both say the same.
-import { cap, hourSpan, oddsLead, oddsWords, qOfRatio, weatherWords } from '../../src/lib/plainWords';
+import { cap, hourSpan, oddsLead, oddsWords, qOfRatio, sitLink, weatherWords } from '../../src/lib/plainWords';
 import { sitWords, weatherByHour } from '../../src/lib/forecastServer';
 
 test('oddsWords: a whole number of times from 1.75 up, plain words below, never "×"', () => {
@@ -66,4 +66,17 @@ test('weatherByHour: a property’s own hours when it has them, else the forecas
   expect(weatherByHour(fc, 2).get('2026-12-25T07')?.temp_f).toBe(30);
   expect(weatherByHour(fc, 9).get('2026-12-25T07')?.temp_f).toBe(20);
   expect(weatherByHour(null).size).toBe(0);
+});
+
+test('sitLink: the best-sit card link by the hour the sit starts, the same rule as the web app', () => {
+  expect(sitLink(4)).toBe('See this morning \u203a');
+  expect(sitLink(7)).toBe('See this morning \u203a');
+  expect(sitLink(10)).toBe('See this morning \u203a');
+  expect(sitLink(11)).toBe('See this afternoon \u203a');
+  expect(sitLink(14)).toBe('See this afternoon \u203a');
+  expect(sitLink(15)).toBe('See this evening \u203a');
+  expect(sitLink(19)).toBe('See this evening \u203a');
+  expect(sitLink(20)).toBe('See these hours \u203a');
+  expect(sitLink(0)).toBe('See these hours \u203a');
+  expect(sitLink(3)).toBe('See these hours \u203a');
 });

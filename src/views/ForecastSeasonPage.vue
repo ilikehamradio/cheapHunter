@@ -25,7 +25,7 @@ import {
   DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
   photosNeedApp, serverToday, spottedOn, startDay, type DayCard, type Season,
 } from '../lib/serverPhotos';
-import { cameraLabels } from '../lib/serverUpload';
+import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
 
 const { push } = useNav();
 const route = useRoute();
@@ -123,48 +123,19 @@ const nearMonths = computed(() => {
   return { prev: ks.filter((k) => k < m).pop() ?? null, next: ks.find((k) => k > m) ?? null };
 });
 
-// ---- the Cameras picker: the same choice as the Forecast screen's Property and Camera pickers (forecastPick)
-type CamOpt = { value: string; label: string; title: string };
+// ---- the Cameras picker: the same choice as the Forecast screen's Cameras picker (forecastPick, cameraPick.ts)
 const cams = computed(() =>
   season.value ? Object.entries(season.value.cameras).map(([camera, name]) => ({ camera, name, property_id: season.value!.cameraProperty[camera] })) : [],
 );
-const camGroups = computed(() => {
-  const s = season.value;
-  if (!s) return [] as { label: string | null; opts: CamOpt[] }[];
-  const labels = cameraLabels(cams.value);
-  const camOpt = (c: { camera: string; name: string }): CamOpt => ({ value: `c:${c.camera}`, label: labels.get(c.camera) ?? c.name, title: c.name });
-  const props = s.properties.filter((p) => cams.value.some((c) => c.property_id === p.property_id));
-  if (props.length < 2) {
-    const own = forecastPick.propertyId !== undefined ? props.find((p) => p.property_id === forecastPick.propertyId) : undefined;
-    const lead = own ? [{ value: `p:${own.property_id}`, label: `All cameras at ${own.name}`, title: own.name }] : [];
-    return [{ label: null, opts: [...lead, ...cams.value.map(camOpt)] }];
-  }
-  const loose = cams.value.filter((c) => !props.some((p) => p.property_id === c.property_id));
-  return [
-    ...props.map((p) => ({
-      label: p.name,
-      opts: [{ value: `p:${p.property_id}`, label: `All cameras at ${p.name}`, title: p.name }, ...cams.value.filter((c) => c.property_id === p.property_id).map(camOpt)],
-    })),
-    ...(loose.length ? [{ label: 'Other cameras', opts: loose.map(camOpt) }] : []),
-  ];
-});
-const camValue = computed(() => (forecastPick.cameraId ? `c:${forecastPick.cameraId}` : forecastPick.propertyId !== undefined ? `p:${forecastPick.propertyId}` : 'all'));
-const camTitle = computed(() => camGroups.value.flatMap((g) => g.opts).find((o) => o.value === camValue.value)?.title ?? 'All cameras');
+const camGroups = computed(() => (season.value ? cameraPickGroups(season.value.properties, cams.value, forecastPick.propertyId) : []));
+const camAll = computed(() => allLabel(camGroups.value));
+const camValue = computed(() => cameraPickValue(forecastPick.propertyId, forecastPick.cameraId));
+const camTitle = computed(() => camGroups.value.flatMap((g) => g.opts).find((o) => o.value === camValue.value)?.title ?? camAll.value);
 const camPicked = computed(() => camValue.value !== 'all');
 
 function pickCameras(v: string) {
   if (v === camValue.value) return;
-  if (v === 'all') {
-    forecastPick.propertyId = undefined;
-    forecastPick.cameraId = undefined;
-  } else if (v.startsWith('p:')) {
-    forecastPick.propertyId = Number(v.slice(2));
-    forecastPick.cameraId = undefined;
-  } else {
-    const c = v.slice(2);
-    forecastPick.cameraId = c;
-    forecastPick.propertyId = season.value?.cameraProperty[c];
-  }
+  Object.assign(forecastPick, parseCameraPick(v, (c) => season.value?.cameraProperty[c]));
   void load();
 }
 
@@ -367,6 +338,25 @@ async function refresh(ev: CustomEvent) {
 
       <template v-if="season">
         <h2 class="title" data-test="season-title">{{ photos ? 'Photos' : 'Visits' }} by day</h2>
+        <!-- the forecast's one Cameras picker (the Forecast screen shows the same choice), at the top as on the web app -->
+        <label v-if="cams.length >= 2" class="pick cams" data-test="cams">
+          <span class="cam-word">Cameras:</span>
+          <select :value="camValue" aria-label="Cameras (the whole forecast follows this)" :title="camTitle" :class="{ picked: camPicked }" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
+            <option value="all">{{ camAll }}</option>
+            <template v-for="g in camGroups" :key="g.label ?? '-'">
+              <optgroup v-if="g.label" :label="g.label">
+                <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
+              </optgroup>
+              <template v-else>
+                <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
+              </template>
+            </template>
+          </select>
+        </label>
+        <div v-if="camPicked" class="camsnote" data-test="cams-note">
+          <span>Showing {{ camTitle }} only.</span>
+          <button type="button" class="link" data-test="all-cameras" @click="pickCameras('all')">Show all cameras</button>
+        </div>
         <div v-if="!range || calMonth === null" class="pad muted" data-test="season-empty">
           No photos yet. {{ guest ? '' : 'Add photos to your server and they show up here, a square for each day.' }}
         </div>
@@ -397,25 +387,6 @@ async function refresh(ev: CustomEvent) {
                 <MdiIcon name="chevron-right" :size="24" />
               </button>
             </div>
-          </div>
-
-          <label v-if="cams.length >= 2" class="pick cams" data-test="cams">
-            <span class="cap">Cameras</span>
-            <select :value="camValue" aria-label="Which cameras" :title="camTitle" :class="{ picked: camPicked }" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
-              <option value="all">All cameras</option>
-              <template v-for="g in camGroups" :key="g.label ?? '-'">
-                <optgroup v-if="g.label" :label="g.label">
-                  <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
-                </optgroup>
-                <template v-else>
-                  <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
-                </template>
-              </template>
-            </select>
-          </label>
-          <div v-if="camPicked" class="camsnote" data-test="cams-note">
-            <span>Showing {{ camTitle }} only.</span>
-            <button type="button" class="link" data-test="all-cameras" @click="pickCameras('all')">Show all cameras</button>
           </div>
 
           <h3 class="calhead" data-test="cal-head">Tap a day to see its {{ what }}</h3>
@@ -620,8 +591,24 @@ async function refresh(ev: CustomEvent) {
   border: 2px solid var(--ch-brand-ink);
   font-weight: 600;
 }
-.cams {
+/* the forecast's one Cameras picker: "Cameras:" clear and bold, its drop-down beside it (as on the web app) */
+.pick.cams {
   margin: 10px 12px 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.cam-word {
+  flex: none;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ch-ink);
+}
+.pick.cams select {
+  flex: 1;
+  width: 0;
+  font-size: 16px;
+  font-weight: 600;
 }
 .now-tag {
   font-size: 13px;

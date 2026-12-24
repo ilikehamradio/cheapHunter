@@ -550,6 +550,15 @@ describe('the Cameras picker', () => {
     expect(forecastPick.cameraId).toBeUndefined();
   });
 
+  test('"Cameras:" clear and bold, at the top: the one picker, above the month (F6, as on the web app)', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="cams"] .cam-word').text()).toBe('Cameras:');
+    const html = w.html();
+    expect(html.indexOf('data-test="cams"')).toBeLessThan(html.indexOf('data-test="month-nav"'));
+    expect(w.findAll('select').filter((s) => /camera/i.test(s.attributes('aria-label') ?? ''))).toHaveLength(1);
+  });
+
   test("opened for one camera (a linked spot, or the Forecast screen's choice): that camera is picked", async () => {
     route.query = { property: '1', camera: 'cam-a' };
     await pair(manualPairing(URL_, 'test-token'));

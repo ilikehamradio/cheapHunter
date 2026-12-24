@@ -2046,28 +2046,33 @@ http. See the server's
 
 ### Read the trail-cam forecast
 
-*Tap Forecast, pick the property, camera and animal: Best sits lists this week's best 2-hour windows, and Next 7 days shows every hour.*
+*Tap Forecast, pick the cameras and the animal: Best sits lists this week's best 2-hour windows (tap one to see its hours), and Next 7 days shows every hour.*
 
 1. Tap **Forecast** on the toolbar.
-2. At the top, the drop-downs pick what the forecast is for: **Property** (or **All properties**), **Camera** (or
-   **All cameras**) and **Animal**, e.g. **Any deer**, **Buck** or **Turkey**. Each shows only when there's more than
-   one to choose from.
+2. At the top, **Cameras:** picks what the whole forecast is for: everything (**All properties**, or **All
+   cameras** with one property), one property (**All cameras at West Fork**) or one camera. The Season log shows the
+   same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
+   there's more than one to choose from.
 3. Tap a drop-down to change it.
 4. **Best sits**: the best 2-hour windows this week, best first. Under the time, how it compares in plain words
    (such as **4 times better than usual**) and the weather then (such as *27°F · clear · calm*). On the right, just
    a big number: the rough chance of at least one visit in those 2 hours (such as **42%**). It never shows more than
    99%: nothing is certain.
-5. Scroll to **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are
-   grayed out. **Tap a square** to see that hour in words: the day and hour, how good it is, the chance, the weather
-   and the property ("Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West
-   Fork."). Tap it again to close it. With more than one property, **Showing:** in the
-   card says which property the grid is for; tap it to pick another.
-6. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
+5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
+   says **See these hours ›**) to see it on the grid: its two hours get a thick outline, the first one's words open
+   in the bubble, and the grid scrolls into view.
+6. **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed
+   out. **Tap a square** to see that hour in words: the day and hour, how good it is, the chance, the weather and
+   the property ("Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West
+   Fork."). Tap it again, or **✕**, to close it. The grid shows one property at a time: on **All properties** it
+   has a button for each (only the grid changes); on one property or camera it names it, such as **West Fork · to
+   see another place, change Cameras at the top**.
+7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Check, re-check or unpair your forecast server](#check-re-check-or-unpair-your-forecast-server)).
 
-![Forecast: the Server button at the top right, the Property, Camera and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather and its chance of a visit as a big percent on the right](images/forecast.webp)
+![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather, its chance of a visit as a big percent on the right and a See this morning link](images/forecast.webp)
 
-![Next 7 days: a colored grid of hours for each day, with a tapped square's hour in words in a bubble above it](images/forecast-week.webp)
+![Next 7 days after tapping the best sit: a button for each property with West Fork picked, a colored grid of hours for each day, the sit's two hours outlined, and the first hour in words in a bubble above the grid with a close button](images/forecast-week.webp)
 
 The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched by your server.
 
@@ -2108,8 +2113,9 @@ key only if the server's owner allowed it.
 2. Pick the month. It opens on **this month**, marked **This month**. Tap **‹** or **›** for the month before or
    after, or pick a month and a year from the two lists. **Back to this month** brings you back. A month marked
    **(none)** has no photos. Months after this one can't be picked.
-3. To see one camera only, pick it in **Cameras** (the default is **All cameras**). It's the same choice as
-   **Camera** on the forecast. **Show all cameras** goes back to all of them.
+3. To see one camera or one property only, pick it in **Cameras:** at the top (the default is **All cameras**, or
+   **All properties** with more than one). It's the same choice as **Cameras:** on the forecast. **Show all cameras**
+   goes back to all of them.
 4. Read the calendar: each square is a day, colored by its animal visits (the number at the bottom right). A small
    camera marks a day with photos. Today's date is in a dark circle. Striped means no photos came in for 3 days or
    more around that day.
@@ -2118,7 +2124,7 @@ key only if the server's owner allowed it.
 7. Each visit is a card with its time, camera and "AI guess" with how sure it is, or "Confirmed" when someone checked
    it by eye. Android app: tap a photo to see it full size; pinch to zoom, swipe for that day's others.
 
-![Season log: the month and year pickers, This month, the Cameras picker on All cameras, and a calendar of the month with one colored square per day](images/forecast-season.webp)
+![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
 ![The visits from one day: Animals spotted with All picked, and visit cards with times and cameras](images/forecast-season-day.webp)
 

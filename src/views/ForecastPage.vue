@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
-import { computed, onUnmounted, ref, toRef, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ForecastSetupGuideLink from '../components/ForecastSetupGuideLink.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
@@ -24,7 +24,8 @@ import {
 import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
-import { cameraLabels } from '../lib/serverUpload';
+import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
+import { sitLink } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
@@ -56,10 +57,16 @@ const cause = ref<unknown>(null);
 const rechecking = ref(false);
 
 const selection = computed<Selection | undefined>(() => selectionFor(propertyId.value, cameraId.value));
-/** The cameras of the chosen property (or of all), as the server lets this key see them: the picker needs two. */
-const cameraChoices = computed(() => camerasIn(properties.value, propertyId.value));
-/** Camera names as shown: two cameras with the same name also show their folder, so they never look like one. */
-const chipLabels = computed(() => cameraLabels(cameraChoices.value));
+/** Every camera this key can see, at every property: the Cameras picker shows when there's a choice to make. */
+const allCameras = computed(() => camerasIn(properties.value));
+/**
+ * The page's one "Cameras:" picker, as on the web app: everything, each property and each camera in one drop-down
+ * (the Season log shows the same choice). Two cameras with the same name also show their folder.
+ */
+const camGroups = computed(() => cameraPickGroups(properties.value ?? [], allCameras.value, propertyId.value));
+const camAll = computed(() => allLabel(camGroups.value));
+const camValue = computed(() => cameraPickValue(propertyId.value, cameraId.value));
+const camPickShown = computed(() => allCameras.value.length > 1);
 const showActivity = computed(() => canSeeActivity(pairing.value));
 const fc = computed(() => result.value?.forecast ?? null);
 const animals = computed(() => (fc.value ? animalOrder(fc.value) : []));
@@ -67,7 +74,15 @@ const multiProperty = computed(() => (fc.value?.properties?.length ?? 0) > 1);
 /** The phone's clock as of the last load: hours and windows before it are grayed out or left out. */
 const now = ref(new Date());
 const windows = computed(() => (fc.value && animal.value ? upcomingWindows(bestWindows(fc.value, animal.value), now.value).slice(0, 5) : []));
-const grid = computed(() => (fc.value && animal.value ? dayRows(animalHours(fc.value, animal.value), 7, now.value) : []));
+/**
+ * The week grid shows one property at a time. The Cameras picker rules it (as on the web app): on "All properties"
+ * (a forecast with several properties) the grid has a tab for each; on one property or camera it has a plain
+ * heading naming it.
+ */
+const gridTabs = computed(() => propertyId.value === undefined && !cameraId.value && (fc.value?.properties?.length ?? 0) > 1);
+/** The property tab picked on "All properties" (only the grid follows it); null: the best sit's property. */
+const gridTab = ref<number | null>(null);
+const grid = computed(() => (fc.value && animal.value ? dayRows(animalHours(fc.value, animal.value, gridTabs.value ? gridPropertyId.value : undefined), 7, now.value) : []));
 /** The saved copy is shown because the server answered with an error (rather than not at all). */
 const serverTrouble = computed(() => cause.value instanceof HttpError);
 /**
@@ -75,10 +90,30 @@ const serverTrouble = computed(() => cause.value instanceof HttpError);
  * say so, and don't send people to doubt an address that's fine ("check the address" is for pairing).
  */
 const errText = computed(() => (err.value === UNREACHABLE ? OFFLINE_MESSAGE : err.value));
-const gridProperty = computed(() => (multiProperty.value && propertyId.value === undefined ? fc.value?.properties?.[0]?.name : undefined));
-/** The property the grid shows: the one picked, else (all properties) the first one. Its picker sits in the card. */
-const gridPropertyId = computed(() => propertyId.value ?? fc.value?.properties?.[0]?.property_id ?? properties.value?.[0]?.property_id);
-const gridPropertyName = computed(() => properties.value?.find((p) => p.property_id === gridPropertyId.value)?.name ?? gridProperty.value);
+/** The property the grid shows: the one picked; on "All properties" its tab (at first, the best sit's property). */
+const gridPropertyId = computed(() => {
+  if (propertyId.value !== undefined) return propertyId.value;
+  const blocks = fc.value?.properties ?? [];
+  if (gridTabs.value) {
+    if (gridTab.value !== null && blocks.some((b) => b.property_id === gridTab.value)) return gridTab.value;
+    const top = windows.value[0]?.property_id;
+    if (top !== undefined && blocks.some((b) => b.property_id === top)) return top;
+  }
+  return blocks[0]?.property_id ?? properties.value?.[0]?.property_id;
+});
+const gridPropertyName = computed(
+  () => properties.value?.find((p) => p.property_id === gridPropertyId.value)?.name ?? fc.value?.properties?.find((b) => b.property_id === gridPropertyId.value)?.name,
+);
+/** On one property or camera (with several properties to choose from): the grid's heading, and how to see another. */
+const gridHeading = computed(() => {
+  if (gridTabs.value || !multiProps.value || (propertyId.value === undefined && !cameraId.value) || !gridPropertyName.value) return null;
+  const cam = cameraId.value ? allCameras.value.find((c) => c.camera === cameraId.value)?.name : undefined;
+  return cam ? `${gridPropertyName.value} · ${cam}` : gridPropertyName.value;
+});
+function pickGridTab(id: number) {
+  gridTab.value = id;
+  closeBubble();
+}
 /** The tapped square of the grid ("date|hour"), or null: its hour and % show in a bubble (no hover on a phone). */
 const gridPick = ref<string | null>(null);
 const gridPickLabel = computed(() => {
@@ -94,9 +129,40 @@ const hourSays = (date: string, h: DayRow['hours'][number], property?: string) =
   gridHourLabel(date, h, { property, usual: current.value?.usual, wx: h.ts ? gridWeather.value.get(h.ts.slice(0, 13)) : undefined, now: now.value });
 /** A best sit's odds and weather in plain words, as on the web app's cards. */
 const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)));
-/** A tap on a square picks it; a tap on the picked one again closes its bubble. */
-const tapCell = (date: string, hour: number) => (gridPick.value = gridPick.value === `${date}|${hour}` ? null : `${date}|${hour}`);
-watch([animal, propertyId, cameraId], () => (gridPick.value = null));
+/** The best sit picked from its card: its two hours ("2026-12-25T07"), outlined in the grid. */
+const gridGo = ref<string[]>([]);
+const hourKey = (ts?: string) => (ts ? ts.slice(0, 13) : '');
+const closeBubble = () => {
+  gridPick.value = null;
+  gridGo.value = [];
+};
+/** A tap on a square picks it; a tap on the picked one again closes its bubble (✕ does too). */
+const tapCell = (date: string, hour: number) => {
+  if (gridPick.value === `${date}|${hour}`) closeBubble();
+  else gridPick.value = `${date}|${hour}`;
+};
+watch([animal, propertyId, cameraId], closeBubble);
+const gridEl = ref<HTMLElement | null>(null);
+/** The hour a sit starts, for its card's link ("See this morning ›"). */
+const sitHour = (w: ForecastWindow) => parseLocal(w.start).getHours();
+/**
+ * A best-sit card tapped (as on the web app): the grid shows that sit's property (its tab, on "All properties"),
+ * outlines its two hours, opens the bubble on the first one and brings it on screen (no smooth scroll when the
+ * phone asks for reduced motion).
+ */
+async function goSit(w: ForecastWindow) {
+  if (gridTabs.value && w.property_id !== undefined) gridTab.value = w.property_id;
+  const first = hourKey(w.start);
+  gridGo.value = [first, hourKey(localIso(new Date(parseLocal(w.start).getTime() + 3600e3)))];
+  const at = grid.value.flatMap((d) => d.hours.map((h) => ({ d, h }))).find(({ h }) => hourKey(h.ts) === first);
+  gridPick.value = at ? `${at.d.date}|${at.h.hour}` : null;
+  await nextTick();
+  const cell = gridEl.value?.querySelector<HTMLElement>(`[data-ts="${first}"]`) ?? gridEl.value;
+  if (!cell) return;
+  const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  cell.focus?.({ preventScroll: true });
+  cell.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+}
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 const statusNote = computed(() => statusMessage(fc.value?.status));
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
@@ -269,18 +335,12 @@ async function refresh(ev: CustomEvent) {
 }
 
 const multiProps = computed(() => !!properties.value && properties.value.length > 1);
-function pickProperty(e: Event) {
-  const v = (e.target as HTMLSelectElement).value;
-  void chooseProperty(v === '' ? undefined : Number(v));
-}
-function pickCamera(e: Event) {
-  const v = (e.target as HTMLSelectElement).value;
-  void chooseCamera(v === '' ? undefined : v);
-}
-async function chooseProperty(id: number | undefined) {
-  if (propertyId.value === id && cameraId.value === undefined) return;
-  propertyId.value = id;
-  cameraId.value = undefined;
+/** The Cameras picker changed: show that choice's saved copy at once, then load it. */
+async function pickCameras(v: string) {
+  if (v === camValue.value) return;
+  const next = parseCameraPick(v, (c) => allCameras.value.find((x) => x.camera === c)?.property_id);
+  propertyId.value = next.propertyId;
+  cameraId.value = next.cameraId;
   result.value = await cachedForecast(selection.value);
   pickAnimal();
   await load();
@@ -386,21 +446,22 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
         <UiButton v-else-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
       </div>
 
-      <!-- outside the forecast block: offline, a selection with no saved copy can still switch back. One compact row of
-           drop-downs (property, camera, animal) instead of rows of chips: the best sits come first on screen -->
-      <div v-if="!keyRefused && (multiProps || cameraChoices.length > 1 || (fc && animals.length > 1))" class="pad filters" data-test="filters">
-        <label v-if="multiProps" class="filter">
-          <span class="filter-cap">Property</span>
-          <select :value="propertyId ?? ''" aria-label="Property" data-test="pick-property" @change="pickProperty">
-            <option value="">All properties</option>
-            <option v-for="p in properties!" :key="p.property_id" :value="p.property_id">{{ p.name }}</option>
-          </select>
-        </label>
-        <label v-if="cameraChoices.length > 1" class="filter">
-          <span class="filter-cap">Camera</span>
-          <select :value="cameraId ?? ''" aria-label="Cameras" data-test="pick-camera" @change="pickCamera">
-            <option value="">All cameras</option>
-            <option v-for="c in cameraChoices" :key="c.camera" :value="c.camera">{{ chipLabels.get(c.camera) ?? c.name }}</option>
+      <!-- outside the forecast block: offline, a selection with no saved copy can still switch back. The page's one
+           "Cameras:" picker (every property and camera in one drop-down, as on the web app; the Season log shows the
+           same choice), then the animal: the best sits come first on screen -->
+      <div v-if="!keyRefused && (camPickShown || (fc && animals.length > 1))" class="pad filters" data-test="filters">
+        <label v-if="camPickShown" class="filter cams" data-test="cams">
+          <span class="cam-word">Cameras:</span>
+          <select :value="camValue" aria-label="Cameras (the whole forecast follows this)" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
+            <option value="all">{{ camAll }}</option>
+            <template v-for="g in camGroups" :key="g.label ?? '-'">
+              <optgroup v-if="g.label" :label="g.label">
+                <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
+              </optgroup>
+              <template v-else>
+                <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
+              </template>
+            </template>
           </select>
         </label>
         <label v-if="fc && animals.length > 1" class="filter">
@@ -418,16 +479,25 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 
         <template v-if="animals.length">
           <UiSection :title="`Best sits · ${current?.name ?? ''}`">
-            <div v-for="(w, i) in windows" :key="`${w.start}-${w.property_id ?? ''}`" class="win">
+            <!-- each card is a button (as on the web app): it shows that sit in the grid below, "See this morning ›" says so -->
+            <button
+              v-for="(w, i) in windows"
+              :key="`${w.start}-${w.property_id ?? ''}`"
+              type="button"
+              class="win"
+              data-test="win"
+              @click="goSit(w)"
+            >
               <span class="rank">{{ i + 1 }}</span>
-              <div class="win-body">
-                <div class="win-day">{{ fmtWindow(w).day }}</div>
-                <div class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></div>
-                <div v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</div>
-                <div v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</div>
-              </div>
+              <span class="win-body">
+                <span class="win-day">{{ fmtWindow(w).day }}</span>
+                <span class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></span>
+                <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
+                <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
+                <span class="win-see" data-test="win-see">{{ sitLink(sitHour(w)) }}</span>
+              </span>
               <span class="win-p" data-test="win-p"><b>{{ sitPct(w.p) }}</b><span class="win-p-label"> chance of a visit</span></span>
-            </div>
+            </button>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <div v-if="current?.usual" class="pad muted small">
@@ -436,18 +506,32 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
             </div>
           </UiSection>
 
-          <UiSection v-if="grid.length" :title="`Next ${grid.length} days${gridProperty ? ' · ' + gridProperty : ''}`">
+          <UiSection v-if="grid.length" :title="`Next ${grid.length} days`">
+            <!-- one property at a time: on "All properties" a tab for each (only the grid follows them); on one property
+                 or camera a plain heading naming it, as on the web app. The Cameras picker at the top rules the rest -->
+            <div v-if="gridTabs" class="pad grid-tabs" role="group" aria-label="Property the grid shows" data-test="grid-tabs">
+              <button
+                v-for="b in fc.properties!"
+                :key="b.property_id"
+                type="button"
+                class="grid-tab"
+                :aria-pressed="b.property_id === gridPropertyId"
+                @click="pickGridTab(b.property_id)"
+              >
+                {{ b.name }}
+              </button>
+            </div>
+            <h3 v-else-if="gridHeading" class="pad grid-title" data-test="grid-heading">
+              {{ gridHeading }}<span class="grid-how"> · to see another place, change Cameras at the top</span>
+            </h3>
             <div class="pad muted small grid-head" data-test="grid-which">
               <span><b>Tap a square</b> to see that hour.</span>
-              <label v-if="multiProps" class="grid-prop">
-                Showing:
-                <select :value="gridPropertyId" aria-label="Property the grid shows" data-test="grid-property" @change="pickProperty">
-                  <option v-for="p in properties!" :key="p.property_id" :value="p.property_id">{{ p.name }}</option>
-                </select>
-              </label>
             </div>
-            <div v-if="gridPickLabel" class="grid-bubble" role="status" data-test="grid-bubble">{{ gridPickLabel }}</div>
-            <div class="grid">
+            <div v-if="gridPickLabel" class="grid-bubble" role="status" data-test="grid-bubble">
+              <span>{{ gridPickLabel }}</span>
+              <button type="button" class="bubble-x" aria-label="Close" data-test="grid-bubble-close" @click="closeBubble">✕</button>
+            </div>
+            <div ref="gridEl" class="grid">
               <div v-for="d in grid" :key="d.date" class="grid-row">
                 <span class="grid-day">{{ d.label }}</span>
                 <div class="cells">
@@ -456,7 +540,8 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
                     :key="h.hour"
                     type="button"
                     class="cell"
-                    :class="{ past: h.past, picked: gridPick === `${d.date}|${h.hour}` }"
+                    :class="{ past: h.past, picked: gridPick === `${d.date}|${h.hour}`, go: gridGo.includes(hourKey(h.ts)) }"
+                    :data-ts="hourKey(h.ts) || undefined"
                     :style="{ background: cellColor(h, d.best), gridColumn: h.hour + 1 }"
                     :aria-label="hourSays(d.date, h)"
                     :aria-pressed="gridPick === `${d.date}|${h.hour}`"
@@ -568,6 +653,25 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   gap: 2px;
   min-width: 0;
 }
+/* the page's one Cameras picker: its own row, "Cameras:" clear and bold beside the drop-down (as on the web app) */
+.filter.cams {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.cam-word {
+  flex: none;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ch-ink);
+}
+.filter.cams select {
+  flex: 1;
+  width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
 .filter-cap {
   font-size: 12px;
   font-weight: 600;
@@ -648,8 +752,37 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 12px 14px;
+  border: 0;
   border-bottom: 1px solid var(--ch-line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* each best-sit card is a button: a press shows, the keyboard ring shows */
+.win:active {
+  background: var(--ch-soft);
+}
+.win:focus-visible {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: -3px;
+}
+.win-body > span {
+  display: block;
+}
+/* the card's link: what a tap does ("See this morning ›") */
+.win-body > .win-see {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: var(--ch-brand);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
 }
 .rank {
   width: 24px;
@@ -750,24 +883,75 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   gap: 4px 10px;
   font-size: 13px;
 }
-.grid-prop select {
-  font: inherit;
-  font-weight: 600;
+/* the grid's tabs on "All properties": one property at a time */
+.grid-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.grid-tab {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ch-line);
+  border-radius: 20px;
+  background: var(--ch-card);
   color: var(--ch-ink);
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--ch-sub);
-  padding: 2px 0;
-  max-width: 60vw;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.grid-tab[aria-pressed='true'] {
+  border-color: var(--ch-brand-ink);
+  background: var(--ch-brand);
+  color: #fff;
+}
+/* the grid's heading on one property or camera: the place, and how to see another */
+.grid-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.grid-how {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ch-sub);
 }
 .grid-bubble {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0 12px;
-  padding: 8px 12px;
+  padding: 8px 4px 8px 12px;
   border-radius: 10px;
   background: #222;
   color: #fff;
   font-size: 15px;
   font-weight: 600;
+}
+/* the bubble's close: a big enough target, never over the words */
+.bubble-x {
+  flex: none;
+  margin-left: auto;
+  min-width: 40px;
+  min-height: 40px;
+  margin-top: -6px;
+  margin-bottom: -6px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 18px;
+}
+/* the best sit picked from its card: its two hours, outlined thick in ink with a white ring inside (it shows on
+   every color) */
+.cell.go {
+  outline: 3px solid var(--ch-ink);
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 2px #fff;
+  position: relative;
+  z-index: 2;
 }
 /* an hour that has passed (an older saved copy): grayed out */
 .cell.past {

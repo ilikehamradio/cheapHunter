@@ -13,8 +13,9 @@ disclaimers: photos-sharing, live-locations
 2. Pick the month. It opens on **this month**, marked **This month**. Tap **‹** or **›** for the month before or
    after, or pick a month and a year from the two lists. **Back to this month** brings you back. A month marked
    **(none)** has no photos. Months after this one can't be picked.
-3. To see one camera only, pick it in **Cameras** (the default is **All cameras**). It's the same choice as
-   **Camera** on the forecast. **Show all cameras** goes back to all of them.
+3. To see one camera or one property only, pick it in **Cameras:** at the top (the default is **All cameras**, or
+   **All properties** with more than one). It's the same choice as **Cameras:** on the forecast. **Show all cameras**
+   goes back to all of them.
 4. Read the calendar: each square is a day, colored by its animal visits (the number at the bottom right). A small
    camera marks a day with photos. Today's date is in a dark circle. Striped means no photos came in for 3 days or
    more around that day.
@@ -23,7 +24,7 @@ disclaimers: photos-sharing, live-locations
 7. Each visit is a card with its time, camera and "AI guess" with how sure it is, or "Confirmed" when someone checked
    it by eye. Android app: tap a photo to see it full size; pinch to zoom, swipe for that day's others.
 
-![Season log: the month and year pickers, This month, the Cameras picker on All cameras, and a calendar of the month with one colored square per day](../images/forecast-season.webp)
+![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](../images/forecast-season.webp)
 
 ![The visits from one day: Animals spotted with All picked, and visit cards with times and cameras](../images/forecast-season-day.webp)
 
