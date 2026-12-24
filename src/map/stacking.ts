@@ -8,6 +8,8 @@
  * 2. Label collision: a label that would overlap a higher-priority label, or another marker's pin, is hidden; the
  *    pins stay. Priority: the selected spot, then the oldest spot first (a group counts as its oldest member), so
  *    which label wins doesn't change as you pan.
+ * 3. Clear of the selected spot: a marker or badge that would sit under the selected pin or its label chip is pushed
+ *    just clear of it (see clearOfSelected).
  *
  * Field-of-view cones are not touched: they're drawn on the map for every spot as before.
  */
@@ -115,3 +117,29 @@ export const guessLabelWidth = (text: string, max = 130) => Math.min(max, Math.c
 
 /** Group badge text. */
 export const groupLabel = (n: number) => `${n} spots`;
+
+/** The room the selected spot takes on screen: its enlarged, ringed pin and the label chip under it. */
+export const selectedBox = (x: number, y: number, w: number): Box => {
+  const p = pinBox(x, y, true);
+  const l = labelBox(x, y, w, true);
+  return { x0: Math.min(p.x0, l.x0), y0: p.y0, x1: Math.max(p.x1, l.x1), y1: l.y1 };
+};
+
+/**
+ * Markers (spots or group badges) that would sit under the selected spot's pin or label chip, where the two read as
+ * one smudge ("3 spots" under "Blind"), each with the shortest push (pixels, up, down, left or right) that clears
+ * them of it. The ones already clear are left out. Placement, not location: a tap on a pushed badge still lists its
+ * spots.
+ */
+export function clearOfSelected(items: { id: string; x: number; y: number }[], sel: { x: number; y: number; w: number }): Map<string, [number, number]> {
+  const box = selectedBox(sel.x, sel.y, sel.w);
+  const r = PIN_R + PAD;
+  const out = new Map<string, [number, number]>();
+  for (const it of items) {
+    if (!hit({ x0: it.x - r, y0: it.y - r, x1: it.x + r, y1: it.y + r }, box)) continue;
+    const dy = it.y >= sel.y ? box.y1 - (it.y - r) : box.y0 - (it.y + r);
+    const dx = it.x >= sel.x ? box.x1 - (it.x - r) : box.x0 - (it.x + r);
+    out.set(it.id, Math.abs(dy) <= Math.abs(dx) ? [0, Math.ceil(dy)] : [Math.ceil(dx), 0]);
+  }
+  return out;
+}

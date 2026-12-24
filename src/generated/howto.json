@@ -1824,7 +1824,7 @@
   {
    "slug": "show-your-scent-cone",
    "title": "See where your scent goes (scent cone)",
-   "summary": "Tap the Scent cone button on the map: a cone is drawn downwind from you, with the wind and which way your scent drifts.",
+   "summary": "Tap the Scent cone button on the map: a cone is drawn downwind from you, or from the spot you picked, with the wind and which way your scent drifts.",
    "keywords": [
     "scent cone",
     "wind",
@@ -1846,8 +1846,8 @@
     "weather-credit",
     "gps-accuracy"
    ],
-   "text": "1. Tap the Scent cone button on the map (the wavy lines). 2. A cone is drawn downwind from you: where your scent goes. The label says the wind and which way your scent drifts (\"Wind SW 6 mph · scent → NE\"). 3. Tap the label's X , or the Scent cone button again, to hide it. - The cone gets wider as the wind gets lighter, because light wind swirls more. - Set how far it reaches under Settings → Units & display → Scent cone length . - The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline until it runs out. Wind in the woods swirls: use it as a guide.",
-   "html": "<ol><li>Tap the <strong>Scent cone</strong> button on the map (the wavy lines).</li><li>A cone is drawn <strong>downwind</strong> from you: where your scent goes. The label says the wind and which way your scent\ndrifts (&quot;Wind SW 6 mph · scent → NE&quot;).</li><li>Tap the label's <strong>X</strong>, or the Scent cone button again, to hide it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}wind-scent-cone.webp\" alt=\"A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE\" loading=\"lazy\"></p>\n<ul><li>The cone gets wider as the wind gets lighter, because light wind swirls more.</li><li>Set how far it reaches under <strong>Settings → Units &amp; display → Scent cone length</strong>.</li><li>The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline\nuntil it runs out. Wind in the woods swirls: use it as a guide.</li></ul>"
+   "text": "1. Tap the Scent cone button on the map (the wavy lines). 2. A cone is drawn downwind from you: where your scent goes. The label says the wind and which way your scent drifts (\"Wind SW 6 mph · scent → NE\"). With a spot picked on the map (its card open), the cone is drawn from that spot instead. Pick another spot and the cone moves to it; close the card and it comes back to you. 3. Tap the label's X , or the Scent cone button again, to hide it. - The cone gets wider as the wind gets lighter, because light wind swirls more. - Set how far it reaches under Settings → Units & display → Scent cone length . - The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline until it runs out. Wind in the woods swirls: use it as a guide.",
+   "html": "<ol><li>Tap the <strong>Scent cone</strong> button on the map (the wavy lines).</li><li>A cone is drawn <strong>downwind</strong> from you: where your scent goes. The label says the wind and which way your scent\ndrifts (&quot;Wind SW 6 mph · scent → NE&quot;).\nWith a spot picked on the map (its card open), the cone is drawn from that spot instead. Pick another spot and\nthe cone moves to it; close the card and it comes back to you.</li><li>Tap the label's <strong>X</strong>, or the Scent cone button again, to hide it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}wind-scent-cone.webp\" alt=\"A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE\" loading=\"lazy\"></p>\n<ul><li>The cone gets wider as the wind gets lighter, because light wind swirls more.</li><li>Set how far it reaches under <strong>Settings → Units &amp; display → Scent cone length</strong>.</li><li>The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline\nuntil it runs out. Wind in the woods swirls: use it as a guide.</li></ul>"
   },
   {
    "slug": "show-scent-cone-from-a-spot",
@@ -1871,8 +1871,8 @@
    "disclaimers": [
     "weather-credit"
    ],
-   "text": "1. Open the spot (e.g. your stand). 2. Scroll to Location and tap Show scent cone from here . 3. The map opens with the cone drawn downwind from the spot. Tap the wind label's X on the map to hide the cone.",
-   "html": "<ol><li>Open the spot (e.g. your stand).</li><li>Scroll to <strong>Location</strong> and tap <strong>Show scent cone from here</strong>.</li><li>The map opens with the cone drawn downwind from the spot.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spot-location.webp\" alt=\"The Location section with Show scent cone from here at the bottom\" loading=\"lazy\"></p>\n<p>Tap the wind label's <strong>X</strong> on the map to hide the cone.</p>"
+   "text": "1. Open the spot (e.g. your stand). 2. Scroll to Location and tap Show scent cone from here . 3. The map opens with the cone drawn downwind from the spot. Or on the map: tap the spot (its card opens), then tap the Scent cone button. The cone starts at the picked spot, and moves along when you pick another one. Tap the wind label's X on the map to hide the cone.",
+   "html": "<ol><li>Open the spot (e.g. your stand).</li><li>Scroll to <strong>Location</strong> and tap <strong>Show scent cone from here</strong>.</li><li>The map opens with the cone drawn downwind from the spot.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spot-location.webp\" alt=\"The Location section with Show scent cone from here at the bottom\" loading=\"lazy\"></p>\n<p>Or on the map: tap the spot (its card opens), then tap the <strong>Scent cone</strong> button. The cone starts at the picked spot,\nand moves along when you pick another one.</p>\n<p>Tap the wind label's <strong>X</strong> on the map to hide the cone.</p>"
   },
   {
    "slug": "check-hunt-conditions",
@@ -3284,12 +3284,12 @@
   "map-dark-relief.webp": "5bbef80722e5",
   "map-facing-cones.webp": "498d0b28b551",
   "map-gps-pill.webp": "080f7db82923",
-  "map-keep-changes.webp": "8a21bcb3be0a",
+  "map-keep-changes.webp": "f98ef4d183d0",
   "map-overview.webp": "3fc2dc7f18d4",
   "map-satellite.webp": "9990333b9fb2",
-  "map-spot-adjust.webp": "60751fad8b0f",
-  "map-spot-move.webp": "ad5551545953",
-  "map-spot-selected.webp": "1957239e4538",
+  "map-spot-adjust.webp": "fcb68e5f9753",
+  "map-spot-move.webp": "bee970d9bcfe",
+  "map-spot-selected.webp": "885b6efd3d33",
   "map-spots-stacked.webp": "034c6cd7b190",
   "map-which-spot.webp": "a7e18cafb995",
   "measure-area.webp": "0149453afd1e",

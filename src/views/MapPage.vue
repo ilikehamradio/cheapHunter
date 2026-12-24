@@ -45,13 +45,14 @@ import { kvGet, kvSet } from '../lib/db';
 import WelcomeCard from '../components/WelcomeCard.vue';
 import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
 import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
+import { scentOrigin, windCell } from '../lib/scentCone';
 import {
   EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
 import {
   groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
-import { groupStacks, guessLabelWidth, placeLabels, type Placed, type ScreenSpot } from '../map/stacking';
+import { clearOfSelected, groupStacks, guessLabelWidth, placeLabels, type Placed, type ScreenSpot } from '../map/stacking';
 import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
 import { onAppResume } from '../lib/resumeRecovery';
 import '../map/markers.css';
@@ -288,9 +289,15 @@ function endMeasure() {
   mapBus.setMode('browse');
 }
 
-// ---------- scent cone ----------
+// ---------- scent cone (see lib/scentCone.ts) ----------
 const wind = ref<HourlyPeriod | null>(null);
-const coneOrigin = ref<[number, number] | null>(null);
+/** Where the map center was when the cone was turned on: its start with no spot selected and no GPS fix. */
+const coneCenter = ref<[number, number] | null>(null);
+/** The cone's start: the selected spot (where it is while being moved), else the asked-for spot, you, the map center. */
+const coneOrigin = computed(() => {
+  const sel = selectedSpot.value ? previewSpots([selectedSpot.value])[0] : null;
+  return scentOrigin(mapBus.scentCone, sel ? [sel.lon, sel.lat] : null, me.value?.coord ?? null, coneCenter.value);
+});
 const coneFeature = computed(() =>
   mapBus.scentCone && coneOrigin.value && wind.value?.windFromDeg != null
     ? scentConePolygon(coneOrigin.value, wind.value.windFromDeg, settings.scentConeLengthM, wind.value.windMph)
@@ -298,22 +305,33 @@ const coneFeature = computed(() =>
 );
 watch(
   () => mapBus.scentCone,
-  async (cone) => {
-    if (!cone) return;
-    const origin: [number, number] = cone.origin === 'user' ? (me.value?.coord ?? mapBus.center) : cone.origin;
+  (cone) => {
+    wind.value = null;
+    coneCenter.value = cone ? [mapBus.center[0], mapBus.center[1]] : null;
+  },
+  { immediate: true },
+);
+// the wind where the cone starts: looked up when the cone is turned on, and again when it moves to another weather cell
+watch(
+  [() => mapBus.scentCone, () => (coneOrigin.value ? windCell(coneOrigin.value) : null)],
+  async ([cone, cell]) => {
+    const origin = coneOrigin.value;
+    if (!cone || !cell || !origin) return;
+    const stillWanted = () => mapBus.scentCone === cone && coneOrigin.value != null && windCell(coneOrigin.value) === cell;
     try {
       const res = await getForecast(origin[1], origin[0], true);
       const p = res ? currentPeriod(res.forecast) : undefined;
-      if (mapBus.scentCone !== cone) return;
+      if (!stillWanted()) return;
       if (!p || p.windFromDeg == null) throw new Error('No wind data');
       wind.value = p;
-      coneOrigin.value = origin;
     } catch {
-      if (mapBus.scentCone !== cone) return;
+      // moved to another cell with no wind saved: keep the wind already shown (it's a guide, a few miles off)
+      if (!stillWanted() || wind.value) return;
       mapBus.setScentCone(null);
       await showAlert('No wind data', 'Wind comes from the National Weather Service. Open Conditions once while you have signal to cache it for this area.');
     }
   },
+  { immediate: true },
 );
 
 // ---------- location ----------
@@ -793,6 +811,17 @@ function layoutStacks(m: MlMap) {
     const p = at.get(id)!;
     const w = byId.get(id)!;
     placed.push({ id, x: p.x, y: p.y, w: labelWidth(wpEls.get(id)!, w.name, id === sel), rank: id === sel ? -Infinity : w.created, selected: id === sel });
+  }
+  // a badge or spot under the selected pin or its label chip: pushed just clear of it (its label is placed where it lands)
+  const selItem = placed.find((p) => p.selected);
+  const push = selItem ? clearOfSelected(placed.filter((p) => !p.selected), selItem) : new Map<string, [number, number]>();
+  const index = new Map(waypoints.value.map((w, i) => [w.id, i]));
+  for (const p of placed) {
+    const [dx, dy] = push.get(p.id) ?? [0, 0];
+    p.x += dx;
+    p.y += dy;
+    const marker = groupMarkers.get(p.id)?.marker ?? wpMarkers[index.get(p.id) ?? -1];
+    marker?.setOffset([dx, dy - 15]);
   }
   const shown = placeLabels(placed);
   for (const id of singles) setLabelShown(wpEls.get(id)!, shown.has(id));

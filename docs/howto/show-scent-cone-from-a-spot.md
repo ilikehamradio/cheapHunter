@@ -14,4 +14,7 @@ disclaimers: weather-credit
 
 ![The Location section with Show scent cone from here at the bottom](../images/spot-location.webp)
 
+Or on the map: tap the spot (its card opens), then tap the **Scent cone** button. The cone starts at the picked spot,
+and moves along when you pick another one.
+
 Tap the wind label's **X** on the map to hide the cone.

@@ -7,7 +7,8 @@ import { mapTapClosesSpot, spotBackHandler, STACK_PX, tapGroup } from '../../src
 import { mapBus } from '../../src/lib/mapBus';
 import { groupElement, setLabelShown, setMarkerStacked, waypointElement } from '../../src/map/markers';
 import { draftWaypoint } from '../../src/lib/markups';
-import { groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, type ScreenSpot } from '../../src/map/stacking';
+import { clearOfSelected, groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, selectedBox, type ScreenSpot } from '../../src/map/stacking';
+import { readFileSync } from 'node:fs';
 
 const at = (id: string, x: number, y: number, created = 0): ScreenSpot => ({ id, x, y, created });
 
@@ -156,5 +157,46 @@ describe('group badge and taps', () => {
     spotBackHandler(() => true, choosing)(next);
     expect(choosing.value).toBeNull();
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('clearOfSelected (a stack beside the selected spot)', () => {
+  // the reported scene: "Blind" selected (its label chip 44 px wide), a "3 spots" badge just under its label
+  const blind = { x: 180, y: 400, w: 44 };
+  const hits = (a: ReturnType<typeof pinBox>, b: ReturnType<typeof pinBox>) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  test('a badge under the selected label is pushed down just clear of it, and then its label shows too', () => {
+    const badge = { id: 'g', x: 180, y: 434 };
+    const push = clearOfSelected([badge], blind);
+    expect(push.get('g')).toEqual([0, expect.any(Number)]);
+    const [dx, dy] = push.get('g')!;
+    const moved = { x: badge.x + dx, y: badge.y + dy };
+    expect(hits(pinBox(moved.x, moved.y), selectedBox(blind.x, blind.y, blind.w))).toBe(false);
+    expect(dy).toBeLessThanOrEqual(30); // just clear, not far off
+    // before: its pin sat on the "Blind" chip; after: both labels show, apart
+    expect(hits(pinBox(badge.x, badge.y), labelBox(blind.x, blind.y, blind.w, true))).toBe(true);
+    const shown = placeLabels([
+      { id: 'blind', ...blind, rank: -Infinity, selected: true },
+      { id: 'g', x: moved.x, y: moved.y, w: guessLabelWidth(groupLabel(3)), rank: 0 },
+    ]);
+    expect([...shown].sort()).toEqual(['blind', 'g']);
+  });
+  test('a badge right under the selected pin goes to the nearer side; one above goes up', () => {
+    const [dx, dy] = clearOfSelected([{ id: 'g', x: 170, y: 405 }], blind).get('g')!;
+    expect(dy).toBe(0);
+    expect(dx).toBeLessThan(0);
+    expect(hits(pinBox(170 + dx, 405), selectedBox(blind.x, blind.y, blind.w))).toBe(false);
+    const up = clearOfSelected([{ id: 'u', x: 182, y: 370 }], blind).get('u')!;
+    expect(up[0]).toBe(0);
+    expect(up[1]).toBeLessThan(0);
+  });
+  test('markers already clear are left where they are', () => {
+    expect(clearOfSelected([{ id: 'far', x: 180, y: 480 }, { id: 'side', x: 240, y: 400 }], blind).size).toBe(0);
+  });
+  test('MapPage pushes the badges and spots it finds (markers keep their -15 px pin offset) before placing labels', () => {
+    const src = readFileSync('src/views/MapPage.vue', 'utf8');
+    const i = src.indexOf('clearOfSelected(placed.filter((p) => !p.selected), selItem)');
+    expect(i).toBeGreaterThan(0);
+    expect(src.indexOf('marker?.setOffset([dx, dy - 15]);', i)).toBeGreaterThan(i);
+    expect(src.indexOf('const shown = placeLabels(placed);', i)).toBeGreaterThan(i);
   });
 });
