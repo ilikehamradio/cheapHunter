@@ -2150,13 +2150,13 @@ Baiting and feeding rules differ by state and season. Check your state's regulat
 
 ### Share your forecast with a hunting buddy
 
-*With the admin access key, tap Share with someone, say who it's for, tick what they can see and which cameras, then Make share key.*
+*With the admin access key, tap Share with someone, say who it's for, check what they can see and which cameras, then Make share key.*
 
-Admin access key only. A share key is read-only: they see only what you tick.
+Admin access key only. A share key is read-only: they see only what you check.
 
 1. On the forecast tap the **gear** at the top right, then **Share with someone** (also in the Server section).
 2. Type who it's for.
-3. Under **What they can see**, tick **Forecast** and, if you choose, **Activity**. Activity shows a state-law notice
+3. Under **What they can see**, check **Forecast** and, if you choose, **Activity**. Activity shows a state-law notice
    and asks first.
 4. Under **Which cameras**, pick **All cameras** or **Only the ones I pick**.
 5. Tap **Make share key**.
@@ -2215,7 +2215,7 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
 4. Tap **Choose photos**. Open the phone or its SD card, then its camera folder (often called DCIM); touch and hold a photo to select several.
 5. Tap **Upload**.
-6. The first time, the server's warning about writing to your storage shows: read it, tick the box and tap
+6. The first time, the server's warning about writing to your storage shows: read it, check the box and tap
    **Upload** again.
 7. Keep the screen open until **Done** says how many were added.
 
@@ -2223,7 +2223,7 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 ![Three photos picked, with the Upload 3 photos button](images/forecast-upload-picked.webp)
 
-![Read this first: the server will write to your storage, with its points and the box to tick](images/forecast-upload-warning.webp)
+![Read this first: the server will write to your storage, with its points and the box to check](images/forecast-upload-warning.webp)
 
 ![Done: how many photos were added and already there](images/forecast-upload-done.webp)
 
@@ -2793,7 +2793,7 @@ Several states ban or restrict using trail cameras, or sending trail-camera phot
 hunting, especially during the season. You're responsible for following your state's laws. Sending your own photos to
 your own forecast server is fine; Cheap Hunter never sends them to anyone else. Sharing the forecast, activity or
 photos with another person only happens through a share key that you make and send yourself (opt-in), and it shows
-only what you tick. Photos shared with you are for personal viewing only: don't pass the photos or the key on.
+only what you check. Photos shared with you are for personal viewing only: don't pass the photos or the key on.
 
 ### Game locations
 

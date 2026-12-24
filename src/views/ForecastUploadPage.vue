@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Upload photos to the paired forecast server (admin access key only): pick photos on the phone, pick the camera, and the
 // server saves them with the other photos and checks them for animals. Before the first upload to a storage the
-// server's own write warning is shown word for word and must be ticked. A share key sees a note and nothing is
+// server's own write warning is shown word for word and must be checked. A share key sees a note and nothing is
 // asked of the server. Nothing is kept on the phone but a note of the run in progress, so a run cut off by the app
 // closing is told about next time (and its batch on the server closed). Photos are picked with Android's Files picker (their own names,
 // any folder or SD card), the screen stays on while they upload, and with several storages, Save to picks one.

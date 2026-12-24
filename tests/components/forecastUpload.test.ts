@@ -1,5 +1,5 @@
 // The Upload photos screen against a made-up server: owner only (a share key sees a note and nothing is asked of
-// the server), the server's write warning shown word for word and ticked before the first upload, photos sent one
+// the server), the server's write warning shown word for word and checked before the first upload, photos sent one
 // request each with the file as the body, and the summary. Ionic's page plumbing and the file picker are stubbed.
 import { Preferences } from '@capacitor/preferences';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -121,7 +121,7 @@ const settle = async () => {
 const btn = (w: any, test: string) => w.find(`[data-test="${test}"]`);
 
 describe('Upload photos screen', () => {
-  test('first upload: the server\'s warning word for word, ticked first; each photo is its own request; the summary', async () => {
+  test('first upload: the server\'s warning word for word, checked first; each photo is its own request; the summary', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
     expect(btn(w, 'where').text()).toContain("the photo library on this server's own disk");

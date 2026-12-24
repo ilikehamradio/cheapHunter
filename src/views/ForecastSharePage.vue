@@ -244,7 +244,7 @@ const keySub = (k: ShareKey) =>
         <div class="pad once">
           <h3 class="made">{{ createdHeading }}</h3>
           <p class="warn" role="alert">
-            <b>This key is shown only now.</b> Once you tap Done or leave this screen, it can't be shown again. Anyone who has it can read what you ticked
+            <b>This key is shown only now.</b> Once you tap Done or leave this screen, it can't be shown again. Anyone who has it can read what you checked
             ({{ scopeWords }}), so send it only to {{ created.label }}.
           </p>
           <img v-if="qr" class="qr" :src="qr" alt="QR code with the share key" />
@@ -264,7 +264,7 @@ const keySub = (k: ShareKey) =>
       </UiSection>
 
       <p v-if="!created" class="pad t">
-        Give a hunting buddy read-only access: they see only what you tick, never your settings or photos, and you can change or revoke it any time.
+        Give a hunting buddy read-only access: they see only what you check, never your settings or photos, and you can change or revoke it any time.
       </p>
 
       <UiSection v-if="!created" title="Make a share key">

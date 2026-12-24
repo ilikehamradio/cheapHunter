@@ -1038,7 +1038,7 @@ export function shareKeyBody(d: ShareKeyDraft): ShareKeyDraft {
   const label = d.label.trim();
   if (!label) throw new PairingError('Say who the key is for, e.g. Hunting buddy.');
   const scopes = [...new Set(d.scopes)].filter((s) => s === 'forecast' || s === 'activity');
-  if (!scopes.length) throw new PairingError('Tick at least one thing they can see.');
+  if (!scopes.length) throw new PairingError('Check at least one thing they can see.');
   const props = d.properties?.length ? [...new Set(d.properties)] : null;
   const cams = d.cameras?.length ? [...new Set(d.cameras)] : null;
   if ((d.properties !== null || d.cameras !== null) && !props && !cams) throw new PairingError('Pick at least one property or camera, or choose All cameras.');
