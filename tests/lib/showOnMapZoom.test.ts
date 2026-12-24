@@ -12,7 +12,7 @@ import { facingGeoJSON, FOCUS_CONE_MIN_PX } from '../../src/map/layers';
 const LON = -108.45;
 const LAT = 33.3;
 const mPerPx = (lat: number, zoom: number) => (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
-/** The selected cone's centre line, in screen pixels at `zoom`. */
+/** The selected cone's center line, in screen pixels at `zoom`. */
 function axisPx(fc: GeoJSON.FeatureCollection, zoom: number) {
   const axis = fc.features.find((f) => f.properties!.kind === 'axis')!.geometry as GeoJSON.LineString;
   const [a, b] = axis.coordinates as [number, number][];

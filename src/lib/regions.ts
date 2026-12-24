@@ -15,6 +15,7 @@ export type Region = {
   bbox: Bbox;
   maxZoom: number;
   basemaps: BasemapId[];
+  /** 'cancelled' is stored on devices (IndexedDB): keep the spelling. */
   status: 'queued' | 'downloading' | 'complete' | 'error' | 'cancelled';
   progress: number;
   tileCount: number;
@@ -103,7 +104,7 @@ async function run(region: Region, enabledSources: Record<string, boolean>, forc
     // 2) terrain (one small elevation grid; nice to have, so a failure doesn't fail the area)
     setLive({ phase: 'Terrain', progress: 0.35, detail: 'Elevation data' });
     await fetchGrid(`area-${region.id}`, region.bbox).catch(() => {});
-    if (ctrl.signal.aborted) throw new Error('cancelled');
+    if (ctrl.signal.aborted) throw new Error('canceled');
 
     // 3) basemap tiles
     const tp = await downloadTiles(region.bbox, region.maxZoom, region.basemaps, {
@@ -117,8 +118,8 @@ async function run(region: Region, enabledSources: Record<string, boolean>, forc
     });
     await updateRegion(region.id, { status: 'complete', progress: 1, tile_count: tp.done - tp.failed, bytes: tp.bytes });
   } catch (e: any) {
-    const cancelled = ctrl.signal.aborted;
-    await updateRegion(region.id, { status: cancelled ? 'cancelled' : 'error', error: cancelled ? null : String(e?.message ?? e) });
+    const canceled = ctrl.signal.aborted;
+    await updateRegion(region.id, { status: canceled ? 'cancelled' : 'error', error: canceled ? null : String(e?.message ?? e) });
   } finally {
     controllers.delete(region.id);
     setLive(null);

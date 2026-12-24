@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Full-screen photo viewer for the Season log: pinch or double-tap to zoom, drag to look around, swipe (or the arrows)
 // for the day's other photos, Back or × to close. Photos are fetched with the key in a header into memory only, the
-// one on screen and its neighbours; every other object URL is revoked as you move on, and all of them on close.
+// one on screen and its neighbors; every other object URL is revoked as you move on, and all of them on close.
 // No save or share button: a share key's photos are for viewing only (the server's rule).
 import { useBackButton } from '@ionic/vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
@@ -26,7 +26,7 @@ async function fetchOne(id: number) {
     if (!near(id)) urls.drop(u);
     else loaded.set(id, u);
   } catch (e) {
-    if (String((e as Error)?.message) === 'Cancelled') return;
+    if (String((e as Error)?.message) === 'Canceled') return;
     failed.set(id, e instanceof PhotoUnavailable || !isConnectionFailure(e) ? 'Photo not available' : 'No connection: photos need a connection to your server.');
   }
 }

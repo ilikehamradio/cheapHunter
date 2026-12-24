@@ -168,7 +168,7 @@ test('edit what a key can see; revoke keeps it listed, then restore or delete, e
   await button(w, 'Revoke key')!.trigger('click');
   await flushPromises();
   expect(sent.find((s) => s.path.endsWith('/revoke'))).toMatchObject({ method: 'POST', path: '/api/v1/share-keys/1/revoke' });
-  expect(w.text()).toContain('Revoked · Forecast');                    // still listed, greyed
+  expect(w.text()).toContain('Revoked · Forecast');                    // still listed, grayed
   expect(w.find('.keyrow.revoked').exists()).toBe(true);
 
   await w.findAll('button').find((b) => b.text().includes('Hunting club'))!.trigger('click');

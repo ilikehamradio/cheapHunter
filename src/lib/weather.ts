@@ -106,7 +106,7 @@ export async function getForecast(
 
 /**
  * The hourly period covering "now", or the first one when the forecast starts later. Undefined once every hour
- * has passed (an old saved copy): its wind isn't "now" any more.
+ * has passed (an old saved copy): its wind isn't "now" anymore.
  */
 export function currentPeriod(f: Forecast, now = Date.now()): HourlyPeriod | undefined {
   const hit = f.hourly.find((h, i) => {

@@ -82,7 +82,7 @@ const SPOTS = [
     notes: 'Faces the crossing. Example data.' },
   { id: 'demo-crossing', name: 'Creek crossing', icon: 'fence', lat: 36.07865, lon: -84.86705, at: 2,
     notes: 'Shallow, rocky bottom. Easy to cross quietly.' },
-  // a second camera a few metres from the crossing: the two markers stack into one "2 spots" badge
+  // a second camera a few meters from the crossing: the two markers stack into one "2 spots" badge
   { id: 'demo-camera-2', name: 'Crossing camera', icon: 'camera', lat: 36.07871, lon: -84.86711, at: 3, facing: 20, fov: 50 },
   { id: 'demo-blind', name: 'Saddle blind', icon: 'blind', lat: 36.0861, lon: -84.8672, at: 2 },
   { id: 'demo-scrape', name: 'Scrape line', icon: 'scrape', lat: 36.07745, lon: -84.8634, at: 3 },

@@ -170,7 +170,7 @@ const KIND = 'cheaphunter-forecast';
 
 export class PairingError extends Error {}
 /** The user said no to plain http, or wasn't asked: nothing was sent with the key, nothing was saved. */
-export class PairingCancelled extends Error {}
+export class PairingCanceled extends Error {}
 /** The address answered, but not as a CheapHunter Forecast server. */
 export class NotForecastServer extends Error {}
 
@@ -538,7 +538,7 @@ export function isConnectionFailure(e: unknown): boolean {
     e instanceof NotForecastServer ||
     e instanceof PairingError ||
     e instanceof InsecureRefused ||
-    e instanceof PairingCancelled ||
+    e instanceof PairingCanceled ||
     e instanceof DowngradeBlocked
   );
 }
@@ -613,9 +613,9 @@ export async function probeServer(url: string, explicit?: 'https' | 'http'): Pro
   return { scheme: 'http', url: httpUrl, health, prompt: { origin: u.origin, host: u.host, level: riskOf(u.hostname), httpsError: explainError(httpsError) } };
 }
 
-/** Ask before plain http. Returns the agreement, or throws PairingCancelled. */
+/** Ask before plain http. Returns the agreement, or throws PairingCanceled. */
 async function agree(prompt: InsecurePrompt, confirm?: ConfirmInsecure): Promise<HttpAgreement> {
-  if (!confirm || !(await confirm(prompt))) throw new PairingCancelled('Not paired: the connection would not be encrypted.');
+  if (!confirm || !(await confirm(prompt))) throw new PairingCanceled('Not paired: the connection would not be encrypted.');
   return saveHttpAgreement(prompt.origin, prompt.level);
 }
 
@@ -1321,7 +1321,7 @@ export type DayRow = { date: string; label: string; hours: { hour: number; p: nu
 
 /**
  * An animal's hourly odds grouped by day, for the 7-day grid. Given `now`, days before today are left out and
- * hours that have passed are marked `past` (greyed out), so an old saved copy never reads as still to come.
+ * hours that have passed are marked `past` (grayed out), so an old saved copy never reads as still to come.
  */
 export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): DayRow[] {
   const by = new Map<string, DayRow>();

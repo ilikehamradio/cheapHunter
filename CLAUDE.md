@@ -68,7 +68,7 @@ If a setting is added to or removed from the forecast server (web app or API), t
 ## Other standing rules
 
 - Sanity checks include a UX-gap pass with realistic, clustered data:
-  - clutter (stacked spots a few metres apart, overlapping cones, labels or markers, long names, empty states);
+  - clutter (stacked spots a few meters apart, overlapping cones, labels or markers, long names, empty states);
   - selection and focus (a picked item is clearly shown, unrelated items are quieted, and an obvious ✕ Close returns to
     the full view);
   - no dead ends (every view of an item reaches its popular actions and Edit; Android back closes overlays first);

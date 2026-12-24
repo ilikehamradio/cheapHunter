@@ -29,14 +29,14 @@ export function sourcesForBbox(sources: DataSource[], b: Bbox, enabled: Record<s
 async function fetchJson(url: string, signal?: AbortSignal, timeoutMs = 45000): Promise<any> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (signal?.aborted) throw new Error('Cancelled');
+    if (signal?.aborted) throw new Error('Canceled');
     try {
       const json = await getJson(url, { signal, timeoutMs, headers: { 'User-Agent': USER_AGENT } });
       if (json?.error) throw new Error(json.error.message ?? 'Service error');
       return json;
     } catch (e) {
       lastErr = e;
-      if (signal?.aborted) throw new Error('Cancelled');
+      if (signal?.aborted) throw new Error('Canceled');
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
   }
@@ -375,7 +375,7 @@ export async function syncLandData(
     }
   };
   await Promise.all(Array.from({ length: opts.concurrency ?? 3 }, worker));
-  if (opts.signal?.aborted) throw new Error('Cancelled');
+  if (opts.signal?.aborted) throw new Error('Canceled');
   if (errors.length && errors.length === total) throw new Error(errors[0]);
   return features;
 }

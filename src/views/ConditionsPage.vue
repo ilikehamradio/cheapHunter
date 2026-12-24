@@ -24,7 +24,7 @@ const stale = ref(false);
 const fetched = ref(0);
 const err = ref<string | null>(null);
 const loading = ref(true);
-/** The phone's clock as of the last load: hours before it are greyed out. */
+/** The phone's clock as of the last load: hours before it are grayed out. */
 const nowMs = ref(Date.now());
 
 /** force: ask the weather service now, even if the saved copy is recent (pull to refresh, signal back). */
@@ -207,7 +207,7 @@ function scentCone() {
   background: var(--ch-bg);
   font-size: 12px;
 }
-/* an hour that has passed (an older saved copy): greyed out */
+/* an hour that has passed (an older saved copy): grayed out */
 .hour.past {
   opacity: 0.35;
 }

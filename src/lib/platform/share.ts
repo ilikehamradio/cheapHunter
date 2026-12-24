@@ -67,14 +67,14 @@ export async function shareText(text: string, title?: string) {
       return 'shared';
     }
   } catch (e: any) {
-    if (/cancel/i.test(String(e?.message ?? e))) return 'cancelled';
+    if (/cancel/i.test(String(e?.message ?? e))) return 'canceled';
   }
   await copyText(text);
   return 'copied';
 }
 
 /**
- * Share an image (with a message) to texting / any app. Returns 'cancelled' if the share sheet was
+ * Share an image (with a message) to texting / any app. Returns 'canceled' if the share sheet was
  * backed out of, 'downloaded' in a browser that can't share files.
  */
 export async function shareImage(img: Blob, opts: { text: string; title: string; filename: string }) {
@@ -86,7 +86,7 @@ export async function shareImage(img: Blob, opts: { text: string; title: string;
  * the message copied ('downloaded').
  */
 export async function shareImages(imgs: { blob: Blob; filename: string }[], opts: { text: string; title: string }) {
-  const cancelled = (e: any) => /cancel|abort/i.test(String(e?.name ?? '') + String(e?.message ?? e));
+  const canceled = (e: any) => /cancel|abort/i.test(String(e?.name ?? '') + String(e?.message ?? e));
   if (Capacitor.isNativePlatform()) {
     const paths = imgs.map((i) => `share/${i.filename}`);
     try {
@@ -95,7 +95,7 @@ export async function shareImages(imgs: { blob: Blob; filename: string }[], opts
       await Share.share({ title: opts.title, dialogTitle: opts.title, text: opts.text, files: uris });
       return 'shared';
     } catch (e: any) {
-      if (cancelled(e)) return 'cancelled';
+      if (canceled(e)) return 'canceled';
       throw e;
     } finally {
       // the receiving app has its copy by now; give slow ones a moment
@@ -109,7 +109,7 @@ export async function shareImages(imgs: { blob: Blob; filename: string }[], opts
       await navigator.share({ files, text: opts.text, title: opts.title });
       return 'shared';
     } catch (e: any) {
-      if (cancelled(e)) return 'cancelled';
+      if (canceled(e)) return 'canceled';
       throw e;
     }
   }

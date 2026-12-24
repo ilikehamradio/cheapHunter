@@ -188,7 +188,7 @@ describe('auto-pan near the edges', () => {
     s.tick(300);
     expect(s.map.panBy).toHaveBeenCalledTimes(1); // only the one frame while it was in the zone
   });
-  test('a knob that starts in a zone doesn\'t pan until the finger moves towards that edge', () => {
+  test('a knob that starts in a zone doesn\'t pan until the finger moves toward that edge', () => {
     const s = setup();
     s.d.down(s.ev('pointerdown', 150, 480));
     s.d.move(s.ev('pointermove', 152, 478)); // a wobble, slightly up
@@ -217,16 +217,16 @@ test('auto-pan watches the spot too: with the spot a stem above the knob, it pan
 });
 
 describe('move zoom', () => {
-  test('moving zooms to 17: one level past Show on map (tiles at most 4x enlarged), about half a metre a pixel', () => {
+  test('moving zooms to 17: one level past Show on map (tiles at most 4x enlarged), about half a meter a pixel', () => {
     expect(MOVE_ZOOM).toBe(17);
     expect(MOVE_ZOOM).toBe(focusMaxZoom('topo') + 1);
     expect(metresPerPx(O[1], MOVE_ZOOM)).toBeGreaterThan(0.4);
     expect(metresPerPx(O[1], MOVE_ZOOM)).toBeLessThan(0.6);
-    // a 1 px nudge of the knob is under a metre on the ground, and the offset math holds at this zoom
+    // a 1 px nudge of the knob is under a meter on the ground, and the offset math holds at this zoom
     expect(distanceM(O, unprojectOffset(O, 1, 0, MOVE_ZOOM))).toBeLessThan(1);
     expect(distanceM(O, unprojectOffset(O, 0, 200, MOVE_ZOOM)) / (200 * metresPerPx(O[1], MOVE_ZOOM))).toBeCloseTo(1, 2);
   });
-  test('auto-pan at 17: the fastest edge pan is a few hundred metres a second at most, never a jump', () => {
+  test('auto-pan at 17: the fastest edge pan is a few hundred meters a second at most, never a jump', () => {
     const [vx] = edgeVelocity(0, 400, { top: 100, bottom: 700, left: 0, right: 360 });
     expect(Math.abs(vx)).toBeLessThanOrEqual(PAN_MAX);
     expect(Math.abs(vx) * metresPerPx(O[1], MOVE_ZOOM)).toBeLessThan(200);

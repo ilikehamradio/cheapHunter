@@ -92,7 +92,7 @@ test('a scanned setup link: explained, then opened in the browser; nothing is fe
   expect(fetched()).toBe(0);
 });
 
-test('a pasted setup link without the dashes opens the canonical link; cancelling opens nothing', async () => {
+test('a pasted setup link without the dashes opens the canonical link; canceling opens nothing', async () => {
   const w = await show();
   await paste(w, `${URL_}/setup?code=abcdefghj`);
   expect(opened).toEqual([LINK]);

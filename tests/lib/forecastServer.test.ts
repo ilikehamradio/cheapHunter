@@ -5,7 +5,7 @@ import {
   animalHours, animalOrder, bestWindows, cachedForecast, dayRows, explainError, forecastServer, getProperties, loadForecast,
   loadPairing, logVisit, manualPairing, normalizeForecast, normalizeServerUrl, pair, PairingError, parseLocal, parsePairing, refreshRole,
   resolveRole, selectionQuery, statusMessage, unpair, apiBase, parseServerAddress, dayOnly, resetLaunchStateForTests, getHttpAgreement, probeServer,
-  recheckConnection, upgradeToHttpsInBackground, withdrawHttp, insecureWarning, PairingCancelled, DowngradeBlocked, DOWNGRADE_MESSAGE,
+  recheckConnection, upgradeToHttpsInBackground, withdrawHttp, insecureWarning, PairingCanceled, DowngradeBlocked, DOWNGRADE_MESSAGE,
   type InsecurePrompt, parseSetupLink, normalizeSetupCode, readPairingInput, readManualInput, isSetupRequired, replaceQuestion, sameServer,
   SETUP_REQUIRED_MESSAGE, SETUP_BAD_CODE, MISTYPED_SCHEME, cachedProperties, isRefused, MAX_SAVED_FORECASTS, serverCacheId, upcomingWindows,
   waitingForCameraNote,
@@ -536,7 +536,7 @@ describe('pairing: https first, plain http only with agreement', () => {
   test('https down, http up: asks; saying no sends nothing with the key and pairs nothing', async () => {
     down.add('https:');
     const ask = vi.fn(async () => false);
-    await expect(pair(manualPairing('192.168.1.20:8080', ADMIN_TOKEN), { confirmInsecure: ask })).rejects.toBeInstanceOf(PairingCancelled);
+    await expect(pair(manualPairing('192.168.1.20:8080', ADMIN_TOKEN), { confirmInsecure: ask })).rejects.toBeInstanceOf(PairingCanceled);
     expect(ask).toHaveBeenCalledTimes(1);
     expect(keyed()).toHaveLength(0);
     expect(calls.map((c) => c.url)).toEqual(['https://192.168.1.20:8080/api/v1/health', 'http://192.168.1.20:8080/api/v1/health']);
@@ -546,7 +546,7 @@ describe('pairing: https first, plain http only with agreement', () => {
 
   test('with no way to ask, http is never used', async () => {
     down.add('https:');
-    await expect(pair(manualPairing(HOME, ADMIN_TOKEN))).rejects.toBeInstanceOf(PairingCancelled);
+    await expect(pair(manualPairing(HOME, ADMIN_TOKEN))).rejects.toBeInstanceOf(PairingCanceled);
     expect(keyed()).toHaveLength(0);
   });
 
@@ -647,7 +647,7 @@ describe('pairing: https first, plain http only with agreement', () => {
   test('a refused re-pair keeps the current http pairing working', async () => {
     down.add('https:');
     await pair(manualPairing(HOME, ADMIN_TOKEN), { confirmInsecure: async () => true });
-    await expect(pair(manualPairing(HOME, ADMIN_TOKEN), { confirmInsecure: async () => false })).rejects.toBeInstanceOf(PairingCancelled);
+    await expect(pair(manualPairing(HOME, ADMIN_TOKEN), { confirmInsecure: async () => false })).rejects.toBeInstanceOf(PairingCanceled);
     expect((await loadForecast()).stale).toBe(false);
   });
 });
@@ -1095,7 +1095,7 @@ describe('the offline copy', () => {
     expect(await cachedForecast()).toBeNull();
     expect(await cachedForecast({ properties: [1] })).toBeNull();
     expect(await cachedProperties()).toBeNull();
-    // and offline afterwards there's nothing old to show
+    // and offline afterward there's nothing old to show
     offline = true;
     await expect(loadForecast()).rejects.toThrow();
   });

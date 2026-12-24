@@ -48,14 +48,14 @@ async function fromMedia(r: MediaResult): Promise<Item> {
   const blob = await (await fetch(r.webPath ?? r.uri!)).blob();
   return { blob, mime: blob.type || 'image/jpeg' };
 }
-const cancelled = (e: any) => /cancel/i.test(String(e?.message ?? e));
+const canceled = (e: any) => /cancel/i.test(String(e?.message ?? e));
 
 async function takePhoto() {
   try {
     const r = await Camera.takePhoto({ quality: 85, correctOrientation: true });
     await attach([await fromMedia(r)]);
   } catch (e: any) {
-    if (!cancelled(e)) await showAlert('Camera', `Couldn't take a photo: ${e?.message ?? e}.${Capacitor.getPlatform() === 'android' ? ' Allow camera access in Android Settings → Apps → Cheap Hunter.' : ''}`);
+    if (!canceled(e)) await showAlert('Camera', `Couldn't take a photo: ${e?.message ?? e}.${Capacitor.getPlatform() === 'android' ? ' Allow camera access in Android Settings → Apps → Cheap Hunter.' : ''}`);
   }
 }
 async function pickImages() {
@@ -63,7 +63,7 @@ async function pickImages() {
     const { results } = await chooseFromGallery({ mediaType: MediaTypeSelection.Photo, allowMultipleSelection: true, limit: 10, quality: 90 });
     await attach(await Promise.all(results.map(fromMedia)));
   } catch (e: any) {
-    if (!cancelled(e)) await showAlert('Photos', `Couldn't open your photos: ${e?.message ?? e}`);
+    if (!canceled(e)) await showAlert('Photos', `Couldn't open your photos: ${e?.message ?? e}`);
   }
 }
 async function pickPdf() {
@@ -71,7 +71,7 @@ async function pickPdf() {
     const { files } = await FilePicker.pickFiles({ types: ['application/pdf'], limit: 1 });
     await attach(files.map((f) => ({ path: f.path, blob: f.blob, mime: 'application/pdf', name: f.name })));
   } catch (e: any) {
-    if (!cancelled(e)) await showAlert('Could not open file', e?.message ?? String(e));
+    if (!canceled(e)) await showAlert('Could not open file', e?.message ?? String(e));
   }
 }
 

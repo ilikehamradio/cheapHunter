@@ -150,7 +150,7 @@ function liftForAdjust() {
     // so its cone (any way it turns) fits there: about 110 px long, less on a short screen
     const reach = Math.max(40, Math.min(110, (r.bottom - r.top) / 2 - 12, (r.right - r.left) / 2 - 12));
     const fz = spotFocusZoom(w);
-    // moving: close enough that a pixel is about half a metre, and no closer (the topo has no more detail)
+    // moving: close enough that a pixel is about half a meter, and no closer (the topo has no more detail)
     const zoom = spotAdjust.editing?.moving ? MOVE_ZOOM : fz === null ? m.getZoom() : fz + Math.log2(reach / 110);
     const want = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
     const p = m.project([w.lon, w.lat]);
@@ -204,7 +204,7 @@ function keepAboveCard(w: Waypoint) {
   const h = m.getContainer().clientHeight;
   const zoom = Math.max(m.getZoom(), spotFocusZoom(w) ?? 0);
   if (m.project([w.lon, w.lat]).y > h - 330 || zoom > m.getZoom() + 0.05) {
-    // centred left of the map buttons on the right, so the spot and its cone stay clear of them too
+    // centered left of the map buttons on the right, so the spot and its cone stay clear of them too
     const r = clearMapArea(m, h);
     m.easeTo({ center: [w.lon, w.lat], zoom, offset: [(r.right - m.getContainer().clientWidth) / 2, -CARD_LIFT_PX], duration: 500 });
   }
@@ -351,7 +351,7 @@ function welcomeDone() {
   welcome.value = false;
   void kvSet(WELCOME_KV, Date.now());
 }
-/** "Use my location" on the welcome card: ask (again) for location, then centre on you once there's a fix. */
+/** "Use my location" on the welcome card: ask (again) for location, then center on you once there's a fix. */
 async function welcomeLocate() {
   if (!me.value && meStatus.value === 'denied' && !(await retryLocation())) return locationUnavailable();
   const go = (c: [number, number]) => map.value?.flyTo({ center: c, zoom: Math.max(mapBus.zoom, LAUNCH_ZOOM), duration: 700 });
@@ -389,14 +389,14 @@ const pinLandKey = ref<string | null>(null);
 const FORMAT_NAMES: Record<CoordFormat, string> = { dd: 'decimal degrees', dms: 'degrees, minutes, seconds', mgrs: 'MGRS' };
 const centerText = computed(() => formatCoord(mapBus.center[0], mapBus.center[1], settings.coordFormat));
 
-/** Whose coordinates the pill shows (lib/coordShare.ts): you while following with a fix, else the map centre. */
+/** Whose coordinates the pill shows (lib/coordShare.ts): you while following with a fix, else the map center. */
 const coordSrc = computed(() => coordSource(follow.value, !!me.value));
 const meText = computed(() => (me.value ? formatCoord(me.value.coord[0], me.value.coord[1], settings.coordFormat) : null));
 const pillText = computed(() => (coordSrc.value === 'me' && meText.value ? meText.value : centerText.value));
-/** The + on the map centre: shown whenever the pill (or the menu) talks about the map centre. */
+/** The + on the map center: shown whenever the pill (or the menu) talks about the map center. */
 const showCenterMark = computed(() => coordSrc.value === 'center' && mapBus.mode === 'browse' && !navigating.value && !moveTarget.value);
 
-/** Tap the coordinates: share your position (or, named as such, the map centre) on a photo, as text, or copy it. */
+/** Tap the coordinates: share your position (or, named as such, the map center) on a photo, as text, or copy it. */
 async function coordMenu() {
   // both fixed at the tap (you may walk on, or the map may move, while picking)
   const center = mapBus.center;
@@ -408,15 +408,15 @@ async function coordMenu() {
   if (action === 'format') return setSettings({ coordFormat: FORMATS[(FORMATS.indexOf(settings.coordFormat) + 1) % FORMATS.length] });
   const useMe = action.endsWith('-me') && !!mine;
   const [lon, lat] = useMe ? mine! : center;
-  const what = useMe ? 'My location' : 'Map centre';
+  const what = useMe ? 'My location' : 'Map center';
   const pick = action.startsWith('photo') ? 'camera' : action.startsWith('gallery') ? 'gallery' : action.startsWith('share') ? 'text' : 'copy';
   const { stamp, text } = coordLines(lon, lat, settings.coordFormat);
   if (pick === 'copy') {
     await copyText(text.split('\n')[0]);
-    return toast(useMe ? 'Your position copied' : 'Map centre copied');
+    return toast(useMe ? 'Your position copied' : 'Map center copied');
   }
   if (pick === 'text') {
-    if ((await shareText(text, what)) === 'copied') await toast(useMe ? 'Your position copied' : 'Map centre copied');
+    if ((await shareText(text, what)) === 'copied') await toast(useMe ? 'Your position copied' : 'Map center copied');
     return;
   }
   try {
@@ -648,7 +648,7 @@ watch([ready, waypoints, () => settings.showWaypoints], whenReady((m) => {
           mapBus.mode === 'measure' ? addMeasurePt({ c: [w.lon, w.lat], name: w.name }) : onSpotTap(w),
         );
         wpEls.set(w.id, el);
-        // the pin's centre on the spot (the label hangs below), where its field-of-view cone starts
+        // the pin's center on the spot (the label hangs below), where its field-of-view cone starts
         return new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -15] }).setLngLat([w.lon, w.lat]).addTo(m);
       })
     : [];
@@ -844,7 +844,7 @@ function updateArrow() {
 // follow mode: keep the map centered on you as you move
 // Navigation orientation: "facing" turns the map so the way you face (compass, or GPS course
 // while moving) points up. Center (follow) and rotation go in ONE camera move: two separate
-// easeTo calls would keep cancelling each other.
+// easeTo calls would keep canceling each other.
 const facing = computed(() => (navigating.value && settings.navOrientation === 'facing') || headingUp.value);
 const facingHeading = computed(() => heading.value ?? me.value?.course ?? null);
 watch([heading, mapBearing, facing], updateArrow); // (the you-are-here arrow; needs `facing`, declared just above)
@@ -1110,7 +1110,7 @@ function fly(t: typeof mapBus.flyTarget) {
         />
 
         <div v-if="mapBus.mode === 'selectArea'" class="frame" />
-        <!-- the map centre, which the coordinate pill shows when it isn't following you -->
+        <!-- the map center, which the coordinate pill shows when it isn't following you -->
         <div v-if="showCenterMark" class="center-mark" data-test="center-mark" aria-hidden="true"><MdiIcon name="plus" :size="28" color="#1b1b1b" /></div>
 
         <!-- top bar -->

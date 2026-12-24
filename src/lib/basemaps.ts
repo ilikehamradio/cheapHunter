@@ -172,7 +172,7 @@ export async function downloadTiles(
   };
   await Promise.all(Array.from({ length: opts.concurrency ?? 6 }, worker));
   report(true);
-  if (opts.signal?.aborted) throw new Error('Cancelled');
+  if (opts.signal?.aborted) throw new Error('Canceled');
   return prog;
 }
 

@@ -22,9 +22,9 @@ export class HttpError extends Error {
 
 function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return p;
-  if (signal.aborted) return Promise.reject(new Error('Cancelled'));
+  if (signal.aborted) return Promise.reject(new Error('Canceled'));
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(new Error('Cancelled'));
+    const onAbort = () => reject(new Error('Canceled'));
     signal.addEventListener('abort', onAbort, { once: true });
     p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
   });
@@ -82,7 +82,7 @@ export function setInsecureOriginCheck(fn: (origin: string) => boolean | Promise
 export class InsecureRefused extends Error {}
 
 /**
- * Last line of defence before a key leaves the phone: https only, or plain http to an origin the user agreed to
+ * Last line of defense before a key leaves the phone: https only, or plain http to an origin the user agreed to
  * (exactly that scheme, host and port). Disguised or ambiguous addresses are refused either way.
  */
 export async function assertSafeToSend(url: string, headers?: Record<string, string>) {
@@ -136,7 +136,7 @@ async function requestJson(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: str
       throw new NotJson();
     }
   } catch (e) {
-    if (opts.signal?.aborted) throw new Error('Cancelled');
+    if (opts.signal?.aborted) throw new Error('Canceled');
     throw e;
   } finally {
     clearTimeout(timer);
@@ -179,7 +179,7 @@ export async function streamText(
   if (typeof fetch !== 'function' || typeof TextDecoder !== 'function') throw new StreamUnavailable('Streaming is not available here');
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
-  if (opts.signal.aborted) throw new Error('Cancelled');
+  if (opts.signal.aborted) throw new Error('Canceled');
   opts.signal.addEventListener('abort', onAbort);
   const timer = setTimeout(() => ctrl.abort(), opts.connectTimeoutMs ?? 15000);
   try {
@@ -207,7 +207,7 @@ export async function streamText(
     const tail = dec.decode();
     if (tail) opts.onChunk(tail);
   } catch (e) {
-    if (opts.signal.aborted) throw new Error('Cancelled');
+    if (opts.signal.aborted) throw new Error('Canceled');
     throw e;
   } finally {
     clearTimeout(timer);
@@ -265,7 +265,7 @@ export async function getImage(url: string, opts: Opts & { noStore?: boolean } =
     res.headers?.forEach?.((v, k) => (h[k.toLowerCase()] = v));
     return { blob: await res.blob(), headers: h };
   } catch (e) {
-    if (opts.signal?.aborted) throw new Error('Cancelled');
+    if (opts.signal?.aborted) throw new Error('Canceled');
     throw e;
   } finally {
     clearTimeout(timer);

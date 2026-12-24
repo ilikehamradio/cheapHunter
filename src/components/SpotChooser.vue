@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Which spot?": a tap on the map landed on several stacked spot markers (two cameras and a feeder a few metres apart).
+ * "Which spot?": a tap on the map landed on several stacked spot markers (two cameras and a feeder a few meters apart).
  * Lists them (icon, name, type); a tap on one selects it. Cancel (or Android back) closes it. Taps stay on the card:
  * none reach the map below.
  */

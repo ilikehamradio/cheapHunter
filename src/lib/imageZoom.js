@@ -26,7 +26,7 @@ const CSS = `
 `;
 
 /**
- * The pan that keeps a picture `w`×`h` (on screen, already scaled) inside a `vw`×`vh` view: centred when it's
+ * The pan that keeps a picture `w`×`h` (on screen, already scaled) inside a `vw`×`vh` view: centered when it's
  * smaller than the view, else no gap at either edge.
  */
 export function clampPan(t, w, h, vw, vh) {

@@ -261,13 +261,13 @@ describe('PhotoUrls', () => {
     for (const u of got) expect(URL.revokeObjectURL).toHaveBeenCalledWith(u);
   });
 
-  test('a fetch still waiting when cleared is cancelled and leaves no URL behind', async () => {
+  test('a fetch still waiting when cleared is canceled and leaves no URL behind', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const urls = new PhotoUrls(1);
     const a = urls.get(11, 'thumb');
     const b = urls.get(12, 'thumb');
     urls.clear();
-    await expect(b).rejects.toThrow('Cancelled');
+    await expect(b).rejects.toThrow('Canceled');
     await a.catch(() => {});
     expect(urls.size).toBe(0);
   });

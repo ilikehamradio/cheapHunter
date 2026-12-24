@@ -10,7 +10,7 @@ import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
-  DowngradeBlocked, explainError, forecastServer, isSetupRequired, loadPairing, pair, PairingCancelled, PairingError, readManualInput, readPairingInput,
+  DowngradeBlocked, explainError, forecastServer, isSetupRequired, loadPairing, pair, PairingCanceled, PairingError, readManualInput, readPairingInput,
   openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { openExternal } from '../lib/platform/share';
@@ -41,7 +41,7 @@ async function connect(payload: PairingPayload) {
     if (warnings.length) await showAlert('Paired', warnings.join('\n\n'));
     router.navigate('/forecast', 'back', 'replace');
   } catch (e) {
-    if (e instanceof PairingCancelled) await toast('Not paired');
+    if (e instanceof PairingCanceled) await toast('Not paired');
     else await showAlert(isSetupRequired(e) ? "This server isn't set up yet" : "Couldn't pair", explainError(e));
   } finally {
     busy.value = null;
@@ -114,7 +114,7 @@ async function check() {
     await toast(p.role === 'admin' ? 'Admin key: OK' : 'Read-only share key: OK');
   } catch (e) {
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
-    else if (e instanceof PairingCancelled) await toast('Nothing changed');
+    else if (e instanceof PairingCanceled) await toast('Nothing changed');
     else await showAlert('Check failed', explainError(e));
   } finally {
     busy.value = null;

@@ -19,8 +19,8 @@ afterEach(() => {
   document.documentElement.style.overflow = '';
 });
 
-describe('the zoom maths', () => {
-  test('a picture smaller than the view is centred; a bigger one leaves no gap at its edges', () => {
+describe('the zoom math', () => {
+  test('a picture smaller than the view is centered; a bigger one leaves no gap at its edges', () => {
     expect(clampPan({ x: 50, y: -40 }, 200, 100, 400, 300)).toEqual({ x: 100, y: 100 });
     expect(clampPan({ x: 50, y: 10 }, 800, 600, 400, 300)).toEqual({ x: 0, y: 0 });
     expect(clampPan({ x: -900, y: -900 }, 800, 600, 400, 300)).toEqual({ x: -400, y: -300 });

@@ -95,10 +95,10 @@ describe('downloadTiles', () => {
     expect(seen[seen.length - 1]).toBe(1);
   });
 
-  test('a cancelled download rejects', async () => {
+  test('a canceled download rejects', async () => {
     const ctrl = new AbortController();
     ctrl.abort();
-    await expect(downloadTiles(small, 12, ['topo'], { signal: ctrl.signal })).rejects.toThrow('Cancelled');
+    await expect(downloadTiles(small, 12, ['topo'], { signal: ctrl.signal })).rejects.toThrow('Canceled');
   });
 });
 

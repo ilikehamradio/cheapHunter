@@ -62,7 +62,7 @@ function settingsSig() {
   return JSON.stringify(kept);
 }
 
-const cancelled = (e: any) => /cancel/i.test(String(e?.message ?? e));
+const canceled = (e: any) => /cancel/i.test(String(e?.message ?? e));
 
 /**
  * Let the user create / pick the backup file. Returns false if they backed out.
@@ -76,7 +76,7 @@ export async function chooseBackupFile(encrypted = !!autoBackup.key): Promise<bo
       mime: encrypted ? 'application/octet-stream' : 'application/zip',
     });
   } catch (e) {
-    if (cancelled(e)) return false;
+    if (canceled(e)) return false;
     throw e;
   }
   if (!r.persistent) {

@@ -35,7 +35,7 @@ export async function promptDialog(header: string, opts: { value?: string; place
   return role === 'confirm' ? String(data?.values?.v ?? '') : null;
 }
 
-/** Ask for a password (hidden input). Returns '' when left blank, null when cancelled. */
+/** Ask for a password (hidden input). Returns '' when left blank, null when canceled. */
 export async function passwordDialog(header: string, opts: { message?: string; placeholder?: string; okText?: string } = {}): Promise<string | null> {
   const a = await alertController.create({
     header,
@@ -52,7 +52,7 @@ export async function passwordDialog(header: string, opts: { message?: string; p
 }
 
 /**
- * A checklist: returns the values left checked, or null when cancelled.
+ * A checklist: returns the values left checked, or null when canceled.
  * `message` is plain text (shown above the boxes).
  */
 export async function checklistDialog<T extends string>(

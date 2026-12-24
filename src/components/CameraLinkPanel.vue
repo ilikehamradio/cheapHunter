@@ -206,7 +206,7 @@ async function useServers() {
 <template>
   <div class="camlink" data-test="camlink-panel">
     <template v-if="gone">
-      <UiRow icon="cctv-off" label="No longer on your server" :sub="`“${name}” was removed from the server, or this key can't see it any more.`" data-test="camlink-gone" />
+      <UiRow icon="cctv-off" label="No longer on your server" :sub="`“${name}” was removed from the server, or this key can't see it anymore.`" data-test="camlink-gone" />
       <div class="pad">
         <UiButton title="Unlink" kind="secondary" icon="link-variant-off" data-test="camlink-unlink" @click="emit('unlink')" />
       </div>

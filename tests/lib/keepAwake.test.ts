@@ -31,7 +31,7 @@ test('on and off, each asked once', async () => {
   expect(plugin.log).toEqual(['on', 'off']);
 });
 
-test("not supported: no error, and it's still turned off afterwards", async () => {
+test("not supported: no error, and it's still turned off afterward", async () => {
   plugin.fail = true;
   await expect(keepScreenOn(true)).resolves.toBeUndefined();
   await expect(keepScreenOn(false)).resolves.toBeUndefined();

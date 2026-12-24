@@ -17,7 +17,7 @@ import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
-  isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCancelled, parseLocal, pct, recheckConnection, refreshRole,
+  isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, recheckConnection, refreshRole,
   DowngradeBlocked, openServerSettings, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
   type ServerStatus,
 } from '../lib/forecastServer';
@@ -64,7 +64,7 @@ const showActivity = computed(() => canSeeActivity(pairing.value));
 const fc = computed(() => result.value?.forecast ?? null);
 const animals = computed(() => (fc.value ? animalOrder(fc.value) : []));
 const multiProperty = computed(() => (fc.value?.properties?.length ?? 0) > 1);
-/** The phone's clock as of the last load: hours and windows before it are greyed out or left out. */
+/** The phone's clock as of the last load: hours and windows before it are grayed out or left out. */
 const now = ref(new Date());
 const windows = computed(() => (fc.value && animal.value ? upcomingWindows(bestWindows(fc.value, animal.value), now.value).slice(0, 5) : []));
 const grid = computed(() => (fc.value && animal.value ? dayRows(animalHours(fc.value, animal.value), 7, now.value) : []));
@@ -156,7 +156,7 @@ async function recheck() {
     await Promise.all([load(), sideLoads()]);
   } catch (e) {
     if (e instanceof DowngradeBlocked) return; // the alert comes from the watcher
-    if (!(e instanceof PairingCancelled)) await showAlert('Re-check failed', explainError(e));
+    if (!(e instanceof PairingCanceled)) await showAlert('Re-check failed', explainError(e));
   } finally {
     rechecking.value = false;
   }
@@ -648,7 +648,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   height: 16px;
   border-radius: 2px;
 }
-/* an hour that has passed (an older saved copy): greyed out */
+/* an hour that has passed (an older saved copy): grayed out */
 .cell.past {
   opacity: 0.2;
   filter: grayscale(1);

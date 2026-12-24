@@ -229,11 +229,11 @@ export class PhotoUrls {
     if (this.busy >= this.atOnce) await new Promise<void>((go) => this.queue.push(go));
     this.busy++;
     try {
-      if (signal.aborted) throw new Error('Cancelled');
+      if (signal.aborted) throw new Error('Canceled');
       const u = await fetchPhoto(id, kind, signal);
       if (signal.aborted) {
         URL.revokeObjectURL(u);
-        throw new Error('Cancelled');
+        throw new Error('Canceled');
       }
       this.urls.add(u);
       return u;

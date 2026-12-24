@@ -11,10 +11,10 @@
  * into the edge zone, and the spot keeps its offset under the finger (the scroll counts as travel).
  */
 
-/** Stem length (spot centre to knob centre), knob size: the knob is big enough for a gloved thumb. */
+/** Stem length (spot center to knob center), knob size: the knob is big enough for a gloved thumb. */
 /**
- * Moving a spot zooms to this (main map and the spot page's small map): about half a metre a pixel, so a fine step
- * is well under a metre. No closer: the USGS tiles stop at level 16, and past one more level of enlargement the topo
+ * Moving a spot zooms to this (main map and the spot page's small map): about half a meter a pixel, so a fine step
+ * is well under a meter. No closer: the USGS tiles stop at level 16, and past one more level of enlargement the topo
  * blurs into a blank sheet.
  */
 export const MOVE_ZOOM = 17;
@@ -28,7 +28,7 @@ export type Room = { top: number; bottom: number; left: number; right: number };
 
 /**
  * Where the knob goes for a spot at (x, y): below if it fits above `room.bottom` (a card's top), else above, else to
- * whichever side has more room. Returns the side and the knob's centre.
+ * whichever side has more room. Returns the side and the knob's center.
  */
 export function placeKnob(x: number, y: number, room: Room, stem = STEM_PX, knob = KNOB_PX): { side: Side; knob: [number, number] } {
   const half = knob / 2 + 4;
@@ -63,7 +63,7 @@ export function unprojectOffset(origin: [number, number], dx: number, dy: number
   return [Math.round(lon2 * 1e7) / 1e7, Math.round(lat2 * 1e7) / 1e7];
 }
 
-/** Ground metres per screen pixel at a latitude and zoom (512 px tiles). */
+/** Ground meters per screen pixel at a latitude and zoom (512 px tiles). */
 export const metresPerPx = (lat: number, zoom: number) => (2 * Math.PI * R * Math.cos((lat * Math.PI) / 180)) / (TILE * 2 ** zoom);
 
 /** Auto-pan: the edge zone's depth (px), and the scroll speed from just inside it to its far edge (px a second). */
@@ -72,7 +72,7 @@ export const PAN_MIN = 40;
 export const PAN_MAX = 300;
 
 /**
- * The auto-pan velocity (screen px a second, [x, y]; positive: towards the right / bottom edge) for the knob at (x, y)
+ * The auto-pan velocity (screen px a second, [x, y]; positive: toward the right / bottom edge) for the knob at (x, y)
  * in `room`: zero outside the edge zones; inside one, from PAN_MIN at its inner border to PAN_MAX at (or past) the
  * edge itself. Corners pan both ways.
  */
@@ -170,7 +170,7 @@ export function knobDrag(opts: {
     const vs = edgeVelocity(kx + ox, ky + oy, room);
     // the knob or the spot, whichever is deeper into an edge zone
     const v: [number, number] = [Math.abs(vs[0]) > Math.abs(vk[0]) ? vs[0] : vk[0], Math.abs(vs[1]) > Math.abs(vk[1]) ? vs[1] : vk[1]];
-    // only towards where the finger went: a knob that starts near an edge doesn't set the map off by itself
+    // only toward where the finger went: a knob that starts near an edge doesn't set the map off by itself
     const toward = (vel: number, travel: number) => (vel !== 0 && Math.sign(vel) === Math.sign(travel) && Math.abs(travel) > 4 ? vel : 0);
     drag.velocity = [toward(v[0], drag.at[0] - drag.start[0]), toward(v[1], drag.at[1] - drag.start[1])];
     const going = drag.velocity[0] !== 0 || drag.velocity[1] !== 0;

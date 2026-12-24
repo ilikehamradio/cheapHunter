@@ -207,11 +207,11 @@ describe('queryBbox — FeatureServer query protocol', () => {
     vi.useRealTimers();
   });
 
-  test('a cancelled signal stops immediately', async () => {
+  test('a canceled signal stops immediately', async () => {
     handler = () => page(1);
     const ctrl = new AbortController();
     ctrl.abort();
-    await expect(queryBbox(src('nc'), b, ctrl.signal)).rejects.toThrow('Cancelled');
+    await expect(queryBbox(src('nc'), b, ctrl.signal)).rejects.toThrow('Canceled');
   });
 });
 
@@ -323,13 +323,13 @@ describe('syncLandData', () => {
     vi.useRealTimers();
   });
 
-  test('cancelling rejects with Cancelled', async () => {
+  test('canceling rejects with Canceled', async () => {
     const ctrl = new AbortController();
     handler = () => {
       ctrl.abort();
       return fc([1]);
     };
-    await expect(syncLandData(westTn, [tn], { signal: ctrl.signal, concurrency: 1 })).rejects.toThrow('Cancelled');
+    await expect(syncLandData(westTn, [tn], { signal: ctrl.signal, concurrency: 1 })).rejects.toThrow('Canceled');
   });
 });
 

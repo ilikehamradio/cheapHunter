@@ -396,7 +396,7 @@ describe('offline', () => {
     expect(w.text()).toContain('server had a problem (HTTP 502)');
   });
 
-  test('windows that have ended are left out of an old copy; past hours in the grid are greyed out', async () => {
+  test('windows that have ended are left out of an old copy; past hours in the grid are grayed out', async () => {
     // Local noon today: the hour 2 h back is still today (just after midnight it would be yesterday, which the grid
     // leaves out), so the result doesn't depend on the clock or time zone the tests run in.
     const d = new Date();

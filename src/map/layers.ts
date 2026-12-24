@@ -182,17 +182,17 @@ export function scentConePolygon(origin: [number, number], windFromDeg: number, 
 
 /** The selected (or being adjusted) spot's cone: safety yellow, over a dark casing. */
 export const FOCUS_CONE = '#ffd600';
-/** Casing under every cone edge and centre line: dark, so the lines read on pale topo tans as well as imagery. */
+/** Casing under every cone edge and center line: dark, so the lines read on pale topo tans as well as imagery. */
 export const CONE_CASING = '#111111';
 
 /**
  * A spot's field of view: the cone (its angle is the field of view, its length a fixed distance on the ground at
- * map scale, see facing.ts) and a bold centre line along the way it faces. `source` lets the mini map reuse them.
+ * map scale, see facing.ts) and a bold center line along the way it faces. `source` lets the mini map reuse them.
  *
- * Every edge and centre line is a light line on a dark casing, so one of the two always stands out (3:1 or better)
+ * Every edge and center line is a light line on a dark casing, so one of the two always stands out (3:1 or better)
  * on imagery greens and browns and on topo tans alike. A cone with `focus` (the selected spot, or the one being
  * adjusted; `focusAll`: every cone, as in the spot page's mini map) is safety yellow, wider and more opaque; the
- * others keep their spot's colour as a lighter fill with white edges.
+ * others keep their spot's color as a lighter fill with white edges.
  */
 export function facingLayers(source = 'facing', prefix = 'facing', focusAll = false): LayerSpecification[] {
   const isCone: ExpressionSpecification = ['==', ['get', 'kind'], 'cone'];

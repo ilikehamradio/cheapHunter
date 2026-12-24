@@ -13,17 +13,17 @@ import { setMarkerSelected, waypointElement } from '../../src/map/markers';
 const LON = -108.45;
 const LAT = 33.3;
 const spot = (id: string, icon: string, dLat = 0, facing: number | null = 90) => ({ ...draftWaypoint(LON, LAT + dLat, icon, id), id, facing });
-// three spots a few metres apart, all facing somewhere
+// three spots a few meters apart, all facing somewhere
 const CLUSTER = [spot('cam1', 'camera'), spot('cam2', 'camera', 0.00003, 180), spot('feeder', 'feeder', 0.00005, 270)];
 
 beforeEach(() => mapBus.reset());
 
 describe('cones: selected only, else all', () => {
-  test('no selection: every spot with a facing gets a cone and a centre line', () => {
+  test('no selection: every spot with a facing gets a cone and a center line', () => {
     const fc = facingGeoJSON(CLUSTER);
     expect(fc.features).toHaveLength(6);
   });
-  test('a spot selected: its cone and centre line only', () => {
+  test('a spot selected: its cone and center line only', () => {
     const fc = facingGeoJSON(CLUSTER, 'cam2');
     expect(fc.features).toHaveLength(2);
     expect(fc.features.map((f) => f.properties!.facing)).toEqual([180, 180]);
@@ -110,7 +110,7 @@ describe('marker taps', () => {
 });
 
 describe('stacked spots ("Which spot?")', () => {
-  // a fake projection: 1 px per metre-ish (1e-5 deg = 1 px)
+  // a fake projection: 1 px per meter-ish (1e-5 deg = 1 px)
   const project = (c: [number, number]): [number, number] => [(c[0] - LON) / 1e-5, -(c[1] - LAT) / 1e-5];
   test('markers within the hit area come back, tapped first then nearest', () => {
     const far = spot('stand', 'stand', 0.001);

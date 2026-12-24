@@ -43,6 +43,6 @@ export function savedCopyNotice(fetched: number, what: 'server' | 'weather', opt
       what === 'server'
         ? "It won't update until you have signal or your server is back. Cheap Hunter keeps trying."
         : "It won't update until you have signal. Cheap Hunter keeps trying.",
-    old: isOld(fetched, now) ? "It's more than 12 hours old, so things may have changed. Hours that have passed are greyed out or hidden." : null,
+    old: isOld(fetched, now) ? "It's more than 12 hours old, so things may have changed. Hours that have passed are grayed out or hidden." : null,
   };
 }

@@ -1,4 +1,4 @@
-/** confirmDialog(…, destructive) tags its button alert-danger: the theme must colour it, or Delete looks like Cancel. */
+/** confirmDialog(…, destructive) tags its button alert-danger: the theme must color it, or Delete looks like Cancel. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -11,7 +11,7 @@ test('the class the dialogs use for destructive buttons is styled red in the the
   expect(css).toMatch(/\.action-sheet-destructive[^{]*\{[^}]*color: var\(--ch-danger\)/);
 });
 
-test('toast buttons are a light colour that reads on the dark toast', async () => {
+test('toast buttons are a light color that reads on the dark toast', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync('src/theme/app.css', 'utf8');
   expect(css).toMatch(/ion-toast \{\s*--button-color: #a5d6a7;/);

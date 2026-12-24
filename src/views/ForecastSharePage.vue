@@ -147,7 +147,7 @@ async function revoke(k: ShareKey) {
   if (
     !(await confirmDialog(
       `Revoke the key for ${k.label}?`,
-      "It stops working right away: their app can't read anything from your server any more. You can restore or delete it afterwards.",
+      "It stops working right away: their app can't read anything from your server anymore. You can restore or delete it afterward.",
       'Revoke',
       true,
     ))

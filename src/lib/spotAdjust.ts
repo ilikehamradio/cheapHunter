@@ -87,7 +87,7 @@ export function adjustChanged(e: Editing | null = spotAdjust.editing): boolean {
 
 /** The spot was moved (pending). */
 export const moved = (e: Editing | null = spotAdjust.editing) => !!e && (e.lat !== e.was.lat || e.lon !== e.was.lon);
-/** How far it was moved, in metres (0: not). */
+/** How far it was moved, in meters (0: not). */
 export const movedM = (e: Editing | null = spotAdjust.editing) => (e && moved(e) ? distanceM([e.was.lon, e.was.lat], [e.lon, e.lat]) : 0);
 
 /** What Save would write is allowed: a name that isn't empty or only spaces (the spot page's rule). */

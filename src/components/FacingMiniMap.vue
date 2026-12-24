@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * A small map zoomed in on the spot, showing its field-of-view cone (and centre line) live as the facing or the
+ * A small map zoomed in on the spot, showing its field-of-view cone (and center line) live as the facing or the
  * field of view changes. Same basemap and tiles as the main map (offline tiles first); no other service. Not
- * interactive: it re-centres on the spot. Without WebGL (tests, very old phones) it shows nothing.
+ * interactive: it re-centers on the spot. Without WebGL (tests, very old phones) it shows nothing.
  *
  * `movable` (the spot page): a Move button drags the spot by the same offset handle as the main map (MoveHandle):
  * the map holds still while you drag, + and − zoom in past the preview's zoom for finer steps, Done keeps the new
@@ -59,7 +59,7 @@ const moving = ref<[number, number] | null>(null);
 /** The preview zoom is capped at the basemap's sharpest; moving may zoom in to MOVE_ZOOM for finer steps. */
 function startMove() {
   moving.value = [props.lon, props.lat];
-  // a little closer than the preview for a start, so a pixel isn't several metres
+  // a little closer than the preview for a start, so a pixel isn't several meters
   if (map) map.jumpTo({ center: [props.lon, props.lat], zoom: Math.min(MOVE_ZOOM, Math.max(zoom.value, sharpZoom(settings.basemap)) + 1) });
   setTimeout(() => map?.resize(), 0);
 }

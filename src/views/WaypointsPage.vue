@@ -21,7 +21,7 @@ const { push, toMap } = useNav();
 const items = ref<Waypoint[]>([]);
 const filter = ref<string | null>(null);
 const properties = ref<ServerProperty[] | null>(null);
-/** Where distances are measured from: your last GPS fix (5 min or newer), else the map centre. */
+/** Where distances are measured from: your last GPS fix (5 min or newer), else the map center. */
 const from = ref<{ coord: [number, number]; you: boolean }>({ coord: mapBus.center, you: false });
 const query = ref('');
 onIonViewWillEnter(async () => {
@@ -89,7 +89,7 @@ function show(w: Waypoint) {
         <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
         <input v-model="query" class="q" type="search" placeholder="Search spots (name, notes, type)" aria-label="Search spots" data-test="spots-search" />
       </div>
-      <p v-if="items.length" class="muted from" data-test="spots-from">Distances are from {{ from.you ? 'you' : 'the map centre (no GPS fix yet)' }}.</p>
+      <p v-if="items.length" class="muted from" data-test="spots-from">Distances are from {{ from.you ? 'you' : 'the map center (no GPS fix yet)' }}.</p>
     </div>
     <div v-if="used.length > 1" class="chips" style="padding: 0 16px 8px">
       <UiChip label="All" :active="!filter" @click="filter = null" />

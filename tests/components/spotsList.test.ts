@@ -1,4 +1,4 @@
-/** The Spots list: search, distances from you (or the map centre, said so), and Share / Delete in the row's ⋮ menu. */
+/** The Spots list: search, distances from you (or the map center, said so), and Share / Delete in the row's ⋮ menu. */
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
@@ -46,7 +46,7 @@ test('search matches the name, the notes and the type', async () => {
   expect(w.text()).toContain('No matching spots');
 });
 
-test('distances are from you when there is a fix, else from the map centre, and the screen says which', async () => {
+test('distances are from you when there is a fix, else from the map center, and the screen says which', async () => {
   mapBus.center = [-108.45, 33.0];
   fix.v = { lon: -108.45, lat: 33.3 };
   let w = await page();
@@ -54,7 +54,7 @@ test('distances are from you when there is a fix, else from the map centre, and 
   expect(w.text()).toMatch(/Canyon camera[\s\S]*\b0 ft\b/);
   fix.v = null;
   w = await page();
-  expect(w.find('[data-test=spots-from]').text()).toContain('the map centre');
+  expect(w.find('[data-test=spots-from]').text()).toContain('the map center');
 });
 
 test('no red trash can on the rows: Delete is in the ⋮ menu, red, and asks again', async () => {

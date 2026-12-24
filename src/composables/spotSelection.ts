@@ -63,7 +63,7 @@ export function useSpotBack(mapShowing: () => boolean, choosing?: Ref<unknown[] 
   return useBackButton(SPOT_BACK_PRIORITY, spotBackHandler(mapShowing, choosing));
 }
 
-/** Markers closer than this on screen (pixels, centre to centre) overlap: the pins are 30 px across. */
+/** Markers closer than this on screen (pixels, center to center) overlap: the pins are 30 px across. */
 export const STACK_PX = 26;
 
 /**

@@ -22,6 +22,7 @@ export type StorageInfo = {
   auto_import: { enabled: boolean; supported: boolean; reason: string | null };
 };
 
+/** 'cancelled' is spelled as the forecast server sends it (an API value): keep it. */
 export type ImportState = 'detected' | 'copying' | 'verifying' | 'done' | 'failed' | 'cancelled';
 
 export type Import = {

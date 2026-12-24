@@ -1,4 +1,4 @@
-/** A spot's field-of-view cone on the map: its angle is the field of view, with a centre line along the facing. */
+/** A spot's field-of-view cone on the map: its angle is the field of view, with a center line along the facing. */
 import { bearingDeg, distanceM } from '../../src/lib/geo';
 import { coneLength, defaultFov, effectiveFov, facingCone, facingSummary, normalizeFov, previewConeLength, previewZoom } from '../../src/lib/facing';
 import { draftWaypoint } from '../../src/lib/markups';
@@ -25,7 +25,7 @@ test('field of view: whole degrees 1-360, else the type default (camera 50, stan
   expect(facingSummary('camera', null, 70)).toBe('');
 });
 
-test('the cone spans the field of view around the facing, at the type length, with a centre line', () => {
+test('the cone spans the field of view around the facing, at the type length, with a center line', () => {
   const [cone, axis] = facingCone({ lon: LON, lat: LAT, facing: 90, fov: null, icon: 'camera', color: '#123456' });
   expect(cone.properties).toMatchObject({ kind: 'cone', facing: 90, fov: 50, color: '#123456' });
   const ring = (cone.geometry as GeoJSON.Polygon).coordinates[0] as [number, number][];
@@ -54,7 +54,7 @@ test('no facing: no cone; the map collection has cones only for spots with a fac
   expect(fc.features.map((f) => f.properties!.kind)).toEqual(['cone', 'axis']);
 });
 
-test('layers: a filled cone, its edge, and a cased centre line', () => {
+test('layers: a filled cone, its edge, and a cased center line', () => {
   const ids = facingLayers('mini', 'mini').map((l) => l.id);
   expect(ids).toEqual(['mini-fill', 'mini-edge-casing', 'mini-edge', 'mini-axis-casing', 'mini-axis']);
 });
@@ -85,7 +85,7 @@ test('editor preview keeps a short cone visible at the capped zoom, and long con
   expect(previewConeLength(coneLength('blind'), LAT, max)).toBe(coneLength('blind'));
 });
 
-test('contrast: the selected cone is marked focus (safety yellow); every edge and centre line has a dark casing', () => {
+test('contrast: the selected cone is marked focus (safety yellow); every edge and center line has a dark casing', () => {
   const a = { ...draftWaypoint(LON, LAT, 'stand', 'A'), id: 'a', facing: 10 };
   const b = { ...draftWaypoint(LON, LAT, 'camera', 'B'), id: 'b', facing: 200 };
   expect(facingGeoJSON([a, b]).features.every((f) => !f.properties!.focus)).toBe(true);

@@ -23,7 +23,7 @@ async function load() {
     if (gone) props.urls.drop(u);
     else src.value = u;
   } catch (e) {
-    if (gone || String((e as Error)?.message) === 'Cancelled') return;
+    if (gone || String((e as Error)?.message) === 'Canceled') return;
     failed.value = e instanceof PhotoUnavailable || !isConnectionFailure(e) ? 'Photo not available' : 'No connection';
   }
 }

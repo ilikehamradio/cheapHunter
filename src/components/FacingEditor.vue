@@ -4,7 +4,7 @@
  *
  * The main control is a slider and an editable number box for the facing, kept in step both ways (the slider sets
  * the box, typing moves the slider), with N/NE/E... presets. Once a facing is set, the field of view gets its own
- * slider and box (the type's default until changed). A mini map zoomed in on the spot draws the cone and its centre
+ * slider and box (the type's default until changed). A mini map zoomed in on the spot draws the cone and its center
  * line live as either changes. Facing: degrees from true (map) north, clockwise, 0-359; null: not set, shown as
  * such, and Clear goes back to it. Field of view: 1-360 degrees; null: the type's default.
  */

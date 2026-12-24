@@ -74,7 +74,7 @@ export async function decodeQrImage(src: Blob): Promise<string | null> {
   return null;
 }
 
-/** Take a photo of a QR code (or pick one from the gallery) and read it. null: cancelled. Throws if no code is found. */
+/** Take a photo of a QR code (or pick one from the gallery) and read it. null: canceled. Throws if no code is found. */
 export async function scanQrWithCamera(from: 'camera' | 'gallery' = 'camera'): Promise<string | null> {
   let r;
   try {

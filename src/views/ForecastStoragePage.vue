@@ -41,7 +41,7 @@ const host = computed(() => {
 });
 const active = computed(() => state.active);
 const activeShare = computed(() => (active.value ? progress(active.value) : null));
-const cancelling = ref(false);
+const canceling = ref(false);
 
 function source(i: Import): string {
   if (i.source === 'sftp') return 'SFTP inbox';
@@ -65,7 +65,7 @@ async function copy(what: string, text: string | number | null | undefined) {
 
 async function cancel() {
   const i = active.value;
-  if (!i || cancelling.value) return;
+  if (!i || canceling.value) return;
   const ok = await confirmDialog(
     'Stop copying?',
     'Photos already copied stay on the drive. The rest stay on the card (or in the inbox), so you can copy them later.',
@@ -73,14 +73,14 @@ async function cancel() {
     true,
   );
   if (!ok) return;
-  cancelling.value = true;
+  canceling.value = true;
   try {
     await cancelImport(i.id);
     await toast('Stopping…');
   } catch (e) {
     await showAlert("Couldn't stop it", explainError(e));
   } finally {
-    cancelling.value = false;
+    canceling.value = false;
   }
 }
 </script>
@@ -121,7 +121,7 @@ async function cancel() {
             <div v-if="active.bytes_total" class="muted small">{{ fmtBytes(active.bytes_done) }} of {{ fmtBytes(active.bytes_total) }}</div>
             <div v-if="speedText(active)" class="muted small" data-test="speed">{{ speedText(active) }}</div>
             <p v-if="active.source === 'sd'" class="muted small">Leave the card in until it says it's safe to remove.</p>
-            <UiButton v-if="canCancel(active)" title="Stop copying" kind="secondary" icon="cancel" :loading="cancelling" @click="cancel" />
+            <UiButton v-if="canCancel(active)" title="Stop copying" kind="secondary" icon="cancel" :loading="canceling" @click="cancel" />
           </div>
           <div v-else class="pad muted small" data-test="idle">
             Nothing copying right now. Plug a camera's SD card into the server, or send photos to its SFTP inbox.

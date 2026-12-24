@@ -118,7 +118,7 @@ describe('spatial queries', () => {
     expect(await db.featuresInBbox([100, 100, 101, 101])).toEqual([]);
   });
 
-  test('featuresInBbox honours the limit', async () => {
+  test('featuresInBbox honors the limit', async () => {
     expect(await db.featuresInBbox([-10, -10, 60, 60], 2)).toHaveLength(2);
   });
 

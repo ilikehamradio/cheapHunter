@@ -1,10 +1,10 @@
 /**
- * Stacked spots on the map (two cameras and a feeder a few metres apart), so the map stays readable with no spot
+ * Stacked spots on the map (two cameras and a feeder a few meters apart), so the map stays readable with no spot
  * selected. Pure screen-space layout, recomputed when the map stops moving (not every frame):
  *
  * 1. Grouping: markers whose pins overlap on screen (within STACK_PX, chained) become one group badge with a count
  *    ("3 spots"); a tap on it opens the "Which spot?" chooser. Zoomed in far enough, they split apart again.
- *    The selected spot never joins a group: selected mode wins (its marker stays enlarged, on top, labelled).
+ *    The selected spot never joins a group: selected mode wins (its marker stays enlarged, on top, labeled).
  * 2. Label collision: a label that would overlap a higher-priority label, or another marker's pin, is hidden; the
  *    pins stay. Priority: the selected spot, then the oldest spot first (a group counts as its oldest member), so
  *    which label wins doesn't change as you pan.
@@ -28,7 +28,7 @@ const byAge = (a: { created: number; id: string }, b: { created: number; id: str
 export function groupStacks(spots: ScreenSpot[], keepApart: string | null = null, px = STACK_PX): Stacks {
   const list = spots.filter((s) => s.id !== keepApart).sort(byAge);
   const n = list.length;
-  // a uniform grid of px cells: only the 3x3 cells around a spot can hold a neighbour (200 spots: trivial either way)
+  // a uniform grid of px cells: only the 3x3 cells around a spot can hold a neighbor (200 spots: trivial either way)
   const cell = (v: number) => Math.floor(v / px);
   const grid = new Map<string, number[]>();
   list.forEach((s, i) => {
@@ -66,7 +66,7 @@ export function groupStacks(spots: ScreenSpot[], keepApart: string | null = null
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
-/** Pin geometry (see markers.css): 30 px across, centred on the spot; the label hangs below, centred. */
+/** Pin geometry (see markers.css): 30 px across, centered on the spot; the label hangs below, centered. */
 export const PIN_R = 15;
 const LABEL_GAP = 2;
 const LABEL_H = 16;

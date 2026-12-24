@@ -98,7 +98,7 @@ function fakeStream() {
   const conns: { signal: AbortSignal; open: () => void; push: (t: string) => void; end: () => void; fail: (e: unknown) => void }[] = [];
   const openStream: WatchDeps['openStream'] = (signal, onOpen, onChunk) =>
     new Promise<void>((resolve, reject) => {
-      signal.addEventListener('abort', () => reject(new Error('Cancelled')));
+      signal.addEventListener('abort', () => reject(new Error('Canceled')));
       conns.push({ signal, open: onOpen, push: onChunk, end: resolve, fail: reject });
     });
   return { conns, openStream, last: () => conns[conns.length - 1] };

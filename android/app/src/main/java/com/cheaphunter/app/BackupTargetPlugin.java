@@ -50,7 +50,7 @@ public class BackupTargetPlugin extends Plugin {
         if (call == null) return;
         Intent data = result.getData();
         if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) {
-            call.reject("cancelled");
+            call.reject("canceled");
             return;
         }
         Uri uri = data.getData();

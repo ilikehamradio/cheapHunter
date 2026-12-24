@@ -23,7 +23,7 @@ describe('swallowGhostTap', () => {
     btn.click(); // the ghost tap
     expect(clicks).toBe(0);
     vi.advanceTimersByTime(GHOST_AFTER_LIFT_MS + 1);
-    btn.click(); // a real tap afterwards
+    btn.click(); // a real tap afterward
     expect(clicks).toBe(1);
   });
 

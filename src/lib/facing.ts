@@ -74,8 +74,8 @@ export const CONE_LENGTH_M: Record<string, number> = { camera: 30, stand: 100, b
 export const coneLength = (icon: string) => CONE_LENGTH_M[icon] ?? 60;
 
 /**
- * The field-of-view cone for a spot as map features: a sector `fov` degrees wide centred on `facing`, reaching
- * `lengthM`, and the centre line along the facing (kind 'cone' and 'axis', with the color). None when not set.
+ * The field-of-view cone for a spot as map features: a sector `fov` degrees wide centered on `facing`, reaching
+ * `lengthM`, and the center line along the facing (kind 'cone' and 'axis', with the color). None when not set.
  */
 export function facingCone(
   s: { lon: number; lat: number; facing: number | null | undefined; fov?: number | null; icon: string; color?: string },

@@ -38,9 +38,9 @@ async function gpx() {
   }
 }
 const busy = ref<'backup' | 'restore' | null>(null);
-const cancelled = (e: any) => /cancel/i.test(String(e?.message ?? e));
+const canceled = (e: any) => /cancel/i.test(String(e?.message ?? e));
 
-/** Optional password, typed twice. '' = none, null = cancelled or mismatched. */
+/** Optional password, typed twice. '' = none, null = canceled or mismatched. */
 async function askPassword(okText: string, message = "Leave blank for no password. A forgotten password can't be recovered."): Promise<string | null> {
   const password = await passwordDialog('Password (optional)', { message, placeholder: 'No password', okText });
   if (password === null) return null;
@@ -80,7 +80,7 @@ async function restore() {
     bytes = await readPicked(files[0]);
   } catch (e: any) {
     busy.value = null;
-    if (!cancelled(e)) await showAlert('Could not open file', String(e?.message ?? e));
+    if (!canceled(e)) await showAlert('Could not open file', String(e?.message ?? e));
     return;
   }
   try {

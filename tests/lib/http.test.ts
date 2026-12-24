@@ -80,13 +80,13 @@ describe('browser (fetch)', () => {
     expect(e.message).toMatch(/web page came back/);
   });
 
-  test('a cancelled request says so', async () => {
+  test('a canceled request says so', async () => {
     const ctrl = new AbortController();
     (globalThis as any).fetch = vi.fn(async () => {
       ctrl.abort();
       throw new Error('aborted');
     });
-    await expect(getJson('https://api.example.com/x', { signal: ctrl.signal })).rejects.toThrow('Cancelled');
+    await expect(getJson('https://api.example.com/x', { signal: ctrl.signal })).rejects.toThrow('Canceled');
   });
 });
 

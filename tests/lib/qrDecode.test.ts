@@ -114,7 +114,7 @@ describe('scanQrWithCamera', () => {
     expect(await scanQrWithCamera('gallery')).toBe(QR_TEXT);
   });
 
-  test('cancelled: null, no error', async () => {
+  test('canceled: null, no error', async () => {
     camera.takePhoto.mockRejectedValue(new Error('User cancelled photos app'));
     expect(await scanQrWithCamera()).toBeNull();
     camera.chooseFromGallery.mockResolvedValue({ results: [] });
