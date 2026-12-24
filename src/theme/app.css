@@ -199,3 +199,8 @@ ion-action-sheet .action-sheet-destructive {
   color: var(--ch-danger);
   font-weight: 600;
 }
+
+/* Toast buttons (e.g. "View" on Track saved): a light green that reads on the dark toast, not the brand green. */
+ion-toast {
+  --button-color: #a5d6a7;
+}

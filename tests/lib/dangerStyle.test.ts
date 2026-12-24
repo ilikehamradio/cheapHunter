@@ -10,3 +10,9 @@ test('the class the dialogs use for destructive buttons is styled red in the the
   expect(css).toMatch(/ion-alert \.alert-button\.alert-danger[^{]*\{[^}]*color: var\(--ch-danger\)/);
   expect(css).toMatch(/\.action-sheet-destructive[^{]*\{[^}]*color: var\(--ch-danger\)/);
 });
+
+test('toast buttons are a light colour that reads on the dark toast', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync('src/theme/app.css', 'utf8');
+  expect(css).toMatch(/ion-toast \{\s*--button-color: #a5d6a7;/);
+});
