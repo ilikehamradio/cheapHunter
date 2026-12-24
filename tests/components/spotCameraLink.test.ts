@@ -11,15 +11,17 @@ vi.mock('@ionic/vue', async () => {
   const slot = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', slots.default?.()) });
   return {
     IonBackButton: slot('IonBackButton'), IonButtons: slot('IonButtons'), IonContent: slot('IonContent'), IonHeader: slot('IonHeader'),
-    IonPage: slot('IonPage'), IonTitle: slot('IonTitle'), IonToolbar: slot('IonToolbar'),
+    IonPage: slot('IonPage'), IonTitle: slot('IonTitle'), IonToolbar: slot('IonToolbar'), IonFooter: slot('IonFooter'),
     useIonRouter: () => router,
+    useBackButton: (_p: number, h: () => void) => { backHandler.fn = h; },
   };
 });
+const backHandler = vi.hoisted(() => ({ fn: null as null | (() => void) }));
 const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string>, query: {} as Record<string, string> }));
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('@capacitor/camera', () => ({ Camera: {}, MediaTypeSelection: { Photo: 'photo' } }));
 vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => null) }));
-const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async (..._a: unknown[]) => true), showAlert: vi.fn(), toast: vi.fn() }));
+const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async (..._a: unknown[]) => true), showAlert: vi.fn(), toast: vi.fn(), choose: vi.fn(async (..._a: unknown[]) => 'discard') }));
 vi.mock('../../src/composables/dialogs', () => dialogs);
 vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
 vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));

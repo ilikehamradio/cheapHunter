@@ -8,15 +8,18 @@ vi.mock('@ionic/vue', async () => {
   const slot = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', slots.default?.()) });
   return {
     IonBackButton: slot('IonBackButton'), IonButtons: slot('IonButtons'), IonContent: slot('IonContent'), IonHeader: slot('IonHeader'),
-    IonPage: slot('IonPage'), IonTitle: slot('IonTitle'), IonToolbar: slot('IonToolbar'),
+    IonPage: slot('IonPage'), IonTitle: slot('IonTitle'), IonToolbar: slot('IonToolbar'), IonFooter: slot('IonFooter'),
     useIonRouter: () => router,
+    useBackButton: (_p: number, h: () => void) => { backHandler.fn = h; },
   };
 });
+const backHandler = vi.hoisted(() => ({ fn: null as null | (() => void) }));
 const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string>, query: {} as Record<string, string> }));
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('@capacitor/camera', () => ({ Camera: {}, MediaTypeSelection: { Photo: 'photo' } }));
 vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => null) }));
-vi.mock('../../src/composables/dialogs', () => ({ confirmDialog: vi.fn(async () => true), showAlert: vi.fn(), toast: vi.fn() }));
+const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async () => true), showAlert: vi.fn(), toast: vi.fn(), choose: vi.fn(async (..._a: unknown[]): Promise<string | null> => 'discard') }));
+vi.mock('../../src/composables/dialogs', () => dialogs);
 vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
 vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
 
@@ -132,4 +135,58 @@ test('the mini map\'s Move: the place follows the drag live in the Latitude / Lo
   expect((await getWaypoint(id))!.lat).toBe(33.3); // not until Save
   await save(w);
   expect(await getWaypoint(id)).toMatchObject({ lat: 33.3001, lon: -108.4499 });
+});
+
+// ---- leaving with unsaved changes ----
+const pageBack = async (w: ReturnType<typeof mount>) => {
+  await w.find('[data-test=page-back]').trigger('click');
+  await flushPromises();
+};
+
+test('Back with nothing changed leaves without asking', async () => {
+  dialogs.choose.mockClear();
+  await insertWaypoint({ ...draftWaypoint(-108.45, 33.3, 'stand', 'Ridge stand'), id: 'same' });
+  const w = await open('same');
+  await pageBack(w);
+  expect(dialogs.choose).not.toHaveBeenCalled();
+  expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+test('Back with a changed note asks "Keep your changes?": dismissed stays, Discard leaves unsaved, Save saves', async () => {
+  await insertWaypoint({ ...draftWaypoint(-108.45, 33.3, 'stand', 'Ridge stand'), id: 'chg' });
+  const w = await open('chg');
+  await w.find('textarea.notes').setValue('Works on a SW wind');
+  dialogs.choose.mockClear();
+  dialogs.choose.mockResolvedValueOnce(null);
+  await pageBack(w);
+  expect(dialogs.choose.mock.calls[0][0]).toBe('Keep your changes?');
+  expect(router.back).not.toHaveBeenCalled();
+  dialogs.choose.mockResolvedValueOnce('discard');
+  await pageBack(w);
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect((await getWaypoint('chg'))!.notes).toBeFalsy();
+  router.back.mockClear();
+  dialogs.choose.mockResolvedValueOnce('save');
+  await pageBack(w);
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect((await getWaypoint('chg'))!.notes).toBe('Works on a SW wind');
+});
+
+test('Android back asks the same question', async () => {
+  const w = await open('new', { lon: '-108.45', lat: '33.3' });
+  await typeCell(w, 'Tree Stand').trigger('click');
+  dialogs.choose.mockClear();
+  dialogs.choose.mockResolvedValueOnce(null);
+  backHandler.fn!();
+  await flushPromises();
+  expect(dialogs.choose).toHaveBeenCalledTimes(1);
+  expect(router.back).not.toHaveBeenCalled();
+});
+
+test('a new spot opens on its name and type, and Save sits in the fixed bar at the bottom', async () => {
+  const w = await open('new', { lon: '-108.45', lat: '33.3' });
+  const html = w.html();
+  expect(html.indexOf('Type')).toBeLessThan(html.indexOf('Navigate here'));
+  expect(w.find('[data-test=save-bar] [data-test=spot-save]').exists()).toBe(true);
+  expect(w.find('[data-test=save-bar]').text()).toContain('Cancel');
 });

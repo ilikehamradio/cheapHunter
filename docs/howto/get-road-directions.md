@@ -9,7 +9,7 @@ image: spot-stand.webp
 disclaimers: gps-accuracy, privacy
 ---
 1. Open the spot.
-2. Under **Navigate here**, tap **Truck**.
+2. Scroll down to **Navigate here** and tap **Truck**.
 3. Tap **Drive there**. Your default map app (Waze, Organic Maps, Google Maps…) opens with road directions.
 
 ![A spot with Walking, UTV / ATV and Truck choices and the navigation button](../images/spot-stand.webp)

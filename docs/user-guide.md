@@ -877,9 +877,10 @@ IDs in the app.
 2. Type a **name** at the top, e.g. "Creek bottom camera".
 3. Pick a **Type** from the grid (see [Choose a spot's type](#choose-a-spots-type-and-icon)).
 4. Add **Notes** and **Photos** if you like.
-5. Tap **Save**. (Tap **Cancel** to throw it away. Nothing is saved until you tap Save.)
+5. Tap **Save** in the bar at the bottom of the screen. (Tap **Cancel** to throw it away. Nothing is saved until you tap
+   Save. If you tap Back after changing something, the app asks **Keep your changes?**: Save, Discard or keep editing.)
 
-![A new spot named Creek bottom camera with Navigate here and the Type grid](images/spot-new.webp)
+![A new spot named Creek bottom camera with its Type grid, and Cancel and Save at the bottom](images/spot-new.webp)
 
 Other ways to make a spot:
 
@@ -1503,7 +1504,7 @@ Only the location is sent. Cheap Hunter has no owner information to send.
 *Open the spot, pick Walking, UTV / ATV or Truck under Navigate here, and tap Start navigation.*
 
 1. Open a spot from **Spots**, or tap it on the map and tap **Navigate** on its card.
-2. Under **Navigate here**, pick **Walking**, **UTV / ATV** or **Truck**.
+2. Scroll down to **Navigate here** and pick **Walking**, **UTV / ATV** or **Truck**.
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](#get-road-directions-to-a-spot)).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that
    allows for the terrain.
@@ -1538,7 +1539,7 @@ is. The line and distance work with no signal; the terrain needs elevation data,
 *Open the spot, pick Truck and tap Drive there; your usual map app opens with road directions.*
 
 1. Open the spot.
-2. Under **Navigate here**, tap **Truck**.
+2. Scroll down to **Navigate here** and tap **Truck**.
 3. Tap **Drive there**. Your default map app (Waze, Organic Maps, Google Maps…) opens with road directions.
 
 ![A spot with Walking, UTV / ATV and Truck choices and the navigation button](images/spot-stand.webp)

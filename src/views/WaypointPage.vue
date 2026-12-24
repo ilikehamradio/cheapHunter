@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Camera, MediaTypeSelection } from '@capacitor/camera';
 import { computed, onUnmounted, ref, watch } from 'vue';
+import { useBackButton } from '@ionic/vue';
 import { useRoute } from 'vue-router';
 import CameraLinkPanel from '../components/CameraLinkPanel.vue';
 import CameraLinkPicker from '../components/CameraLinkPicker.vue';
@@ -12,7 +13,7 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
-import { confirmDialog, showAlert, toast } from '../composables/dialogs';
+import { choose, confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { openInMapApp } from '../composables/mapApp';
 import { useNav } from '../composables/nav';
 import { shareSpot } from '../composables/shareSpot';
@@ -47,6 +48,8 @@ const viewing = ref<string | null>(null);
 const added = new Set<string>();
 const removed = new Set<string>();
 const nameEl = ref<HTMLInputElement | null>(null);
+/** The spot as it opened: anything different (or photos added / taken out) is an unsaved change. */
+let snapshot = '';
 
 watch(
   () => route.params.id as string | undefined,
@@ -72,6 +75,7 @@ watch(
     } else {
       w.value = await getWaypoint(id);
     }
+    snapshot = JSON.stringify(w.value);
     if (isNew.value) setTimeout(() => nameEl.value?.select(), 350);
     const fix = await lastKnownFix(30 * 60e3);
     if (fix) here.value = [fix.lon, fix.lat];
@@ -228,7 +232,7 @@ async function savedToServer() {
 
 /** A spot needs a name (spotNameOk); shown once Save was tried with none. */
 const nameMissing = ref(false);
-async function save() {
+async function save(then: () => void = back) {
   if (!coordsOk.value) return;
   if (!spotNameOk(w.value!.name)) {
     nameMissing.value = true;
@@ -240,22 +244,50 @@ async function save() {
   else await updateWaypoint(w.value!);
   saved = true;
   for (const p of removed) await deleteFile(p);
-  back();
+  then();
 }
 // leaving without saving: discard photos added here (the spot keeps the ones it had)
 onUnmounted(() => {
   if (!saved) for (const p of added) void deleteFile(p);
   photoUrls.value.forEach((u) => u.startsWith('blob:') && URL.revokeObjectURL(u));
 });
+/** Something on this screen differs from what's saved. */
+function changed(): boolean {
+  if (saved || !w.value) return false;
+  return added.size > 0 || removed.size > 0 || JSON.stringify(w.value) !== snapshot;
+}
+/**
+ * Leaving the screen (Back, Android back, Cancel, or an action that opens the map): with unsaved changes, ask first
+ * ("Keep your changes?", like the spot card's quick edit). Save saves and leaves, Discard leaves, dismissed stays.
+ */
+async function leave(go: () => void = back) {
+  if (!changed()) return go();
+  const valid = coordsOk.value && spotNameOk(w.value!.name);
+  const pick = await choose<'save' | 'discard'>('Keep your changes?', [
+    ...(valid ? [{ text: 'Save', value: 'save' as const }] : []),
+    { text: 'Discard', value: 'discard', destructive: true },
+  ]);
+  if (pick === 'save') {
+    await save(go);
+  } else if (pick === 'discard') go();
+}
+// Android back: the same question (above the router's own back)
+useBackButton(100, () => {
+  if (viewing.value) viewing.value = null;
+  else if (picking.value) picking.value = false;
+  else void leave();
+});
 function cancel() {
-  back();
+  void leave();
 }
 function navigate() {
   const x = w.value!;
   const target = { id: x.id, name: x.name, coord: [x.lon, x.lat] as [number, number], mode: travel.value };
-  mapBus.setNavTarget(target);
-  if (travel.value === 'truck') void openInMapApp(target);
-  toMap();
+  void leave(() => {
+    mapBus.setNavTarget(target);
+    if (travel.value === 'truck') void openInMapApp(target);
+    toMap();
+  });
 }
 async function addPhoto(camera: boolean) {
   try {
@@ -291,43 +323,36 @@ async function copyCoords() {
 async function remove() {
   if (!(await confirmDialog('Delete spot?', w.value!.name, 'Delete', true))) return;
   await deleteWaypoint(w.value!.id);
+  saved = true; // gone: nothing left to ask about
   back();
 }
 function showOnMap() {
   // a new, unsaved spot is not on the map yet: nothing to select
-  mapBus.flyTo({ center: [w.value!.lon, w.value!.lat], zoom: 17, spotId: isNew.value && !saved ? undefined : w.value!.id });
-  toMap();
+  const c: [number, number] = [w.value!.lon, w.value!.lat];
+  const id = w.value!.id;
+  void leave(() => {
+    // a new, unsaved spot is not on the map yet: nothing to select
+    mapBus.flyTo({ center: c, zoom: 17, spotId: isNew.value && !saved ? undefined : id });
+    toMap();
+  });
 }
 function scentHere() {
   const c: [number, number] = [w.value!.lon, w.value!.lat];
-  mapBus.setScentCone({ origin: c });
-  mapBus.flyTo({ center: c, zoom: 16 });
-  toMap();
+  void leave(() => {
+    mapBus.setScentCone({ origin: c });
+    mapBus.flyTo({ center: c, zoom: 16 });
+    toMap();
+  });
 }
 </script>
 
 <template>
-  <AppPage title="Spot">
+  <AppPage title="Spot" :on-back="() => void leave()">
     <template v-if="w">
       <div class="pad" style="padding: 16px">
         <input ref="nameEl" v-model="w.name" class="ch-input name" aria-label="Name" data-test="spot-name" @input="nameMissing = false" />
         <p v-if="nameMissing" class="name-err" data-test="spot-name-err">Give the spot a name.</p>
       </div>
-      <UiSection title="Navigate here">
-        <div class="chips" style="padding: 12px">
-          <UiChip v-for="m in modes" :key="m" :label="TRAVEL_MODES[m].label" :active="travel === m" @click="travel = m" />
-        </div>
-        <div style="padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px">
-          <UiButton :title="travel === 'truck' ? 'Drive there' : 'Start navigation'" :icon="TRAVEL_MODES[travel].icon" @click="navigate" />
-          <div class="muted">
-            {{
-              travel === 'truck'
-                ? 'Opens your default map app (Waze, Organic Maps, Google Maps…) for road directions; the line and distance stay on the Cheap Hunter map.'
-                : 'Straight-line guidance with live distance and direction. Works with no signal.'
-            }}
-          </div>
-        </div>
-      </UiSection>
       <UiSection title="Type">
         <div class="grid">
           <button
@@ -343,6 +368,26 @@ function scentHere() {
         </div>
       </UiSection>
       <SpotGameFields :icon="w.icon" :value="w" :created="isNew ? undefined : w.created" @update="(p) => (w = { ...w!, ...p })" />
+      <UiSection title="Notes">
+        <textarea
+          :value="w.notes ?? ''"
+          class="ch-input notes"
+          placeholder="Wind it works on, entry route, sightings, camera card dates…"
+          @input="w.notes = ($event.target as HTMLTextAreaElement).value"
+        />
+      </UiSection>
+      <UiSection title="Photos">
+        <div v-if="photoUrls.length" class="thumbs">
+          <div v-for="(u, i) in photoUrls" :key="w.photos[i]" class="thumb">
+            <button class="thumb-img" :aria-label="`Photo ${i + 1}`" @click="viewing = u"><img :src="u" alt="" /></button>
+            <button class="thumb-x" :aria-label="`Remove photo ${i + 1}`" @click="removePhoto(i)"><MdiIcon name="close" :size="16" color="#fff" /></button>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; padding: 12px">
+          <UiButton style="flex: 1" title="Camera" kind="secondary" icon="camera-outline" @click="addPhoto(true)" />
+          <UiButton style="flex: 1" title="Library" kind="secondary" icon="image-outline" @click="addPhoto(false)" />
+        </div>
+      </UiSection>
       <UiSection title="Facing (optional)" data-test="facing-section">
         <FacingEditor
           :model-value="w.facing"
@@ -394,24 +439,19 @@ function scentHere() {
         @pick="linkTo"
         @close="picking = false"
       />
-      <UiSection title="Notes">
-        <textarea
-          :value="w.notes ?? ''"
-          class="ch-input notes"
-          placeholder="Wind it works on, entry route, sightings, camera card dates…"
-          @input="w.notes = ($event.target as HTMLTextAreaElement).value"
-        />
-      </UiSection>
-      <UiSection title="Photos">
-        <div v-if="photoUrls.length" class="thumbs">
-          <div v-for="(u, i) in photoUrls" :key="w.photos[i]" class="thumb">
-            <button class="thumb-img" :aria-label="`Photo ${i + 1}`" @click="viewing = u"><img :src="u" alt="" /></button>
-            <button class="thumb-x" :aria-label="`Remove photo ${i + 1}`" @click="removePhoto(i)"><MdiIcon name="close" :size="16" color="#fff" /></button>
-          </div>
+      <UiSection title="Navigate here">
+        <div class="chips" style="padding: 12px">
+          <UiChip v-for="m in modes" :key="m" :label="TRAVEL_MODES[m].label" :active="travel === m" @click="travel = m" />
         </div>
-        <div style="display: flex; gap: 8px; padding: 12px">
-          <UiButton style="flex: 1" title="Camera" kind="secondary" icon="camera-outline" @click="addPhoto(true)" />
-          <UiButton style="flex: 1" title="Library" kind="secondary" icon="image-outline" @click="addPhoto(false)" />
+        <div style="padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px">
+          <UiButton :title="travel === 'truck' ? 'Drive there' : 'Start navigation'" :icon="TRAVEL_MODES[travel].icon" @click="navigate" />
+          <div class="muted">
+            {{
+              travel === 'truck'
+                ? 'Opens your default map app (Waze, Organic Maps, Google Maps…) for road directions; the line and distance stay on the Cheap Hunter map.'
+                : 'Straight-line guidance with live distance and direction. Works with no signal.'
+            }}
+          </div>
         </div>
       </UiSection>
       <UiSection title="Location">
@@ -432,22 +472,36 @@ function scentHere() {
         <UiRow v-if="coordsOk" label="Copy coordinates" icon="content-copy" @click="copyCoords" />
         <UiRow label="Show on map" icon="map-outline" @click="showOnMap" />
         <UiRow label="Show scent cone from here" icon="weather-windy" @click="scentHere" />
+        <UiRow v-if="!isNew" label="Delete spot" icon="trash-can-outline" icon-color="var(--ch-danger)" data-test="spot-delete" @click="remove" />
       </UiSection>
-      <div style="display: flex; gap: 10px; padding: 16px">
-        <UiButton v-if="isNew" title="Cancel" kind="secondary" icon="close" @click="cancel" />
-        <UiButton v-if="coordsOk" title="Share" kind="secondary" icon="share-variant-outline" @click="shareSpot(w)" />
-        <UiButton v-if="!isNew" title="Delete" kind="danger" icon="trash-can-outline" @click="remove" />
-        <UiButton style="flex: 1" title="Save" icon="check" :disabled="!coordsOk" @click="save" />
-      </div>
       <div v-if="viewing" class="viewer" role="dialog" aria-label="Photo" @click="viewing = null">
         <img :src="viewing" alt="" />
         <button class="viewer-x" aria-label="Close"><MdiIcon name="close" :size="26" color="#fff" /></button>
+      </div>
+    </template>
+    <template v-if="w" #footer>
+      <!-- fixed at the bottom, glove-sized: Save is always one tap away -->
+      <div class="save-bar" data-test="save-bar">
+        <UiButton v-if="isNew" class="bar-btn" title="Cancel" kind="secondary" icon="close" @click="cancel" />
+        <UiButton v-else-if="coordsOk" class="bar-btn" title="Share" kind="secondary" icon="share-variant-outline" @click="shareSpot(w)" />
+        <UiButton class="bar-btn save" title="Save" icon="check" :disabled="!coordsOk" data-test="spot-save" @click="save()" />
       </div>
     </template>
   </AppPage>
 </template>
 
 <style scoped>
+.save-bar {
+  display: flex;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.bar-btn {
+  min-height: 52px;
+}
+.bar-btn.save {
+  flex: 1;
+}
 .suggest {
   display: flex;
   flex-wrap: wrap;

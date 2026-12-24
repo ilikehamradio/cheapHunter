@@ -12,9 +12,10 @@ disclaimers: gps-accuracy
 2. Type a **name** at the top, e.g. "Creek bottom camera".
 3. Pick a **Type** from the grid (see [Choose a spot's type](choose-a-spot-type.md)).
 4. Add **Notes** and **Photos** if you like.
-5. Tap **Save**. (Tap **Cancel** to throw it away. Nothing is saved until you tap Save.)
+5. Tap **Save** in the bar at the bottom of the screen. (Tap **Cancel** to throw it away. Nothing is saved until you tap
+   Save. If you tap Back after changing something, the app asks **Keep your changes?**: Save, Discard or keep editing.)
 
-![A new spot named Creek bottom camera with Navigate here and the Type grid](../images/spot-new.webp)
+![A new spot named Creek bottom camera with its Type grid, and Cancel and Save at the bottom](../images/spot-new.webp)
 
 Other ways to make a spot:
 
