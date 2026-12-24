@@ -20,9 +20,9 @@ What's on the screen:
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
 - **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](check-gps-accuracy.md).
-- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
-  the **Compass**. On a small phone with a card open, the buttons that don't fit above the card go into **More**
-  (three dots): tap it to pick one.
+- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** and the **compass**, each
+  labeled under it. The compass's label says how the map points: **North up** or **Turns with me** (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into
+  **Map tools** (it shows the first hidden button's icon and a count, like +2): tap it, then pick one from the list (each has its button's icon). While the map is north up, the compass steps aside first.
 - **Toolbar** (bottom): **Spots**, **Record**, **Measure**, **Forecast**, **Weather** and **More** (your tracks, offline maps, areas, help and settings).
 - **Blue dot**: you. **Shaded color**: public land.
 
@@ -33,7 +33,7 @@ What's on the screen:
   [Download a map for no-signal use](download-an-offline-area.md).
 - *The map keeps jumping back to you.* Following is on. Drag the map once, or see
   [Follow your location](follow-your-location.md).
-- The compass button only shows when the map is turned. Tap it to put north back up.
+- *The map is turned.* Tap the compass (**Set north up** or **Turns with me**) to put north back up.
 - *A spot looks faded at the edge of the search bar or a button.* It's behind them. Drag the map to bring it out. A
   faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.
 </details>

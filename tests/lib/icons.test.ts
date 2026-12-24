@@ -40,3 +40,14 @@ describe('icon names exist in the bundled registry', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('iconDataUrl (action sheet row icons)', () => {
+  test("a plain ;utf8, SVG that ion-icon parses without fetching (not URL-encoded, or it shows nothing)", async () => {
+    const { iconDataUrl, iconPath } = await import('../../src/components/icons');
+    const url = iconDataUrl('crosshairs-gps');
+    expect(url.startsWith('data:image/svg+xml;utf8,<svg ')).toBe(true);
+    expect(url).toContain(`d="${iconPath('crosshairs-gps')}"`);
+    expect(url).toContain('fill="currentColor"');
+    expect(url).not.toContain('%3C');
+  });
+});

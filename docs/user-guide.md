@@ -305,7 +305,7 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 
 ![The map with the blue dot for your position and the round buttons on the right](images/map-overview.webp)
 
-- iPhone: to make the map turn with you, tap the locate button once and allow **Motion & Orientation**.
+- iPhone: to make the map turn with you, tap **My location** or the compass once and allow **Motion & Orientation**.
 - Refused location by mistake? **My location** and **Mark spot** say so and show these steps (not "Waiting for a GPS
   fix"). **Mark spot** also offers **Mark at the + instead**, to mark the spot at the cross in the middle of the map.
 - Your location stays on your phone. It's only used to draw the map.
@@ -335,9 +335,9 @@ What's on the screen:
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
 - **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
-- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
-  the **Compass**. On a small phone with a card open, the buttons that don't fit above the card go into **More**
-  (three dots): tap it to pick one.
+- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** and the **compass**, each
+  labeled under it. The compass's label says how the map points: **North up** or **Turns with me** (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into
+  **Map tools** (it shows the first hidden button's icon and a count, like +2): tap it, then pick one from the list (each has its button's icon). While the map is north up, the compass steps aside first.
 - **Toolbar** (bottom): **Spots**, **Record**, **Measure**, **Forecast**, **Weather** and **More** (your tracks, offline maps, areas, help and settings).
 - **Blue dot**: you. **Shaded color**: public land.
 
@@ -348,7 +348,7 @@ What's on the screen:
   [Download a map for no-signal use](#download-a-map-for-no-signal-use).
 - *The map keeps jumping back to you.* Following is on. Drag the map once, or see
   [Follow your location](#follow-your-location-on-the-map).
-- The compass button only shows when the map is turned. Tap it to put north back up.
+- *The map is turned.* Tap the compass (**Set north up** or **Turns with me**) to put north back up.
 - *A spot looks faded at the edge of the search bar or a button.* It's behind them. Drag the map to bring it out. A
   faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.
 </details>
@@ -362,19 +362,22 @@ What's on the screen:
 
 ### Follow your location on the map
 
-*Tap the My location button to center on you; tap again for follow me heading up, follow me north up, or off.*
+*Tap My location to center on you and follow you; tap the compass to switch North up or Turns with me.*
 
-1. Tap the **My location** button (the crosshair, second round button on the right). The map centers on you.
-2. Tap it again to cycle through:
-   - **Follow me, heading up**: the map turns with the way you face. The button shows an arrow and **Heading up**.
-   - **Follow me, north up**: the map follows you with north at the top. The button says **Following**.
-   - **Off**.
-3. Moving the map with your finger stops following.
-4. When the map is turned, tap the **Compass** button to put north back up.
+1. Tap the **My location** button (the crosshair, second round button on the right). The map centers on you and
+   follows you as you move. The button turns green while it follows you.
+2. Tapping it again while it follows you just centers on you again.
+3. Moving the map with your finger stops following. Tap **My location** to follow again.
+4. The **compass** (last round button) says how the map points. Tap it to switch (the app remembers your choice):
+   - **North up**: north stays at the top. This is how a new install starts.
+   - **Turns with me**: while the map follows you, it turns so the way you face is at the top. Tapping it also
+     starts following you.
+5. Twisted the map with two fingers? The compass says **Set north up**. Tap it to straighten the map.
 
-![The main map with the My location button among the round buttons on the right](images/map-overview.webp)
+![The main map with the My location button and the labeled compass among the round buttons on the right](images/map-overview.webp)
 
-- iPhone web app: tap the locate button once and allow **Motion & Orientation**, or heading up can't turn the map.
+- iPhone web app: tap **My location** or the compass once and allow **Motion & Orientation**, or the map can't turn
+  with you.
 - Hold the phone flat and away from metal for a steady heading.
 
 > **Good to know**
@@ -1020,8 +1023,8 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
    - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
-On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into **More**
-(three dots), and a tall card scrolls inside so its buttons stay above the toolbar.
+On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into
+**Map tools** (it shows the first hidden button's icon and a count, like +2), and a tall card scrolls inside so its buttons stay above the toolbar.
 
 ![Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button](images/map-spot-selected.webp)
 
@@ -1557,7 +1560,7 @@ is. The line and distance work with no signal; the terrain needs elevation data,
 - Buttons at the bottom: **Follow me**, **North up / Facing** (the map turns with you), the travel mode, **Map app**
   and **End**.
 - *"Waiting for GPS…"* Step outside or wait a moment. Check that location is allowed.
-- *The arrow spins.* Hold the phone flat and away from metal. On iPhone, tap the locate button once so the app can
+- *The arrow spins.* Hold the phone flat and away from metal. On iPhone, tap **My location** once so the app can
   use the compass.
 </details>
 
@@ -1717,7 +1720,7 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 *Tap the Scent cone button on the map: a cone is drawn downwind from you, or from the spot you picked, with the wind, which way your scent drifts and where the cone starts.*
 
 1. Tap the **Scent cone** button on the map (the wavy lines). On a small phone with a card open, it may be under
-   **More** (three dots).
+   **Map tools**: tap that, then **Scent cone**.
 2. A cone is drawn **downwind** from you: where your scent goes. The label says the wind and which way your scent
    drifts ("Wind SW 6 mph · scent → NE"). Under that it says where the cone starts: **From: you**.
    With a spot picked on the map (its card open), the cone is drawn from that spot instead (**From:** and the spot's
@@ -1755,7 +1758,7 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 ![The Location section with Show scent cone from here at the bottom](images/spot-location.webp)
 
 Or on the map: tap the spot (its card opens), then tap the **Scent cone** button (on a small phone it may be under
-**More**, the three dots, while the card is open). The cone starts at the picked spot,
+**Map tools** while the card is open). The cone starts at the picked spot,
 and moves along when you pick another one. The wind label names it (**From: Ridge stand**), and the map moves so the
 cone shows clear of the buttons on the right.
 
@@ -2746,10 +2749,11 @@ Web app: "No fix" waits 2 minutes, because browsers may only send a new position
 1. Tap the **My location** button once.
 2. On iPhone, allow **Motion & Orientation** when asked.
 3. Hold the phone flat, away from metal, a truck or a rifle.
+4. For the map itself to turn, tap the compass (last round button) so it says **Turns with me**.
 
 ![The map with the My location button on the right](images/map-overview.webp)
 
-Said no before? Close Cheap Hunter, open it again and tap the locate button: iPhone asks again. If it doesn't, look for **Motion & Orientation** in your iPhone's Safari settings.
+Said no before? Close Cheap Hunter, open it again and tap **My location**: iPhone asks again. If it doesn't, look for **Motion & Orientation** in your iPhone's Safari settings.
 
 > **Good to know**
 >

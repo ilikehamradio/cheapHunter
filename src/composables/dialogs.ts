@@ -1,5 +1,6 @@
 /** Native-feeling alerts / confirms / prompts / toasts (Ionic overlays). */
 import { actionSheetController, alertController, toastController, type ToastOptions } from '@ionic/vue';
+import { iconDataUrl } from '../components/icons';
 
 export async function showAlert(header: string, message?: string) {
   const a = await alertController.create({ header, message, buttons: ['OK'] });
@@ -97,11 +98,15 @@ export async function confirmWithBox(header: string, message: string, okText: st
   return { checked: values.includes('checked') };
 }
 
-export async function choose<T extends string>(header: string, options: { text: string; value: T; destructive?: boolean }[]): Promise<T | null> {
+/** A list to pick one from (an action sheet). `icon`: an icon name (components/icons.ts) shown before the row's words. */
+export async function choose<T extends string>(
+  header: string,
+  options: { text: string; value: T; destructive?: boolean; icon?: string }[],
+): Promise<T | null> {
   const s = await actionSheetController.create({
     header,
     buttons: [
-      ...options.map((o) => ({ text: o.text, role: o.destructive ? 'destructive' : undefined, data: o.value })),
+      ...options.map((o) => ({ text: o.text, role: o.destructive ? 'destructive' : undefined, data: o.value, ...(o.icon ? { icon: iconDataUrl(o.icon) } : {}) })),
       { text: 'Cancel', role: 'cancel' },
     ],
   });

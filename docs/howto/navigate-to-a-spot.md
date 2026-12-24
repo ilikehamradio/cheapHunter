@@ -28,6 +28,6 @@ is. The line and distance work with no signal; the terrain needs elevation data,
 - Buttons at the bottom: **Follow me**, **North up / Facing** (the map turns with you), the travel mode, **Map app**
   and **End**.
 - *"Waiting for GPS…"* Step outside or wait a moment. Check that location is allowed.
-- *The arrow spins.* Hold the phone flat and away from metal. On iPhone, tap the locate button once so the app can
+- *The arrow spins.* Hold the phone flat and away from metal. On iPhone, tap **My location** once so the app can
   use the compass.
 </details>

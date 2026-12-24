@@ -34,7 +34,7 @@ test('stale: no new fix for 15 s is "No fix", however good the last one was', ()
 test('no fix yet, and location refused', () => {
   expect(gpsQuality({ accuracy: null, timestamp: null }, NOW)).toMatchObject({ level: 'none', ageMs: null });
   expect(gpsQuality({ accuracy: null, timestamp: null, denied: true }, NOW)).toMatchObject({ level: 'off', label: 'GPS off' });
-  expect(gpsQuality({ accuracy: null, timestamp: null, denied: true }, NOW).tip).toMatch(/locate button/);
+  expect(gpsQuality({ accuracy: null, timestamp: null, denied: true }, NOW).tip).toMatch(/Tap My location/);
 });
 
 test('a fix stamped a little in the future (phone clock behind GPS time) counts as fresh', () => {

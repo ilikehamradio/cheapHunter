@@ -31,8 +31,13 @@ export type SettingsData = {
   lastZoom: number;
   /** Map rotation when the app was last used (degrees; 0 = north up). */
   lastBearing: number;
-  /** Locate-button mode when the app was last used, so it starts the same way. */
+  /**
+   * Whether the map followed you when the app was last used, so it starts the same way. ('headingUp' only in settings
+   * saved before the map's turning moved to the compass: read as 'follow' plus mapTurns, see migrateSettings.)
+   */
   lastFollow: 'off' | 'follow' | 'headingUp';
+  /** The compass's choice: false = north up; true = while following you, the map turns with the way you face. */
+  mapTurns: boolean;
   /** Version of the disclaimer the user accepted (0 = never). See lib/legal.ts. */
   acceptedDisclaimerVersion: number;
   /** Ask "Start recording your walk?" before the map's Record button starts a track ("Don't ask again" turns it off). */
@@ -60,12 +65,28 @@ export const DEFAULT_SETTINGS: SettingsData = {
   lastCenter: [-98.5, 39.5],
   lastZoom: 4,
   lastBearing: 0,
-  lastFollow: 'headingUp',
+  lastFollow: 'follow',
+  mapTurns: false,
   acceptedDisclaimerVersion: 0,
   askBeforeRecording: true,
 };
 
 const KEY = 'cheaphunter-settings';
+
+/**
+ * Settings saved by an older version, brought up to date. Before mapTurns existed, the My location button cycled
+ * heading up, north up and off, and a new install started in heading up. A saved 'headingUp' from then is nearly always
+ * that untouched default (the cycle passed through it to reach anything else), so it becomes north-up following;
+ * "Turns with me" is one tap on the compass. Settings that already have mapTurns are left alone.
+ */
+export function migrateSettings(saved: Record<string, unknown>): Partial<SettingsData> {
+  const out = { ...saved } as Partial<SettingsData> & Record<string, unknown>;
+  if (!('mapTurns' in saved)) {
+    if (out.lastFollow === 'headingUp') out.lastFollow = 'follow';
+    out.mapTurns = false;
+  }
+  return out;
+}
 
 /** App settings. Reactive; changes are saved automatically once loaded. */
 export const settings = reactive<SettingsData>(structuredClone(DEFAULT_SETTINGS));
@@ -83,7 +104,7 @@ export async function loadSettings() {
   stopSaving?.();
   try {
     const { value } = await Preferences.get({ key: KEY });
-    Object.assign(settings, structuredClone(DEFAULT_SETTINGS), value ? JSON.parse(value) : {});
+    Object.assign(settings, structuredClone(DEFAULT_SETTINGS), value ? migrateSettings(JSON.parse(value)) : {});
   } catch {
     Object.assign(settings, structuredClone(DEFAULT_SETTINGS));
   }

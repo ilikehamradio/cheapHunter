@@ -19,7 +19,7 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 
 ![The map with the blue dot for your position and the round buttons on the right](../images/map-overview.webp)
 
-- iPhone: to make the map turn with you, tap the locate button once and allow **Motion & Orientation**.
+- iPhone: to make the map turn with you, tap **My location** or the compass once and allow **Motion & Orientation**.
 - Refused location by mistake? **My location** and **Mark spot** say so and show these steps (not "Waiting for a GPS
   fix"). **Mark spot** also offers **Mark at the + instead**, to mark the spot at the cross in the middle of the map.
 - Your location stays on your phone. It's only used to draw the map.

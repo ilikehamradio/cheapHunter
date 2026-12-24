@@ -52,7 +52,7 @@ const TIPS: Record<GpsLevel, string> = {
   fair: 'Under heavy cover GPS can drift. Stand still for a moment or step into an opening.',
   poor: 'GPS is guessing. Stand still for a moment, hold the phone up, or step into an opening.',
   none: 'No GPS fix. Make sure location is on, then stand still in an opening for a minute.',
-  off: 'Location is off for Cheap Hunter. Tap the locate button to allow it.',
+  off: 'Location is off for Cheap Hunter. Tap My location to allow it.',
 };
 const LABELS: Record<GpsLevel, string> = { good: 'Good', fair: 'Fair', poor: 'Poor', none: 'No fix', off: 'GPS off' };
 

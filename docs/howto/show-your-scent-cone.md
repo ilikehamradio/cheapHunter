@@ -9,7 +9,7 @@ image: wind-scent-cone.webp
 disclaimers: weather-credit, gps-accuracy
 ---
 1. Tap the **Scent cone** button on the map (the wavy lines). On a small phone with a card open, it may be under
-   **More** (three dots).
+   **Map tools**: tap that, then **Scent cone**.
 2. A cone is drawn **downwind** from you: where your scent goes. The label says the wind and which way your scent
    drifts ("Wind SW 6 mph · scent → NE"). Under that it says where the cone starts: **From: you**.
    With a spot picked on the map (its card open), the cone is drawn from that spot instead (**From:** and the spot's

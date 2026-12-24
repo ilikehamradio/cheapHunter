@@ -299,3 +299,10 @@ export const ICONS: Record<string, string> = {
 export type IconName = keyof typeof ICONS;
 
 export const iconPath = (name: string) => ICONS[name] ?? ICONS['map-marker'];
+
+/**
+ * An icon as an SVG data URL, for places that take an icon address (an action sheet row's ion-icon). Not URL-encoded:
+ * ion-icon reads a ";utf8," data URL's markup as is (no fetch, so it works offline and under the page's CSP).
+ */
+export const iconDataUrl = (name: string) =>
+  `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="${iconPath(name)}"/></svg>`;

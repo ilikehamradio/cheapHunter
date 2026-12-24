@@ -62,11 +62,18 @@ describe('Round map buttons', () => {
   const map = src('src/views/MapPage.vue');
   it('each has a visible label under it', () => {
     for (const l of ['Layers', 'Mark spot', 'Scent cone']) expect(map).toContain(`<span class="fab-label">${l}</span>`);
-    expect(map).toContain("{{ headingUp ? 'Heading up' : follow ? 'Following' : 'My location' }}");
+    expect(map).toContain('<span class="fab-label">My location</span>');
+    expect(map).toMatch(/:label="compass\.label"/);
   });
-  it("heading-up follow mode doesn't use a compass icon next to the real compass", () => {
-    expect(map).not.toMatch(/headingUp \? 'compass-outline'/);
-    expect(map).toMatch(/headingUp \? 'navigation-variant'/);
+  it('My location does one thing: no hidden mode cycle, no heading-up label', () => {
+    expect(map).not.toContain('Heading up');
+    expect(map).not.toContain('headingUpOn');
+    expect(map).toMatch(/if \(follow\.value\) return void map\.value\?\.easeTo\(\{ center: me\.value\.coord/);
+  });
+  it('the compass always shows on the map, and More lists it in words', () => {
+    expect(map).toContain("const fabIds = computed<FabId[]>(() => ['layers', 'locate', 'mark', 'scent', 'compass']);");
+    expect(map).toContain('compass: `Compass: ${compass.value.label}`');
+    expect(map).toContain("else if (pick === 'compass') void onCompassPress();");
   });
 });
 

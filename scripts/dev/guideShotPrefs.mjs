@@ -13,7 +13,7 @@ export const MAP_LAYERS = { showWaypoints: true, showTracks: true, showShapes: t
 export function basePrefs(center) {
   return {
     acceptedDisclaimerVersion: 4, lastCenter: [center.lon, center.lat], lastZoom: center.zoom, lastBearing: 0,
-    lastFollow: 'off', showParcels: false, appearance: 'light', basemap: 'topo', coordFormat: 'dd', units: 'imperial',
+    lastFollow: 'off', mapTurns: false, showParcels: false, appearance: 'light', basemap: 'topo', coordFormat: 'dd', units: 'imperial',
     ...MAP_LAYERS,
   };
 }

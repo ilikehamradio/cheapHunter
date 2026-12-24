@@ -55,7 +55,8 @@ import {
 import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
 import { areaLabelPoint, guessAreaLabel, lineLabelPoint, type Pt } from '../map/labelAnchors';
 import { controlsBottom } from '../map/mapControls';
-import { cardCap, FAB_CLEAR_PX, fitFabs } from '../map/fabFit';
+import { cardCap, cardComfort, FAB_CLEAR_PX, fabsBeside, fitFabs, toolsBadge } from '../map/fabFit';
+import { compassText, isTurned } from '../map/mapTurn';
 import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
 import { onAppResume } from '../lib/resumeRecovery';
 import '../map/markers.css';
@@ -80,15 +81,15 @@ const follow = computed(() => followSince.value !== null && (!mapBus.flyTarget |
 const navigating = computed(() => !!mapBus.navTarget && mapBus.mode === 'browse');
 const setFollow = (on: boolean) => (followSince.value = on ? Date.now() : null);
 /**
- * Third press of the locate button: follow AND turn the map so the way you face points up, like a
- * car GPS. Only while following (any pan ends both).
+ * "Turns with me" (the compass's choice, settings.mapTurns): while following you, the map turns so the way you face
+ * points up, like a car GPS. A pan ends following (the map stays as it is) but not the choice: My location turns it
+ * again.
  */
-const headingUpOn = ref(false);
-const headingUp = computed(() => headingUpOn.value && follow.value && !navigating.value);
+const headingUp = computed(() => settings.mapTurns && follow.value && !navigating.value);
 // remembered for next launch (navigation's own following isn't: navigation doesn't survive a restart)
-watch([follow, headingUp], () => {
+watch(follow, () => {
   if (navigating.value) return;
-  setSettings({ lastFollow: headingUp.value ? 'headingUp' : follow.value ? 'follow' : 'off' });
+  setSettings({ lastFollow: follow.value ? 'follow' : 'off' });
 });
 
 function endNavigation() {
@@ -190,9 +191,9 @@ function clearMapArea(m: MlMap, bottom: number) {
  * card scrolls inside past that, and its bottom (with its actions) always sits just above the toolbar.
  */
 const cardRoom = ref<number | null>(null);
-/** The round map buttons, top to bottom (the compass only while the map is turned). */
+/** The round map buttons, top to bottom (the compass, last, switches North up / Turns with me). */
 type FabId = 'layers' | 'locate' | 'mark' | 'scent' | 'compass';
-const fabIds = computed<FabId[]>(() => ['layers', 'locate', 'mark', 'scent', ...(showCompassRose.value ? (['compass'] as const) : [])]);
+const fabIds = computed<FabId[]>(() => ['layers', 'locate', 'mark', 'scent', 'compass']);
 /** The map buttons that fit above the card or panel at the bottom, and those behind More (null: all fit). */
 const fabFit = ref<{ shown: FabId[]; more: FabId[] } | null>(null);
 const fabOn = (id: FabId) => !fabFit.value || fabFit.value.shown.includes(id);
@@ -204,29 +205,45 @@ function fitControls() {
   const fabsTop = fabs.getBoundingClientRect().top;
   // the card grows upward from where its bottom sits (just above the toolbar)
   const slot = b.querySelector('.card-slot');
-  cardRoom.value = slot ? cardCap(slot.getBoundingClientRect().bottom, fabsTop, fabIds.value.length) : null;
-  const tops = [...b.querySelectorAll(':scope > :not(.card-slot), .card-slot > *')]
-    .map((el) => el.getBoundingClientRect())
-    .filter((r) => r.width && r.height)
-    .map((r) => r.top);
-  const fit = tops.length ? fitFabs(fabIds.value, Math.min(...tops) - FAB_CLEAR_PX - fabsTop) : null;
+  const slotBottom = slot?.getBoundingClientRect().bottom ?? 0;
+  const tops = () =>
+    [...b.querySelectorAll(':scope > :not(.card-slot), .card-slot > *')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width && r.height)
+      .map((r) => r.top);
+  // north up and not turning with you: the compass steps aside first (nothing to put back), so a card or panel doesn't
+  // push My location behind Map tools just to keep it
+  const optional = !settings.mapTurns && !mapTurned.value;
+  const panelTops = slot ? [] : tops();
+  const ids = fabsBeside(fabIds.value, optional, (n) =>
+    slot ? cardComfort(slotBottom, fabsTop, n) : !panelTops.length || fitFabs(fabIds.value, Math.min(...panelTops) - FAB_CLEAR_PX - fabsTop).shown.length >= n,
+  );
+  cardRoom.value = slot ? cardCap(slotBottom, fabsTop, ids.length) : null;
+  const t = slot ? tops() : panelTops;
+  const fit = t.length ? fitFabs(ids, Math.min(...t) - FAB_CLEAR_PX - fabsTop) : null;
   fabFit.value = fit && fit.shown.length < fabIds.value.length ? fit : null;
 }
-/** More (short phones): the map buttons that didn't fit, in a list. */
-async function onFabMore() {
-  const label: Record<FabId, string> = {
-    layers: 'Map layers',
-    locate: headingUp.value ? 'Following you, heading up' : follow.value ? 'Following you, north up' : 'My location',
-    mark: 'Mark spot at my location',
-    scent: mapBus.scentCone ? 'Hide the scent cone' : 'Show the scent cone',
-    compass: 'North up',
-  };
-  const pick = await choose<FabId>('Map buttons', (fabFit.value?.more ?? []).map((id) => ({ text: label[id], value: id })));
+/** Each round button's icon, also on its row under Map tools and on the Map tools button itself. */
+const fabIcon = (id: FabId) =>
+  ({ layers: 'layers-outline', locate: me.value ? 'crosshairs-gps' : 'crosshairs', mark: 'map-marker-plus', scent: 'weather-windy', compass: 'compass-outline' })[id];
+/** Each round button's words (its label), the same under Map tools. */
+const fabWords = (id: FabId) =>
+  ({
+    layers: 'Layers',
+    locate: follow.value && me.value ? 'My location (following you)' : 'My location',
+    mark: 'Mark spot',
+    scent: mapBus.scentCone ? 'Scent cone (on)' : 'Scent cone',
+    compass: `Compass: ${compass.value.label}`,
+  })[id];
+const tools = computed(() => toolsBadge(fabFit.value?.more ?? [], (id) => fabWords(id).replace(/ \(.*\)$/, '')));
+/** Map tools (short phones with a card open): the map buttons that didn't fit, in a list with their icons. */
+async function onFabTools() {
+  const pick = await choose<FabId>('Map tools', (fabFit.value?.more ?? []).map((id) => ({ text: fabWords(id), value: id, icon: fabIcon(id) })));
   if (pick === 'layers') router.push('/layers');
   else if (pick === 'locate') void onLocatePress();
   else if (pick === 'mark') void markMyLocation();
   else if (pick === 'scent') mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' });
-  else if (pick === 'compass') northUp();
+  else if (pick === 'compass') void onCompassPress();
 }
 // a spot's quick edit ends when its card goes (another spot, closed, measuring or navigating)
 watch([() => selectedSpot.value?.id, () => mapBus.mode, navigating], ([id]) => {
@@ -466,26 +483,37 @@ async function locationUnavailable(markInstead = false) {
   if (await confirmDialog('Location not available', msg, 'Mark at the + instead')) openNewWaypoint(mapBus.center[0], mapBus.center[1]);
 }
 /**
- * Locate button: off → follow you, heading up (the way you face is the top of the screen) →
- * follow you, north up → off. While navigating it just toggles following.
+ * My location: center on you and follow you (north up, or turning with you if the compass says "Turns with me"). It
+ * does only that: tapped again while following, it just centers on you again. Moving the map stops following.
  */
 async function onLocatePress() {
-  requestCompassPermission();
+  requestCompassPermission(); // the arrow on your dot turns with the compass too
   // refused before (perhaps by mistake at first start): ask again, and say so if it's still no
   if (!me.value && meStatus.value === 'denied' && !(await retryLocation())) return locationUnavailable();
-  if (follow.value && !navigating.value && headingUp.value) {
-    headingUpOn.value = false; // the facing watch turns the map back to north
-    return;
-  }
-  if (follow.value) {
-    headingUpOn.value = false;
-    return setFollow(false);
-  }
   if (!me.value) return locationUnavailable();
-  headingUpOn.value = !navigating.value;
-  if (headingUpOn.value && facingHeading.value === null) void toast('No compass reading yet — the map will turn once you start moving');
+  if (follow.value) return void map.value?.easeTo({ center: me.value.coord, duration: 500 });
   map.value?.flyTo({ center: me.value.coord, zoom: Math.max(mapBus.zoom, 16), duration: 700 });
   setFollow(true);
+}
+/**
+ * The compass under the map buttons switches "North up" ⇄ "Turns with me" (remembered). Turned by hand with north up
+ * chosen, it first just puts north back up. "Turns with me" turns the map around you, so it starts following you too.
+ */
+async function onCompassPress() {
+  requestCompassPermission();
+  if (settings.mapTurns || mapTurned.value) {
+    setSettings({ mapTurns: false });
+    map.value?.easeTo({ bearing: 0, duration: 500 });
+    return;
+  }
+  if (!me.value && meStatus.value === 'denied' && !(await retryLocation())) return locationUnavailable();
+  if (!me.value) return locationUnavailable();
+  setSettings({ mapTurns: true });
+  if (facingHeading.value === null) void toast('No compass reading yet — the map will turn once you start moving');
+  if (!follow.value) {
+    map.value?.flyTo({ center: me.value.coord, zoom: Math.max(mapBus.zoom, 16), duration: 700 });
+    setFollow(true);
+  }
 }
 // ---------- first start: a welcome card (where you are, three tips), once ----------
 const WELCOME_KV = 'welcome-seen';
@@ -749,9 +777,8 @@ onMounted(() => {
     void dropAt(e.lngLat);
   });
 
-  // start the way the app was left: following you (and heading up) if it was
+  // start the way the app was left: following you if it was (turning with you if the compass says so)
   if (settings.lastFollow !== 'off') {
-    headingUpOn.value = settings.lastFollow === 'headingUp';
     setFollow(true); // centers on you once there's a GPS fix
   }
   // otherwise center on the user at launch (unless they start moving the map first)
@@ -1158,7 +1185,7 @@ function updateArrow() {
   if (!arrow) return;
   arrow.style.display = heading.value === null ? 'none' : 'block';
   if (heading.value === null) return;
-  // heading up: the map turns so the way you face is up, so the arrow simply points up (drawing it as
+  // turning with you: the map turns so the way you face is up, so the arrow simply points up (drawing it as
   // compass minus the map's rotation made it swing during every turn, as the map eases behind)
   // otherwise the marker doesn't rotate with the map, so subtract the map's rotation
   arrow.style.transform = facing.value ? 'none' : `rotate(${heading.value - mapBearing.value}deg)`;
@@ -1241,7 +1268,7 @@ const navFollow = computed(() => navigating.value && follow.value);
  * Smooth following. GPS fixes arrive about once a second; instead of a separate eased camera move
  * per fix (which lurches: speed up, stop, speed up), one animation loop glides the dot, and the
  * map with it, from the last fix to the new one over the time between fixes. The compass is
- * eased the same way, so heading-up turns steadily instead of twitching on every reading.
+ * eased the same way, so turning with you goes steadily instead of twitching on every reading.
  */
 let raf = 0;
 let touching = 0;
@@ -1253,7 +1280,7 @@ let lastFrame = 0;
 let lastAccAt = 0;
 let accShown = '';
 /**
- * Heading up: the map turns toward the (already smoothed) heading. Standing still it holds until
+ * Turning with you: the map turns toward the (already smoothed) heading. Standing still it holds until
  * you've turned 2°+, so small wobble doesn't keep nudging it; once turning it follows to within 0.3°.
  */
 let turning = false;
@@ -1356,20 +1383,20 @@ watch([follow, facing, facingHeading, navFollow, ready], () => {
   followPad = undefined;
   kick();
 });
-// back to north up when switching off "facing" or ending navigation; but not when heading up ended
-// because you panned the map (it stays turned; the compass turns it back)
+// back to north up when switching off "facing" or ending navigation; but not when turning with you ended because
+// following did (you panned the map: it stays turned; the compass turns it back)
 watch(facing, (on) => {
-  const panned = headingUpOn.value && !follow.value;
-  if (!follow.value) headingUpOn.value = false;
+  const panned = settings.mapTurns && !follow.value;
   if (!on && !panned && map.value && Math.abs(map.value.getBearing()) > 0.5) map.value.easeTo({ bearing: 0, duration: 500 });
 });
-/** The compass shows whenever the map isn't north-up (rotated by hand), and always in heading-up / facing mode. */
-const showCompassRose = computed(() => facing.value || Math.abs(((mapBearing.value % 360) + 540) % 360 - 180) > 0.5);
+const mapTurned = computed(() => isTurned(mapBearing.value));
+const compass = computed(() => compassText(settings.mapTurns, mapTurned.value));
+/** While navigating, the compass (in the banner) shows when the map isn't north up. On the map it always shows. */
+const showCompassRose = computed(() => facing.value || mapTurned.value);
 // the compass came or went: fit the map buttons again (see fitControls)
-watch(fabIds, () => void nextTick(fitControls));
+watch([fabIds, () => settings.mapTurns, mapTurned], () => void nextTick(fitControls));
 function northUp() {
-  if (headingUp.value) headingUpOn.value = false; // keeps following, north up
-  else if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
+  if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
   else map.value?.easeTo({ bearing: 0, duration: 500 });
 }
 /** Switch walking / UTV / truck mid-navigation: re-zooms for the mode and recalculates the ETA. */
@@ -1559,13 +1586,15 @@ function fly(t: typeof mapBus.flyTarget) {
             v-show="fabOn('locate')"
             class="fab-item"
             data-test="fab-locate"
-            :aria-label="headingUp ? 'Following you, heading up' : follow ? 'Following you, north up' : 'My location'"
+            :aria-label="follow && me ? 'My location: following you' : 'My location'"
+            :aria-pressed="!!(follow && me)"
             @click="onLocatePress"
           >
-            <span class="fab" :class="{ active: follow }">
-              <MdiIcon :name="headingUp ? 'navigation-variant' : follow ? 'navigation' : me ? 'crosshairs-gps' : 'crosshairs'" :color="follow ? '#fff' : undefined" />
+            <!-- green while it follows you; not before there's a fix (a new install starts following, location may be off) -->
+            <span class="fab" :class="{ active: follow && me }">
+              <MdiIcon :name="me ? 'crosshairs-gps' : 'crosshairs'" :color="follow && me ? '#fff' : undefined" />
             </span>
-            <span class="fab-label">{{ headingUp ? 'Heading up' : follow ? 'Following' : 'My location' }}</span>
+            <span class="fab-label">My location</span>
           </button>
           <button v-show="fabOn('mark')" class="fab-item" aria-label="Mark spot: a spot at your location" data-test="fab-mark" @click="markMyLocation">
             <span class="fab"><MdiIcon name="map-marker-plus" /></span><span class="fab-label">Mark spot</span>
@@ -1580,10 +1609,22 @@ function fly(t: typeof mapBus.flyTarget) {
             <span class="fab" :class="{ active: !!mapBus.scentCone }"><MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" /></span>
             <span class="fab-label">Scent cone</span>
           </button>
-          <CompassRose v-if="showCompassRose" v-show="fabOn('compass')" :bearing="mapBearing" :size="46" @press="northUp" />
-          <!-- a short phone with a card open: the buttons that don't fit above it, in a list -->
-          <button v-if="fabFit?.more.length" class="fab-item" aria-label="More map buttons" data-test="fab-more" @click="onFabMore">
-            <span class="fab"><MdiIcon name="dots-horizontal" /></span><span class="fab-label">More</span>
+          <CompassRose
+            v-show="fabOn('compass')"
+            :bearing="mapBearing"
+            :size="46"
+            :label="compass.label"
+            :aria="compass.aria"
+            data-test="fab-compass"
+            @press="onCompassPress"
+          />
+          <!-- a short phone with a card open: the buttons that don't fit above it, in a list (first one's icon + count) -->
+          <button v-if="tools.first" class="fab-item" :aria-label="tools.aria" data-test="fab-tools" @click="onFabTools">
+            <span class="fab tools">
+              <MdiIcon :name="fabIcon(tools.first)" :size="tools.extra ? 20 : 22" />
+              <span v-if="tools.extra" class="tools-count" aria-hidden="true">+{{ tools.extra }}</span>
+            </span>
+            <span class="fab-label">Map tools</span>
           </button>
         </div>
 
@@ -1872,13 +1913,22 @@ function fly(t: typeof mapBus.flyTarget) {
 .fab.active {
   background: var(--ch-brand);
 }
+.fab.tools {
+  flex-direction: column;
+  gap: 0;
+  line-height: 1;
+}
+.tools-count {
+  font-size: 12px;
+  font-weight: 800;
+}
 .fab-item {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  /* labels line up with the circles' right edge: a long one ("Turns with me") grows to the left, never off screen */
+  align-items: flex-end;
   gap: 2px;
-  width: 64px;
-  margin-right: -9px; /* the 46 px circle stays where it was; the label may be wider */
+  min-width: 46px;
   padding: 0;
   border: 0;
   background: none;

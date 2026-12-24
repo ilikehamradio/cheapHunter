@@ -3,7 +3,7 @@
  * scrolls inside (its actions never run behind the toolbar), and markers under the bars fade and take no taps.
  */
 import { readFileSync } from 'node:fs';
-import { CARD_FAB_SLOTS, cardCap, COMFORT_CARD_PX, FAB_CLEAR_PX, FAB_SLOT_PX, fitFabs, MIN_CARD_PX } from '../../src/map/fabFit';
+import { CARD_FAB_SLOTS, cardCap, cardComfort, COMFORT_CARD_PX, FAB_CLEAR_PX, FAB_SLOT_PX, fabsBeside, fitFabs, MIN_CARD_PX, toolsBadge } from '../../src/map/fabFit';
 import { underOverlay } from '../../src/map/stacking';
 
 const FABS = ['layers', 'locate', 'mark', 'scent'] as const;
@@ -81,20 +81,57 @@ describe('underOverlay', () => {
   });
 });
 
+describe('fabsBeside (the compass steps aside first)', () => {
+  const five = ['layers', 'locate', 'mark', 'scent', 'compass'];
+  test('north up and room for all: all five', () => {
+    expect(fabsBeside(five, true, () => true)).toEqual(five);
+  });
+  test('north up and not enough room: the compass steps aside, the others stay', () => {
+    expect(fabsBeside(five, true, (n) => n < 5)).toEqual(five.slice(0, 4));
+  });
+  test('turned, or turning with you: the compass stays (it puts north back up)', () => {
+    expect(fabsBeside(five, false, () => false)).toEqual(five);
+  });
+  test('cardComfort: true only when the card keeps COMFORT_CARD_PX under all the buttons', () => {
+    const top = 100;
+    const need = (n: number) => top + n * FAB_SLOT_PX - 6 + FAB_CLEAR_PX + COMFORT_CARD_PX;
+    expect(cardComfort(need(5), top, 5)).toBe(true);
+    expect(cardComfort(need(5) - 1, top, 5)).toBe(false);
+    expect(cardComfort(need(5) - 1, top, 4)).toBe(true);
+  });
+});
+
+describe('toolsBadge (the Map tools button)', () => {
+  const name = (id: string) => ({ locate: 'My location', mark: 'Mark spot', scent: 'Scent cone' })[id] ?? id;
+  test("the first hidden button's icon and how many more", () => {
+    expect(toolsBadge(['locate', 'mark', 'scent'], name)).toEqual({ first: 'locate', extra: 2, aria: 'Map tools: My location and 2 more' });
+  });
+  test('just one behind it: its icon, no count', () => {
+    expect(toolsBadge(['scent'], name)).toEqual({ first: 'scent', extra: 0, aria: 'Map tools: Scent cone' });
+  });
+  test('none behind it: no button', () => {
+    expect(toolsBadge([], name).first).toBeUndefined();
+  });
+});
+
 describe('MapPage wiring', () => {
   const page = readFileSync('src/views/MapPage.vue', 'utf8');
   test('the map buttons fit above the card or panel; the rest go behind More', () => {
-    expect(page).toContain("fitFabs(fabIds.value, Math.min(...tops) - FAB_CLEAR_PX - fabsTop)");
-    expect(page).toContain('cardRoom.value = slot ? cardCap(slot.getBoundingClientRect().bottom, fabsTop, fabIds.value.length) : null;');
+    expect(page).toContain('const fit = t.length ? fitFabs(ids, Math.min(...t) - FAB_CLEAR_PX - fabsTop) : null;');
+    expect(page).toContain('cardRoom.value = slot ? cardCap(slotBottom, fabsTop, ids.length) : null;');
+    expect(page).toContain('const optional = !settings.mapTurns && !mapTurned.value;');
     for (const id of ['layers', 'locate', 'mark', 'scent', 'compass']) expect(page).toContain(`v-show="fabOn('${id}')"`);
-    expect(page).toContain('data-test="fab-more" @click="onFabMore"');
-    expect(page).toContain("choose<FabId>('Map buttons'");
+    expect(page).toContain('data-test="fab-tools" @click="onFabTools"');
+    expect(page).toContain("choose<FabId>('Map tools', (fabFit.value?.more ?? []).map((id) => ({ text: fabWords(id), value: id, icon: fabIcon(id) })))");
+    // never called "More" (the toolbar may use that word), and no bare three dots
+    expect(page).not.toContain('<span class="fab-label">More</span>');
+    expect(page).not.toContain('dots-horizontal');
     // laid out again whenever the panels change size, the window turns, or the compass comes and goes
     expect(page).toMatch(/cardOpen\.value = [^\n]+\n {2}fitControls\(\);/);
     expect(page).toContain("m.on('resize', fitControls);");
-    expect(page).toContain('watch(fabIds, () => void nextTick(fitControls));');
+    expect(page).toContain('watch([fabIds, () => settings.mapTurns, mapTurned], () => void nextTick(fitControls));');
     // the watch reads the compass's computed at once: declared after it, or the map page fails to start
-    expect(page.indexOf('watch(fabIds,')).toBeGreaterThan(page.indexOf('const showCompassRose = computed('));
+    expect(page.indexOf('watch([fabIds,')).toBeGreaterThan(page.indexOf('const showCompassRose = computed('));
   });
   test('every card is capped and scrolls inside (no 180 px floor that covers the buttons)', () => {
     expect(page).not.toContain('Math.max(180');
