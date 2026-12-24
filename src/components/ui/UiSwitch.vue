@@ -22,6 +22,7 @@ function onChange(e: Event) {
   position: relative;
   display: inline-block;
   flex-shrink: 0;
+  padding: 8px 0; /* a 44 px tall target around the 28 px switch */
 }
 input {
   position: absolute;

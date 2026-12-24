@@ -30,3 +30,10 @@ test('contrast: the nav banner is a dark blaze orange and dark mode has a lighte
   expect(theme).toContain('--ch-brand-ink: #8cc799;');
   expect(rule(src('components/SpotCard.vue'), '.act')).toContain('color: var(--ch-brand-ink)');
 });
+
+test('switches and card close buttons are at least 44 px to tap', () => {
+  expect(rule(src('components/ui/UiSwitch.vue'), '.switch')).toContain('padding: 8px 0');
+  const r = rule(src('theme/app.css'), '.icon-btn');
+  expect(r).toContain('min-width: 44px');
+  expect(r).toContain('min-height: 44px');
+});
