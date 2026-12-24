@@ -114,6 +114,9 @@ const featureSub = (f: LandHit) =>
       </ion-toolbar>
     </ion-header>
     <ion-content>
+      <div v-if="!q.trim()" class="hint muted" data-test="search-hint">
+        Type a town or place, a parcel ID, one of your spots, or coordinates (latitude, longitude).
+      </div>
       <button v-if="coords" class="result" @click="go(undefined, coords, undefined, formatCoord(coords[0], coords[1], 'dd'))">
         <MdiIcon name="crosshairs-gps" color="var(--ch-brand-ink)" />
         <div class="rb"><div class="rt">Go to coordinates</div><div class="muted">{{ formatCoord(coords[0], coords[1], 'dd') }}</div></div>
@@ -157,6 +160,11 @@ const featureSub = (f: LandHit) =>
 </template>
 
 <style scoped>
+.hint {
+  padding: 18px 16px;
+  font-size: 15px;
+  line-height: 1.4;
+}
 .osm {
   font-size: 11px;
   margin: 4px 16px 8px;
