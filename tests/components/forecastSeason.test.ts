@@ -480,6 +480,8 @@ describe('one month at a time', () => {
     // a month with nothing: says so and offers the nearest month with photos (never a dead end)
     expect(w.find('[data-test="no-month"]').text()).toBe('No photos found in January 2027');
     expect(w.find('[data-test="day-panel"]').text()).not.toMatch(/camera (was|were) off/i);
+    expect(w.find('[data-test="day-panel"]').text()).toContain('No photos came in this month, or they haven’t been added to the server yet.');
+    expect(w.find('[data-test="day-panel"]').text()).not.toContain('None have come in');
     expect(w.find('[data-test="near-next"]').exists()).toBe(false);
     // ‹ goes back over the year boundary: December 2026, also empty
     await w.find('[data-test="month-prev"]').trigger('click');

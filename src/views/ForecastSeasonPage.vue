@@ -477,7 +477,7 @@ async function refresh(ev: CustomEvent) {
             <template v-else>
               <h3 class="paneltitle" data-test="no-month">No photos found in {{ monthName(calMonth) }}</h3>
               <p class="note">
-                {{ calMonth === thisMonth ? 'None have come in this month yet. ' : '' }}No photos came in for this month, or they haven’t been added to the server yet.
+                No photos came in this month, or they haven’t been added to the server yet.
               </p>
               <div class="acts near">
                 <UiButton v-if="nearMonths.prev !== null" :title="`‹ ${monthName(nearMonths.prev)}`" kind="secondary" data-test="near-prev" @click="goMonth(nearMonths.prev)" />
