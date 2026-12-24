@@ -592,11 +592,13 @@ async function main() {
       await page.goBack();
       await page.waitForTimeout(800);
 
-      await spotRow('Ridge stand').locator('[aria-label="Share Ridge stand"]').click();
+      await spotRow('Ridge stand').locator('[aria-label^="More for Ridge stand"]').click();
+      await page.locator('ion-action-sheet button', { hasText: 'Share' }).first().click();
       await page.locator('ion-alert').waitFor();
       await shot('spot-share', { wait: 900 });
       await closeOverlays();
-      await spotRow('Ridge buck').locator('[aria-label="Share Ridge buck"]').click();
+      await spotRow('Ridge buck').locator('[aria-label^="More for Ridge buck"]').click();
+      await page.locator('ion-action-sheet button', { hasText: 'Share' }).first().click();
       await page.locator('ion-alert').waitFor();
       await shot('spot-share-harvest', { wait: 900 });
       await closeOverlays();
@@ -633,7 +635,7 @@ async function main() {
         await page.waitForTimeout(400);
       }
       await shot('measure-distance', { wait: 800 });
-      await page.locator('.measure .mini', { hasText: 'Distance' }).click();
+      await page.locator('[data-test="measure-area"]').click();
       await shot('measure-area', { wait: 800 });
       await page.locator('.measure .mini', { hasText: 'Save' }).click();
       await page.locator('.measure-save input').fill('Lower bench');
