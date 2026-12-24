@@ -14,7 +14,7 @@ import { useNav } from '../composables/nav';
 import { effectiveFov, facingLabel } from '../lib/facing';
 import {
   ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer, getCameraSightings,
-  loadForecast, pct, saveCameraPlace, supportsFacing, supportsFov, upcomingWindows, type CameraSightings, type ForecastResponse, type ServerProperty,
+  loadForecast, pct, saveCameraPlace, sitPct, supportsFacing, supportsFov, upcomingWindows, type CameraSightings, type ForecastResponse, type ServerProperty,
 } from '../lib/forecastServer';
 import { formatDistance } from '../lib/geo';
 import { HttpError } from '../lib/platform/http';
@@ -226,7 +226,7 @@ async function useServers() {
           <div v-for="s in sits" :key="s.key" class="sit">
             <div class="animal">{{ s.name }}</div>
             <div v-if="s.next" class="when">
-              Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} <b>{{ pct(s.next.p) }}</b>
+              Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} <b>{{ sitPct(s.next.p) }}</b>
             </div>
             <div v-else class="when muted">No good sit in the forecast</div>
             <div v-if="typeof s.usual === 'number'" class="usual muted">Usual hourly odds {{ pct(s.usual) }}</div>

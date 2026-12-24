@@ -1309,6 +1309,8 @@ export function parseLocal(ts: string): Date {
 }
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
+/** A best sit's chance of a visit, as shown: never "100%" (a rough guess, not a promise), the same as the web app. Display only. */
+export const sitPct = (p: number) => `${Math.min(99, Math.round(p * 100))}%`;
 
 export function fmtWindow(w: ForecastWindow): { day: string; time: string } {
   const a = parseLocal(w.start),

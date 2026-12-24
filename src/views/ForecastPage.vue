@@ -18,7 +18,7 @@ import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
-  isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, recheckConnection, refreshRole,
+  isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
   DowngradeBlocked, openServerSettings, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
   type ServerStatus,
 } from '../lib/forecastServer';
@@ -422,7 +422,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
                 <div class="win-day">{{ fmtWindow(w).day }}</div>
                 <div class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></div>
               </div>
-              <span class="win-p">{{ pct(w.p) }}</span>
+              <span class="win-p" data-test="win-p"><b>{{ sitPct(w.p) }}</b> <span class="win-p-label"><i>chance of</i> <i>a visit</i></span></span>
             </div>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
@@ -684,15 +684,42 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 .win-body {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere; /* a long name without spaces wraps, never under the chance */
 }
 .win-day {
   font-size: 15px;
   font-weight: 600;
 }
+/* the chance stands out on the right, as on the web app: a big N% with a small label (read as "48% chance of a visit") */
 .win-p {
-  font-size: 17px;
-  font-weight: 700;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  max-width: 80px;
+}
+.win-p b {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   color: var(--ch-brand-ink);
+}
+.win-p-label {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ch-sub);
+}
+.win-p-label i {
+  font-style: normal;
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  .win-p b {
+    font-size: 24px;
+  }
 }
 .small {
   font-size: 12px;

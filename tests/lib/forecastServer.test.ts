@@ -8,7 +8,7 @@ import {
   recheckConnection, upgradeToHttpsInBackground, withdrawHttp, insecureWarning, PairingCanceled, DowngradeBlocked, DOWNGRADE_MESSAGE,
   type InsecurePrompt, parseSetupLink, normalizeSetupCode, readPairingInput, readManualInput, isSetupRequired, replaceQuestion, sameServer,
   SETUP_REQUIRED_MESSAGE, SETUP_BAD_CODE, MISTYPED_SCHEME, cachedProperties, isRefused, MAX_SAVED_FORECASTS, serverCacheId, upcomingWindows,
-  waitingForCameraNote,
+  waitingForCameraNote, pct, sitPct,
 } from '../../src/lib/forecastServer';
 import { getDb } from '../../src/lib/db';
 import { HttpError, InsecureRefused } from '../../src/lib/platform/http';
@@ -1188,4 +1188,9 @@ describe('photos waiting for a camera (GET /status waiting_for_camera)', () => {
     expect(waitingForCameraNote({})).toBeNull();
     expect(waitingForCameraNote(null)).toBeNull();
   });
+});
+
+test("a best sit's chance is shown rounded and never as 100% (a rough guess, like the web app); other odds are plain", () => {
+  expect([0.42, 0.034, 0.994, 0.995, 0.999, 1].map(sitPct)).toEqual(['42%', '3%', '99%', '99%', '99%', '99%']);
+  expect(pct(0.999)).toBe('100%');   // plain percentages (usual odds, the grid's hover text) are left as they were
 });
