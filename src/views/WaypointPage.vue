@@ -10,6 +10,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import SpotGameFields from '../components/SpotGameFields.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
+import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
@@ -35,11 +36,13 @@ import { settings } from '../lib/settings';
 import { camerasWithPlace, linkedCameras, linkState, serverIdOf, suggestLink } from '../lib/spotLink';
 
 const route = useRoute();
-const { back, toMap } = useNav();
+const { back, push, toMap } = useNav();
 /** /spot/new?lon=&lat=[&name=]: a new spot that's only saved when you tap Save. */
 const isNew = computed(() => route.params.id === 'new');
 let saved = false;
 const w = ref<Waypoint | null>(null);
+/** The link names a spot that isn't on this phone (deleted, or an old or someone else's link). */
+const missing = ref(false);
 const here = ref<[number, number] | null>(null);
 const travel = ref<TravelMode>('walk');
 const photoUrls = ref<string[]>([]);
@@ -75,6 +78,8 @@ watch(
     } else {
       w.value = await getWaypoint(id);
     }
+    missing.value = !w.value;
+    if (!w.value) return;
     snapshot = JSON.stringify(w.value);
     if (isNew.value) setTimeout(() => nameEl.value?.select(), 350);
     const fix = await lastKnownFix(30 * 60e3);
@@ -479,6 +484,18 @@ function scentHere() {
         <button class="viewer-x" aria-label="Close"><MdiIcon name="close" :size="26" color="#fff" /></button>
       </div>
     </template>
+    <UiEmpty
+      v-if="missing && !w"
+      icon="map-marker-off-outline"
+      title="This spot isn't on this phone"
+      body="It may have been deleted, or the link is from someone else's phone."
+      data-test="spot-missing"
+    >
+      <div class="missing-btns">
+        <UiButton title="Back to the map" icon="map-outline" @click="toMap()" />
+        <UiButton title="All spots" kind="secondary" icon="format-list-bulleted" @click="push('/spots')" />
+      </div>
+    </UiEmpty>
     <template v-if="w" #footer>
       <!-- fixed at the bottom, glove-sized: Save is always one tap away -->
       <div class="save-bar" data-test="save-bar">
@@ -491,6 +508,14 @@ function scentHere() {
 </template>
 
 <style scoped>
+.missing-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  width: 100%;
+  max-width: 320px;
+}
 .save-bar {
   display: flex;
   gap: 10px;

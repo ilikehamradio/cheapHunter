@@ -190,3 +190,18 @@ test('a new spot opens on its name and type, and Save sits in the fixed bar at t
   expect(w.find('[data-test=save-bar] [data-test=spot-save]').exists()).toBe(true);
   expect(w.find('[data-test=save-bar]').text()).toContain('Cancel');
 });
+
+test('a link to a spot that is not on this phone says so, with a way to the map and the spot list (A16)', async () => {
+  router.push.mockClear();
+  router.navigate.mockClear();
+  const w = await open('gone-spot-id');
+  const empty = w.find('[data-test=spot-missing]');
+  expect(empty.exists()).toBe(true);
+  expect(empty.text()).toContain("This spot isn't on this phone");
+  expect(empty.text()).toContain('It may have been deleted');
+  expect(w.find('[data-test=save-bar]').exists()).toBe(false);
+  await empty.findAll('button').find((b) => b.text().includes('All spots'))!.trigger('click');
+  expect(router.push).toHaveBeenCalledWith('/spots');
+  await empty.findAll('button').find((b) => b.text().includes('Back to the map'))!.trigger('click');
+  expect(router.navigate).toHaveBeenCalledWith('/', 'back', 'replace');
+});

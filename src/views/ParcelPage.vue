@@ -7,6 +7,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
+import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, toast } from '../composables/dialogs';
@@ -42,6 +43,8 @@ const notes = ref('');
 const saved = ref(false);
 /** On the landowner contacts list (saved once, or has a permission document). */
 const tracked = ref(false);
+/** The link names land that isn't on this phone (an old link, or the area was removed). */
+const missing = ref(false);
 
 watch(
   () => route.params.key as string | undefined,
@@ -50,6 +53,7 @@ watch(
     const row = await getFeature(key);
     land.value = null;
     f.value = row;
+    missing.value = !row;
     if (!row) return;
     if (row.kind === 'parcel') void loadParcelLand(row, publicLandInBbox).then((l) => f.value?.key === row.key && (land.value = l));
     src.value = (await allSources()).find((x) => x.id === row.source_id) ?? null;
@@ -218,10 +222,29 @@ async function share() {
         accuracy: public records may be out of date or wrong, and boundaries are approximate and not a legal survey. This is not permission to enter.
       </p>
     </template>
+    <UiEmpty
+      v-else-if="missing"
+      icon="map-marker-off-outline"
+      title="This land isn't on this phone"
+      body="The link may be old, or that area's land data was removed. Find it again on the map."
+      data-test="parcel-missing"
+    >
+      <div class="missing-btns">
+        <UiButton title="Back to the map" icon="map-outline" @click="toMap()" />
+      </div>
+    </UiEmpty>
   </AppPage>
 </template>
 
 <style scoped>
+.missing-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  width: 100%;
+  max-width: 320px;
+}
 .header {
   background: var(--ch-card);
   padding: 16px;

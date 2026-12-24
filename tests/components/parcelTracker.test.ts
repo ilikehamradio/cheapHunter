@@ -77,3 +77,11 @@ test('every tracker box keeps a visible name once filled in (A32)', async () => 
   // filled in, each box still sits inside its label
   expect(w.findAll('label.field').map((f) => f.find('.field-label').text())).toEqual(names);
 });
+
+test('a link to land that is not on this phone shows a plain message and a way back to the map (A16)', async () => {
+  const w = await open('no-such-parcel-key');
+  const empty = w.find('[data-test=parcel-missing]');
+  expect(empty.exists()).toBe(true);
+  expect(empty.text()).toContain("This land isn't on this phone");
+  expect(empty.findAll('button').some((b) => b.text().includes('Back to the map'))).toBe(true);
+});
