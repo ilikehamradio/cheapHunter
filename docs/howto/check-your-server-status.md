@@ -11,12 +11,12 @@ disclaimers: none
 Admin access key only.
 
 1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
-2. Under **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
+2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
 ![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](../images/forecast-server.webp)
 
-Below it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Open web control
+Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Open web control
 panel and Check for new versions.
 
 ![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Open web control panel and Check for new versions](../images/forecast-server-tools.webp)

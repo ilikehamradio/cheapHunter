@@ -2176,7 +2176,7 @@ key only if the server's owner allowed it.
 4. **Stop using http** switches to https if the server has it, or unpairs.
 5. **Unpair** forgets the server and deletes the saved forecast.
 
-![Paired: the server address, the key (Admin) and a not-encrypted home-network connection, then the Status: photos up to, forecast built, photo queue and cameras](images/forecast-paired.webp)
+![Paired: the server address, the key (Admin) and a not-encrypted home-network connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
 
 The key and the saved forecast stay on the phone and aren't in backups. To pair another server, use the pairing
 options lower on the same screen. With the admin access key, the same screen also has the server's
@@ -2198,12 +2198,12 @@ options lower on the same screen. With the admin access key, the same screen als
 Admin access key only.
 
 1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
-2. Under **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
+2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
 ![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](images/forecast-server.webp)
 
-Below it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Open web control
+Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Open web control
 panel and Check for new versions.
 
 ![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Open web control panel and Check for new versions](images/forecast-server-tools.webp)
@@ -2224,7 +2224,7 @@ Admin access key only.
 1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
 2. Under **Server tools**, turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
    Settings → Status), and it's off until you turn it on.
-3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**.
+3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**, just below **Server tools**.
    Tap it: your server's own update steps open in your browser. Not now? Tap its **✕**: it stays hidden until
    the next version is out.
 

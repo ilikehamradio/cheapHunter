@@ -110,6 +110,18 @@ test('admin: every server tool that left the forecast is here, plus status, the 
   expect(opened).toEqual([`${URL_}/`]);
 });
 
+test('the order: Paired, Server tools, Status, Check or unpair, then the pairing options', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const t = w.text();
+  const at = (x: string) => t.indexOf(x);
+  expect(at('Paired')).toBeGreaterThanOrEqual(0);
+  expect(at('Paired')).toBeLessThan(at('Server tools'));
+  expect(at('Server tools')).toBeLessThan(at('Status'));
+  expect(at('Status')).toBeLessThan(at('Check or unpair'));
+  expect(at('Check or unpair')).toBeLessThan(at('Pair with another server'));
+});
+
 test('admin: the server status, photo times by the day only (never a time of day: not a live game alert)', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();

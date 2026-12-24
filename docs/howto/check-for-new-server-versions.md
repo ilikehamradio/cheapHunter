@@ -13,7 +13,7 @@ Admin access key only.
 1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
 2. Under **Server tools**, turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
    Settings → Status), and it's off until you turn it on.
-3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**.
+3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**, just below **Server tools**.
    Tap it: your server's own update steps open in your browser. Not now? Tap its **✕**: it stays hidden until
    the next version is out.
 

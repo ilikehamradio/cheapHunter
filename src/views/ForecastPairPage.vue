@@ -262,6 +262,23 @@ const cameras = computed(() => {
       <UiRow v-if="connection" icon="shield-account-outline" label="Connection" :value="connection.value" :sub="connection.sub" data-test="connection-row" />
     </UiSection>
 
+    <UiSection v-if="admin" title="Server tools" data-test="server-tools">
+      <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="router.push('/forecast/share')" />
+      <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="router.push('/forecast/upload')" />
+      <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="router.push('/forecast/storage')" />
+      <UiRow
+        icon="cog-outline"
+        :label="busy === 'settings' ? 'Opening…' : 'Server settings'"
+        sub="The server's own settings page, signed in as admin"
+        data-test="server-settings"
+        @click="busy || settings()"
+      />
+      <UiRow icon="open-in-new" label="Open web control panel" sub="Cameras, share keys and settings, in your browser" data-test="web-panel" @click="openPanel" />
+      <UiRow v-if="update.enabled !== null" icon="update" :label="UPDATE_CHECK_LABEL" :sub="UPDATE_CHECK_SUB" data-test="update-check-row">
+        <template #right><UiSwitch :model-value="update.enabled === true" :label="UPDATE_CHECK_LABEL" data-test="update-check-switch" @update:model-value="toggleUpdateCheck" /></template>
+      </UiRow>
+    </UiSection>
+
     <UiSection v-if="admin && status" title="Status" data-test="server-status">
       <div v-if="updateNotice" class="update-notice">
         <UiRow
@@ -297,23 +314,6 @@ const cameras = computed(() => {
         :value="`${(c.photos ?? 0).toLocaleString()} ${c.photos === 1 ? 'photo' : 'photos'}`"
         :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined"
       />
-    </UiSection>
-
-    <UiSection v-if="admin" title="Server tools" data-test="server-tools">
-      <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="router.push('/forecast/share')" />
-      <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="router.push('/forecast/upload')" />
-      <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="router.push('/forecast/storage')" />
-      <UiRow
-        icon="cog-outline"
-        :label="busy === 'settings' ? 'Opening…' : 'Server settings'"
-        sub="The server's own settings page, signed in as admin"
-        data-test="server-settings"
-        @click="busy || settings()"
-      />
-      <UiRow icon="open-in-new" label="Open web control panel" sub="Cameras, share keys and settings, in your browser" data-test="web-panel" @click="openPanel" />
-      <UiRow v-if="update.enabled !== null" icon="update" :label="UPDATE_CHECK_LABEL" :sub="UPDATE_CHECK_SUB" data-test="update-check-row">
-        <template #right><UiSwitch :model-value="update.enabled === true" :label="UPDATE_CHECK_LABEL" data-test="update-check-switch" @update:model-value="toggleUpdateCheck" /></template>
-      </UiRow>
     </UiSection>
 
     <UiSection v-if="paired" title="Check or unpair">
