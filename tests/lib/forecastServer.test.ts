@@ -376,6 +376,14 @@ describe('API client', () => {
     expect(calls[0].body).toEqual({ ts: '2026-12-20T07:30:00', note: '' });
   });
 
+  test('I was at a camera (A11): the camera and what was done, with the camera\'s property for older servers', async () => {
+    await logVisit('2026-12-20T07:30:00', '', 2, { camera: 'cam-c', kind: 'card' });
+    expect(calls[0].body).toEqual({ ts: '2026-12-20T07:30:00', note: '', property_id: 2, camera: 'cam-c', kind: 'card' });
+    calls = [];
+    await logVisit('2026-12-20T07:30:00', 'n', 1, { kind: '' });     // not said: left out, as an older app sent it
+    expect(calls[0].body).toEqual({ ts: '2026-12-20T07:30:00', note: 'n', property_id: 1 });
+  });
+
   test('a share key cannot log a visit (the server refuses)', async () => {
     await pair(manualPairing(URL_, SHARE_TOKEN));
     const e = await logVisit('2026-12-20T07:30:00').catch((x) => x);

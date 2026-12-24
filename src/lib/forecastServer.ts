@@ -962,12 +962,21 @@ export async function endServerSettings(p: ServerPairing | null | undefined = fo
   }
 }
 
-/** Admin only: log a visit to the spot (a feed refill or check), which the forecast uses. ts is local time. */
-export async function logVisit(ts: string, note = '', propertyId?: number) {
+/** What was done on a trip to a camera (the server's refills `kind`): '' = not said. */
+export type VisitKind = '' | 'card' | 'refill' | 'check' | 'other';
+
+/**
+ * Admin only: "I was at a camera": a trip to the cameras (a card pull, a refill, a check), which the forecast uses.
+ * ts is local time. `camera` and `kind` are newer fields; send the camera's property along too, so a server from
+ * before them (which ignores both) still puts the visit on the right property.
+ */
+export async function logVisit(ts: string, note = '', propertyId?: number, more: { camera?: string; kind?: VisitKind } = {}) {
   const p = await current();
   await unlessBlocked(p);
   const body: Record<string, unknown> = { ts, note };
   if (propertyId !== undefined) body.property_id = propertyId;
+  if (more.camera) body.camera = more.camera;
+  if (more.kind) body.kind = more.kind;
   return postJson(apiBase(p.url) + '/refills', body, { headers: authHeaders(p.token), timeoutMs: TIMEOUT });
 }
 

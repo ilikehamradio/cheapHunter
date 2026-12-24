@@ -72,6 +72,8 @@ let down = new Set<string>();
 let unclaimed = false;
 /** The server refuses the key on everything but health (401/403); 0: it doesn't. */
 let refuse = 0;
+/** What POST /refills got ("I was at a camera"). */
+let posts: any[] = [];
 /** A photo a few minutes ago, in the server's local-time form. */
 const recentTs = (() => {
   const now = new Date();
@@ -92,6 +94,7 @@ beforeEach(async () => {
   alerts.length = 0;
   unclaimed = false;
   refuse = 0;
+  posts = [];
   forecastServer.blocked = null;
   resetLaunchStateForTests();
   (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
@@ -106,6 +109,10 @@ beforeEach(async () => {
     if (path === '/api/v1/forecast') return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
     if (path === '/api/v1/properties') return res(properties.status, properties.body);
     if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }], ...statusExtra }) : res(403, {});
+    if (path === '/api/v1/refills' && init.method === 'POST') {
+      posts.push(JSON.parse(init.body));
+      return tok === 'test-token' ? res(201, { refill_id: posts.length, ...JSON.parse(init.body) }) : res(403, {});
+    }
     if (path === '/api/v1/admin/update-check' && init.method === 'PUT') {
       if (tok !== 'test-token') return res(403, {});
       statusExtra = { ...statusExtra, update_check: JSON.parse(init.body).enabled };
@@ -155,12 +162,13 @@ test('paired: no setup guide link on the forecast', async () => {
   expect(w.find('[data-test="forecast-setup-guide"]').exists()).toBe(false);
 });
 
-test('admin (A12): best sits, Log a visit under Activity; the server tools sit behind a labeled Server button', async () => {
+test('admin (A12): best sits, I was at a camera under Activity; the server tools sit behind a labeled Server button', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   expect(w.text()).toContain('Best sits');
   expect(w.text()).toContain('42%');
-  expect(w.get('[data-test="activity-section"]').text()).toContain('Log a visit');
+  expect(w.get('[data-test="activity-section"]').text()).toContain('I was at a camera');
+  expect(w.text()).not.toContain('Log a visit');
   // the server's raw average, rounded for people
   expect(w.text()).toContain('Lately 1.9 visits a day.');
   expect(w.text()).not.toContain('1.884');
@@ -264,7 +272,7 @@ test('share key: forecast only, no edit controls or admin links', async () => {
   const w = await show();
   expect(w.text()).toContain('Best sits');
   expect(w.text()).toContain('42%');
-  expect(w.text()).not.toContain('Log a visit');
+  expect(w.text()).not.toContain('I was at a camera');
   expect(w.text()).not.toContain('Open web control panel');
   expect(w.text()).toContain('Read-only share key');
   const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).pathname);
@@ -276,7 +284,7 @@ test('a key the server now calls share loses admin tools even if saved as admin'
   forecastServer.pairing = { ...forecastServer.pairing!, token: 'chs_downgraded' };
   const w = await show();
   expect(forecastServer.pairing?.role).toBe('share');
-  expect(w.text()).not.toContain('Log a visit');
+  expect(w.text()).not.toContain('I was at a camera');
 });
 
 test('the Cameras picker (F6) shows only when there are two cameras to choose from; "All properties" when they span several', async () => {
@@ -707,4 +715,60 @@ describe('offline', () => {
     expect(again.text()).not.toContain('42%');
     expect(again.find('[data-test="saved-copy-banner"]').exists()).toBe(false);
   });
+});
+
+// A11: "I was at a camera": which camera, what you did, when (Just now picked), a note; in the page, with Cancel
+test('I was at a camera: asks which camera, what and when, then sends the camera with its property', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [{ camera: 'cam-a', name: 'Feeder' }] }, { property_id: 2, name: 'South tract', cameras: [{ camera: 'cam-c', name: 'Creek' }, { camera: 'cam-d', name: 'Old logging road past the second creek crossing' }] }] };
+  forecastPick.propertyId = undefined;
+  forecastPick.cameraId = undefined;
+  const w = await show();
+  expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
+  await w.get('[data-test="log-visit"]').trigger('click');
+  const f = w.get('[data-test="visit-form"]');
+  expect(f.text()).toContain('Which camera?');
+  expect(f.text()).toContain('What did you do?');
+  expect(f.text()).toContain('When?');
+  expect(f.text()).toContain('deer often stay away');
+  // several properties: a drop-down by property, nothing picked for you on "All properties"
+  const sel = f.get('[data-test="visit-where-select"]');
+  expect((sel.element as HTMLSelectElement).value).toBe('');
+  expect(sel.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['North tract', 'South tract']);
+  expect(sel.text()).toContain('Several cameras at South tract');
+  // Just now is picked and the box is filled in
+  expect(f.get('[data-test="visit-when"] [aria-pressed="true"]').text()).toBe('Just now');
+  expect((f.get('[data-test="visit-time"]').element as HTMLInputElement).value).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/);
+  // Save with no camera says why and sends nothing
+  await f.get('[data-test="visit-save"]').trigger('click');
+  expect(f.get('[data-test="visit-problem"]').text()).toBe('Pick the camera you were at.');
+  expect(posts).toEqual([]);
+  await sel.setValue('c:cam-c');
+  await f.findAll('[data-test="visit-kind"] button').find((b) => b.text() === 'Pulled the card')!.trigger('click');
+  await f.get('[data-test="visit-note"]').setValue('  new batteries ');
+  await f.get('[data-test="visit-save"]').trigger('click');
+  await flushPromises();
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({ camera: 'cam-c', property_id: 2, kind: 'card', note: 'new batteries' });
+  expect(Math.abs(new Date(posts[0].ts).getTime() - Date.now())).toBeLessThan(120e3);
+  expect(w.find('[data-test="visit-form"]').exists()).toBe(false);   // closed after Save
+});
+
+test('I was at a camera: starts on the picked camera; Cancel closes it without sending', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [{ camera: 'cam-a', name: 'Feeder' }, { camera: 'cam-b', name: 'Ridge' }] }] };
+  const w = await show();
+  await w.get('[data-test=pick-cameras]').setValue('c:cam-b');      // the page's Cameras: picker
+  await flushPromises();
+  await w.get('[data-test="log-visit"]').trigger('click');
+  const f = w.get('[data-test="visit-form"]');
+  // one property, few cameras: chips, the picked camera already on
+  const chips = f.get('[data-test="visit-where-chips"]');
+  expect(chips.findAll('button').map((b) => b.text())).toEqual(['Feeder', 'Ridge', 'Several cameras']);
+  expect(chips.get('[aria-pressed="true"]').text()).toBe('Ridge');
+  await f.get('[data-test="visit-cancel"]').trigger('click');
+  expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
+  expect(posts).toEqual([]);
+  forecastPick.propertyId = undefined;
+  forecastPick.cameraId = undefined;
 });

@@ -857,10 +857,20 @@ async function main() {
       fc.update = false;
       await open('/forecast');
       await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
-      // Activity on the forecast: Recent activity, Season log and (admin) Log a visit
+      // Activity on the forecast: Recent activity, Season log and (admin) I was at a camera
       await scrollTo(visible('[data-test="activity-section"]'), 'center');
       await settle(1200);
       await shot('forecast-log-visit');
+      // I was at a camera open (A11): a camera and what was done picked; Cancel, so nothing is sent
+      await visible('[data-test="log-visit"]').click();
+      const vf = visible('[data-test="visit-form"]');
+      await vf.waitFor();
+      await vf.locator('[data-test="visit-where-select"]').selectOption('c:creek');
+      await vf.getByRole('button', { name: 'Pulled the card' }).click();
+      await scrollTo(vf, 'center');
+      await settle(800);
+      await shot('forecast-visit-form');
+      await vf.locator('[data-test="visit-cancel"]').click();
 
       await visible('ion-content').getByText('Recent activity', { exact: true }).click();
       await page.getByText(/^Last \d+ days/).waitFor({ timeout: 30000 });

@@ -10,7 +10,8 @@ import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
-import { promptDialog, showAlert, toast } from '../composables/dialogs';
+import VisitForm from '../components/VisitForm.vue';
+import { showAlert, toast } from '../composables/dialogs';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
@@ -18,7 +19,7 @@ import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
   DowngradeBlocked, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
-  type Heat, type Selection, type ServerProperty, type ServerStatus,
+  type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
@@ -361,15 +362,17 @@ function openActivity(page: 'activity' | 'season' = 'activity') {
   push(`/forecast/${page}${s ? `?${s}` : ''}`);
 }
 
-async function addVisit() {
-  const note = await promptDialog('Log a visit now?', { placeholder: 'Note (optional), e.g. filled the feeder', okText: 'Log visit' });
-  if (note === null) return;
+/** "I was at a camera" (A11): the form open under Activity (in the page, no pop-up over it). */
+const visitOpen = ref(false);
+async function saveVisit(v: { ts: Date; note: string; propertyId?: number; camera?: string; kind: VisitKind }) {
   logging.value = true;
   try {
-    await logVisit(localIso(), note.trim().slice(0, 200), propertyId.value);
-    await toast('Visit logged. The forecast updates shortly.');
+    await logVisit(localIso(v.ts), v.note, v.propertyId, { camera: v.camera, kind: v.kind });
+    visitOpen.value = false;
+    const where = v.camera ? allCameras.value.find((c) => c.camera === v.camera)?.name : properties.value?.find((p) => p.property_id === v.propertyId)?.name;
+    await toast(`Saved${where ? `: you were at ${where}` : ''}. The forecast updates shortly.`);
   } catch (e) {
-    await showAlert("Couldn't log the visit", explainError(e));
+    await showAlert("Couldn't save the visit", explainError(e));
   } finally {
     logging.value = false;
   }
@@ -562,7 +565,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
         </template>
       </template>
 
-      <!-- outside the forecast block: the activity pages and Log a visit work even while the forecast can't load -->
+      <!-- outside the forecast block: the activity pages and I was at a camera work even while the forecast can't load -->
       <UiSection v-if="!keyRefused && (showActivity || admin)" title="Activity" data-test="activity-section">
         <template v-if="showActivity">
           <UiRow icon="history" label="Recent activity" sub="Visits and sightings, text only (no photos)" @click="openActivity()" />
@@ -577,10 +580,22 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
         <UiRow
           v-if="admin"
           icon="calendar-check-outline"
-          :label="logging ? 'Logging…' : 'Log a visit'"
-          sub="Feed refill or check: people at the spot change the odds"
+          label="I was at a camera"
+          sub="Pulled a card, filled a feeder, checked a camera: people at the spot change the odds"
           data-test="log-visit"
-          @click="logging || forecastServer.blocked || addVisit()"
+          :aria-expanded="visitOpen"
+          @click="forecastServer.blocked || (visitOpen = !visitOpen)"
+        >
+          <template #right><MdiIcon :name="visitOpen ? 'chevron-up' : 'chevron-down'" :size="20" color="var(--ch-sub)" /></template>
+        </UiRow>
+        <VisitForm
+          v-if="admin && visitOpen"
+          :properties="properties ?? []"
+          :cameras="allCameras"
+          :picked="camValue"
+          :saving="logging"
+          @save="saveVisit"
+          @cancel="visitOpen = false"
         />
       </UiSection>
 
