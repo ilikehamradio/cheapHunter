@@ -178,3 +178,15 @@ button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* destructive answers (Delete, Discard, Stop…) are red in dialogs and choice sheets, never the same as Cancel */
+ion-alert .alert-button.alert-danger,
+ion-alert .alert-button.alert-danger .alert-button-inner {
+  color: var(--ch-danger);
+  font-weight: 700;
+}
+ion-action-sheet .action-sheet-destructive {
+  --button-color: var(--ch-danger);
+  color: var(--ch-danger);
+  font-weight: 600;
+}
