@@ -164,7 +164,7 @@ test('admin: best sits plus server tools', async () => {
   expect(w.text()).toMatch(/check your state's regulations/);
 });
 
-test('best sits: the chance is a big N% on the right with "chance of a visit" under it, never 100%', async () => {
+test('best sits: the chance is just a big N% on the right (the words for screen readers only), never 100%', async () => {
   const original = forecast.animals.deer_all;
   forecast.animals.deer_all = { ...original, windows: [
     { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: 0.997 },
@@ -176,6 +176,8 @@ test('best sits: the chance is a big N% on the right with "chance of a visit" un
     const ps = w.findAll('[data-test="win-p"]');
     expect(ps.map((p) => p.text().replace(/\s+/g, ' '))).toEqual(['99% chance of a visit', '42% chance of a visit']);
     expect(ps[0].get('b').text()).toBe('99%');                     // the big number: a rough guess, never "100%"
+    expect(ps[0].get('.win-p-label').text().trim()).toBe('chance of a visit');   // read aloud, not shown
+    expect(ps[0].find('i').exists()).toBe(false);                  // no visible two-line label under the %
     expect(w.text()).not.toContain('100%');
     // on the right of the card, after the day and time
     expect(ps[1].element.previousElementSibling?.classList.contains('win-body')).toBe(true);
@@ -189,7 +191,10 @@ test('best sits: long names wrap beside the chance, never under it; the chance k
   const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
   expect(css).toMatch(/\.win-p \{\s*flex: none;[^}]*text-align: right;/);
-  expect(css).toMatch(/\.win-p b \{\s*font-size: 28px;/);
+  expect(css).toMatch(/\.win-p \{\s*flex: none;\s*align-self: center;/);       // centered top to bottom in the card
+  expect(css).toMatch(/\.win-p b \{\s*display: block;\s*font-size: 28px;/);
+  // the words under the % are for screen readers only: visually hidden, never shown
+  expect(css).toMatch(/\.win-p-label \{\s*position: absolute;\s*width: 1px;\s*height: 1px;\s*overflow: hidden;\s*clip: rect\(0 0 0 0\);/);
 });
 
 test('photos waiting for a camera: the Server section says so and leads to Server settings (admin only)', async () => {

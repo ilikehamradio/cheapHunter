@@ -13,13 +13,13 @@ disclaimers: forecast-limits, regs, weather-credit
    **All cameras**) and **Animal**, e.g. **Any deer**, **Buck** or **Turkey**. Each shows only when there's more than
    one to choose from.
 3. Tap a drop-down to change it.
-4. **Best sits**: the best 2-hour windows this week, best first. On the right, in big numbers, is the rough chance of
+4. **Best sits**: the best 2-hour windows this week, best first. On the right, just a big number: the rough chance of
    at least one visit in those 2 hours (such as **42%**). It never shows more than 99%: nothing is certain.
 5. Scroll to **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are
    grayed out. With **All properties** picked it shows one property and says which; pick another property to see its.
 6. **Notes** has the server's notes. Pull down to refresh.
 
-![Forecast: the Property, Camera and Animal drop-downs, and Best sits with dates and times, and each chance of a visit in big numbers on the right](../images/forecast.webp)
+![Forecast: the Property, Camera and Animal drop-downs, and Best sits with dates and times, and each one's chance of a visit as a big percent on the right](../images/forecast.webp)
 
 ![Next 7 days: a colored grid of hours for each day](../images/forecast-week.webp)
 

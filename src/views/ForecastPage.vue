@@ -431,7 +431,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
                 <div class="win-day">{{ fmtWindow(w).day }}</div>
                 <div class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></div>
               </div>
-              <span class="win-p" data-test="win-p"><b>{{ sitPct(w.p) }}</b> <span class="win-p-label"><i>chance of</i> <i>a visit</i></span></span>
+              <span class="win-p" data-test="win-p"><b>{{ sitPct(w.p) }}</b><span class="win-p-label"> chance of a visit</span></span>
             </div>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
@@ -699,30 +699,30 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   font-size: 15px;
   font-weight: 600;
 }
-/* the chance stands out on the right, as on the web app: a big N% with a small label (read as "48% chance of a visit") */
+/* the chance stands out on the right, as on the web app: just a big N%, centered top to bottom (the label is
+   implied; screen readers still hear "48% chance of a visit") */
 .win-p {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-self: center;
+  position: relative;
   text-align: right;
   max-width: 80px;
 }
 .win-p b {
+  display: block;
   font-size: 28px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--ch-brand-ink);
 }
+/* for screen readers only: nothing shows under the % */
 .win-p-label {
-  margin-top: 3px;
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--ch-sub);
-}
-.win-p-label i {
-  font-style: normal;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 @media (max-width: 360px) {
