@@ -15,7 +15,7 @@ vi.mock('@capacitor/core', async (orig) => {
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests, webBase } from '../../src/lib/forecastServer';
 import { getImage } from '../../src/lib/platform/http';
 import {
-  badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, PhotoUnavailable, PhotoUrls,
+  atOnce, badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, nounOf, nouns, PhotoUnavailable, PhotoUrls, sureNote,
   serverToday, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
 } from '../../src/lib/serverPhotos';
 import { kvKeys } from '../../src/lib/db';
@@ -150,10 +150,13 @@ describe('the season log', () => {
     expect(dayCaption({ day: '2026-11-16', all: true, name: '', n: 0, photos: false }).head).toBe('No visits found for Mon, Nov 16');
     expect(dayCaption({ day: '2026-11-16', all: false, name: 'Buck', n: 0, photos: true, others: 2 }).head).toBe('No buck photos found for Mon, Nov 16');
     expect(WEB_PHOTOS_NOTE).toMatch(/Android app.*iPhone.*Safari/);
-    expect(badge(s.log.turkey[0])).toBe('AI guess 35%');
-    expect(badge(s.log.doe[0])).toBe('Confirmed');
-    expect(cardTime(s.log.turkey[0])).toBe('9:00 AM–9:30 AM · ×4');
-    expect(cardTime(s.log.doe[0])).toBe('5:10 PM · ×3');
+    const turkey = { ...s.log.turkey[0], name: 'Turkey' }, doe = { ...s.log.doe[0], name: 'Doe' };
+    expect(badge(turkey)).toBe('Maybe turkey');
+    expect(sureNote(turkey)).toBe('The computer’s guess: 35% sure');
+    expect(badge(doe)).toBe('Checked by you');
+    expect(sureNote(doe)).toBe('');
+    expect(cardTime(turkey)).toBe('9:00 AM–9:30 AM · 4 turkeys at once');
+    expect(cardTime(doe)).toBe('5:10 PM · 3 does at once');
   });
 
   test('keeps the days, first and last photo, camera hours (no weather), properties and the server zone', () => {
@@ -333,5 +336,31 @@ describe('PhotoUrls', () => {
     await expect(b).rejects.toThrow('Canceled');
     await a.catch(() => {});
     expect(urls.size).toBe(0);
+  });
+});
+
+describe('photo badges and captions, word for word as the web page (F23)', () => {
+  const v = (confidence: number, checked = false, name = 'Buck') => ({ start: '2026-11-14T07:10:00', end: '2026-11-14T07:10:00', most: 1, cameras: ['c'], photo: 1, confidence, checked, name });
+  test('Very likely / Probably / Maybe at 90% and 60%, for every animal; Checked by you; the percent only in the note', () => {
+    expect(badge(v(0.9))).toBe('Very likely buck');
+    expect(badge(v(0.899))).toBe('Probably buck');
+    expect(badge(v(0.6))).toBe('Probably buck');
+    expect(badge(v(0.599))).toBe('Maybe buck');
+    expect(badge(v(0.95, false, 'Raccoon'))).toBe('Very likely raccoon');
+    expect(badge(v(0.7, false, 'Any deer'))).toBe('Probably deer');
+    expect(badge(v(0.3, false, 'Coyote (or dog)'))).toBe('Maybe coyote');
+    expect(badge(v(0.2, true, 'Raccoon'))).toBe('Checked by you');
+    for (const c of [0.95, 0.7, 0.3]) expect(badge(v(c))).not.toMatch(/%|AI|guess/);
+    expect(sureNote(v(0.874))).toBe('The computer’s guess: 87% sure');
+  });
+  test('"· 7 raccoons at once", with the web page’s plurals', () => {
+    expect(nounOf('Any deer')).toBe('deer');
+    expect(['deer', 'elk', 'raccoon', 'turkey', 'fox', 'opossum', 'squirrel', 'buck', 'doe', 'black bear', 'bobcat', 'bird', 'wild hog', 'person', 'family'].map(nouns)).toEqual(
+      ['deer', 'elk', 'raccoons', 'turkeys', 'foxes', 'opossums', 'squirrels', 'bucks', 'does', 'black bears', 'bobcats', 'birds', 'wild hogs', 'persons', 'families'],
+    );
+    expect(atOnce(7, 'Raccoon')).toBe(' · 7 raccoons at once');
+    expect(atOnce(1, 'Raccoon')).toBe('');
+    expect(cardTime({ ...v(0.9, false, 'Raccoon'), most: 7 })).toBe('7:10 AM · 7 raccoons at once');
+    expect(cardTime(v(0.9))).toBe('7:10 AM');
   });
 });

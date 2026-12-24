@@ -2121,8 +2121,10 @@ key only if the server's owner allowed it.
    more around that day.
 5. Tap a day. Below the calendar, **Photos from** that day shows its visits. The day you picked has a thick outline.
 6. Under **Animals spotted:**, **All** is picked at first; tap an animal to see only its visits.
-7. Each visit is a card with its time, camera and "AI guess" with how sure it is, or "Confirmed" when someone checked
-   it by eye. Android app: tap a photo to see it full size; pinch to zoom, swipe for that day's others.
+7. Each visit is a card with its time and camera, and "7 raccoons at once" when several came together. Its badge
+   says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
+   **Checked by you** when you confirmed it. A screen reader also reads the percent. Android app: tap a photo to see
+   it full size; pinch to zoom, swipe for that day's others.
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 

@@ -176,14 +176,32 @@ export function fmtClock(ts: string): string {
   return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** The card's time: "7:10 AM" or "7:10 AM–7:42 AM" (the same AM/PM as the rest of the app), plus "×3" when several were seen at once. */
-export function cardTime(v: SeasonVisit): string {
+/** An animal's name as a plain lowercase word, as the web page has it (app.js nounOf): "Buck", "Any deer" → "deer". */
+export const nounOf = (name: string) => name.replace(/\s*\(.*\)$/, '').replace(/^Any /, '').toLowerCase();
+/** The plural, as the web page has it (app.js nouns): deer stay deer, "raccoon" → "raccoons", "turkey" → "turkeys". */
+export const nouns = (w: string) =>
+  /(deer|elk|moose|sheep)$/.test(w) ? w : /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
+/** " · 7 raccoons at once" when several were seen together (app.js atOnce); nothing for one. */
+export const atOnce = (n: number, name: string) => (n > 1 ? ` · ${n} ${nouns(nounOf(name))} at once` : '');
+
+/**
+ * The card's time: "7:10 AM" or "7:10 AM–7:42 AM" (the same AM/PM as the rest of the app), plus " · 3 does at once"
+ * when several were seen together (the web page's wording; it needs the card's animal name).
+ */
+export function cardTime(v: SeasonVisit & { name?: string }): string {
   const long = Date.parse(v.end) - Date.parse(v.start) >= 60e3;
-  return `${fmtClock(v.start)}${long ? `–${fmtClock(v.end)}` : ''}${v.most > 1 ? ` · ×${v.most}` : ''}`;
+  return `${fmtClock(v.start)}${long ? `–${fmtClock(v.end)}` : ''}${v.name ? atOnce(v.most, v.name) : v.most > 1 ? ` · ${v.most} at once` : ''}`;
 }
 
-/** The badge on a card: "Confirmed" (checked by eye) or "AI guess 87%". */
-export const badge = (v: SeasonVisit) => (v.checked ? 'Confirmed' : `AI guess ${Math.round(100 * v.confidence)}%`);
+/**
+ * The badge on a card, word for word as the web page's (app.js sureText): "Checked by you" (a label the owner
+ * confirmed), else "Very likely buck" (90%+), "Probably buck" (60%+) or "Maybe buck". The percent is never the
+ * badge's text: it's in sureNote, for the screen-reader label and the hover title.
+ */
+export const badge = (v: SeasonVisit & { name: string }) =>
+  v.checked ? 'Checked by you' : `${v.confidence >= 0.9 ? 'Very likely' : v.confidence >= 0.6 ? 'Probably' : 'Maybe'} ${nounOf(v.name)}`;
+/** "The computer’s guess: 87% sure" (the web badge's title); empty for a checked one. */
+export const sureNote = (v: SeasonVisit) => (v.checked ? '' : `The computer’s guess: ${Math.round(100 * v.confidence)}% sure`);
 
 /**
  * The day panel's words, as the server's web page has them (plain.js dayCaption), with "Tap" for a phone:

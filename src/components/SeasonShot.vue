@@ -3,7 +3,7 @@
 // the camera. The thumbnail is fetched only when the card comes near the screen, through the screen's PhotoUrls
 // (a few at a time, with the key in a header), and its object URL is revoked when the card goes away.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { badge, cardTime, PhotoUnavailable, type DayCard, type PhotoUrls } from '../lib/serverPhotos';
+import { badge, cardTime, PhotoUnavailable, sureNote, type DayCard, type PhotoUrls } from '../lib/serverPhotos';
 import { isConnectionFailure } from '../lib/forecastServer';
 
 const props = defineProps<{ card: DayCard; urls: PhotoUrls; named: boolean; cameras: string; guest: boolean }>();
@@ -60,7 +60,7 @@ defineExpose({ retry: load });
     type="button"
     class="shot"
     data-test="shot"
-    :aria-label="`${card.name}, ${cardTime(card)}, open the photo`"
+    :aria-label="`${card.name}, ${badge(card)}${card.checked ? '' : ` (${sureNote(card)})`}, ${cardTime(card)}, open the photo`"
     @click="emit('open')"
     @contextmenu="guest && $event.preventDefault()"
   >
@@ -70,12 +70,14 @@ defineExpose({ retry: load });
         <span v-if="!failed" class="spinner" aria-hidden="true" />
         {{ failed ?? 'Loading…' }}
       </div>
-      <em class="badge" :class="{ ok: card.checked }">{{ badge(card) }}</em>
+      <em class="badge" :class="{ ok: card.checked }" :title="sureNote(card) || undefined" data-test="badge">{{ badge(card) }}</em>
     </div>
     <span class="cap"><b v-if="named">{{ card.name }} · </b>{{ cardTime(card) }}<br /><small>{{ cameras }}</small></span>
   </button>
   <div v-else class="shot nophoto" data-test="shot-text">
-    <em class="badge" :class="{ ok: card.checked }">{{ badge(card) }}</em>
+    <em class="badge" :class="{ ok: card.checked }" :title="sureNote(card) || undefined" data-test="badge"
+      >{{ badge(card) }}<span v-if="!card.checked" class="sr-only">. {{ sureNote(card) }}</span></em
+    >
     <span class="cap"><b v-if="named">{{ card.name }} · </b>{{ cardTime(card) }}<br /><small>{{ cameras }}</small></span>
   </div>
 </template>
@@ -137,10 +139,12 @@ defineExpose({ retry: load });
   position: absolute;
   top: 6px;
   left: 6px;
+  max-width: calc(100% - 12px);
+  line-height: 1.3;
   font-style: normal;
   font-size: 11px;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: 10px;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
 }
@@ -160,7 +164,22 @@ defineExpose({ retry: load });
   color: var(--ch-sub);
   font-size: 11.5px;
 }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* a long animal name ("Very likely black bear") wraps in the box instead of running off a narrow card */
 .nophoto {
-  padding-top: 30px;
+  padding-top: 6px;
+}
+.nophoto .badge {
+  position: static;
+  display: inline-block;
+  margin: 0 6px;
+  border-radius: 10px;
 }
 </style>

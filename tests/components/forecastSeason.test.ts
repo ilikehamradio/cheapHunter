@@ -187,11 +187,16 @@ describe('admin', () => {
     expect(w.find('[data-d="2026-11-15"]').attributes('aria-selected')).toBe('false');
     const shots = w.findAll('[data-test="shot"]');
     expect(shots).toHaveLength(3);
-    // oldest first, each named with All; the badge says AI guess unless confirmed
+    // oldest first, each named with All; the badge says how sure in words (the web page's), or Checked by you; the
+    // percent is only in the screen-reader label and the hover title, never the badge's text
     expect(shots[0].text()).toContain('Buck · 6:40 AM–6:52 AM');
-    expect(shots[0].text()).toContain('AI guess 91%');
-    expect(shots[1].text()).toContain('AI guess 35%');
-    expect(shots[2].text()).toContain('Confirmed');
+    const badges = w.findAll('[data-test="shot"] [data-test="badge"]');
+    expect(badges.map((b) => b.text())).toEqual(['Very likely buck', 'Maybe turkey', 'Checked by you']);
+    expect(badges[0].attributes('title')).toBe('The computer’s guess: 91% sure');
+    expect(badges[2].attributes('title')).toBeUndefined();
+    expect(shots[0].attributes('aria-label')).toContain('Very likely buck (The computer’s guess: 91% sure)');
+    expect(shots[2].attributes('aria-label')).toContain('Doe, Checked by you, ');
+    for (const s of shots) expect(s.text()).not.toMatch(/%|AI guess|Confirmed/);
     expect(shots[1].text()).toContain('Ridge');
     await flushPromises();
     expect(w.findAll('[data-test="shot"] img')).toHaveLength(3);
@@ -325,6 +330,11 @@ describe('share key without photos', () => {
     expect(w.find('[data-test="caption-note"]').text()).toBe('Photos aren’t shared with this key.');
     expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
     expect(w.findAll('[data-test="shot-text"]')).toHaveLength(3);
+    // text-only cards: the same words; the percent is read out (hidden text), not shown
+    const tb = w.findAll('[data-test="shot-text"] [data-test="badge"]');
+    expect(tb[0].text()).toBe('Very likely buck. The computer’s guess: 91% sure');
+    expect(tb[0].find('.sr-only').text()).toBe('. The computer’s guess: 91% sure');
+    expect(tb[2].text()).toBe('Checked by you');
     expect(photoCalls()).toHaveLength(0);
     expect(w.find('[data-test="photos-notice"]').exists()).toBe(false);
   });
