@@ -146,7 +146,7 @@ function scentCone() {
     <UiSection title="Moon & solunar">
       <UiRow icon="moon-waning-crescent" :label="today.moonPhaseName" :value="`${Math.round(today.moonIllum * 100)}% lit`" />
       <UiRow label="Moonrise / moonset" :value="`${fmtTime(today.moonrise)} / ${fmtTime(today.moonset)}`" />
-      <UiRow v-for="(p, i) in today.majors" :key="`M${i}`" :label="`Major · ${p.label}`" :value="`${fmtTime(p.start)} – ${fmtTime(p.end)}`" />
+      <UiRow v-for="(p, i) in today.majors" :key="`M${i}`" :label="`Major · ${p.label}${p.tonight ? ' (tonight)' : ''}`" :value="`${fmtTime(p.start)} – ${fmtTime(p.end)}`" />
       <UiRow v-for="(p, i) in today.minors" :key="`m${i}`" :label="`Minor · ${p.label}`" :value="`${fmtTime(p.start)} – ${fmtTime(p.end)}`" />
       <p class="muted explain" data-test="solunar-explain">
         Solunar times are when the moon is overhead or underfoot (major, about 2 hours) or rising or setting (minor, about 1 hour). Many hunters
@@ -162,7 +162,7 @@ function scentCone() {
           <span>{{ h.windDir }}</span>
           <span>{{ h.windMph }} mph</span>
           <span class="hs">{{ h.temp }}°</span>
-          <span v-if="h.precipPct" class="hs">{{ h.precipPct }}%</span>
+          <span v-if="h.precipPct" class="hs">{{ h.precipPct }}% rain</span>
         </div>
       </div>
     </UiSection>
@@ -172,7 +172,7 @@ function scentCone() {
       <div v-for="(d, i) in days" :key="i" class="day">
         <div style="flex: 1; min-width: 0">
           <div class="day-name">{{ i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) }}</div>
-          <div class="muted">Majors {{ d.majors.map((p) => fmtTime(p.start)).join(', ') }} · {{ d.moonPhaseName }}</div>
+          <div class="muted">{{ d.majors.length ? `Majors ${d.majors.map((p) => fmtTime(p.start)).join(', ')}` : 'No major time' }} · {{ d.moonPhaseName }}</div>
           <div v-if="dailyFor(d.date)" class="muted">{{ dailyFor(d.date)!.temp }}° · {{ dailyFor(d.date)!.short }} · {{ dailyFor(d.date)!.wind }}</div>
         </div>
         <span class="stars" :aria-label="`Solunar outlook ${d.rating} of 5`">{{ '★'.repeat(d.rating) }}{{ '☆'.repeat(5 - d.rating) }}</span>

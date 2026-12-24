@@ -78,3 +78,41 @@ describe('fmtTime', () => {
     expect(fmtTime(new Date('nope'))).toBe('—');
   });
 });
+
+describe('moon transits near midnight (A15)', () => {
+  // Use the process time zone; the checks below only compare against local day bounds.
+  test('every major is centered on a real peak inside its own day, in time order', () => {
+    for (let i = 0; i < 40; i++) {
+      const d = new Date(2026, 11, 1 + i, 12);
+      const o = dayOutlook(d, LAT, LON);
+      const s = new Date(d); s.setHours(0, 0, 0, 0);
+      const e = new Date(s); e.setDate(e.getDate() + 1);
+      for (const p of o.majors) {
+        const mid = (p.start.getTime() + p.end.getTime()) / 2;
+        expect(mid).toBeGreaterThanOrEqual(s.getTime());
+        expect(mid).toBeLessThan(e.getTime());
+        expect(!!p.tonight).toBe(p.end.getTime() > e.getTime());
+      }
+      for (let k = 1; k < o.majors.length; k++) expect(o.majors[k].start.getTime()).toBeGreaterThanOrEqual(o.majors[k - 1].start.getTime());
+      expect(o.majors.length).toBeGreaterThanOrEqual(1);
+      expect(o.majors.length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  test('a transit just before midnight shows on that day as tonight, not on the next day', () => {
+    // scan a month for a day with an overhead transit in the last hour of the day
+    let found = false;
+    for (let i = 0; i < 60 && !found; i++) {
+      const d = new Date(2026, 10, 1 + i, 12);
+      const o = dayOutlook(d, LAT, LON);
+      const late = o.majors.find((p) => p.tonight);
+      if (!late) continue;
+      found = true;
+      const next = new Date(d); next.setDate(next.getDate() + 1);
+      const n = dayOutlook(next, LAT, LON);
+      // the next day must not repeat the same window
+      expect(n.majors.some((p) => Math.abs(p.start.getTime() - late.start.getTime()) < 30 * MIN)).toBe(false);
+    }
+    expect(found).toBe(true);
+  });
+});

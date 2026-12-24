@@ -7,7 +7,13 @@
  */
 import * as SunCalc from 'suncalc';
 
-export type Period = { start: Date; end: Date; label: string };
+export type Period = {
+  start: Date;
+  end: Date;
+  label: string;
+  /** The period runs past midnight into the next day ("tonight"). */
+  tonight?: boolean;
+};
 
 export type DayOutlook = {
   date: Date;
@@ -39,18 +45,43 @@ function phaseName(p: number) {
   return 'Waning Crescent';
 }
 
-/** Find moon transit (max altitude) and underfoot (min altitude) for a day. */
-function moonTransits(day: Date, lat: number, lon: number) {
+/**
+ * Moon transits (overhead = highest, underfoot = lowest) whose moment falls on this day.
+ * Searches from 1 h before midnight to 1 h after the next midnight so a transit near midnight is found as a real
+ * peak, not picked up as the edge of the search. A day can have 0–2 of each (the lunar day is ~24 h 50 min).
+ */
+export function moonTransits(day: Date, lat: number, lon: number) {
   const start = new Date(day);
   start.setHours(0, 0, 0, 0);
-  let maxT = start, minT = start, maxA = -Infinity, minA = Infinity;
-  for (let m = 0; m <= 24 * 60; m += 10) {
-    const t = new Date(start.getTime() + m * MIN);
-    const a = SunCalc.getMoonPosition(t, lat, lon).altitude;
-    if (a > maxA) { maxA = a; maxT = t; }
-    if (a < minA) { minA = a; minT = t; }
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const alt = (ms: number) => SunCalc.getMoonPosition(new Date(ms), lat, lon).altitude;
+  const step = 10 * MIN;
+  const t0 = start.getTime() - 60 * MIN;
+  const t1 = end.getTime() + 60 * MIN;
+  const ts: number[] = [];
+  for (let t = t0; t <= t1; t += step) ts.push(t);
+  const as = ts.map(alt);
+  // refine a coarse extreme to the minute
+  const refine = (t: number, sign: 1 | -1) => {
+    let best = t, bestA = sign * alt(t);
+    for (let m = t - step; m <= t + step; m += MIN) {
+      const a = sign * alt(m);
+      if (a > bestA) { bestA = a; best = m; }
+    }
+    return best;
+  };
+  const overhead: Date[] = [];
+  const underfoot: Date[] = [];
+  for (let i = 1; i < ts.length - 1; i++) {
+    const isMax = as[i] >= as[i - 1] && as[i] > as[i + 1];
+    const isMin = as[i] <= as[i - 1] && as[i] < as[i + 1];
+    if (!isMax && !isMin) continue;
+    const t = refine(ts[i], isMax ? 1 : -1);
+    if (t < start.getTime() || t >= end.getTime()) continue;
+    (isMax ? overhead : underfoot).push(new Date(t));
   }
-  return { overhead: maxT, underfoot: minT };
+  return { overhead, underfoot, dayEnd: end };
 }
 
 const around = (t: Date, halfMin: number, label: string): Period => ({
@@ -67,10 +98,13 @@ export function dayOutlook(day: Date, lat: number, lon: number, legalOffsetMin =
   const sun = { sunrise: times.sunrise ?? noon, sunset: times.sunset ?? noon };
   const moon = SunCalc.getMoonTimes(noon, lat, lon);
   const illum = SunCalc.getMoonIllumination(noon);
-  const { overhead, underfoot } = moonTransits(day, lat, lon);
-  const majors = [around(overhead, 60, 'Moon overhead'), around(underfoot, 60, 'Moon underfoot')].sort(
-    (a, b) => a.start.getTime() - b.start.getTime(),
-  );
+  const { overhead, underfoot, dayEnd } = moonTransits(day, lat, lon);
+  const majors = [
+    ...overhead.map((t) => around(t, 60, 'Moon overhead')),
+    ...underfoot.map((t) => around(t, 60, 'Moon underfoot')),
+  ]
+    .map((p) => (p.end.getTime() > dayEnd.getTime() ? { ...p, tonight: true } : p))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
   const minors: Period[] = [];
   if (moon.rise) minors.push(around(moon.rise, 30, 'Moonrise'));
   if (moon.set) minors.push(around(moon.set, 30, 'Moonset'));
