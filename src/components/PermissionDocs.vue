@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { Camera, MediaTypeSelection, type MediaResult } from '@capacitor/camera';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { ref, watch } from 'vue';
-import { confirmDialog, showAlert } from '../composables/dialogs';
+import { confirmDialog, presentToast, showAlert } from '../composables/dialogs';
 import { addPermissionDoc, deletePermissionDoc, listPermissionDocs, sharePermissionDoc, type PermissionDoc } from '../lib/markups';
 import { displayUrl } from '../lib/platform/files';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -22,8 +22,10 @@ const viewing = ref<PermissionDoc | null>(null);
 const busy = ref(false);
 const isPdf = (d: PermissionDoc) => d.mime === 'application/pdf';
 
+/** Deleted, but still undoable for a few seconds: hidden from the list, the file kept until the Undo toast goes. */
+const pending = new Set<string>();
 async function load() {
-  docs.value = await listPermissionDocs(props.featureKey);
+  docs.value = (await listPermissionDocs(props.featureKey)).filter((d) => !pending.has(d.id));
   for (const d of docs.value) if (!isPdf(d) && !urls.value[d.id]) urls.value[d.id] = await displayUrl(d.uri, d.mime);
 }
 watch(() => props.featureKey, load, { immediate: true });
@@ -75,27 +77,21 @@ async function pickPdf() {
   }
 }
 
+/** Visible Delete (each slip's trash button, or the viewer's): asks first, then offers Undo for a few seconds. */
 async function remove(d: PermissionDoc) {
-  if (!(await confirmDialog('Delete this document?', 'It will be removed from this phone.', 'Delete', true))) return;
-  await deletePermissionDoc(d);
+  if (!(await confirmDialog('Delete this permission slip?', 'It will be removed from this phone.', 'Delete', true))) return;
   viewing.value = null;
+  pending.add(d.id);
+  docs.value = docs.value.filter((x) => x.id !== d.id);
+  const t = await presentToast({ message: 'Permission slip deleted', duration: 6000, buttons: [{ text: 'Undo', role: 'undo' }] });
+  const { role } = await t.onDidDismiss();
+  pending.delete(d.id);
+  if (role !== 'undo') await deletePermissionDoc(d);
   await load();
   emit('change');
 }
 
-// long-press to delete
-let pressTimer: ReturnType<typeof setTimeout> | undefined;
-let longPressed = false;
-function pressStart(d: PermissionDoc) {
-  longPressed = false;
-  pressTimer = setTimeout(() => {
-    longPressed = true;
-    void remove(d);
-  }, 600);
-}
-const pressEnd = () => clearTimeout(pressTimer);
 function open(d: PermissionDoc) {
-  if (longPressed) return;
   if (isPdf(d)) void sharePermissionDoc(d);
   else viewing.value = d;
 }
@@ -105,24 +101,28 @@ function open(d: PermissionDoc) {
   <div class="wrap">
     <div class="label">Written permission</div>
     <div v-if="docs.length" class="grid">
-      <button
-        v-for="d in docs"
-        :key="d.id"
-        class="tile"
-        :aria-label="isPdf(d) ? `PDF ${d.name ?? ''}` : 'Permission photo'"
-        @click="open(d)"
-        @touchstart.passive="pressStart(d)"
-        @touchend="pressEnd"
-        @touchmove.passive="pressEnd"
-        @contextmenu.prevent="remove(d)"
-      >
-        <div v-if="isPdf(d)" class="pdf">
-          <MdiIcon name="file-pdf-box" :size="34" color="#c62828" />
-          <span class="pdf-name">{{ d.name ?? 'PDF' }}</span>
-        </div>
-        <img v-else class="thumb" :src="urls[d.id]" alt="" />
-        <span class="date">{{ new Date(d.created).toLocaleDateString() }}</span>
-      </button>
+      <div v-for="d in docs" :key="d.id" class="slot">
+        <button
+          class="tile"
+          :aria-label="isPdf(d) ? `PDF ${d.name ?? ''}` : `Permission photo from ${new Date(d.created).toLocaleDateString()}`"
+          @click="open(d)"
+        >
+          <div v-if="isPdf(d)" class="pdf">
+            <MdiIcon name="file-pdf-box" :size="34" color="#c62828" />
+            <span class="pdf-name">{{ d.name ?? 'PDF' }}</span>
+          </div>
+          <img v-else class="thumb" :src="urls[d.id]" alt="" />
+          <span class="date">{{ new Date(d.created).toLocaleDateString() }}</span>
+        </button>
+        <button
+          class="tile-del"
+          :aria-label="`Delete this ${isPdf(d) ? 'PDF' : 'photo'} from ${new Date(d.created).toLocaleDateString()}`"
+          :data-test="`slip-delete-${d.id}`"
+          @click="remove(d)"
+        >
+          <MdiIcon name="trash-can-outline" :size="20" color="#fff" />
+        </button>
+      </div>
     </div>
     <p v-else class="muted" style="margin: 0">
       Keep proof with you: photograph a signed permission slip, or attach a screenshot of the email or text. Saved on this phone, works offline.
@@ -132,14 +132,14 @@ function open(d: PermissionDoc) {
       <UiButton title="Photos" kind="secondary" icon="image-multiple-outline" :disabled="busy" @click="pickImages" />
       <UiButton title="PDF" kind="secondary" icon="file-pdf-box" :disabled="busy" @click="pickPdf" />
     </div>
-    <div v-if="docs.length" class="muted" style="font-size: 12px">Tap to view · long-press to delete</div>
+    <div v-if="docs.length" class="muted" style="font-size: 12px">Tap a slip to see it full size.</div>
 
     <Teleport to="body">
       <div v-if="viewing" class="viewer">
         <div class="viewer-bar">
           <button aria-label="Close" @click="viewing = null"><MdiIcon name="close" :size="28" color="#fff" /></button>
           <span>{{ new Date(viewing.created).toLocaleString() }}</span>
-          <div style="display: flex; gap: 22px">
+          <div style="display: flex; gap: 12px">
             <button aria-label="Share" @click="sharePermissionDoc(viewing)"><MdiIcon name="share-variant" :size="24" color="#fff" /></button>
             <button aria-label="Delete" @click="remove(viewing)"><MdiIcon name="trash-can-outline" :size="24" color="#fff" /></button>
           </div>
@@ -168,6 +168,34 @@ function open(d: PermissionDoc) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.slot {
+  position: relative;
+}
+/* a 44 px target on the thumbnail's corner, the icon on a dark round backing so it shows on any photo */
+.tile-del {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  padding: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tile-del::before {
+  content: '';
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.62);
+}
+.tile-del > * {
+  position: relative;
 }
 .tile {
   width: 96px;
@@ -240,6 +268,11 @@ function open(d: PermissionDoc) {
   background: none;
   border: 0;
   padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .full {
   flex: 1;
