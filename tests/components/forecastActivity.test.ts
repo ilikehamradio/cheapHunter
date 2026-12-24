@@ -175,6 +175,7 @@ describe('Recent activity screen', () => {
     expect(w.text()).toContain('2 doe');
     expect(w.text()).toContain('Meadow');
     expect(w.text()).toContain('1 sighting');
+    expect(w.text()).toContain('Doe'); // species capitalised in the counts, as elsewhere in the app
     expect(w.find('img').exists()).toBe(false);
     expect(w.html()).not.toMatch(/jpg|data:image|base64/);
     expect(calls.filter((c) => /visits|sightings/.test(c)).every((c) => c.includes('cameras=cam-c'))).toBe(true);

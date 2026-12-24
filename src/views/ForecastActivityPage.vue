@@ -36,6 +36,8 @@ const propertyId = computed(() => {
 const cameraId = computed(() => (typeof route.query.camera === 'string' && route.query.camera ? route.query.camera : undefined));
 
 const cameraNames = computed(() => new Map(camerasIn(properties.value).map((c) => [c.camera, c.name])));
+/** Species as names elsewhere in the app: "Doe", not "doe". */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const propertyName = (id?: number) => properties.value?.find((p) => p.property_id === id)?.name;
 const scopeLabel = computed(() => {
   if (cameraId.value) return cameraNames.value.get(cameraId.value) ?? cameraId.value;
@@ -110,7 +112,7 @@ async function refresh(ev: CustomEvent) {
 
       <template v-if="activity">
         <UiSection :title="`Last ${activity.days} days · ${scopeLabel}`">
-          <UiRow v-for="l in activity.labels" :key="l.label" :label="l.label" :value="`${l.sightings} sighting${l.sightings === 1 ? '' : 's'}`" />
+          <UiRow v-for="l in activity.labels" :key="l.label" :label="cap(l.label)" :value="`${l.sightings} sighting${l.sightings === 1 ? '' : 's'}`" />
           <div v-if="!activity.labels.length" class="pad muted">No sightings in this time.</div>
         </UiSection>
         <UiSection title="Visits">

@@ -149,11 +149,11 @@ describe('admin', () => {
     expect(w.find('[data-test="caption"]').text()).toBe('Photos from Sat, Nov 14 · 3 visits, all animals');
     const shots = w.findAll('[data-test="shot"]');
     expect(shots).toHaveLength(3);
-    // oldest first, each named with All; the badge says model guess unless checked
-    expect(shots[0].text()).toContain('Buck · 6:40 am–6:52 am');
-    expect(shots[0].text()).toContain('model guess 91%');
-    expect(shots[1].text()).toContain('model guess 35%');
-    expect(shots[2].text()).toContain('checked');
+    // oldest first, each named with All; the badge says AI guess unless confirmed
+    expect(shots[0].text()).toContain('Buck · 6:40 AM–6:52 AM');
+    expect(shots[0].text()).toContain('AI guess 91%');
+    expect(shots[1].text()).toContain('AI guess 35%');
+    expect(shots[2].text()).toContain('Confirmed');
     expect(shots[1].text()).toContain('Ridge');
     await flushPromises();
     expect(w.findAll('[data-test="shot"] img')).toHaveLength(3);

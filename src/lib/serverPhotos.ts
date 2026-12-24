@@ -147,17 +147,17 @@ export function fmtDay(day: string): string {
 export function fmtClock(ts: string): string {
   const h = Number(ts.slice(11, 13)),
     m = ts.slice(14, 16);
-  return `${h % 12 || 12}:${m} ${h < 12 ? 'am' : 'pm'}`;
+  return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** The card's time: "7:10 am" or "7:10 am–7:42 am", plus "×3" when several were seen at once. */
+/** The card's time: "7:10 AM" or "7:10 AM–7:42 AM" (the same AM/PM as the rest of the app), plus "×3" when several were seen at once. */
 export function cardTime(v: SeasonVisit): string {
   const long = Date.parse(v.end) - Date.parse(v.start) >= 60e3;
   return `${fmtClock(v.start)}${long ? `–${fmtClock(v.end)}` : ''}${v.most > 1 ? ` · ×${v.most}` : ''}`;
 }
 
-/** The badge on a card: "checked" (by eye) or "model guess 87%". */
-export const badge = (v: SeasonVisit) => (v.checked ? 'checked' : `model guess ${Math.round(100 * v.confidence)}%`);
+/** The badge on a card: "Confirmed" (checked by eye) or "AI guess 87%". */
+export const badge = (v: SeasonVisit) => (v.checked ? 'Confirmed' : `AI guess ${Math.round(100 * v.confidence)}%`);
 
 /**
  * The heading over the day's photos, worded as the server's web page does (plain.js dayCaption):

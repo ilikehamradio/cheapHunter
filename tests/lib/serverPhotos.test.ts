@@ -124,17 +124,17 @@ describe('the season log', () => {
     expect(dayCards(s, '2026-11-14', 'doe').map((c) => c.start)).toEqual(['2026-11-14T17:10:00']);
   });
 
-  test("the web page's wording: Photos from, All, model guess", () => {
+  test("the web page's wording: Photos from, All, AI guess", () => {
     const s = normalizeSeason(RAW);
     expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: true }).head).toBe('Photos from Sat, Nov 14 · 3 visits, all animals');
     expect(dayCaption({ day: '2026-11-14', all: false, name: 'Buck', n: 1, photos: true }).head).toBe('Photos from Sat, Nov 14 · Buck · 1 visit');
     expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: false })).toEqual({ head: 'Visits on Sat, Nov 14 · 3 visits, all animals', note: 'Photos aren’t shared with this key.' });
     expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: false, needApp: true }).note).toBe(WEB_PHOTOS_NOTE);
     expect(WEB_PHOTOS_NOTE).toMatch(/Android app.*iPhone.*Safari/);
-    expect(badge(s.log.turkey[0])).toBe('model guess 35%');
-    expect(badge(s.log.doe[0])).toBe('checked');
-    expect(cardTime(s.log.turkey[0])).toBe('9:00 am–9:30 am · ×4');
-    expect(cardTime(s.log.doe[0])).toBe('5:10 pm · ×3');
+    expect(badge(s.log.turkey[0])).toBe('AI guess 35%');
+    expect(badge(s.log.doe[0])).toBe('Confirmed');
+    expect(cardTime(s.log.turkey[0])).toBe('9:00 AM–9:30 AM · ×4');
+    expect(cardTime(s.log.doe[0])).toBe('5:10 PM · ×3');
   });
 
   test('fetched with the key in the Authorization header from /web/api/season, and never saved on the phone', async () => {

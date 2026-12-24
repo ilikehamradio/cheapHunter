@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The Season log from the paired forecast server: pick a day, see that day's visits, one card per visit (the best
-// photo for keys allowed photos, its time and camera, "model guess N%" unless checked by eye), with "All" or one
+// photo for keys allowed photos, its time and camera, "AI guess N%", or "Confirmed" when checked by eye), with "All" or one
 // animal. Worded like the day panel of the server's web page. Fetched when the screen opens or on pull-to-refresh,
 // never in the background, and nothing is saved on the phone (photos live in memory and are revoked when not shown).
 // The server decides which visits and photos a key gets; a key without photos sees the visits as text only.
