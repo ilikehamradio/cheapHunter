@@ -11,7 +11,7 @@ import { ACTIVITY_NOTICE, type ServerProperty } from '../lib/forecastServer';
 
 export type ShareForm = { label: string; forecast: boolean; activity: boolean; all: boolean; properties: number[]; cameras: string[] };
 
-const props = defineProps<{ modelValue: ShareForm; properties: ServerProperty[] | null; notice?: string; idPrefix: string }>();
+const props = defineProps<{ modelValue: ShareForm; properties: ServerProperty[] | null; propertiesFailed?: boolean; notice?: string; idPrefix: string }>();
 const emit = defineEmits<{ 'update:modelValue': [ShareForm] }>();
 
 const f = computed(() => props.modelValue);
@@ -64,7 +64,7 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       </label>
       <label class="pick" :class="{ off: !properties?.length }">
         <input type="radio" :name="`${idPrefix}-all`" :checked="!f.all" :disabled="!properties?.length" @change="set({ all: false })" />
-        <span><b>Only the ones I pick</b><small>{{ properties?.length ? 'Choose properties or single cameras below' : "This server doesn't list properties" }}</small></span>
+        <span><b>Only the ones I pick</b><small>{{ properties?.length ? 'Choose properties or single cameras below' : propertiesFailed ? "Can't load your properties right now" : "This server doesn't list properties" }}</small></span>
       </label>
       <template v-if="!f.all && properties">
         <template v-for="p in properties" :key="p.property_id">

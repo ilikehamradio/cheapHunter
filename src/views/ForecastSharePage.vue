@@ -26,6 +26,8 @@ const form = ref<ShareForm>(blank());
 const keys = ref<ShareKey[] | null>(null);
 const notice = ref<string | undefined>();
 const properties = ref<ServerProperty[] | null>(null);
+/** Asking for the property list failed (no signal, server off): "can't load", not "doesn't list". */
+const propertiesFailed = ref(false);
 const loadError = ref<string | null>(null);
 const busy = ref<'make' | 'save' | 'revoke' | 'rotate' | 'restore' | 'delete' | null>(null);
 /** The key just made: on screen until Done or leaving this screen, never saved. */
@@ -53,7 +55,14 @@ const fromKey = (k: ShareKey): ShareForm => ({
 async function load() {
   loadError.value = null;
   try {
-    const [list, props] = await Promise.all([listShareKeys(), getProperties().catch(() => null)]);
+    propertiesFailed.value = false;
+    const [list, props] = await Promise.all([
+      listShareKeys(),
+      getProperties().catch(() => {
+        propertiesFailed.value = true;
+        return null;
+      }),
+    ]);
     keys.value = list.keys;
     notice.value = list.activity_notice;
     properties.value = props;
@@ -76,6 +85,7 @@ watch(
     createdHeading.value = '';
     keys.value = null;
     properties.value = null;
+    propertiesFailed.value = false;
     notice.value = undefined;
     loadError.value = null;
     editing.value = null;
@@ -269,7 +279,7 @@ const keySub = (k: ShareKey) =>
 
       <UiSection v-if="!created" title="Make a share key">
         <div class="pad stack">
-          <ShareKeyForm v-model="form" :properties="properties" :notice="notice" id-prefix="new" />
+          <ShareKeyForm v-model="form" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" id-prefix="new" />
           <UiButton class="big" title="Make share key" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (!form.forecast && !form.activity)" @click="make" />
         </div>
       </UiSection>
@@ -291,7 +301,7 @@ const keySub = (k: ShareKey) =>
             <UiButton title="Delete" kind="danger" icon="trash-can-outline" :loading="busy === 'delete'" :disabled="!!busy" @click="remove(k)" />
           </div>
           <div v-else-if="editing === k.key_id" class="pad stack edit">
-            <ShareKeyForm v-model="editForm" :properties="properties" :notice="notice" :id-prefix="`k${k.key_id}`" />
+            <ShareKeyForm v-model="editForm" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" :id-prefix="`k${k.key_id}`" />
             <UiButton title="Save changes" icon="content-save-outline" :loading="busy === 'save'" :disabled="!!busy" @click="save(k)" />
             <UiButton title="Make a new key" kind="secondary" icon="key-outline" :loading="busy === 'rotate'" :disabled="!!busy || !!created" @click="rotate(k)" />
             <p class="muted small">Lost the key? Make a new one: same name and access, and the old key stops working at once.</p>

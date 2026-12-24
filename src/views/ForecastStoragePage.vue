@@ -123,7 +123,10 @@ async function cancel() {
             <p v-if="active.source === 'sd'" class="muted small">Leave the card in until it says it's safe to remove.</p>
             <UiButton v-if="canCancel(active)" title="Stop copying" kind="secondary" icon="cancel" :loading="canceling" @click="cancel" />
           </div>
-          <div v-else class="pad muted small" data-test="idle">
+          <div v-else-if="state.phase === 'offline'" class="pad muted small" data-test="idle-unknown">
+            Can't check copies until the server is back.
+          </div>
+          <div v-else-if="state.phase !== 'loading' || storage" class="pad muted small" data-test="idle">
             Nothing copying right now. Plug a camera's SD card into the server, or send photos to its SFTP inbox.
           </div>
         </UiSection>
@@ -298,9 +301,14 @@ async function cancel() {
   border: 0;
   background: none;
   color: var(--ch-sub);
-  padding: 6px;
-  margin: -6px -6px -6px 0;
+  /* a 44 px target around the 18 px icon; the negative margin keeps the row's height */
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: -12px -10px -12px 0;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .row-fp {
   display: flex;

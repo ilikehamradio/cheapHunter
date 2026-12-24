@@ -199,6 +199,9 @@ describe('Photos & storage screen', () => {
     (globalThis as any).fetch = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')));
     const w = await show(ForecastStoragePage);
     expect(w.find('[data-test="offline"]').text()).toMatch(/^Can't reach your server/);
+    // a card copy may be running: never "Nothing copying right now" when the server can't be asked (A30)
+    expect(w.find('[data-test="idle"]').exists()).toBe(false);
+    expect(w.find('[data-test="idle-unknown"]').text()).toBe("Can't check copies until the server is back.");
   });
 
   test('leaving the screen or hiding the app closes the stream; coming back opens it again', async () => {

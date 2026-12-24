@@ -258,3 +258,14 @@ test("another server paired while a new key is on screen: that server's key and 
   expect(w.text()).not.toContain('Neighbor');
   expect(sent.filter((s) => s.method === 'GET' && s.path === '/api/v1/share-keys')).toHaveLength(asked + 1);
 });
+
+test("when the property list can't be loaded, the form says so instead of \"doesn't list properties\" (A30)", async () => {
+  const real = (globalThis as any).fetch;
+  (globalThis as any).fetch = vi.fn(async (url: string, init: any) => {
+    if (new URL(url).pathname === '/api/v1/properties') throw new TypeError('Failed to fetch');
+    return real(url, init);
+  });
+  const w = await show();
+  expect(w.text()).toContain("Can't load your properties right now");
+  expect(w.text()).not.toContain("This server doesn't list properties");
+});

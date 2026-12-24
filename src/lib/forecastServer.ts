@@ -527,9 +527,12 @@ export function explainError(e: unknown): string {
   if (/trust anchor|certpath|certification path|self.signed|hostname .* not verified|SSLHandshake|SSLPeerUnverified|ERR_CERT/i.test(m))
     return "The server's https certificate isn't one this phone trusts (self-signed, expired or for another name). Cheap Hunter needs a real certificate: see the server's setup guide.";
   // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …")
-  if (/failed to fetch|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return "Couldn't reach the server. Check your signal and the address.";
+  if (/failed to fetch|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
   return m;
 }
+
+/** explainError's words for no answer at all (no signal, server off, or a wrong address while pairing). */
+export const UNREACHABLE = "Couldn't reach the server. Check your signal and the address.";
 
 /** Couldn't connect at all (refused, TLS failure, timeout, no network), as opposed to an answer we didn't like. */
 export function isConnectionFailure(e: unknown): boolean {

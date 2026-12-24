@@ -18,14 +18,14 @@ import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
-  gridHourLabel, isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
+  gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
   DowngradeBlocked, openServerSettings, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
   type ServerStatus,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { openExternal } from '../lib/platform/share';
 import { savedAtLabel } from '../lib/savedCopy';
-import { percent } from '../lib/serverStorage';
+import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { cameraLabels } from '../lib/serverUpload';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
@@ -73,6 +73,11 @@ const windows = computed(() => (fc.value && animal.value ? upcomingWindows(bestW
 const grid = computed(() => (fc.value && animal.value ? dayRows(animalHours(fc.value, animal.value), 7, now.value) : []));
 /** The saved copy is shown because the server answered with an error (rather than not at all). */
 const serverTrouble = computed(() => cause.value instanceof HttpError);
+/**
+ * The red banner's words. No answer at all from a server that worked before is no signal or the server being off:
+ * say so, and don't send people to doubt an address that's fine ("check the address" is for pairing).
+ */
+const errText = computed(() => (err.value === UNREACHABLE ? OFFLINE_MESSAGE : err.value));
 const gridProperty = computed(() => (multiProperty.value && propertyId.value === undefined ? fc.value?.properties?.[0]?.name : undefined));
 /** The property the grid shows: the one picked, else (all properties) the first one. Its picker sits in the card. */
 const gridPropertyId = computed(() => propertyId.value ?? fc.value?.properties?.[0]?.property_id ?? properties.value?.[0]?.property_id);
@@ -398,11 +403,12 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
       </div>
       <!-- not while the saved copy is only standing in for the fresh one being loaded -->
       <SavedCopyBanner v-else-if="result?.stale && (result.cause !== undefined || !loading)" :fetched="result.fetched" what="server" :server-trouble="serverTrouble">
-        <span v-if="result.error" class="sub">{{ result.error }}</span>
+        <!-- one message: the banner already says offline; the server's own error only when it answered with one -->
+        <span v-if="result.error && serverTrouble" class="sub">{{ result.error }}</span>
         <UiButton v-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
       </SavedCopyBanner>
-      <div v-else-if="err" class="banner bad">
-        {{ err }}
+      <div v-else-if="err" class="banner bad" data-test="forecast-error">
+        {{ errText }}
         <UiButton v-if="keyRefused" title="Pair again" kind="secondary" icon="qrcode-scan" @click="push('/forecast/pair')" />
         <UiButton v-else-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
       </div>

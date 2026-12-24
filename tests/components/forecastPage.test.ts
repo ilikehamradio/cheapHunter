@@ -560,6 +560,17 @@ describe('offline', () => {
     expect(w.text()).toContain('Best sits');
     expect(w.text()).toMatch(/check your state's regulations/);
     expect(w.text()).toContain("It's a guess");
+    // one message, not a second one that sends people to doubt the address (A30)
+    expect(w.text()).not.toContain('Check your signal and the address');
+  });
+
+  test('no signal and nothing saved: one plain banner, no "check the address" (A30)', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    down.add('https:');
+    down.add('http:');
+    const w = await show();
+    expect(w.get('[data-test="forecast-error"]').text()).toContain("Can't reach your server. Check your signal, or that the server is on.");
+    expect(w.text()).not.toContain('the address');
   });
 
   test('older than 12 hours: a clear warning', async () => {
