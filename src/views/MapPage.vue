@@ -28,6 +28,7 @@ import { adjustChanged, adjustValid, moved, movedM, previewName, previewSpots, s
 import { ensureMapRuntime } from '../map/setup';
 import { MOVE_ZOOM } from '../map/moveHandle';
 import { coordLines, stampImage } from '../lib/coordPhoto';
+import { coordMenu as buildCoordMenu, coordSource, SOURCE_CAPTION } from '../lib/coordShare';
 import { chooseFromGallery } from '../lib/platform/gallery';
 import { copyText, shareImage, shareText } from '../lib/platform/share';
 import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
@@ -364,27 +365,36 @@ const pinLandKey = ref<string | null>(null);
 const FORMAT_NAMES: Record<CoordFormat, string> = { dd: 'decimal degrees', dms: 'degrees, minutes, seconds', mgrs: 'MGRS' };
 const centerText = computed(() => formatCoord(mapBus.center[0], mapBus.center[1], settings.coordFormat));
 
-/** Tap the coordinates: share them on a photo (taken now or picked), as text, or change the format. */
+/** Whose coordinates the pill shows (lib/coordShare.ts): you while following with a fix, else the map centre. */
+const coordSrc = computed(() => coordSource(follow.value, !!me.value));
+const meText = computed(() => (me.value ? formatCoord(me.value.coord[0], me.value.coord[1], settings.coordFormat) : null));
+const pillText = computed(() => (coordSrc.value === 'me' && meText.value ? meText.value : centerText.value));
+/** The + on the map centre: shown whenever the pill (or the menu) talks about the map centre. */
+const showCenterMark = computed(() => coordSrc.value === 'center' && mapBus.mode === 'browse' && !navigating.value && !moveTarget.value);
+
+/** Tap the coordinates: share your position (or, named as such, the map centre) on a photo, as text, or copy it. */
 async function coordMenu() {
-  const [lon, lat] = mapBus.center; // the spot shown, fixed at the tap (you may walk on while picking)
-  const pick = await choose(centerText.value, [
-    { text: 'Take photo & share', value: 'camera' },
-    { text: 'Attach image & share', value: 'gallery' },
-    { text: 'Share coordinates', value: 'text' },
-    { text: 'Copy coordinates', value: 'copy' },
-    { text: `Show as ${FORMAT_NAMES[FORMATS[(FORMATS.indexOf(settings.coordFormat) + 1) % FORMATS.length]]}`, value: 'format' },
-  ]);
+  // both fixed at the tap (you may walk on, or the map may move, while picking)
+  const center = mapBus.center;
+  const mine = me.value?.coord ?? null;
+  const nextFormat = FORMAT_NAMES[FORMATS[(FORMATS.indexOf(settings.coordFormat) + 1) % FORMATS.length]];
+  const menu = buildCoordMenu({ source: coordSrc.value, haveFix: !!mine, meText: meText.value, centerText: centerText.value, nextFormat });
+  const action = await choose(menu.header, menu.options);
+  if (!action) return;
+  if (action === 'format') return setSettings({ coordFormat: FORMATS[(FORMATS.indexOf(settings.coordFormat) + 1) % FORMATS.length] });
+  const useMe = action.endsWith('-me') && !!mine;
+  const [lon, lat] = useMe ? mine! : center;
+  const what = useMe ? 'My location' : 'Map centre';
+  const pick = action.startsWith('photo') ? 'camera' : action.startsWith('gallery') ? 'gallery' : action.startsWith('share') ? 'text' : 'copy';
   const { stamp, text } = coordLines(lon, lat, settings.coordFormat);
-  if (pick === 'format') return setSettings({ coordFormat: FORMATS[(FORMATS.indexOf(settings.coordFormat) + 1) % FORMATS.length] });
   if (pick === 'copy') {
     await copyText(text.split('\n')[0]);
-    return toast('Coordinates copied');
+    return toast(useMe ? 'Your position copied' : 'Map centre copied');
   }
   if (pick === 'text') {
-    if ((await shareText(text, 'My location')) === 'copied') await toast('Coordinates copied');
+    if ((await shareText(text, what)) === 'copied') await toast(useMe ? 'Your position copied' : 'Map centre copied');
     return;
   }
-  if (pick !== 'camera' && pick !== 'gallery') return;
   try {
     const r =
       pick === 'camera'
@@ -393,7 +403,7 @@ async function coordMenu() {
     if (!r) return;
     const photo = await (await fetch(r.webPath ?? r.uri!)).blob();
     const img = await stampImage(photo, stamp);
-    const res = await shareImage(img, { text, title: 'My location', filename: `location-${Date.now()}.jpg` });
+    const res = await shareImage(img, { text, title: what, filename: `location-${Date.now()}.jpg` });
     if (res === 'downloaded') await toast('Photo saved and coordinates copied (this browser can’t share files)');
   } catch (e: any) {
     if (/cancel/i.test(String(e?.message ?? e))) return;
@@ -1072,6 +1082,8 @@ function fly(t: typeof mapBus.flyTarget) {
         />
 
         <div v-if="mapBus.mode === 'selectArea'" class="frame" />
+        <!-- the map centre, which the coordinate pill shows when it isn't following you -->
+        <div v-if="showCenterMark" class="center-mark" data-test="center-mark" aria-hidden="true"><MdiIcon name="plus" :size="28" color="#1b1b1b" /></div>
 
         <!-- top bar -->
         <div class="top">
@@ -1094,8 +1106,18 @@ function fly(t: typeof mapBus.flyTarget) {
               <span>Search places, coordinates</span>
             </button>
             <div class="coord-row">
-              <button class="pill coord" aria-label="Share these coordinates" @click="coordMenu">
-                <span>{{ centerText }}</span>
+              <button
+                class="pill coord"
+                :class="coordSrc"
+                :aria-label="`${SOURCE_CAPTION[coordSrc]}: ${pillText}. Share or copy`"
+                data-test="coord-pill"
+                @click="coordMenu"
+              >
+                <MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'plus'" :size="18" color="#fff" />
+                <span class="coord-text">
+                  <span class="coord-cap">{{ SOURCE_CAPTION[coordSrc] }}</span>
+                  <span>{{ pillText }}</span>
+                </span>
                 <span v-if="status.fetching" class="spin" />
               </button>
               <GpsMeter />
@@ -1272,6 +1294,38 @@ function fly(t: typeof mapBus.flyTarget) {
   font-variant-numeric: tabular-nums;
 }
 /* the coordinates and, beside them, how much to trust your GPS position */
+.coord {
+  min-height: 44px;
+  text-align: left;
+}
+/* your own position: the blue of your dot */
+.coord.me {
+  background: #1557b0;
+}
+.coord-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  font-size: 14px;
+}
+.coord-cap {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+.center-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff);
+}
 .coord-row {
   display: flex;
   gap: 8px;

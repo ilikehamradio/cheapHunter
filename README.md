@@ -152,7 +152,7 @@ Everything below works offline unless it says otherwise. A few things only work 
 - **Basemaps:** USGS Topo, Satellite (NAIP imagery) and Shaded Relief. Switch them under *Map layers*.
 - **Layers:** turn private parcels, public land, acreage labels, spots, tracks, saved areas and permission-status coloring on or off. Set private-parcel shading anywhere from "lines only" to solid. A legend explains the public-land colors.
 - **Your location:** the locate button cycles through *follow me, heading up* (the map turns with the way you face), *follow me, north up* and *off*. Panning the map stops following. Tap the compass to turn north back up.
-- **Coordinate pill:** the top-left pill shows the coordinates at the center of the map. Tap it for the share menu (see [Sharing locations](#sharing-locations)).
+- **Coordinate pill:** the top-left pill shows your position (captioned **You**, in blue) while the map follows you, otherwise the map centre (captioned **Map centre**, with a small **+** on the map). Tap it for the share menu (see [Sharing locations](#sharing-locations)).
 - **GPS pill:** beside the coordinates (and on Tracks while recording), how much to trust your position, from the accuracy the phone reports and how fresh the fix is: "±26 ft · Good" (within 10 m), *Fair* (within 30 m), *Poor* (further) or *No fix* (nothing new for 15 s; 2 min in the web app, since browsers may only send a fix when you move). Phones don't give apps satellite counts or signal strength, so this is the honest measure. The light-blue circle around your dot is the same radius. The pill only shows while the app already has GPS on, and never turns it on itself. Tap it for the GPS page: the rating, your coordinates (with Copy), altitude, speed and heading when the phone gives them, the last 5 minutes of accuracy (in memory only) and tips, live while it's open; it keeps GPS on only while it's on screen. Nothing about it leaves the phone.
 - **Coordinate formats:** decimal degrees, degrees-minutes-seconds or MGRS. Pick one in *Settings*, or cycle from the coordinate pill.
 
@@ -192,11 +192,11 @@ Spots are your marked places: stands, blinds, cameras, scrapes, rubs, bedding, f
 ### Sharing locations
 
 - **Share a spot:** tap the share button on the Spots list or on a spot's screen. A checklist shows what the spot has: name, type, game, coordinates with a map link, notes, date marked, and photos. A harvest's date and time taken, weapon, weight and antler points are listed too but left unchecked: they only go out if you check them. Uncheck anything you don't want to send, then pick an app from your phone's share sheet (texts, email, Signal…). Photos are re-saved first, so their hidden data (GPS position, camera model, times) doesn't go with them. Some states restrict sharing game locations or trail-camera images during the season; check yours.
-- **Share where you are:** tap the coordinate pill.
-  - *Take photo & share* stamps the coordinates and time onto the picture, so they arrive even through apps that drop the message text.
-  - *Attach image & share* does the same with a photo you already have.
-  - *Share coordinates* sends them as text with a Google Maps link.
-  - *Copy coordinates* puts them on the clipboard.
+- **Share where you are:** tap the coordinate pill. It's captioned **You** while the map follows you, and **Map centre** otherwise (a small **+** marks the centre on the map). With a GPS fix the menu uses your own position:
+  - *Take a photo with my position* stamps the coordinates and time onto the picture, so they arrive even through apps that drop the message text.
+  - *Add my position to a saved photo* does the same with a photo you already have.
+  - *Share my position* sends it as text with a Google Maps link, and *Copy my position* puts it on the clipboard.
+  - *Share / Copy the map centre* sends the place under the **+** instead. With no fix yet, only the map centre is offered, and the menu says so.
 - **Share a parcel's location:** from a parcel's details. It sends the location only, never owner information.
 - **Open a location someone sent you (Android app):** Cheap Hunter shows up for geo: links, Google, Apple and OpenStreetMap map links, and coordinates in a text message (decimal, N/W style, DMS or MGRS). Use *Share* or *Open with*, or select the text and pick Cheap Hunter. The spot opens on the map with the land there, ready to save. Google short links (maps.app.goo.gl) need a signal to look up where they point.
 
