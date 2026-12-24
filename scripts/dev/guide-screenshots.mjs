@@ -405,6 +405,9 @@ async function main() {
       await setPrefs({ ...BASE, ...patch });
       await page.goto(`${APP}/`);
       await page.locator('.maplibregl-canvas').waitFor();
+      // the first-start Welcome card shows once: put it away (it would cover the map in every shot)
+      const welcomeDone = page.locator('[data-test="welcome-done"]');
+      if (await welcomeDone.count()) await welcomeDone.click();
       await page.waitForTimeout(4000);
       await ctx.setGeolocation({ latitude: GPS.lat, longitude: GPS.lon, accuracy: 5 });
       await settle(2500);

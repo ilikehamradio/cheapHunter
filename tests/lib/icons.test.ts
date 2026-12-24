@@ -34,7 +34,7 @@ describe('icon names exist in the bundled registry', () => {
       }
     }
     // a few name="…" are not icons (meta tags, slot names)
-    const notIcons = new Set(['viewport', 'format-detection', 'theme-color', 'v', 'actions', 'right']);
+    const notIcons = new Set(['viewport', 'format-detection', 'theme-color', 'v', 'actions', 'right', 'footer']);
     const missing = [...used].filter((n) => !notIcons.has(n) && !(n in ICONS));
     expect(used.size).toBeGreaterThan(40);
     expect(missing).toEqual([]);

@@ -84,7 +84,7 @@
   {
    "slug": "first-start",
    "title": "The first start: read the notice and allow location",
-   "summary": "Scroll to the end of the notice, tap I understand and agree, then allow location so the map can show where you are.",
+   "summary": "Scroll to the end of the notice, tap I understand and agree, allow location, then read the Welcome card and tap Got it.",
    "keywords": [
     "first start",
     "disclaimer",
@@ -95,6 +95,8 @@
     "allow"
    ],
    "synonyms": [
+    "welcome card",
+    "got it",
     "button is grey",
     "can't get past the first screen",
     "i understand and agree",
@@ -109,8 +111,8 @@
     "regs",
     "not-legal-advice"
    ],
-   "text": "The first time you open Cheap Hunter it shows a notice about what the app can and can't promise. 1. Read the notice. The button at the bottom says Scroll to the end to continue . 2. Scroll all the way down. The button turns green. 3. Tap I understand and agree . 4. When your phone asks, allow location . Cheap Hunter uses it to show where you are. Your location stays on your phone. You can read the notice again any time: see Read the disclaimer. More detail When the terms change in a later version, you're asked to agree again. If you said no to location, see Turn on location for the app.",
-   "html": "<p>The first time you open Cheap Hunter it shows a notice about what the app can and can't promise.</p>\n<ol><li>Read the notice. The button at the bottom says <strong>Scroll to the end to continue</strong>.</li><li>Scroll all the way down. The button turns green.</li><li>Tap <strong>I understand and agree</strong>.</li><li>When your phone asks, <strong>allow location</strong>. Cheap Hunter uses it to show where you are. Your location stays on your\nphone.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer.webp\" alt=\"The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer-accept.webp\" alt=\"The end of the notice with the green I understand and agree button\" loading=\"lazy\"></p>\n<p>You can read the notice again any time: see <a href=\"#howto/read-the-disclaimer\" data-howto=\"read-the-disclaimer\">Read the disclaimer</a>.</p>\n<details>\n<summary>More detail</summary>\n<p>When the terms change in a later version, you're asked to agree again.</p>\n<p>If you said no to location, see <a href=\"#howto/turn-on-location\" data-howto=\"turn-on-location\">Turn on location for the app</a>.</p>\n</details>"
+   "text": "The first time you open Cheap Hunter it shows a notice about what the app can and can't promise. 1. Read the notice. The button at the bottom says Scroll to the end to continue . 2. Scroll all the way down. The button turns green. 3. Tap I understand and agree . 4. When your phone asks, allow location . Cheap Hunter uses it to show where you are. Your location stays on your phone. 5. The map opens with a Welcome card: tap Use my location if it offers it (the map centres on your blue dot), read the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap Got it . It only shows once. You can read the notice again any time: see Read the disclaimer. More detail When the terms change in a later version, you're asked to agree again. If you said no to location, see Turn on location for the app.",
+   "html": "<p>The first time you open Cheap Hunter it shows a notice about what the app can and can't promise.</p>\n<ol><li>Read the notice. The button at the bottom says <strong>Scroll to the end to continue</strong>.</li><li>Scroll all the way down. The button turns green.</li><li>Tap <strong>I understand and agree</strong>.</li><li>When your phone asks, <strong>allow location</strong>. Cheap Hunter uses it to show where you are. Your location stays on your\nphone.</li><li>The map opens with a <strong>Welcome</strong> card: tap <strong>Use my location</strong> if it offers it (the map centres on your blue dot),\nread the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap\n<strong>Got it</strong>. It only shows once.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer.webp\" alt=\"The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer-accept.webp\" alt=\"The end of the notice with the green I understand and agree button\" loading=\"lazy\"></p>\n<p>You can read the notice again any time: see <a href=\"#howto/read-the-disclaimer\" data-howto=\"read-the-disclaimer\">Read the disclaimer</a>.</p>\n<details>\n<summary>More detail</summary>\n<p>When the terms change in a later version, you're asked to agree again.</p>\n<p>If you said no to location, see <a href=\"#howto/turn-on-location\" data-howto=\"turn-on-location\">Turn on location for the app</a>.</p>\n</details>"
   },
   {
    "slug": "search-the-help",

@@ -1,8 +1,8 @@
 ---
 title: The first start: read the notice and allow location
-summary: Scroll to the end of the notice, tap I understand and agree, then allow location so the map can show where you are.
+summary: Scroll to the end of the notice, tap I understand and agree, allow location, then read the Welcome card and tap Got it.
 keywords: first start, disclaimer, notice, agree, terms, location permission, allow
-synonyms: button is grey, can't get past the first screen, i understand and agree, scroll to the end, what does the notice say
+synonyms: welcome card, got it, button is grey, can't get past the first screen, i understand and agree, scroll to the end, what does the notice say
 section: Getting started
 order: 30
 image: start-disclaimer.webp
@@ -15,6 +15,9 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 3. Tap **I understand and agree**.
 4. When your phone asks, **allow location**. Cheap Hunter uses it to show where you are. Your location stays on your
    phone.
+5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centres on your blue dot),
+   read the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap
+   **Got it**. It only shows once.
 
 ![The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue](../images/start-disclaimer.webp)
 

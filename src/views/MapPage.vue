@@ -40,6 +40,8 @@ import { listShapes, listWaypoints, saveShape, type Shape, type Waypoint } from 
 import { setSettings, settings } from '../lib/settings';
 import type { Bbox } from '../lib/sources';
 import { LAUNCH_ZOOM, locateOnLaunch } from '../lib/startLocation';
+import { kvGet, kvSet } from '../lib/db';
+import WelcomeCard from '../components/WelcomeCard.vue';
 import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
 import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
 import {
@@ -339,6 +341,26 @@ async function onLocatePress() {
   if (headingUpOn.value && facingHeading.value === null) void toast('No compass reading yet — the map will turn once you start moving');
   map.value?.flyTo({ center: me.value.coord, zoom: Math.max(mapBus.zoom, 16), duration: 700 });
   setFollow(true);
+}
+// ---------- first start: a welcome card (where you are, three tips), once ----------
+const WELCOME_KV = 'welcome-seen';
+const welcome = ref(false);
+void kvGet<number>(WELCOME_KV).then((r) => (welcome.value = !r));
+function welcomeDone() {
+  welcome.value = false;
+  void kvSet(WELCOME_KV, Date.now());
+}
+/** "Use my location" on the welcome card: ask (again) for location, then centre on you once there's a fix. */
+async function welcomeLocate() {
+  if (!me.value && meStatus.value === 'denied' && !(await retryLocation())) return locationUnavailable();
+  const go = (c: [number, number]) => map.value?.flyTo({ center: c, zoom: Math.max(mapBus.zoom, LAUNCH_ZOOM), duration: 700 });
+  if (me.value) return go(me.value.coord);
+  void toast('Waiting for a GPS fix. Outdoors works best.');
+  const stop = watch(me, (v) => {
+    if (!v) return;
+    stop();
+    go(v.coord);
+  });
 }
 /** Open a new (unsaved) waypoint where you're standing: pick the type / name, then Save. */
 async function markMyLocation() {
@@ -1181,6 +1203,9 @@ function fly(t: typeof mapBus.flyTarget) {
           </div>
           <div v-else-if="mapBus.searchPin && !mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SearchPinCard :pin="mapBus.searchPin" @land="pinLandKey = $event" @close="mapBus.setSearchPin(null)" />
+          </div>
+          <div v-else-if="welcome && mapBus.mode === 'browse' && !navigating" class="card-slot">
+            <WelcomeCard :located="!!me" :denied="meStatus === 'denied'" @locate="welcomeLocate" @done="welcomeDone" />
           </div>
 
           <div v-if="mapBus.mode === 'measure'" class="measure">
