@@ -92,9 +92,9 @@ and [Move around the map](#move-around-the-map).
   - [Measure a distance](#measure-a-distance)
   - [Measure acres](#measure-acres)
   - [Save a measured area or line](#save-a-measured-area-or-line)
-  - [See or delete saved areas and lines](#see-or-delete-saved-areas-and-lines)
+  - [See, rename or delete saved areas and lines](#see-rename-or-delete-saved-areas-and-lines)
   - [Record a track of where you walk](#record-a-track-of-where-you-walk)
-  - [See, hide or delete your tracks](#see-hide-or-delete-your-tracks)
+  - [See, hide, rename or delete your tracks](#see-hide-rename-or-delete-your-tracks)
 - **[Wind and hunt weather](#wind-and-hunt-weather)**
   - [See where your scent goes (scent cone)](#see-where-your-scent-goes-scent-cone)
   - [Check the wind for a stand (scent cone from a spot)](#check-the-wind-for-a-stand-scent-cone-from-a-spot)
@@ -745,8 +745,9 @@ The tracker is on parcel screens only, not on public land.
 1. Tap the parcel, then **Details**, and scroll to **Written permission**.
 2. Tap **Camera** to photograph a signed slip, **Photos** to add a screenshot of an email or text, or **PDF** to
    attach a PDF.
-3. Tap a saved page to see it full screen. From there you can **share** it (say a warden asks) or delete it.
-4. Long-press a page to delete it.
+3. Tap a saved page to see it full size. From there you can **share** it (say a warden asks) or delete it.
+4. To delete a page, tap the trash can on its corner and confirm. Changed your mind? Tap **Undo** on the note that
+   shows for a few seconds.
 
 ![The Written permission section with the Camera, Photos and PDF buttons](images/land-permission-tracker.webp)
 
@@ -1127,7 +1128,7 @@ On a small phone the card never covers the round buttons: if they don't all fit 
    **Harvest**…) to show only that type; tap **All** to show them all.
 3. Each row shows the type, the game and date for harvests and sightings, the distance and direction **from you** (from
    the map center when there's no GPS fix yet; the line above the list says which), and the date.
-4. Tap a row to open the spot. The **pin** button shows it on the map; the **⋮** button has **Share** and **Delete**.
+4. Tap a row to open the spot. **Map** shows it on the map; **More** has **Share**, **Edit** and **Delete**.
 
 ![The spots list with type filters and rows such as Ridge buck, Gobbler sighting and Rub cluster](images/spots-list.webp)
 
@@ -1137,14 +1138,14 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 
 ### Delete a spot
 
-*On the Spots list tap ⋮ on the row and Delete, or open the spot and tap Delete spot, then confirm.*
+*On the Spots list tap More on the row and Delete, or open the spot and tap Delete spot, then confirm.*
 
 1. Tap **Spots** on the toolbar.
-2. Tap **⋮** on the spot's row, then **Delete** (or open the spot and tap **Delete spot**, at the bottom under
+2. Tap **More** on the spot's row, then **Delete** (or open the spot and tap **Delete spot**, at the bottom under
    Location).
 3. Tap **Delete** (in red) to confirm.
 
-![The spots list with the search box, and the show on map and ⋮ buttons on each row](images/spots-list.webp)
+![The spots list with the search box, and the Map and More buttons on each row](images/spots-list.webp)
 
 A deleted spot can't be brought back, except from a [backup](#restore-a-backup-or-move-to-a-new-phone) made before you deleted it.
 
@@ -1404,7 +1405,7 @@ Nothing is copied on its own. The buttons only show when the two copies differ.
 
 *Tap the share button on a spot, uncheck what you don't want to send, then tap Share and pick an app.*
 
-1. On the Spots list, tap **⋮** on a row, then **Share**. Or open the spot and tap **Share** (bottom left).
+1. On the Spots list, tap **More** on a row, then **Share**. Or open the spot and tap **Share** (bottom left).
 2. A checklist shows what will be sent: name, type, game, coordinates with a map link, notes, date marked and photos.
 3. Uncheck anything you don't want to send. A harvest's details (date taken, weapon, points, weight) are listed but
    **not checked**: they only go if you check them.
@@ -1639,7 +1640,7 @@ The scale bar and the map credits (the **ⓘ**) move up above the measure panel 
 
 ![Saving the shape with the name Lower bench](images/measure-save.webp)
 
-It's shown on the map as a hunt area (or a route, for a line). See [See or delete saved areas and lines](#see-or-delete-saved-areas-and-lines).
+It's shown on the map as a hunt area (or a route, for a line). See [See or delete saved areas and lines](#see-rename-or-delete-saved-areas-and-lines).
 
 > **Good to know**
 >
@@ -1647,13 +1648,14 @@ It's shown on the map as a hunt area (or a route, for a line). See [See or delet
 
 [Back to contents](#contents)
 
-### See or delete saved areas and lines
+### See, rename or delete saved areas and lines
 
-*Tap More, then Areas & lines; tap a row to see it on the map or the trash can to delete it.*
+*Tap More, then Areas & lines; tap a row to see it on the map, or its More button to rename, share or delete it.*
 
 1. Tap **More**, then **Areas & lines**.
 2. Each row shows the name, whether it's an area or a line, its size and the date.
-3. Tap a row to see it on the map. Tap the trash can to delete it.
+3. Tap a row to see it on the map.
+4. The **More** button on its row has **Show on map**, **Rename**, **Share (GPX file)** and **Delete** (it asks first).
 
 ![Areas and Lines: Lower bench, 1.63 acres, and Bench hunt area, 22.07 acres](images/areas.webp)
 
@@ -1689,15 +1691,17 @@ screen's edge never cut it off.
 
 [Back to contents](#contents)
 
-### See, hide or delete your tracks
+### See, hide, rename or delete your tracks
 
-*Tap More, then Tracks (or the Recording track label while recording): each track shows its distance and time, with a show switch and a trash can.*
+*Tap More, then Tracks (or the Recording track label while recording): each track shows its distance and time, an On map switch and More (rename, share, delete).*
 
 1. Tap **More** on the toolbar, then **Tracks**. While recording, you can also tap the red **Recording track** label
    at the top of the map.
 2. Each track shows its distance and time.
-3. The switch shows or hides it on the map. The trash can deletes it.
+3. The **On map** switch shows or hides it on the map.
 4. Tap a track to see it on the map.
+5. The **More** button on its row has **Show on map**, **Rename**, **Navigate back to its start** (a line and distance to where the track
+   began, the same as going to a spot), **Share (GPX file)** and **Delete** (it asks first).
 
 ![Tracks: Start recording, and the track Walk in to the ridge stand, 0.64 miles, 12 minutes](images/tracks.webp)
 
@@ -1814,7 +1818,8 @@ These times are worked out on the phone, so they work offline. They're a guide o
 1. Tap **Weather** on the toolbar.
 2. Scroll to **Moon & solunar**: the moon phase and how much is lit, moonrise and moonset, and the **Major** and
    **Minor** periods. A major (about 2 hours) is when the moon is overhead or underfoot; a minor (about 1 hour) is
-   when it rises or sets.
+   when it rises or sets. One that starts late in the evening and runs past midnight says **(tonight)**; it's listed on
+   the day the moon is overhead or underfoot, not the day after.
 3. Under **Next 7 days**, the stars (1 to 5) rate each day: more when a major or minor time falls near sunrise or
    sunset, or near a new or full moon.
 
@@ -2305,14 +2310,15 @@ Revoking stops new access. It can't take back what the person already saw.
 
 ### Upload trail-camera photos to your forecast server
 
-*With the admin access key, tap Upload photos, pick the camera, tap Choose photos, then Upload; they go only to your own server.*
+*With the admin access key, tap Upload photos, pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
 
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
 1. On the forecast, scroll to **Server** and tap **Upload photos** (also under the gear).
 2. **Where they go** says where the server saves them.
 3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
-4. Tap **Choose photos**. Open the phone or its SD card, then its camera folder (often called DCIM); touch and hold a photo to select several.
+4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
+   called DCIM, on the phone or its SD card), then tap **⋮** and **Select all**.
 5. Tap **Upload**.
 6. The first time, the server's warning about writing to your storage shows: read it, check the box and tap
    **Upload** again.
@@ -2508,13 +2514,18 @@ Your forecast server's key and saved forecast aren't in backups.
 2. Tap **More → Restore from a backup** and pick the file.
 3. If it has a password, type it and tap **Unlock**.
 4. Check what's in it, then tap **Restore**.
+5. If you changed some of the same spots, tracks or areas on this phone after the backup was made, it asks which
+   to keep: **Keep mine** (your changes stay; only what's missing is added) or **Use the backup's** (undoes those changes).
 
 ![Restore this backup? With the date it was made and its spots, track and shape, merged with what's on this phone](images/backup-restore-confirm.webp)
 
 ![Backup restored, with what was restored](images/backup-restored.webp)
 
-A restore **merges**: items in the backup replace the same items on the phone, and nothing else is deleted. It works
-between the Android app and the web app (iPhone or Android) both ways.
+A restore **adds** what's in the backup to the phone, and nothing is deleted. It works between the Android app and the
+web app (iPhone or Android) both ways.
+
+If it says **This backup is incomplete**, the file was cut short (a download or copy that didn't finish). Get the file
+again, then restore it. Nothing on the phone was changed.
 
 > **Good to know**
 >

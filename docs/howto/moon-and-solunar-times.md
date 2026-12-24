@@ -11,7 +11,8 @@ disclaimers: forecast-limits
 1. Tap **Weather** on the toolbar.
 2. Scroll to **Moon & solunar**: the moon phase and how much is lit, moonrise and moonset, and the **Major** and
    **Minor** periods. A major (about 2 hours) is when the moon is overhead or underfoot; a minor (about 1 hour) is
-   when it rises or sets.
+   when it rises or sets. One that starts late in the evening and runs past midnight says **(tonight)**; it's listed on
+   the day the moon is overhead or underfoot, not the day after.
 3. Under **Next 7 days**, the stars (1 to 5) rate each day: more when a major or minor time falls near sunrise or
    sunset, or near a new or full moon.
 

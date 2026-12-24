@@ -13,7 +13,7 @@ disclaimers: none
    **Harvest**…) to show only that type; tap **All** to show them all.
 3. Each row shows the type, the game and date for harvests and sightings, the distance and direction **from you** (from
    the map center when there's no GPS fix yet; the line above the list says which), and the date.
-4. Tap a row to open the spot. The **pin** button shows it on the map; the **⋮** button has **Share** and **Delete**.
+4. Tap a row to open the spot. **Map** shows it on the map; **More** has **Share**, **Edit** and **Delete**.
 
 ![The spots list with type filters and rows such as Ridge buck, Gobbler sighting and Rub cluster](../images/spots-list.webp)
 
