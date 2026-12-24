@@ -1,23 +1,39 @@
 ---
 title: Look back through the season log
-summary: On the forecast, tap Season log: pick a day and an animal to see that day's visits; photos show in the Android app only.
-keywords: season log, visits, days, photos, gallery, history, animals spotted, ai guess, model guess, confirmed
-synonyms: see old trail cam pictures, what came in on saturday, look back at the season, camera history, photos by day
+summary: On the forecast, tap Season log: pick a month (this month to start), then tap a day to see its photos; photos show in the Android app only.
+keywords: season log, photos by day, calendar, month, year, cameras, visits, days, photos, gallery, history, animals spotted, ai guess, model guess, confirmed
+synonyms: see old trail cam pictures, what came in on saturday, look back at the season, camera history, photos by day, photos for a date, last month's photos, pick a month, one camera's photos
 section: Forecast
 order: 70
 image: forecast-season.webp
 disclaimers: photos-sharing, live-locations
 ---
-1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot).
-2. Tap a day at the top. Each shows how many visits it had.
-3. Under **Animals spotted:**, **All** is picked at first; tap an animal to see only its visits.
-4. Each visit is a card with its time, camera and "AI guess" with how sure it is, or "Confirmed" when someone checked it by eye.
-5. Android app: tap a photo to see it full size; pinch to zoom, swipe for that day's others.
+1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
+   reads **Photos by day** (**Visits by day** in the web app, or for a key without photos).
+2. Pick the month. It opens on **this month**, marked **This month**. Tap **‹** or **›** for the month before or
+   after, or pick a month and a year from the two lists. **Back to this month** brings you back. A month marked
+   **(none)** has no photos. Months after this one can't be picked.
+3. To see one camera only, pick it in **Cameras** (the default is **All cameras**). It's the same choice as
+   **Camera** on the forecast. **Show all cameras** goes back to all of them.
+4. Read the calendar: each square is a day, colored by its animal visits (the number at the bottom right). A small
+   camera marks a day with photos. Today's date is in a dark circle. Striped means no photos came in for 3 days or
+   more around that day.
+5. Tap a day. Below the calendar, **Photos from** that day shows its visits. The day you picked has a thick outline.
+6. Under **Animals spotted:**, **All** is picked at first; tap an animal to see only its visits.
+7. Each visit is a card with its time, camera and "AI guess" with how sure it is, or "Confirmed" when someone checked
+   it by eye. Android app: tap a photo to see it full size; pinch to zoom, swipe for that day's others.
 
-![Season log: the state-law notice, day buttons, Animals spotted All and Buck, and visit cards with times and cameras](../images/forecast-season.webp)
+![Season log: the month and year pickers, This month, the Cameras picker on All cameras, and a calendar of the month with one colored square per day](../images/forecast-season.webp)
 
+![The visits from one day: Animals spotted with All picked, and visit cards with times and cameras](../images/forecast-season-day.webp)
+
+- Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
+  which (for example "Picked to start: the latest day in December with photos").
+- "No animal photos found" means none came in for that day. The cameras may still have been running.
+- A month with no photos says so and offers buttons to the nearest months that have some.
+- With a keyboard: the arrow keys move between days, Enter opens one, and Page Up or Page Down change the month.
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
 - Photos are shown while the screen is open, never saved on the phone, and have no save or share button.
-- A share key sees the season log only if the owner allowed activity, and photos only if the owner turned photo
-  sharing on. Photos where the server spotted a person or a vehicle are never shared.
+- A share key sees the season log only if the owner allowed activity, only its own cameras, and photos only if the
+  owner turned photo sharing on. Photos where the server spotted a person or a vehicle are never shared.

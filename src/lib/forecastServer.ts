@@ -771,6 +771,8 @@ export function upgradeToHttpsInBackground(): Promise<boolean> {
 /** Tests: act as a fresh app launch. */
 export function resetLaunchStateForTests() {
   upgradeRun = null;
+  forecastPick.propertyId = undefined;
+  forecastPick.cameraId = undefined;
   legacyAdopted = false;
 }
 
@@ -1396,6 +1398,13 @@ export function camerasIn(props: ServerProperty[] | null | undefined, propertyId
 }
 
 /** What the forecast screen asks for: one camera, else one property, else everything the key can see. */
+/**
+ * The forecast's property and camera choice, one for the app: the Forecast screen's Property and Camera pickers and
+ * the Season log's Cameras picker are the same choice in two places (the server's web page does the same with its
+ * "Showing" picker). Kept in memory only, for this launch; undefined: everything this key can see.
+ */
+export const forecastPick = reactive<{ propertyId?: number; cameraId?: string }>({});
+
 export function selectionFor(propertyId?: number, camera?: string): Selection | undefined {
   if (camera) return { cameras: [camera] };
   if (propertyId !== undefined) return { properties: [propertyId] };

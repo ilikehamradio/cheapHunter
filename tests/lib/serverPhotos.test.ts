@@ -15,7 +15,8 @@ vi.mock('@capacitor/core', async (orig) => {
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests, webBase } from '../../src/lib/forecastServer';
 import { getImage } from '../../src/lib/platform/http';
 import {
-  badge, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, fetchPhoto, getSeason, normalizeSeason, PhotoUnavailable, PhotoUrls, spottedOn, visitDays, WEB_PHOTOS_NOTE,
+  badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, PhotoUnavailable, PhotoUrls,
+  serverToday, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
 } from '../../src/lib/serverPhotos';
 import { kvKeys } from '../../src/lib/db';
 
@@ -126,15 +127,77 @@ describe('the season log', () => {
 
   test("the web page's wording: Photos from, All, AI guess", () => {
     const s = normalizeSeason(RAW);
-    expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: true }).head).toBe('Photos from Sat, Nov 14 · 3 visits, all animals');
-    expect(dayCaption({ day: '2026-11-14', all: false, name: 'Buck', n: 1, photos: true }).head).toBe('Photos from Sat, Nov 14 · Buck · 1 visit');
-    expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: false })).toEqual({ head: 'Visits on Sat, Nov 14 · 3 visits, all animals', note: 'Photos aren’t shared with this key.' });
+    expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: true })).toEqual({ title: 'Photos from Sat, Nov 14', head: '3 visits, all animals', note: '' });
+    expect(dayCaption({ day: '2026-11-14', all: false, name: 'Buck', n: 1, photos: true }).head).toBe('Buck · 1 visit');
+    expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: false })).toEqual({ title: 'Visits on Sat, Nov 14', head: '3 visits, all animals', note: 'Photos aren’t shared with this key.' });
     expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: false, needApp: true }).note).toBe(WEB_PHOTOS_NOTE);
+    // why the day was picked to start, and "(today)"
+    expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: true, auto: 'today', today: true })).toMatchObject({
+      title: 'Photos from Sat, Nov 14 (today)',
+      note: 'Today is picked to start. Tap any day on the calendar to see its photos.',
+    });
+    expect(dayCaption({ day: '2026-11-14', all: true, name: '', n: 3, photos: true, auto: 'latest', month: 'November' }).note).toBe(
+      'Picked to start: the latest day in November with photos. Tap any day on the calendar to see its photos.',
+    );
+    // an empty day says no photos were found: never that a camera was off
+    const empty = dayCaption({ day: '2026-11-16', all: true, name: '', n: 0, photos: true, today: true });
+    expect(empty).toEqual({
+      title: 'Photos from Mon, Nov 16 (today)',
+      head: 'No animal photos found for Mon, Nov 16',
+      note: 'The cameras may have been running but caught no animals, or that day’s photos haven’t been added yet.',
+    });
+    expect(JSON.stringify(empty)).not.toMatch(/off|not running|switched/i);
+    expect(dayCaption({ day: '2026-11-16', all: true, name: '', n: 0, photos: false }).head).toBe('No visits found for Mon, Nov 16');
+    expect(dayCaption({ day: '2026-11-16', all: false, name: 'Buck', n: 0, photos: true, others: 2 }).head).toBe('No buck photos found for Mon, Nov 16');
     expect(WEB_PHOTOS_NOTE).toMatch(/Android app.*iPhone.*Safari/);
     expect(badge(s.log.turkey[0])).toBe('AI guess 35%');
     expect(badge(s.log.doe[0])).toBe('Confirmed');
     expect(cardTime(s.log.turkey[0])).toBe('9:00 AM–9:30 AM · ×4');
     expect(cardTime(s.log.doe[0])).toBe('5:10 PM · ×3');
+  });
+
+  test('keeps the days, first and last photo, camera hours (no weather), properties and the server zone', () => {
+    const s = normalizeSeason({ ...RAW, first: '2026-11-14', last: '2026-11-15', properties: [{ property_id: 1, name: 'North lot', lat: 9 }], days: { '2026-11-14': [24, 50, 30, 5, 0.1, 40, '06:40', '17:10', 'Full'], bad: [1], '2026-11-15': 'x' } });
+    expect(s.covered).toEqual({ '2026-11-14': 24 });
+    expect([s.first, s.last, s.tz]).toEqual(['2026-11-14', '2026-11-15', 'America/Chicago']);
+    expect(s.properties).toEqual([{ property_id: 1, name: 'North lot' }]);
+    expect(s.cameraProperty).toEqual({ 'cam-a': 1 });
+    expect(JSON.stringify(s)).not.toMatch(/Full|"06:40"|"17:10"|lat/);
+    expect(dayCounts(s)).toEqual({ visits: { '2026-11-14': 3, '2026-11-15': 1 }, photos: { '2026-11-14': 3 } });
+    // no photos yet
+    const none = normalizeSeason({ groups: [], log: {}, first: null, last: null });
+    expect([none.first, none.last, none.covered]).toEqual([null, null, {}]);
+  });
+
+  test('the month calendar: month numbers, Monday-first weeks, the range, Dec→Jan, and the start day', () => {
+    expect(monthOf('2026-12-24')).toBe(2026 * 12 + 11);
+    expect(monthName(monthOf('2027-01-03'))).toBe('January 2027');
+    expect(monthOf('2027-01-01') - monthOf('2026-12-31')).toBe(1);
+    expect(dayIso(monthOf('2026-12-01'), 5)).toBe('2026-12-05');
+    const dec = monthWeeks(monthOf('2026-12-01'));
+    expect(dec[0]).toEqual([null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']); // Dec 1, 2026 is a Tuesday
+    expect(dec.flat().filter(Boolean)).toHaveLength(31);
+    expect(dec.every((w) => w.length === 7)).toBe(true);
+    expect(monthWeeks(monthOf('2027-02-01')).flat().filter(Boolean)).toHaveLength(28);
+    // from the first photo's month to this month; a photo from a clock set ahead stretches it
+    expect(calRange('2026-10-25', '2026-12-20', '2026-12-24')).toEqual({ min: monthOf('2026-10-25'), max: monthOf('2026-12-24') });
+    expect(calRange('2026-10-25', '2027-02-01', '2026-12-24').max).toBe(monthOf('2027-02-01'));
+    const m = monthOf('2026-12-01'),
+      v = new Set(['2026-12-20', '2026-12-22', '2026-11-30']),
+      c = new Set(['2026-12-23']);
+    expect(startDay(m, '2026-12-22', v, c)).toEqual({ day: '2026-12-22', auto: 'today' });
+    expect(startDay(m, '2026-12-24', v, c)).toEqual({ day: '2026-12-22', auto: 'latest' }); // today has none
+    expect(startDay(m, '2026-12-21', v, c)).toEqual({ day: '2026-12-20', auto: 'latest' }); // never a day still to come
+    expect(startDay(m, '2026-12-24', new Set(), c)).toEqual({ day: '2026-12-23', auto: '' });
+    expect(startDay(m, '2026-12-24', new Set(), new Set())).toEqual({ day: null, auto: '' });
+  });
+
+  test("today on the server's clock, whatever the phone's zone", () => {
+    const t = new Date('2027-01-01T03:30:00Z');
+    expect(serverToday('America/Chicago', t)).toBe('2026-12-31');
+    expect(serverToday('UTC', t)).toBe('2027-01-01');
+    expect(serverToday('Not/AZone', t)).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(serverToday(null, t)).toMatch(/^\d{4}-\d\d-\d\d$/);
   });
 
   test('fetched with the key in the Authorization header from /web/api/season, and never saved on the phone', async () => {

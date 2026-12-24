@@ -31,7 +31,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 }));
 
 import { kvKeys } from '../../src/lib/db';
-import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import { forecastPick, forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import { DAY_PAGE as PAGE, PHOTOS_NOTICE } from '../../src/lib/serverPhotos';
 import ForecastPage from '../../src/views/ForecastPage.vue';
 import ForecastSeasonPage from '../../src/views/ForecastSeasonPage.vue';
@@ -56,18 +56,36 @@ function seasonFor(who: any) {
   const log = Object.fromEntries(Object.entries(LOG).map(([g, vs]) => [g, vs.map((v) => [v[0], v[1], v[2], v[3], ids(v[4]), v[5], v[6], v[7]])]));
   return {
     tz: 'UTC',
-    cameras: [{ camera: 'cam-a', name: 'Water hole' }, { camera: 'cam-b', name: 'Ridge' }],
+    first: data.first,
+    last: data.last,
+    days: data.days,
+    properties: [{ property_id: 1, name: 'North lot' }],
+    cameras: [{ camera: 'cam-a', name: 'Water hole', property_id: 1 }, { camera: 'cam-b', name: 'Ridge', property_id: 1 }],
     groups: ['deer_all', 'doe', 'buck', 'turkey'],
     names: { deer_all: 'All deer', buck: 'Buck', doe: 'Doe', turkey: 'Turkey' },
     log: { deer_all: [...log.buck, ...log.doe], ...log },
   };
 }
+/** Camera hours per day: Nov 10–16 covered; before that, no photos for 3 days or more (striped). */
+const DAYS: Record<string, number[]> = Object.fromEntries(
+  Array.from({ length: 30 }, (_, i) => {
+    const d = `2026-11-${String(i + 1).padStart(2, '0')}`;
+    return [d, [i + 1 >= 10 && i + 1 <= 16 ? 24 : 0, 50, 30]];
+  }),
+);
+const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]> };
 let calls: { url: string; init: any }[] = [];
 let offline = false;
 const made: string[] = [];
 const revoked: string[] = [];
 
 beforeEach(async () => {
+  // "today" is Mon, Nov 16, 2026 (the server's zone is UTC here): no visits today, so the latest day, Nov 15, opens
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-16T15:00:00Z'));
+  data.first = '2026-11-10';
+  data.last = '2026-11-16';
+  data.days = DAYS;
   await Preferences.clear();
   forecastServer.loaded = false;
   forecastServer.pairing = null;
@@ -123,7 +141,10 @@ beforeEach(async () => {
 });
 
 const mounted: { unmount: () => void }[] = [];
-afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
+afterEach(() => {
+  mounted.splice(0).forEach((w) => w.unmount());
+  vi.useRealTimers();
+});
 async function show(c: any) {
   const w = mount(c, { attachTo: document.body });
   mounted.push(w);
@@ -132,21 +153,38 @@ async function show(c: any) {
 }
 const chips = (w: any) => w.findAll('[data-test="pills"] button.chip');
 const chip = (w: any, label: string) => w.findAll('button.chip').find((b: any) => b.text() === label);
+/** Tap a day on the calendar. */
+async function tapDay(w: any, d: string) {
+  await w.find(`[data-test="calendar"] [data-d="${d}"]`).trigger('click');
+  for (let i = 0; i < 4; i++) await flushPromises();
+}
 const photoCalls = () => calls.filter((c) => c.url.includes('/web/api/photos/'));
 
 describe('admin', () => {
   test('the latest day, "All" first and picked, one pill per animal, the heading, and photos', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
-    // latest day first: Nov 15 (30 doe visits)
-    expect(w.find('[data-test="caption"]').text()).toBe(`Photos from Sun, Nov 15 · ${PAGE + 6} visits, all animals`);
-    await chip(w, 'Sat, Nov 14 · 3').trigger('click');
+    // this month; today (Nov 16) has no visits, so the latest day with photos opens, and the panel says so
+    expect(w.find('[data-test="season-title"]').text()).toBe('Photos by day');
+    expect(w.find('[data-test="cal-head"]').text()).toBe('Tap a day to see its photos');
+    expect((w.find('[data-test="pick-month"]').element as HTMLSelectElement).value).toBe(String(2026 * 12 + 10));
+    expect((w.find('[data-test="pick-year"]').element as HTMLSelectElement).value).toBe('2026');
+    expect(w.find('[data-test="this-month"]').text()).toBe('This month');
+    expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sun, Nov 15');
+    expect(w.find('[data-test="caption"]').text()).toBe(`${PAGE + 6} visits, all animals`);
+    expect(w.find('[data-test="caption-note"]').text()).toBe('Picked to start: the latest day in November with photos. Tap any day on the calendar to see its photos.');
+    expect(w.find('[data-d="2026-11-15"]').attributes('aria-selected')).toBe('true');
+    await tapDay(w, '2026-11-14');
     await flushPromises();
     const labels = chips(w).map((b: any) => b.text());
     expect(labels).toEqual(['All 3', 'Doe 1', 'Buck 1', 'Turkey 1']);
     expect(chips(w)[0].classes()).toContain('active');
     expect(w.find('[data-test="pills"]').text()).toContain('Animals spotted:');
-    expect(w.find('[data-test="caption"]').text()).toBe('Photos from Sat, Nov 14 · 3 visits, all animals');
+    expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sat, Nov 14');
+    expect(w.find('[data-test="caption"]').text()).toBe('3 visits, all animals');
+    expect(w.find('[data-test="caption-note"]').exists()).toBe(false); // tapped: no "picked to start" note
+    expect(w.find('[data-d="2026-11-14"]').attributes('aria-selected')).toBe('true');
+    expect(w.find('[data-d="2026-11-15"]').attributes('aria-selected')).toBe('false');
     const shots = w.findAll('[data-test="shot"]');
     expect(shots).toHaveLength(3);
     // oldest first, each named with All; the badge says AI guess unless confirmed
@@ -163,11 +201,11 @@ describe('admin', () => {
   test('one animal: its pill lit, the heading names it, cards not named', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
-    await chip(w, 'Sat, Nov 14 · 3').trigger('click');
+    await tapDay(w, '2026-11-14');
     await flushPromises();
     await chip(w, 'Turkey 1').trigger('click');
     await flushPromises();
-    expect(w.find('[data-test="caption"]').text()).toBe('Photos from Sat, Nov 14 · Turkey · 1 visit');
+    expect(w.find('[data-test="caption"]').text()).toBe('Turkey · 1 visit');
     expect(chip(w, 'All 3').classes()).not.toContain('active');
     expect(w.findAll('[data-test="shot"]')).toHaveLength(1);
     expect(w.find('[data-test="shot"]').text()).not.toContain('Turkey ·');
@@ -192,7 +230,7 @@ describe('admin', () => {
     const w = await show(ForecastSeasonPage);
     const first = [...made];
     expect(first.length).toBe(PAGE);
-    await chip(w, 'Sat, Nov 14 · 3').trigger('click');
+    await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
     for (const u of first) expect(revoked).toContain(u);
     w.unmount();
@@ -203,7 +241,7 @@ describe('admin', () => {
   test('tap a photo: the viewer shows the full photo, swipes between that day\'s photos, closes with Back', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
-    await chip(w, 'Sat, Nov 14 · 3').trigger('click');
+    await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
     await w.findAll('[data-test="shot"]')[0].trigger('click');
     for (let i = 0; i < 4; i++) await flushPromises();
@@ -248,9 +286,9 @@ describe('share key with the photos scope', () => {
     await pair(manualPairing(URL_, 'chs_photos'));
     const w = await show(ForecastSeasonPage);
     expect(w.find('[data-test="photos-notice"]').text()).toBe(PHOTOS_NOTICE);
-    await chip(w, 'Sat, Nov 14 · 3').trigger('click');
+    await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
-    expect(w.find('[data-test="caption"]').text()).toBe('Photos from Sat, Nov 14 · 3 visits, all animals');
+    expect(w.find('[data-test="caption"]').text()).toBe('3 visits, all animals');
     expect(w.findAll('[data-test="shot"]')).toHaveLength(2);
     expect(w.findAll('[data-test="shot-text"]')).toHaveLength(1); // the turkey's photo had a person: no id from the server
     for (const c of photoCalls()) {
@@ -264,7 +302,7 @@ describe('share key with the photos scope', () => {
   test('the viewer only goes through photos the server gave an id', async () => {
     await pair(manualPairing(URL_, 'chs_photos'));
     const w = await show(ForecastSeasonPage);
-    await chip(w, 'Sat, Nov 14 · 3').trigger('click');
+    await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
     await w.findAll('[data-test="shot"]')[0].trigger('click');
     for (let i = 0; i < 4; i++) await flushPromises();
@@ -277,10 +315,13 @@ describe('share key without photos', () => {
   test('the visits as text, the note, and not one photo request', async () => {
     await pair(manualPairing(URL_, 'chs_text'));
     const w = await show(ForecastSeasonPage);
-    await chip(w, 'Sat, Nov 14 · 3').trigger('click');
+    await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
     expect(chips(w)[0].text()).toBe('All 3');
-    expect(w.find('[data-test="caption"]').text()).toBe('Visits on Sat, Nov 14 · 3 visits, all animals');
+    expect(w.find('[data-test="day-title"]').text()).toBe('Visits on Sat, Nov 14');
+    expect(w.find('[data-test="cal-head"]').text()).toBe('Tap a day to see its visits');
+    expect(w.find('[data-d="2026-11-14"] .phm').exists()).toBe(false); // no camera marks without photos
+    expect(w.find('[data-test="caption"]').text()).toBe('3 visits, all animals');
     expect(w.find('[data-test="caption-note"]').text()).toBe('Photos aren’t shared with this key.');
     expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
     expect(w.findAll('[data-test="shot-text"]')).toHaveLength(3);
@@ -342,15 +383,15 @@ describe('web build (another site than the server)', () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
     expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
-    expect(w.find('[data-test="caption"]').text()).toMatch(/^Visits on /);
-    expect(w.find('[data-test="caption-note"]').text()).toBe('Photos show in the Android app, not in the web app. On an iPhone, open your server’s web page in Safari to see them.');
+    expect(w.find('[data-test="day-title"]').text()).toMatch(/^Visits on /);
+    expect(w.find('[data-test="caption-note"]').text()).toContain('Photos show in the Android app, not in the web app. On an iPhone, open your server’s web page in Safari to see them.');
     expect(photoCalls()).toHaveLength(0);
   });
   test("a key without photos keeps its own note in the web build", async () => {
     web.needsApp = true;
     await pair(manualPairing(URL_, 'chs_text'));
     const w = await show(ForecastSeasonPage);
-    expect(w.find('[data-test="caption-note"]').text()).toBe('Photos aren’t shared with this key.');
+    expect(w.find('[data-test="caption-note"]').text()).toContain('Photos aren’t shared with this key.');
   });
 });
 
@@ -366,5 +407,188 @@ describe('coming back to the screen', () => {
     expect(w.findAll('[data-test="shot-text"]')).toHaveLength(0);
     expect(w.find('[data-test="caption"]').exists()).toBe(false);
     expect(w.find('[data-test="season-error"]').text()).toContain('need a connection');
+  });
+});
+
+describe('one month at a time', () => {
+  const sel = (w: any, t: string) => w.find(`[data-test="${t}"]`).element as HTMLSelectElement;
+  const NOV = 2026 * 12 + 10;
+
+  test('today with photos opens on today, says so, and marks it; days still to come are faded and do nothing', async () => {
+    vi.setSystemTime(new Date('2026-11-15T20:00:00Z'));
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sun, Nov 15 (today)');
+    expect(w.find('[data-test="caption-note"]').text()).toBe('Today is picked to start. Tap any day on the calendar to see its photos.');
+    expect(w.find('[data-d="2026-11-15"]').classes()).toContain('now');
+    const fut = w.find('[data-d="2026-11-20"]');
+    expect(fut.classes()).toContain('fut');
+    expect(fut.attributes('aria-disabled')).toBe('true');
+    await fut.trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sun, Nov 15 (today)');
+    // nothing after this month: › is off and later months can't be picked
+    expect((w.find('[data-test="month-next"]').element as HTMLButtonElement).disabled).toBe(true);
+    expect([...sel(w, 'pick-month').options].find((o) => o.value === String(NOV + 1))!.disabled).toBe(true);
+  });
+
+  test('the calendar: a count, a camera on days with photos, striped gaps, and labels for screen readers', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    const d14 = w.find('[data-d="2026-11-14"]');
+    expect(d14.find('.cn').text()).toBe('3');
+    expect(d14.find('.phm').exists()).toBe(true);
+    expect(d14.attributes('aria-label')).toBe('Sat, Nov 14: 3 animal visits · 3 photos');
+    // Nov 5: no camera hours and nothing seen: striped, and said so
+    expect(w.find('[data-d="2026-11-05"]').classes()).toContain('gap');
+    expect(w.find('[data-d="2026-11-05"]').attributes('aria-label')).toContain('no photos for 3 days or more around it');
+    // Nov 12: covered, nothing seen: plain, not striped
+    expect(w.find('[data-d="2026-11-12"]').classes()).toContain('q0');
+    expect(w.find('[data-test="month-line"]').text()).toBe(`${PAGE + 6 + 3} animal visits on 2 of 7 camera days in November 2026`);
+    // November 2026 starts on a Sunday: six blank squares first (Monday first)
+    expect(w.findAll('[data-test="calendar"] [role="row"]')[1].findAll('.out')).toHaveLength(6);
+  });
+
+  test('an empty day says no photos were found, never that a camera was off; one Tab stop and arrow keys', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-16');
+    expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Mon, Nov 16 (today)');
+    expect(w.find('[data-test="caption"]').text()).toBe('No animal photos found for Mon, Nov 16');
+    expect(w.find('[data-test="caption-note"]').text()).toBe('The cameras may have been running but caught no animals, or that day’s photos haven’t been added yet.');
+    expect(w.text()).not.toMatch(/camera (was|were) off|not running/i);
+    expect(w.find('[data-test="pills"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="calendar"] [tabindex="0"]').map((x: any) => x.attributes('data-d'))).toEqual(['2026-11-16']);
+    await w.find('[data-d="2026-11-16"]').trigger('keydown', { key: 'ArrowUp' });
+    await flushPromises();
+    expect(document.activeElement?.getAttribute('data-d')).toBe('2026-11-09');
+    await w.find('[data-d="2026-11-09"]').trigger('keydown', { key: 'Enter' });
+    await w.find('[data-d="2026-11-09"]').trigger('click'); // a button: Enter clicks it in a browser
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Mon, Nov 9');
+  });
+
+  test('Dec → Jan: January opens on the new year, (none) months, nearest-month buttons, ‹ › and Back to this month', async () => {
+    vi.setSystemTime(new Date('2027-01-05T15:00:00Z'));
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    const JAN = 2027 * 12;
+    expect(sel(w, 'pick-month').value).toBe(String(JAN));
+    expect(sel(w, 'pick-year').value).toBe('2027');
+    expect([...sel(w, 'pick-year').options].map((o) => o.text)).toEqual(['2026', '2027 (none)']);
+    expect(w.find('[data-test="this-month"]').exists()).toBe(true);
+    // a month with nothing: says so and offers the nearest month with photos (never a dead end)
+    expect(w.find('[data-test="no-month"]').text()).toBe('No photos found in January 2027');
+    expect(w.find('[data-test="day-panel"]').text()).not.toMatch(/camera (was|were) off/i);
+    expect(w.find('[data-test="near-next"]').exists()).toBe(false);
+    // ‹ goes back over the year boundary: December 2026, also empty
+    await w.find('[data-test="month-prev"]').trigger('click');
+    await flushPromises();
+    expect(sel(w, 'pick-month').value).toBe(String(JAN - 1));
+    expect(sel(w, 'pick-year').value).toBe('2026');
+    expect([...sel(w, 'pick-month').options].map((o) => o.text).slice(9)).toEqual(['October', 'November', 'December (none)']);
+    expect(w.find('[data-test="back-to-this-month"]').exists()).toBe(true);
+    await w.find('[data-test="near-prev"]').trigger('click');
+    await flushPromises();
+    expect(sel(w, 'pick-month').value).toBe(String(NOV));
+    expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sun, Nov 15');
+    // nothing before the first photo's month
+    expect((w.find('[data-test="month-prev"]').element as HTMLButtonElement).disabled).toBe(true);
+    expect([...sel(w, 'pick-month').options].find((o) => o.value === String(NOV - 1))!.disabled).toBe(true);
+    // a tapped day stays while its month is shown
+    await tapDay(w, '2026-11-14');
+    await w.find('[data-test="back-to-this-month"]').trigger('click');
+    await flushPromises();
+    expect(sel(w, 'pick-month').value).toBe(String(JAN));
+    // the year picker keeps the month, inside the range
+    const y = w.find('[data-test="pick-year"]');
+    (y.element as HTMLSelectElement).value = '2026';
+    await y.trigger('change');
+    await flushPromises();
+    expect(sel(w, 'pick-month').value).toBe(String(NOV)); // January 2026 is before the first photo: November
+    // the month picker
+    const m = w.find('[data-test="pick-month"]');
+    (m.element as HTMLSelectElement).value = String(JAN - 1);
+    await m.trigger('change');
+    await flushPromises();
+    expect(w.find('[data-test="no-month"]').text()).toBe('No photos found in December 2026');
+  });
+
+  test('no photos yet: says so, no calendar', async () => {
+    data.first = data.last = null;
+    data.days = {};
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="season-empty"]').text()).toContain('No photos yet.');
+    expect(w.find('[data-test="calendar"]').exists()).toBe(false);
+  });
+});
+
+describe('the Cameras picker', () => {
+  const lastSeason = () => calls.filter((c) => c.url.includes('/web/api/season')).pop()!.url;
+
+  test('"All cameras" by default; picking one reloads for it, says so, and offers the way back', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    const s = w.find('[data-test="pick-cameras"]');
+    expect((s.element as HTMLSelectElement).value).toBe('all');
+    expect([...(s.element as HTMLSelectElement).options].map((o) => o.text)).toEqual(['All cameras', 'Water hole', 'Ridge']);
+    expect(lastSeason()).not.toContain('cameras=');
+    expect(w.find('[data-test="cams-note"]').exists()).toBe(false);
+    (s.element as HTMLSelectElement).value = 'c:cam-b';
+    await s.trigger('change');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(lastSeason()).toContain('cameras=cam-b');
+    expect(w.find('[data-test="cams-note"]').text()).toContain('Showing Ridge only.');
+    expect(forecastPick).toEqual({ propertyId: 1, cameraId: 'cam-b' }); // the Forecast screen's choice too
+    await w.find('[data-test="all-cameras"]').trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(lastSeason()).not.toContain('cameras=');
+    expect((w.find('[data-test="pick-cameras"]').element as HTMLSelectElement).value).toBe('all');
+    expect(forecastPick.cameraId).toBeUndefined();
+  });
+
+  test("opened for one camera (a linked spot, or the Forecast screen's choice): that camera is picked", async () => {
+    route.query = { property: '1', camera: 'cam-a' };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    expect(lastSeason()).toContain('cameras=cam-a');
+    expect((w.find('[data-test="pick-cameras"]').element as HTMLSelectElement).value).toBe('c:cam-a');
+  });
+
+  test('the same choice as the Forecast screen: picked there, shown here', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    forecastPick.propertyId = 1;
+    forecastPick.cameraId = 'cam-b';
+    const w = await show(ForecastSeasonPage);
+    expect(lastSeason()).toContain('cameras=cam-b');
+    expect((w.find('[data-test="pick-cameras"]').element as HTMLSelectElement).value).toBe('c:cam-b');
+  });
+
+  test('a share key sees only the cameras the server sends it; one camera: no picker', async () => {
+    const real = (globalThis.fetch as any).getMockImplementation();
+    (globalThis.fetch as any).mockImplementation(async (url: string, init: any) => {
+      const r = await real(url, init);
+      if (!url.includes('/web/api/season')) return r;
+      const body = await r.json();
+      return { ...r, json: async () => ({ ...body, cameras: body.cameras.slice(0, 1) }) };
+    });
+    await pair(manualPairing(URL_, 'chs_photos'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="pick-cameras"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('Ridge ·');
+  });
+
+  test('a camera the key may no longer see: back to all cameras, not an error', async () => {
+    const real = (globalThis.fetch as any).getMockImplementation();
+    (globalThis.fetch as any).mockImplementation(async (url: string, init: any) => {
+      if (url.includes('/web/api/season') && url.includes('cameras=gone')) return { ok: false, status: 403, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ detail: 'no' }) };
+      return real(url, init);
+    });
+    forecastPick.cameraId = 'gone';
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="season-error"]').exists()).toBe(false);
+    expect((w.find('[data-test="pick-cameras"]').element as HTMLSelectElement).value).toBe('all');
   });
 });

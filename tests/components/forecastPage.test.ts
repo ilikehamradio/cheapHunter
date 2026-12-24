@@ -5,6 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
 const enterHooks = vi.hoisted(() => [] as (() => unknown)[]);
+const leaveHooks = vi.hoisted(() => [] as (() => unknown)[]);
 const alerts = vi.hoisted(() => [] as { header?: string; message?: string }[]);
 const opened = vi.hoisted(() => [] as string[]);
 vi.mock('../../src/lib/platform/share', async (orig) => ({
@@ -24,7 +25,7 @@ vi.mock('@ionic/vue', () => {
     useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
     IonRefresher: pass('ion-refresher'),
     IonRefresherContent: pass('ion-refresher-content'),
-    onIonViewDidLeave: () => {},
+    onIonViewDidLeave: (f: () => void) => leaveHooks.push(f),
     alertController: {
       create: vi.fn(async (o: { header?: string; message?: string }) => {
         alerts.push(o);
@@ -40,7 +41,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 }));
 
 import { getDb } from '../../src/lib/db';
-import { cachedForecast, DOWNGRADE_MESSAGE, FORECAST_SETUP_GUIDE_URL, forecastServer, manualPairing, pair, resetLaunchStateForTests, SETUP_REQUIRED_MESSAGE } from '../../src/lib/forecastServer';
+import { cachedForecast, DOWNGRADE_MESSAGE, FORECAST_SETUP_GUIDE_URL, forecastPick, forecastServer, manualPairing, pair, resetLaunchStateForTests, SETUP_REQUIRED_MESSAGE } from '../../src/lib/forecastServer';
 import { readFileSync } from 'node:fs';
 import ForecastPage from '../../src/views/ForecastPage.vue';
 
@@ -354,6 +355,27 @@ test('a guest with one property: only the camera choice, no property choice; all
   expect(w.find('[data-test=pick-property]').exists()).toBe(false);
   expect(w.get('[data-test=filters] [data-test=pick-camera]').text()).toContain('All cameras');
   expect(w.findAll('button.chip')).toHaveLength(0);
+});
+test("the Season log's Cameras picker is the same choice: changed there, the forecast follows it on return", async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  properties = { status: 200, body: twoProps };
+  enterHooks.length = 0;
+  leaveHooks.length = 0;
+  const w = await show();
+  expect((w.get('[data-test=pick-camera]').element as HTMLSelectElement).value).toBe('');
+  await Promise.all(leaveHooks.map((f) => f()));
+  forecastPick.propertyId = 1;
+  forecastPick.cameraId = 'cam-b';
+  (globalThis.fetch as any).mockClear();
+  await enterHooks.at(-1)!();
+  await flushPromises();
+  expect((w.get('[data-test=pick-camera]').element as HTMLSelectElement).value).toBe('cam-b');
+  const asked = (globalThis.fetch as any).mock.calls.map((c: any[]) => c[0] as string).filter((u: string) => u.includes('/api/v1/forecast'));
+  expect(asked.some((u: string) => u.includes('cameras=cam-b'))).toBe(true);
+  // and a pick here is the Season log's too
+  await w.get('[data-test=pick-camera]').setValue('');
+  await flushPromises();
+  expect(forecastPick.cameraId).toBeUndefined();
 });
 test('a paired server reset to first-run setup: the explanation, Pair again, no old forecast', async () => {
   await pair(manualPairing(URL_, 'test-token'));

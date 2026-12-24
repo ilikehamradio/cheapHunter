@@ -887,9 +887,14 @@ async function main() {
       await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
       await visible('[data-test="season-row"]').click();
       await page.waitForURL(/\/forecast\/season/);
-      await visible('[data-test="pills"]').waitFor({ timeout: 30000 });
+      await visible('[data-test="calendar"]').waitFor({ timeout: 30000 });
       await settle(1500, 15000);
+      // the month and camera pickers over this month's calendar, then the photos of the day picked
+      await scrollTo(visible('[data-test="season-title"]'));
       await shot('forecast-season');
+      await scrollTo(visible('[data-test="day-panel"]'));
+      await settle(1500, 15000);
+      await shot('forecast-season-day');
     }
 
     // ------------------------------------------------------------------------ upload photos (admin key)

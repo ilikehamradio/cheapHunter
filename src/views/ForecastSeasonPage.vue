@@ -1,13 +1,17 @@
 <script setup lang="ts">
-// The Season log from the paired forecast server: pick a day, see that day's visits, one card per visit (the best
-// photo for keys allowed photos, its time and camera, "AI guess N%", or "Confirmed" when checked by eye), with "All" or one
-// animal. Worded like the day panel of the server's web page. Fetched when the screen opens or on pull-to-refresh,
-// never in the background, and nothing is saved on the phone (photos live in memory and are revoked when not shown).
-// The server decides which visits and photos a key gets; a key without photos sees the visits as text only.
+// The Season log from the paired forecast server, "photos by day" like the server's web page: one month at a time
+// (month and year pickers, ‹ ›, "Back to this month"; it opens on this month), a Cameras picker ("All cameras" first;
+// the same choice as the Forecast screen's pickers), a calendar of the month, and the day picked: that day's visits,
+// one card per visit (the best photo for keys allowed photos, its time and camera, "AI guess N%", or "Confirmed"
+// when checked by eye), with "All" or one animal. Fetched when the screen opens, on pull-to-refresh or when the
+// cameras change, never in the background, and nothing is saved on the phone (photos live in memory and are revoked
+// when not shown). The server decides which cameras, visits and photos a key gets; a key without photos sees the
+// visits as text only.
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
+import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonShot from '../components/SeasonShot.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -15,12 +19,13 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import { useNav } from '../composables/nav';
-import { ACTIVITY_NOTICE, explainError, forecastServer, isConnectionFailure, loadPairing, refreshRole, selectionFor } from '../lib/forecastServer';
+import { ACTIVITY_NOTICE, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, refreshRole, selectionFor } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
-  DAY_PAGE as PAGE, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, fmtDay, getSeason, PHOTOS_NOTICE, PhotoUrls, photosNeedApp, spottedOn, visitDays, type DayCard, type Season,
+  DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
+  photosNeedApp, serverToday, spottedOn, startDay, type DayCard, type Season,
 } from '../lib/serverPhotos';
-
+import { cameraLabels } from '../lib/serverUpload';
 
 const { push } = useNav();
 const route = useRoute();
@@ -32,6 +37,7 @@ const guest = computed(() => pairing.value?.role !== 'admin');
  * browser) leaves them out on purpose and says so in the caption note; the server's own web page shows them.
  */
 const photos = computed(() => canSeePhotos(pairing.value) && !photosNeedApp());
+const what = computed<'photos' | 'visits'>(() => (photos.value ? 'photos' : 'visits'));
 
 const season = ref<Season | null>(null);
 const loading = ref(false);
@@ -39,7 +45,13 @@ const err = ref<string | null>(null);
 const offline = ref(false);
 const refused = ref<401 | 403 | null>(null);
 
+/** The month shown (year * 12 + month); null until the first load, which shows this month. Lasts while the screen is open. */
+const calMonth = ref<number | null>(null);
 const day = ref<string | null>(null);
+/** The day was tapped (not picked to start), and why a day was picked to start: "today" or "latest". */
+const dayPicked = ref(false);
+const auto = ref<'today' | 'latest' | ''>('');
+const today = ref(serverToday(null));
 const group = ref<'all' | string>('all');
 const shownCount = ref(PAGE);
 /** Bumped whenever the thumbnails start over (new URLs), so every card fetches its own again. */
@@ -47,21 +59,133 @@ const gen = ref(0);
 const viewer = ref<{ items: ViewerItem[]; start: number } | null>(null);
 /** Thumbnails' object URLs for the day on screen; all revoked when the day, animal or screen changes. */
 let urls = new PhotoUrls(4);
+/** The ?camera= / ?property= this screen was opened with, once applied (a linked spot's "Season log"). */
+let applied: string | null = null;
 
-const propertyId = computed(() => {
-  const v = Number(route.query.property);
-  return route.query.property !== undefined && Number.isInteger(v) ? v : undefined;
+const counts = computed(() => (season.value ? dayCounts(season.value) : { visits: {}, photos: {} }));
+const range = computed(() => (season.value?.first ? calRange(season.value.first, season.value.last, today.value) : null));
+const thisMonth = computed(() => monthOf(today.value));
+/** Months with any photo: a camera hour, or a visit. */
+const withData = computed(() => {
+  const out = new Set<number>();
+  if (!season.value) return out;
+  for (const [d, h] of Object.entries(season.value.covered)) if (h > 0) out.add(monthOf(d));
+  for (const d of Object.keys(counts.value.visits)) out.add(monthOf(d));
+  return out;
 });
-const cameraId = computed(() => (typeof route.query.camera === 'string' && route.query.camera ? route.query.camera : undefined));
+const most = computed(() => Math.max(1, ...Object.values(counts.value.visits)));
+const year = computed(() => (calMonth.value === null ? 0 : Math.floor(calMonth.value / 12)));
+const years = computed(() => {
+  const r = range.value;
+  if (!r) return [];
+  const out: number[] = [];
+  for (let y = Math.floor(r.min / 12); y <= Math.floor(r.max / 12); y++) out.push(y);
+  return out;
+});
+const yearHas = (y: number) => [...withData.value].some((k) => Math.floor(k / 12) === y);
+const monthOptions = computed(() =>
+  MONTHS.map((nm, i) => {
+    const k = year.value * 12 + i,
+      out = !range.value || k < range.value.min || k > range.value.max;
+    return { k, label: nm + (out || withData.value.has(k) ? '' : ' (none)'), disabled: out };
+  }),
+);
+/** The month's line: visits, and on how many of its camera days they came. */
+const monthLine = computed(() => {
+  if (calMonth.value === null || !season.value) return '';
+  const m = calMonth.value;
+  let visits = 0,
+    seen = 0,
+    camDays = 0;
+  for (const [d, n] of Object.entries(counts.value.visits)) if (monthOf(d) === m) (visits += n), seen++;
+  for (const [d, h] of Object.entries(season.value.covered)) if (monthOf(d) === m && h > 0) camDays++;
+  if (!visits && !camDays) return '';
+  return `${visits} animal visit${visits === 1 ? '' : 's'} on ${seen} of ${Math.max(seen, camDays)} camera day${Math.max(seen, camDays) === 1 ? '' : 's'} in ${monthName(m)}`;
+});
+/** The color key: the visits each color stands for, over the whole season. */
+const legend = computed(() => {
+  const mx = most.value,
+    lo = (q: number) => Math.floor((mx * (q - 1)) / 5) + 1,
+    out: { q: number; label: string }[] = [];
+  for (let q = 1; q <= 5; q++) {
+    const a = lo(q),
+      b = q < 5 ? lo(q + 1) - 1 : mx;
+    if (b >= a) out.push({ q, label: a === b ? `${a}` : `${a}–${b}` });
+  }
+  return out;
+});
+/** The nearest months with photos, before and after the one shown (an empty month is never a dead end). */
+const nearMonths = computed(() => {
+  const m = calMonth.value,
+    r = range.value;
+  if (m === null || !r) return { prev: null, next: null };
+  const ks = [...withData.value].filter((k) => k >= r.min && k <= r.max).sort((a, b) => a - b);
+  return { prev: ks.filter((k) => k < m).pop() ?? null, next: ks.find((k) => k > m) ?? null };
+});
 
-const days = computed(() => (season.value ? visitDays(season.value) : []));
+// ---- the Cameras picker: the same choice as the Forecast screen's Property and Camera pickers (forecastPick)
+type CamOpt = { value: string; label: string; title: string };
+const cams = computed(() =>
+  season.value ? Object.entries(season.value.cameras).map(([camera, name]) => ({ camera, name, property_id: season.value!.cameraProperty[camera] })) : [],
+);
+const camGroups = computed(() => {
+  const s = season.value;
+  if (!s) return [] as { label: string | null; opts: CamOpt[] }[];
+  const labels = cameraLabels(cams.value);
+  const camOpt = (c: { camera: string; name: string }): CamOpt => ({ value: `c:${c.camera}`, label: labels.get(c.camera) ?? c.name, title: c.name });
+  const props = s.properties.filter((p) => cams.value.some((c) => c.property_id === p.property_id));
+  if (props.length < 2) {
+    const own = forecastPick.propertyId !== undefined ? props.find((p) => p.property_id === forecastPick.propertyId) : undefined;
+    const lead = own ? [{ value: `p:${own.property_id}`, label: `All cameras at ${own.name}`, title: own.name }] : [];
+    return [{ label: null, opts: [...lead, ...cams.value.map(camOpt)] }];
+  }
+  const loose = cams.value.filter((c) => !props.some((p) => p.property_id === c.property_id));
+  return [
+    ...props.map((p) => ({
+      label: p.name,
+      opts: [{ value: `p:${p.property_id}`, label: `All cameras at ${p.name}`, title: p.name }, ...cams.value.filter((c) => c.property_id === p.property_id).map(camOpt)],
+    })),
+    ...(loose.length ? [{ label: 'Other cameras', opts: loose.map(camOpt) }] : []),
+  ];
+});
+const camValue = computed(() => (forecastPick.cameraId ? `c:${forecastPick.cameraId}` : forecastPick.propertyId !== undefined ? `p:${forecastPick.propertyId}` : 'all'));
+const camTitle = computed(() => camGroups.value.flatMap((g) => g.opts).find((o) => o.value === camValue.value)?.title ?? 'All cameras');
+const camPicked = computed(() => camValue.value !== 'all');
+
+function pickCameras(v: string) {
+  if (v === camValue.value) return;
+  if (v === 'all') {
+    forecastPick.propertyId = undefined;
+    forecastPick.cameraId = undefined;
+  } else if (v.startsWith('p:')) {
+    forecastPick.propertyId = Number(v.slice(2));
+    forecastPick.cameraId = undefined;
+  } else {
+    const c = v.slice(2);
+    forecastPick.cameraId = c;
+    forecastPick.propertyId = season.value?.cameraProperty[c];
+  }
+  void load();
+}
+
+// ---- the day panel
 const spotted = computed(() => (season.value && day.value ? spottedOn(season.value, day.value) : []));
 const total = computed(() => spotted.value.reduce((a, x) => a + x.visits, 0));
 const cards = computed<DayCard[]>(() => (season.value && day.value ? dayCards(season.value, day.value, group.value) : []));
 const visible = computed(() => cards.value.slice(0, shownCount.value));
 const caption = computed(() =>
   day.value
-    ? dayCaption({ day: day.value, all: group.value === 'all', name: spotted.value.find((x) => x.group === group.value)?.name ?? '', n: cards.value.length, photos: photos.value, needApp: canSeePhotos(pairing.value) && photosNeedApp() })
+    ? dayCaption({
+        day: day.value,
+        all: group.value === 'all',
+        name: spotted.value.find((x) => x.group === group.value)?.name ?? '',
+        n: cards.value.length,
+        photos: photos.value,
+        needApp: canSeePhotos(pairing.value) && photosNeedApp(),
+        auto: dayPicked.value ? '' : auto.value,
+        month: calMonth.value === null ? '' : MONTHS[calMonth.value % 12],
+        today: day.value === today.value,
+      })
     : null,
 );
 const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id] ?? id).join(' + ');
@@ -73,11 +197,47 @@ function fresh() {
   gen.value++;
   shownCount.value = PAGE;
 }
-function pickDay(d: string) {
-  if (d === day.value) return;
-  day.value = d;
-  group.value = 'all';
+/** The day the month opens on, unless one was tapped in it: today, else the latest day with visits. */
+function settleDay() {
+  const s = season.value,
+    m = calMonth.value;
+  if (!s || m === null) return;
+  if (!dayPicked.value || !day.value || monthOf(day.value) !== m) {
+    const st = startDay(m, today.value, new Set(Object.keys(counts.value.visits)), new Set(Object.keys(s.covered).filter((d) => s.covered[d] > 0)));
+    const changed = st.day !== day.value;
+    day.value = st.day;
+    auto.value = st.auto;
+    dayPicked.value = false;
+    if (changed) group.value = 'all';
+  }
+  if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
+}
+function goMonth(k: number) {
+  const r = range.value;
+  if (!r) return;
+  const next = Math.min(r.max, Math.max(r.min, k));
+  if (next === calMonth.value) return;
+  calMonth.value = next;
+  dayPicked.value = false;
+  settleDay();
   fresh();
+}
+const pickYear = (y: number) => goMonth(y * 12 + ((calMonth.value ?? thisMonth.value) % 12));
+const panel = ref<HTMLElement | null>(null);
+async function pickDay(d: string) {
+  if (d === day.value && dayPicked.value) return;
+  const same = d === day.value;
+  day.value = d;
+  dayPicked.value = true;
+  auto.value = '';
+  if (!same) {
+    group.value = 'all';
+    fresh();
+  }
+  // bring the day's photos into view when they start low on the screen (a short phone)
+  await nextTick();
+  const el = panel.value;
+  if (el && typeof window !== 'undefined' && el.getBoundingClientRect().top > window.innerHeight * 0.7) el.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
 }
 function pickGroup(g: 'all' | string) {
   if (g === group.value) return;
@@ -93,21 +253,42 @@ function open(c: DayCard) {
   if (start >= 0) viewer.value = { items, start };
 }
 
+/** The camera (or property) the screen was opened for, from a linked spot or the Forecast screen: applied once. */
+function applyRoute() {
+  const q = route?.query ?? {};
+  const camera = typeof q.camera === 'string' && q.camera ? q.camera : undefined;
+  const pid = Number(q.property);
+  const propertyId = q.property !== undefined && Number.isInteger(pid) ? pid : undefined;
+  const key = `${propertyId ?? ''}|${camera ?? ''}`;
+  if (key === applied) return;
+  applied = key;
+  if (camera === undefined && propertyId === undefined) return;
+  forecastPick.propertyId = propertyId;
+  forecastPick.cameraId = camera;
+}
+
 async function load() {
   if (!pairing.value || !allowed.value) return;
   loading.value = true;
   err.value = null;
   try {
-    const s = await getSeason(selectionFor(propertyId.value, cameraId.value));
+    let s: Season;
+    try {
+      s = await getSeason(selectionFor(forecastPick.propertyId, forecastPick.cameraId));
+    } catch (e) {
+      // a camera or property this key may no longer see (or that was removed): back to all cameras
+      if (!(e instanceof HttpError && (e.status === 403 || e.status === 404) && (forecastPick.cameraId || forecastPick.propertyId !== undefined))) throw e;
+      forecastPick.propertyId = undefined;
+      forecastPick.cameraId = undefined;
+      s = await getSeason(undefined);
+    }
     season.value = s;
+    today.value = serverToday(s.tz);
     offline.value = false;
     refused.value = null;
-    const ds = visitDays(s).map((x) => x.day);
-    if (!day.value || !ds.includes(day.value)) {
-      day.value = ds[0] ?? null;
-      group.value = 'all';
-    }
-    if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
+    const r = s.first ? calRange(s.first, s.last, today.value) : null;
+    if (r && (calMonth.value === null || calMonth.value < r.min || calMonth.value > r.max)) calMonth.value = Math.min(r.max, Math.max(r.min, monthOf(today.value)));
+    settleDay();
     fresh();
   } catch (e) {
     refused.value = e instanceof HttpError && (e.status === 401 || e.status === 403) ? e.status : null;
@@ -131,12 +312,15 @@ useRetryWhenBack(
   () => load(),
 );
 
-/** Forget what was shown: each visit starts afresh (another key may be paired by now), and nothing stays in memory. */
+/** Forget what was shown: each visit starts afresh on this month (another key may be paired by now), nothing kept in memory. */
 function forget() {
   viewer.value = null;
   urls.clear();
   season.value = null;
+  calMonth.value = null;
   day.value = null;
+  dayPicked.value = false;
+  auto.value = '';
   group.value = 'all';
   err.value = null;
   offline.value = false;
@@ -146,16 +330,12 @@ function forget() {
 onIonViewWillEnter(async () => {
   forget();
   if (!forecastServer.loaded) await loadPairing();
+  applyRoute();
   // the key's scopes may have changed on the server (photos turned on or off): ask again, quietly
   if (pairing.value) await refreshRole().catch(() => {});
   await load();
 });
 onIonViewDidLeave(forget);
-
-watch(day, async () => {
-  await nextTick();
-  document.querySelector('.days .chip.active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
-});
 
 async function refresh(ev: CustomEvent) {
   await load();
@@ -186,40 +366,124 @@ async function refresh(ev: CustomEvent) {
       <div v-if="loading && !season" class="loading"><span class="spinner" /> Loading the season log…</div>
 
       <template v-if="season">
-        <div v-if="!days.length" class="pad muted">No animal visits yet this season.</div>
-        <template v-else-if="day">
-          <div class="days" role="group" aria-label="Day">
-            <UiChip v-for="d in days" :key="d.day" :label="`${fmtDay(d.day)} · ${d.visits}`" :active="d.day === day" @click="pickDay(d.day)" />
+        <h2 class="title" data-test="season-title">{{ photos ? 'Photos' : 'Visits' }} by day</h2>
+        <div v-if="!range || calMonth === null" class="pad muted" data-test="season-empty">
+          No photos yet. {{ guest ? '' : 'Add photos to your server and they show up here, a square for each day.' }}
+        </div>
+        <template v-else>
+          <!-- the month: month and year pickers, then ‹ and ›, with "This month" or the way back to it between them -->
+          <div class="calnav" role="group" aria-label="Month to show" data-test="month-nav">
+            <div class="navrow">
+              <label class="pick month">
+                <span class="cap">Month</span>
+                <select :value="calMonth" aria-label="Month" data-test="pick-month" @change="goMonth(Number(($event.target as HTMLSelectElement).value))">
+                  <option v-for="o in monthOptions" :key="o.k" :value="o.k" :disabled="o.disabled">{{ o.label }}</option>
+                </select>
+              </label>
+              <label class="pick year">
+                <span class="cap">Year</span>
+                <select :value="year" aria-label="Year" data-test="pick-year" @change="pickYear(Number(($event.target as HTMLSelectElement).value))">
+                  <option v-for="y in years" :key="y" :value="y">{{ y }}{{ yearHas(y) ? '' : ' (none)' }}</option>
+                </select>
+              </label>
+            </div>
+            <div class="navrow2">
+              <button type="button" class="step" aria-label="Previous month" :disabled="calMonth <= range.min" data-test="month-prev" @click="goMonth(calMonth - 1)">
+                <MdiIcon name="chevron-left" :size="24" />
+              </button>
+              <span v-if="calMonth === thisMonth" class="now-tag" data-test="this-month">This month</span>
+              <UiButton v-else title="Back to this month" kind="secondary" icon="calendar-month-outline" data-test="back-to-this-month" @click="goMonth(thisMonth)" />
+              <button type="button" class="step" aria-label="Next month" :disabled="calMonth >= range.max" data-test="month-next" @click="goMonth(calMonth + 1)">
+                <MdiIcon name="chevron-right" :size="24" />
+              </button>
+            </div>
           </div>
 
-          <div class="daychips" role="group" aria-label="Animals spotted that day" data-test="pills">
-            <span class="lbl">Animals spotted:</span>
-            <UiChip :label="`All ${total}`" :active="group === 'all'" data-test="pill-all" @click="pickGroup('all')" />
-            <UiChip v-for="s in spotted" :key="s.group" :label="`${s.name} ${s.visits}`" :active="group === s.group" @click="pickGroup(s.group)" />
+          <label v-if="cams.length >= 2" class="pick cams" data-test="cams">
+            <span class="cap">Cameras</span>
+            <select :value="camValue" aria-label="Which cameras" :title="camTitle" :class="{ picked: camPicked }" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
+              <option value="all">All cameras</option>
+              <template v-for="g in camGroups" :key="g.label ?? '-'">
+                <optgroup v-if="g.label" :label="g.label">
+                  <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
+                </optgroup>
+                <template v-else>
+                  <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
+                </template>
+              </template>
+            </select>
+          </label>
+          <div v-if="camPicked" class="camsnote" data-test="cams-note">
+            <span>Showing {{ camTitle }} only.</span>
+            <button type="button" class="link" data-test="all-cameras" @click="pickCameras('all')">Show all cameras</button>
           </div>
 
-          <div v-if="caption" class="daycap">
-            <h4 data-test="caption">{{ caption.head }}</h4>
-            <p v-if="caption.note" class="note" data-test="caption-note">{{ caption.note }}</p>
-            <p v-else-if="photos && !withPhotos.length && cards.length" class="note">
-              {{ guest ? 'No photos from this day are shared with this key.' : 'No photos of these visits on the server.' }}
-            </p>
+          <h3 class="calhead" data-test="cal-head">Tap a day to see its {{ what }}</h3>
+          <p v-if="monthLine" class="note pad-x" data-test="month-line">{{ monthLine }}</p>
+          <SeasonCalendar
+            :month="calMonth"
+            :today="today"
+            :selected="day"
+            :visits="counts.visits"
+            :photos="photos ? counts.photos : {}"
+            :covered="season.covered"
+            :most="most"
+            :what="what"
+            @pick="pickDay"
+            @month="(k) => goMonth(calMonth! + k)"
+          />
+          <div class="legend" aria-label="Color key">
+            <span class="lrow"><span>Visits that day:</span><i v-for="l in legend" :key="l.q" :class="`q${l.q}`">{{ l.label }}</i></span>
+            <span class="lrow">
+              <span v-if="photos"><MdiIcon name="camera-outline" :size="13" /> has photos</span>
+              <span><i class="gapkey" /> no photos for 3+ days around it</span>
+              <span><b class="dnow">{{ Number(today.slice(8)) }}</b> today</span>
+              <span><i class="selkey" /> day shown</span>
+            </span>
           </div>
 
-          <div class="gallery" :key="gen">
-            <SeasonShot
-              v-for="c in visible"
-              :key="c.key"
-              :card="photos ? c : { ...c, photo: null }"
-              :urls="urls"
-              :named="group === 'all'"
-              :cameras="camNames(c)"
-              :guest="guest"
-              @open="open(c)"
-            />
-          </div>
-          <div v-if="cards.length > visible.length" class="more">
-            <UiButton :title="`Show ${Math.min(PAGE, cards.length - visible.length)} more (${cards.length - visible.length} left)`" kind="secondary" data-test="more" @click="shownCount += PAGE" />
+          <div ref="panel" class="panel" data-test="day-panel">
+            <template v-if="day && caption">
+              <h3 class="paneltitle" data-test="day-title">{{ caption.title }}</h3>
+              <div v-if="spotted.length" class="daychips" role="group" aria-label="Animals spotted that day" data-test="pills">
+                <span class="lbl">Animals spotted:</span>
+                <UiChip :label="`All ${total}`" :active="group === 'all'" data-test="pill-all" @click="pickGroup('all')" />
+                <UiChip v-for="s in spotted" :key="s.group" :label="`${s.name} ${s.visits}`" :active="group === s.group" @click="pickGroup(s.group)" />
+              </div>
+              <div class="daycap">
+                <h4 data-test="caption">{{ caption.head }}</h4>
+                <p v-if="caption.note" class="note" data-test="caption-note">{{ caption.note }}</p>
+                <p v-if="photos && !withPhotos.length && cards.length" class="note">
+                  {{ guest ? 'No photos from this day are shared with this key.' : 'No photos of these visits on the server.' }}
+                </p>
+              </div>
+
+              <div class="gallery" :key="gen">
+                <SeasonShot
+                  v-for="c in visible"
+                  :key="c.key"
+                  :card="photos ? c : { ...c, photo: null }"
+                  :urls="urls"
+                  :named="group === 'all'"
+                  :cameras="camNames(c)"
+                  :guest="guest"
+                  @open="open(c)"
+                />
+              </div>
+              <div v-if="cards.length > visible.length" class="more">
+                <UiButton :title="`Show ${Math.min(PAGE, cards.length - visible.length)} more (${cards.length - visible.length} left)`" kind="secondary" data-test="more" @click="shownCount += PAGE" />
+              </div>
+            </template>
+            <template v-else>
+              <h3 class="paneltitle" data-test="no-month">No photos found in {{ monthName(calMonth) }}</h3>
+              <p class="note">
+                {{ calMonth === thisMonth ? 'None have come in this month yet. ' : '' }}No photos came in for this month, or they haven’t been added to the server yet.
+              </p>
+              <div class="acts near">
+                <UiButton v-if="nearMonths.prev !== null" :title="`‹ ${monthName(nearMonths.prev)}`" kind="secondary" data-test="near-prev" @click="goMonth(nearMonths.prev)" />
+                <UiButton v-if="nearMonths.next !== null" :title="`${monthName(nearMonths.next)} ›`" kind="secondary" data-test="near-next" @click="goMonth(nearMonths.next)" />
+              </div>
+            </template>
           </div>
         </template>
         <p class="muted foot">
@@ -289,16 +553,200 @@ async function refresh(ev: CustomEvent) {
     transform: rotate(360deg);
   }
 }
-.days {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 14px 16px 4px;
-  scrollbar-width: none;
+.title {
+  margin: 16px 16px 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ch-ink);
 }
-.days :deep(.chip) {
+.calnav {
+  margin: 10px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.navrow {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 8px;
+}
+.navrow2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+}
+.step {
   flex: none;
-  white-space: nowrap;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-card);
+  color: var(--ch-ink);
+  padding: 0;
+}
+.step:disabled {
+  opacity: 0.35;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cap {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ch-sub);
+}
+.pick select {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-card);
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+.pick select.picked {
+  border: 2px solid var(--ch-brand-ink);
+  font-weight: 600;
+}
+.cams {
+  margin: 10px 12px 0;
+}
+.now-tag {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ch-soft-2);
+  color: var(--ch-ink);
+}
+.note.pad-x,
+.pad-x {
+  margin: 4px 16px 0;
+}
+.camsnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  margin: 2px 16px 0;
+  font-size: 13px;
+  color: var(--ch-sub);
+}
+.link {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ch-brand-ink);
+  text-decoration: underline;
+  min-height: 44px;
+}
+.calhead {
+  margin: 16px 16px 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ch-ink);
+}
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 16px 0;
+  font-size: 12px;
+  color: var(--ch-sub);
+}
+.lrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.lrow i {
+  font-style: normal;
+}
+.legend .q1,
+.legend .q2,
+.legend .q3,
+.legend .q4,
+.legend .q5 {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.q1 {
+  background: #2f6fcf;
+  color: #fff;
+}
+.q2 {
+  background: #9fd0f0;
+  color: #111;
+}
+.q3 {
+  background: #f7d443;
+  color: #111;
+}
+.q4 {
+  background: #f58533;
+  color: #111;
+}
+.q5 {
+  background: #c9281c;
+  color: #fff;
+}
+.gapkey,
+.selkey {
+  display: inline-block;
+  width: 18px;
+  height: 14px;
+  vertical-align: middle;
+  border-radius: 3px;
+}
+.gapkey {
+  background: repeating-linear-gradient(45deg, var(--ch-soft-2), var(--ch-soft-2) 4px, transparent 4px, transparent 8px);
+  box-shadow: inset 0 0 0 1px var(--ch-line);
+}
+.selkey {
+  box-shadow: inset 0 0 0 3px var(--ch-ink);
+}
+.dnow {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--ch-ink);
+  color: var(--ch-card);
+  text-align: center;
+}
+.panel {
+  margin: 18px 0 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--ch-line);
+  scroll-margin-top: 8px;
+}
+.paneltitle {
+  margin: 12px 16px 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ch-ink);
+}
+.panel > .note {
+  margin: 6px 16px 0;
+}
+.near {
+  margin: 12px 16px 0;
 }
 .daychips {
   display: flex;

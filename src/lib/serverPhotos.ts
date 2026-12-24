@@ -51,6 +51,20 @@ export type Season = {
   names: Record<string, string>;
   log: Record<string, SeasonVisit[]>;
   cameras: Record<string, string>;
+  /** Each camera's property (for the Cameras picker), as the server lets this key see them. No locations. */
+  cameraProperty: Record<string, number>;
+  /** The properties those cameras are at: id and the owner's own label, nothing else. */
+  properties: { property_id: number; name: string }[];
+  /** The first and last day (YYYY-MM-DD) with a photo for this selection; null when there are none yet. */
+  first: string | null;
+  last: string | null;
+  /**
+   * Per day, the hours the server counts as "camera likely on" (inside stretches with a photo at least every 3 days).
+   * 0 marks a day with no photos for 3 days or more around it. The server's weather for the day is left out.
+   */
+  covered: Record<string, number>;
+  /** The server's time zone, for "today" on its wall clock (the log's days are its days). */
+  tz: string | null;
 };
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -84,9 +98,21 @@ export function normalizeSeason(raw: any): Season {
       }));
   }
   const cameras: Record<string, string> = {};
+  const cameraProperty: Record<string, number> = {};
   for (const c of Array.isArray(raw.cameras) ? raw.cameras : [])
-    if (c && typeof c.camera === 'string') cameras[c.camera] = typeof c.name === 'string' && c.name ? c.name : c.camera;
-  return { groups, names, log, cameras };
+    if (c && typeof c.camera === 'string') {
+      cameras[c.camera] = typeof c.name === 'string' && c.name ? c.name : c.camera;
+      if (Number.isInteger(c.property_id)) cameraProperty[c.camera] = c.property_id;
+    }
+  const properties = (Array.isArray(raw.properties) ? raw.properties : [])
+    .filter((p: any) => p && Number.isInteger(p.property_id))
+    .map((p: any) => ({ property_id: p.property_id as number, name: typeof p.name === 'string' && p.name ? p.name : `Property ${p.property_id}` }));
+  const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
+  const covered: Record<string, number> = {};
+  for (const [d, v] of Object.entries(raw.days && typeof raw.days === 'object' ? raw.days : {}))
+    if (isDay(d) && Array.isArray(v)) covered[d] = num(v[0]) ?? 0;
+  const first = isDay(raw.first) ? raw.first : null;
+  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, covered, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null };
 }
 
 /** The season log for a selection, fetched only when asked. Not saved on the phone. */
@@ -160,17 +186,110 @@ export function cardTime(v: SeasonVisit): string {
 export const badge = (v: SeasonVisit) => (v.checked ? 'Confirmed' : `AI guess ${Math.round(100 * v.confidence)}%`);
 
 /**
- * The heading over the day's photos, worded as the server's web page does (plain.js dayCaption):
- * "Photos from Sat, Dec 19 · 5 visits, all animals", "Photos from Sat, Dec 19 · Buck · 2 visits", or "Visits on …"
- * for a key without photos, which also gets the note "Photos aren’t shared with this key." In the web app (needApp),
- * a key that may see photos gets WEB_PHOTOS_NOTE instead: photos are shown in the Android app only.
+ * The day panel's words, as the server's web page has them (plain.js dayCaption), with "Tap" for a phone:
+ * title "Photos from Sat, Dec 19 (today)", head "5 visits, all animals" or "Buck · 2 visits", and a note saying why
+ * this day was picked to start (auto: "today", or "latest" in month), or that photos aren't shared with this key
+ * ("Visits on …" then). A day with nothing says "No animal photos found for …": the data only knows which photos came
+ * in, so it never says a camera was off. In the web app (needApp), a key that may see photos gets WEB_PHOTOS_NOTE:
+ * photos are shown in the Android app only.
  */
-export function dayCaption(o: { day: string; all: boolean; name: string; n: number; photos: boolean; needApp?: boolean }): { head: string; note: string } {
-  const visits = `${o.n} visit${o.n === 1 ? '' : 's'}`;
-  const count = o.all ? `${visits}, all animals` : `${o.name} · ${visits}`;
-  const note = o.photos ? '' : o.needApp ? WEB_PHOTOS_NOTE : 'Photos aren’t shared with this key.';
-  if (!o.n) return { head: `No ${o.all ? 'animal' : o.name.toLowerCase()} ${o.photos ? 'photos' : 'visits'} on ${fmtDay(o.day)}`, note };
-  return { head: `${o.photos ? 'Photos from ' : 'Visits on '}${fmtDay(o.day)} · ${count}`, note };
+export function dayCaption(o: {
+  day: string;
+  all: boolean;
+  name: string;
+  n: number;
+  photos: boolean;
+  needApp?: boolean;
+  auto?: 'today' | 'latest' | '';
+  month?: string;
+  today?: boolean;
+  others?: number;
+}): { title: string; head: string; note: string } {
+  const what = o.photos ? 'photos' : 'visits';
+  const visits = (n: number) => `${n} visit${n === 1 ? '' : 's'}`;
+  const join = (...a: string[]) => a.filter(Boolean).join(' ');
+  const day = fmtDay(o.day);
+  const title = `${o.photos ? 'Photos from ' : 'Visits on '}${day}${o.today ? ' (today)' : ''}`;
+  const noPhotos = o.photos ? '' : o.needApp ? WEB_PHOTOS_NOTE : 'Photos aren’t shared with this key.';
+  const pick = `Tap any day on the calendar to see its ${what}.`;
+  const why =
+    o.auto === 'today' ? `Today is picked to start. ${pick}` : o.auto === 'latest' ? `Picked to start: the latest day ${o.month ? `in ${o.month} ` : ''}with ${what}. ${pick}` : '';
+  if (o.n) return { title, head: o.all ? `${visits(o.n)}, all animals` : `${o.name} · ${visits(o.n)}`, note: join(why, noPhotos) };
+  if (o.others)
+    return { title, head: `No ${o.name.toLowerCase()} ${what} found for ${day}`, note: join(`Other animals were spotted that day: pick All or one of them above to see their ${what}.`, noPhotos) };
+  return {
+    title,
+    head: `No ${o.photos ? 'animal photos' : 'visits'} found for ${day}`,
+    note: join('The cameras may have been running but caught no animals, or that day’s photos haven’t been added yet.', noPhotos),
+  };
+}
+
+// ------------------------------------------------------------------ the month calendar (plain.js CAL, the same rules)
+// A month is an index, year * 12 + month (0 = January), so the year boundary is plain arithmetic; days are
+// "YYYY-MM-DD" strings (the server's wall-clock days).
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const monthOf = (d: string) => Number(d.slice(0, 4)) * 12 + (Number(d.slice(5, 7)) - 1);
+export const monthName = (m: number) => `${MONTHS[m % 12]} ${Math.floor(m / 12)}`;
+export const dayIso = (m: number, dd: number) => `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+
+/** The months the pickers offer: from the first photo's month to this month (or a later photo's: a clock set ahead). */
+export function calRange(first: string, last: string | null, today: string): { min: number; max: number } {
+  const min = monthOf(first),
+    max = Math.max(monthOf(today), monthOf(last || first));
+  return { min: Math.min(min, max), max };
+}
+
+/** One month as Monday-first weeks: 7 days each, null outside the month. */
+export function monthWeeks(m: number): (string | null)[][] {
+  const y = Math.floor(m / 12),
+    mo = m % 12,
+    n = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+  const lead = (new Date(Date.UTC(y, mo, 1)).getUTCDay() + 6) % 7;
+  const cells: (string | null)[] = [];
+  for (let i = 0; i < lead; i++) cells.push(null);
+  for (let dd = 1; dd <= n; dd++) cells.push(dayIso(m, dd));
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/**
+ * The day the panel opens on in month m: today, if it's in m and has visits; else the latest day in m with visits;
+ * else the latest day in m (up to today) the cameras covered; else none.
+ */
+export function startDay(m: number, today: string, visitDays: Set<string>, covered: Set<string>): { day: string | null; auto: 'today' | 'latest' | '' } {
+  const inM = (d: string) => monthOf(d) === m && d <= today;
+  if (inM(today) && visitDays.has(today)) return { day: today, auto: 'today' };
+  const ps = [...visitDays].filter(inM).sort();
+  if (ps.length) return { day: ps[ps.length - 1], auto: 'latest' };
+  const cs = [...covered].filter(inM).sort();
+  return cs.length ? { day: cs[cs.length - 1], auto: '' } : { day: null, auto: '' };
+}
+
+/** Today on the server's wall clock (YYYY-MM-DD), or the phone's when the zone is unknown. */
+export function serverToday(tz: string | null | undefined, now = new Date()): string {
+  const local = () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (!tz) return local();
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  } catch {
+    return local();
+  }
+}
+
+/** Every animal's visits per day ("All deer" left out: its kinds are counted), and how many have a photo this key may open. */
+export function dayCounts(s: Season): { visits: Record<string, number>; photos: Record<string, number> } {
+  const visits: Record<string, number> = {},
+    photos: Record<string, number> = {};
+  for (const g of dayGroups(s))
+    for (const v of s.log[g]) {
+      const d = v.start.slice(0, 10);
+      visits[d] = (visits[d] ?? 0) + 1;
+      if (v.photo != null) photos[d] = (photos[d] ?? 0) + 1;
+    }
+  return { visits, photos };
 }
 
 /** The server's header on its "Photo not available" picture (photocache.HEADER). */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ForecastSetupGuideLink from '../components/ForecastSetupGuideLink.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
@@ -17,7 +17,7 @@ import { confirmInsecure } from '../composables/insecurePrompt';
 import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
-  animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
+  animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
   DowngradeBlocked, openServerSettings, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
   type ServerStatus,
@@ -46,9 +46,10 @@ const loading = ref(false);
 const err = ref<string | null>(null);
 const keyRefused = ref(false);
 const properties = ref<ServerProperty[] | null>(null);
-const propertyId = ref<number | undefined>(undefined);
+/** The property and camera picked: the same choice as the Season log's Cameras picker (forecastPick). */
+const propertyId = toRef(forecastPick, 'propertyId');
 /** One camera picked within the property (or all properties); undefined: all of them. */
-const cameraId = ref<string | undefined>(undefined);
+const cameraId = toRef(forecastPick, 'cameraId');
 const animal = ref<string>('');
 const status = ref<ServerStatus | null>(null);
 const logging = ref(false);
@@ -180,13 +181,19 @@ watch(
     blockTimer = setInterval(() => void load(), 60_000);
   },
 );
-onIonViewDidLeave(stopBlockTimer);
+onIonViewDidLeave(() => {
+  stopBlockTimer();
+  leftWith = selKey();
+});
 onUnmounted(stopBlockTimer);
 
 /** Which server and key the shown data came from: another pairing starts from a clean slate. */
 let shownFor = '';
 /** The ?camera= (and ?property=) last applied, so coming back to the tab doesn't pick it again. */
 let askedFor = '';
+/** The selection shown when the screen was left, so a change made on the Season log is picked up on return. */
+let leftWith = '';
+const selKey = () => JSON.stringify(selection.value ?? null);
 // tests and older entry points may mount the screen outside the router
 const route = (() => {
   try {
@@ -218,6 +225,8 @@ onIonViewWillEnter(async () => {
     result.value = null;
   }
   askedFor = asked;
+  // the Season log's Cameras picker may have changed the choice meanwhile: show that selection's saved copy, then load it
+  if (leftWith && selKey() !== leftWith) result.value = null;
   if (!pairing.value) return;
   // quietly, at most once per launch, never waited for
   void upgradeToHttpsInBackground();
