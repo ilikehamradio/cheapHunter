@@ -256,7 +256,7 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   gap: 6px;
   max-width: 100%;
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 10px; /* Quick edit and Move side by side on a 360 px phone */
   margin: 6px 0 -2px;
   border: 1.5px solid var(--ch-brand);
   border-radius: 20px;
@@ -270,7 +270,7 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
 }
 .pills {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 .place-row {
