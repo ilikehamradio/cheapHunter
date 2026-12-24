@@ -11,6 +11,7 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
+import UiSwitch from '../components/ui/UiSwitch.vue';
 import { confirmDialog, promptDialog, showAlert, toast } from '../composables/dialogs';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import { useNav } from '../composables/nav';
@@ -27,6 +28,7 @@ import { savedAtLabel } from '../lib/savedCopy';
 import { percent } from '../lib/serverStorage';
 import { cameraLabels } from '../lib/serverUpload';
 import { canSeePhotos } from '../lib/serverPhotos';
+import { howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
 
 const { push } = useNav();
@@ -295,6 +297,28 @@ async function openSettings() {
   }
 }
 
+/** Check for new versions (the server's own setting, off by default; serverUpdates.ts): read from the status. */
+const update = computed(() => updateInfo(status.value));
+const updateNotice = computed(() => updateLine(update.value));
+const savingUpdate = ref(false);
+async function toggleUpdateCheck(on: boolean) {
+  if (savingUpdate.value) return;
+  savingUpdate.value = true;
+  try {
+    const u = await setUpdateCheck(on);
+    if (status.value) status.value = { ...status.value, update_check: u.enabled, update_available: u.available, latest_version: u.latest, checked_at: u.checkedAt };
+    await toast(on ? 'Check for new versions: on' : 'Check for new versions: off');
+  } catch (e) {
+    await showAlert("Couldn't change the setting", explainError(e));
+  } finally {
+    savingUpdate.value = false;
+  }
+}
+/** The steps for updating: the server's own How-to page, in the browser (no key needed, works without internet). */
+async function openUpdateHowTo() {
+  if (pairing.value) await openExternal(howToUpdateUrl(pairing.value.url));
+}
+
 async function openPanel() {
   if (!pairing.value) return;
   if (await confirmDialog('Open the web control panel?', `Opens ${pairing.value.url} in your browser. Sign in there with the admin access key.`, 'Open'))
@@ -450,6 +474,15 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
       <template v-if="admin">
         <UiSection title="Server">
           <template v-if="status">
+            <UiRow
+              v-if="updateNotice"
+              icon="update"
+              icon-color="var(--ch-brand-ink)"
+              :label="updateNotice"
+              sub="Tap for the steps to update your server"
+              data-test="update-notice"
+              @click="openUpdateHowTo"
+            />
             <UiRow label="Photos up to" :value="dayOnly(status.data_as_of)" />
             <UiRow label="Forecast built" :value="dayOnly(status.forecast_built_at)" />
             <UiRow
@@ -467,6 +500,9 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
               @click="opening || openSettings()"
             />
             <UiRow v-for="c in status.cameras ?? []" :key="c.camera" icon="cctv" :label="statusLabels.get(c.camera) ?? (c.name || c.camera)" :value="`${(c.photos ?? 0).toLocaleString()} ${c.photos === 1 ? 'photo' : 'photos'}`" :sub="c.last_photo ? `Last photo: ${dayOnly(c.last_photo)}` : undefined" />
+            <UiRow v-if="update.enabled !== null" icon="update" :label="UPDATE_CHECK_LABEL" :sub="UPDATE_CHECK_SUB" data-test="update-check-row">
+              <template #right><UiSwitch :model-value="update.enabled === true" :label="UPDATE_CHECK_LABEL" data-test="update-check-switch" @update:model-value="toggleUpdateCheck" /></template>
+            </UiRow>
           </template>
           <UiRow icon="calendar-check-outline" :label="logging ? 'Logging…' : 'Log a visit'" sub="Feed refill or check: people at the spot change the odds" @click="logging || forecastServer.blocked || addVisit()" />
           <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="push('/forecast/share')" />

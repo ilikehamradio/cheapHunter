@@ -210,6 +210,11 @@ const PHONE_CHROME = `(() => {
 
 
 // ---------------------------------------------------------------------------------------------- made-up storage status
+/** Check for new versions: a made-up newer release in the server's status (forecast-update-check), answered in the browser. */
+const MOCK_UPDATE = {
+  update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-11-20T06:00:00',
+  release_url: 'https://github.com/ilikehamradio/CheapHunterForecast/releases/tag/v0.1.30',
+};
 // For the Photos & storage shots (the demo server has no drive or copies to show), made-up answers to /api/v1/admin/storage and
 // /api/v1/admin/imports from here, and a made-up live event stream inside the page.
 const MOCK_STORAGE = {
@@ -314,7 +319,8 @@ async function main() {
     await ctx.addInitScript(PHONE_CHROME);
     if (mockStorage) await ctx.addInitScript(MOCK_IMPORT_STREAM);
     /** Forecast server reachable? (false = "the server is down", for the saved-copy shot) */
-    const fc = { up: true, importing: false };
+    /** update: a made-up newer server version in the status (the demo server's own check stays off; GitHub is never asked) */
+    const fc = { up: true, importing: false, update: false };
     await ctx.route('**/*', async (route) => {
       const u = new URL(route.request().url());
       // the example forecast addresses: plain http answered from the local demo server, https never answers
@@ -335,6 +341,8 @@ async function main() {
           return route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace('/#settings')</script>` });
         }
         const res = await route.fetch({ url: FC_LOCAL + u.pathname + u.search });
+        if (fc.update && route.request().method() === 'GET' && u.pathname === '/api/v1/status' && res.ok())
+          return route.fulfill({ response: res, json: { ...(await res.json()), ...MOCK_UPDATE }, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
         if (route.request().method() === 'GET' && u.pathname === '/api/v1/properties' && res.ok()) {
           // made-up camera locations on the checked public land, for the spot link shots (admin key only)
           const props = await res.json();
@@ -775,6 +783,17 @@ async function main() {
       await shot('forecast-week');
       await scrollTo(visible('ion-content').getByText('Server', { exact: true }));
       await shot('forecast-server');
+      // Check for new versions on, with a made-up newer version (MOCK_UPDATE): the notice and the switch
+      fc.update = true;
+      await open('/forecast');
+      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      await visible('[data-test="update-notice"]').waitFor({ timeout: 30000 });
+      await scrollTo(visible('ion-content').getByText('Server', { exact: true }));
+      await settle(1500);
+      await shot('forecast-update-check');
+      fc.update = false;
+      await open('/forecast');
+      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
 
       await visible('ion-content').getByText('Recent activity', { exact: true }).click();
       await page.getByText(/^Last \d+ days/).waitFor({ timeout: 30000 });

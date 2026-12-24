@@ -104,6 +104,11 @@ beforeEach(async () => {
     if (path === '/api/v1/forecast') return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
     if (path === '/api/v1/properties') return res(properties.status, properties.body);
     if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }], ...statusExtra }) : res(403, {});
+    if (path === '/api/v1/admin/update-check' && init.method === 'PUT') {
+      if (tok !== 'test-token') return res(403, {});
+      statusExtra = { ...statusExtra, update_check: JSON.parse(init.body).enabled };
+      return res(200, { version: '0.1.29', update_check: statusExtra.update_check, update_available: false, latest_version: null, checked_at: null, release_url: null });
+    }
     return res(404, {});
   });
 });
@@ -350,6 +355,75 @@ async function ageSaved(hours: number) {
   const db = await getDb();
   await db.run("UPDATE kv SET updated = ? WHERE k LIKE 'forecast-server:%|forecast|%'", Date.now() - hours * 3600e3);
 }
+
+describe('check for new versions (the server’s setting)', () => {
+  const NEWER = { version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-12-20T09:00:00',
+    release_url: 'https://github.com/ilikehamradio/CheapHunterForecast/releases/tag/v0.1.30' };
+
+  test('a newer version: a small notice in the Server section that opens the server’s How-to', async () => {
+    statusExtra = NEWER;
+    opened.length = 0;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const row = w.get('[data-test="update-notice"]');
+    expect(row.text()).toContain('Version 0.1.30 is out (you have 0.1.29)');
+    expect(row.text()).toContain('Tap for the steps to update your server');
+    await row.trigger('click');
+    await flushPromises();
+    expect(opened).toEqual(['https://forecast.example.com/howto#update-the-server']);
+    const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).host);
+    expect(paths.every((h: string) => h === 'forecast.example.com')).toBe(true); // never GitHub
+  });
+
+  test('the switch shows the setting and turns it on through the admin API', async () => {
+    statusExtra = { version: '0.1.29', update_check: false, update_available: false, latest_version: null, checked_at: null };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const row = w.get('[data-test="update-check-row"]');
+    expect(row.text()).toContain('Check for new versions');
+    expect(row.text()).toContain('Nothing about you is sent.');
+    const box = row.get('input[type="checkbox"]');
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+    (box.element as HTMLInputElement).checked = true;
+    await box.trigger('change');
+    await flushPromises();
+    const put = (globalThis.fetch as any).mock.calls.find((c: any[]) => c[1]?.method === 'PUT');
+    expect(new URL(put[0]).pathname).toBe('/api/v1/admin/update-check');
+    expect(JSON.parse(put[1].body)).toEqual({ enabled: true });
+    expect((w.get('[data-test="update-check-row"] input').element as HTMLInputElement).checked).toBe(true);
+  });
+
+  test('an older server without the setting: no switch, no notice', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.text()).toContain('Photo queue');
+    expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
+    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+  });
+
+  test('a share key: never the switch or the notice', async () => {
+    statusExtra = NEWER;
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
+    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+  });
+
+  test('offline: no crash, no notice, no switch', async () => {
+    statusExtra = NEWER;
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    w.unmount();
+    mounted.splice(mounted.indexOf(w), 1);
+    down.add('https:');
+    down.add('http:');
+    w = await show();
+    expect(w.text()).toContain('Best sits');
+    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+    expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
+  });
+});
 
 describe('offline', () => {
   const original = structuredClone(forecast.animals.deer_all);

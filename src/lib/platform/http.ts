@@ -95,7 +95,7 @@ export async function assertSafeToSend(url: string, headers?: Record<string, str
 }
 
 
-async function requestJson(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, body: unknown, opts: Opts): Promise<any> {
+async function requestJson(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body: unknown, opts: Opts): Promise<any> {
   await assertSafeToSend(url, opts.headers);
   const timeoutMs = opts.timeoutMs ?? 30000;
   const headers = body === undefined ? opts.headers : { 'Content-Type': 'application/json', ...opts.headers };
@@ -150,6 +150,10 @@ export function getJson(url: string, opts: Opts = {}): Promise<any> {
 
 export function postJson(url: string, body: unknown, opts: Opts = {}): Promise<any> {
   return requestJson('POST', url, body, opts);
+}
+
+export function putJson(url: string, body: unknown, opts: Opts = {}): Promise<any> {
+  return requestJson('PUT', url, body, opts);
 }
 
 export function patchJson(url: string, body: unknown, opts: Opts = {}): Promise<any> {

@@ -118,6 +118,7 @@ and [Move around the map](#move-around-the-map).
   - [Check, re-check or unpair your forecast server](#check-re-check-or-unpair-your-forecast-server)
 - **[Your forecast server](#your-forecast-server)**
   - [Check your server's status and cameras](#check-your-servers-status-and-cameras)
+  - [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version)
   - [Log a visit (feed refill or camera check)](#log-a-visit-feed-refill-or-camera-check)
   - [Share your forecast with a hunting buddy](#share-your-forecast-with-a-hunting-buddy)
   - [Change, revoke or remake a share key](#change-revoke-or-remake-a-share-key)
@@ -2124,8 +2125,36 @@ Admin access key only.
 
 ![The Server section's tools: Log a visit, Share with someone, Upload photos, Photos & storage, Server settings and Open web control panel](images/forecast-server-tools.webp)
 
+A newer server version? See [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version).
+
 "No location set: no weather forecast" means the server needs its location: set it in
 [Server settings](#change-your-servers-settings-from-the-app).
+
+[Back to contents](#contents)
+
+### Find out when your forecast server has a new version
+
+*With the admin access key, turn on Check for new versions in the forecast's Server section; "Version X is out" shows there when there's one.*
+
+Admin access key only.
+
+1. Tap **Forecast** and scroll to **Server**.
+2. Turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
+   Settings → Status), and it's off until you turn it on.
+3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of the Server section.
+   Tap it: your server's own update steps open in your browser.
+
+![The Server section: Version 0.1.30 is out (you have 0.1.29), tap for the steps to update your server, and the Check for new versions switch turned on](images/forecast-update-check.webp)
+
+- Your server does the checking, once a day, asking GitHub for the newest version number. Cheap Hunter itself
+  never contacts GitHub for this, and nothing about you is sent.
+- It never updates the server by itself: you pick when.
+- No switch? The server is older than this setting: update it once by hand (its setup guide has the steps).
+- Share keys never see it, and with no signal neither the switch nor the notice shows.
+
+> **Good to know**
+>
+> - **What leaves your phone:** Your data stays on your phone; the app only asks public map, land, weather and search services for what you use. [More](#what-leaves-your-phone)
 
 [Back to contents](#contents)
 

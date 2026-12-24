@@ -18,5 +18,7 @@ Admin access key only.
 
 ![The Server section's tools: Log a visit, Share with someone, Upload photos, Photos & storage, Server settings and Open web control panel](../images/forecast-server-tools.webp)
 
+A newer server version? See [Find out when your forecast server has a new version](check-for-new-server-versions.md).
+
 "No location set: no weather forecast" means the server needs its location: set it in
 [Server settings](open-server-settings.md).

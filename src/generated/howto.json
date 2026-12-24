@@ -2374,8 +2374,34 @@
    "section": "Your forecast server",
    "image": "forecast-server.webp",
    "disclaimers": [],
-   "text": "Admin access key only. 1. Tap Forecast and scroll to Server . 2. Photos up to , Forecast built and the Photo queue (photos waiting, and any that failed). 3. Each camera with its photo count and last photo. \"No location set: no weather forecast\" means the server needs its location: set it in Server settings.",
-   "html": "<p>Admin access key only.</p>\n<ol><li>Tap <strong>Forecast</strong> and scroll to <strong>Server</strong>.</li><li><strong>Photos up to</strong>, <strong>Forecast built</strong> and the <strong>Photo queue</strong> (photos waiting, and any that failed).</li><li>Each camera with its photo count and last photo.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-server.webp\" alt=\"The Server section: photos up to today, forecast built today, the photo queue and cameras with photo counts\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-server-tools.webp\" alt=\"The Server section's tools: Log a visit, Share with someone, Upload photos, Photos &amp; storage, Server settings and Open web control panel\" loading=\"lazy\"></p>\n<p>&quot;No location set: no weather forecast&quot; means the server needs its location: set it in\n<a href=\"#howto/open-server-settings\" data-howto=\"open-server-settings\">Server settings</a>.</p>"
+   "text": "Admin access key only. 1. Tap Forecast and scroll to Server . 2. Photos up to , Forecast built and the Photo queue (photos waiting, and any that failed). 3. Each camera with its photo count and last photo. A newer server version? See Find out when your forecast server has a new version. \"No location set: no weather forecast\" means the server needs its location: set it in Server settings.",
+   "html": "<p>Admin access key only.</p>\n<ol><li>Tap <strong>Forecast</strong> and scroll to <strong>Server</strong>.</li><li><strong>Photos up to</strong>, <strong>Forecast built</strong> and the <strong>Photo queue</strong> (photos waiting, and any that failed).</li><li>Each camera with its photo count and last photo.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-server.webp\" alt=\"The Server section: photos up to today, forecast built today, the photo queue and cameras with photo counts\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-server-tools.webp\" alt=\"The Server section's tools: Log a visit, Share with someone, Upload photos, Photos &amp; storage, Server settings and Open web control panel\" loading=\"lazy\"></p>\n<p>A newer server version? See <a href=\"#howto/check-for-new-server-versions\" data-howto=\"check-for-new-server-versions\">Find out when your forecast server has a new version</a>.</p>\n<p>&quot;No location set: no weather forecast&quot; means the server needs its location: set it in\n<a href=\"#howto/open-server-settings\" data-howto=\"open-server-settings\">Server settings</a>.</p>"
+  },
+  {
+   "slug": "check-for-new-server-versions",
+   "title": "Find out when your forecast server has a new version",
+   "summary": "With the admin access key, turn on Check for new versions in the forecast's Server section; \"Version X is out\" shows there when there's one.",
+   "keywords": [
+    "check for new versions",
+    "update check",
+    "server update",
+    "new version",
+    "notice",
+    "admin"
+   ],
+   "synonyms": [
+    "update my forecast server",
+    "is there a new version",
+    "server update notification",
+    "version is out"
+   ],
+   "section": "Your forecast server",
+   "image": "forecast-update-check.webp",
+   "disclaimers": [
+    "privacy"
+   ],
+   "text": "Admin access key only. 1. Tap Forecast and scroll to Server . 2. Turn on Check for new versions . It's your server's own setting (the same switch as in its web page's Settings → Status), and it's off until you turn it on. 3. When there's a newer version, \"Version X.Y.Z is out (you have ...)\" shows at the top of the Server section. Tap it: your server's own update steps open in your browser. - Your server does the checking, once a day, asking GitHub for the newest version number. Cheap Hunter itself never contacts GitHub for this, and nothing about you is sent. - It never updates the server by itself: you pick when. - No switch? The server is older than this setting: update it once by hand (its setup guide has the steps). - Share keys never see it, and with no signal neither the switch nor the notice shows.",
+   "html": "<p>Admin access key only.</p>\n<ol><li>Tap <strong>Forecast</strong> and scroll to <strong>Server</strong>.</li><li>Turn on <strong>Check for new versions</strong>. It's your server's own setting (the same switch as in its web page's\nSettings → Status), and it's off until you turn it on.</li><li>When there's a newer version, <strong>&quot;Version X.Y.Z is out (you have ...)&quot;</strong> shows at the top of the Server section.\nTap it: your server's own update steps open in your browser.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-update-check.webp\" alt=\"The Server section: Version 0.1.30 is out (you have 0.1.29), tap for the steps to update your server, and the Check for new versions switch turned on\" loading=\"lazy\"></p>\n<ul><li>Your server does the checking, once a day, asking GitHub for the newest version number. Cheap Hunter itself\nnever contacts GitHub for this, and nothing about you is sent.</li><li>It never updates the server by itself: you pick when.</li><li>No switch? The server is older than this setting: update it once by hand (its setup guide has the steps).</li><li>Share keys never see it, and with no signal neither the switch nor the notice shows.</li></ul>"
   },
   {
    "slug": "log-a-visit",
@@ -3225,10 +3251,11 @@
   "forecast-paste.webp": "a5c253a68159",
   "forecast-season.webp": "e2caa85b26fd",
   "forecast-server-settings.webp": "5ac286748618",
-  "forecast-server-tools.webp": "53144ad972b0",
-  "forecast-server.webp": "2ea73f6f454f",
+  "forecast-server-tools.webp": "c4d01b23bb35",
+  "forecast-server.webp": "e81a42ee243f",
   "forecast-share.webp": "7bbfc1bf0ac8",
   "forecast-unpaired.webp": "af40abc4f9b6",
+  "forecast-update-check.webp": "022de082f7d2",
   "forecast-upload-done.webp": "ac49af3fce28",
   "forecast-upload-picked.webp": "353d29d2b575",
   "forecast-upload-warning.webp": "e8c15e9b47d4",
