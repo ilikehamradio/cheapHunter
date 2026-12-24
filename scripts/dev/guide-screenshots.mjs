@@ -11,7 +11,7 @@
  * (link a spot to a forecast camera) gives two demo cameras made-up locations on the checked public land, in the
  * browser only (CAMERA_PLACES). The upload group sends three made-up plain-color photos to the throwaway demo server.
  * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, upload,
- * serversettings, camlink, facing, gps.
+ * serversettings, camlink, facing, stack, select, howto, gps.
  *
  * Works like scripts/dev/screenshots.mjs (the README shots):
  * - Serves dist/ with `vite preview` on 127.0.0.1 and drives a headless Chromium with a fresh, throwaway profile at
@@ -44,6 +44,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
+import { nextPrefs } from './guideShotPrefs.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'docs/images'));
@@ -295,6 +296,8 @@ async function main() {
   const backupFile = join(work, 'demo-backup.zip');
   writeFileSync(backupFile, demoBackup());
 
+  // another run (another checkout's dist/) on the same port would be shot in place of this one: stop before starting
+  if (await fetch(APP).then(() => true, () => false)) throw new Error(`something already answers on ${APP}: stop it first, or set SHOTS_PORT`);
   console.log(`==> Serving dist/ on ${APP}`);
   const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
     cwd: ROOT, stdio: 'ignore', detached: true,
@@ -397,22 +400,27 @@ async function main() {
       shots.push(name);
       console.log(`  ${name}`);
     };
-    const setPrefs = (patch) =>
-      page.evaluate((p) => {
-        const k = 'CapacitorStorage.cheaphunter-settings';
-        localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || '{}'), ...p }));
-      }, patch);
-    const BASE = {
-      acceptedDisclaimerVersion: 4, lastCenter: [CENTER.lon, CENTER.lat], lastZoom: CENTER.zoom, lastBearing: 0,
-      lastFollow: 'off', showParcels: false, appearance: 'light', basemap: 'topo', coordFormat: 'dd', units: 'imperial',
+    /**
+     * Write the settings for the next screen: BASE over the stored ones (it turns the demo spots, tracks and areas back
+     * on after a group hid them), then this screen's patch (see guideShotPrefs.mjs).
+     */
+    const setPrefs = async (patch) => {
+      const k = 'CapacitorStorage.cheaphunter-settings';
+      const stored = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), k)) || '{}');
+      await page.evaluate(([key, v]) => localStorage.setItem(key, v), [k, JSON.stringify(nextPrefs(stored, CENTER, patch))]);
     };
     /** Open the map fresh at CENTER with these settings; the GPS fix only arrives once the map is placed. */
     const openMap = async (patch = {}) => {
       await ctx.setGeolocation(null);
       await page.goto(`${APP}/favicon.png`);
-      await setPrefs({ ...BASE, ...patch });
+      await setPrefs(patch);
       await page.goto(`${APP}/`);
-      await page.locator('.maplibregl-canvas').waitFor();
+      // the first load in a fresh profile now and then never draws the map: load the page once more
+      await page.locator('.maplibregl-canvas').waitFor({ timeout: 30000 }).catch(async () => {
+        console.log('  (the map did not load: reloading)');
+        await page.reload();
+        await page.locator('.maplibregl-canvas').waitFor();
+      });
       // the first-start Welcome card shows once: put it away (it would cover the map in every shot)
       const welcomeDone = page.locator('[data-test="welcome-done"]');
       if (await welcomeDone.count()) await welcomeDone.click();
@@ -423,7 +431,7 @@ async function main() {
     /** Open an app screen directly (the settings stay as last set). */
     const open = async (path, patch = {}) => {
       await page.goto(`${APP}/favicon.png`);
-      await setPrefs({ ...BASE, ...patch });
+      await setPrefs(patch);
       await page.goto(`${APP}${path}`);
       await settle(1200, 20000);
     };
@@ -519,8 +527,10 @@ async function main() {
       await page.waitForURL(/\/parcel\//);
       await shot('land-public-details', { wait: 1500 });
 
-      await openMap({ showParcels: true, showWaypoints: false, showTracks: false, showShapes: false });
+      // property lines with the demo spots; the land card below is opened with them hidden (LAND_TAP is near a spot's label)
+      await openMap({ showParcels: true });
       await shot('land-parcel-lines');
+      await openMap({ showParcels: true, showWaypoints: false, showTracks: false, showShapes: false });
       await tapMap(...LAND_TAP);
       await page.locator('.map-card').waitFor();
       await shot('land-parcel-card', { wait: 1200 });
@@ -658,6 +668,11 @@ async function main() {
 
       await open('/areas');
       await shot('areas');
+      // the measured area would clutter every later map shot (and hide under the Rub cluster pin): delete it again
+      await page.locator('[aria-label="Delete Lower bench"]').filter({ visible: true }).click();
+      await alertBtn('Delete').click();
+      await page.locator('[aria-label="Delete Lower bench"]').filter({ visible: true }).waitFor({ state: 'detached' });
+      await settle(3000); // lets the web build's database save the delete before the next page load
 
       await open('/tracks');
       await shot('tracks');
@@ -665,7 +680,10 @@ async function main() {
       await toolbar('Track');
       await page.locator('.pill.rec').waitFor();
       await shot('track-recording', { wait: 1200 });
+      // Stop asks first: say Stop, or the recording runs on into every later map shot
       await toolbar('Stop');
+      await alertBtn('Stop').click();
+      await page.locator('.pill.rec').waitFor({ state: 'hidden', timeout: 15000 });
       await page.waitForTimeout(800);
       await closeOverlays();
     }
@@ -990,7 +1008,8 @@ async function main() {
     // ------------------------------------------------------------------------ stacked spots: a badge, and Which spot?
     if (want('stack')) {
       console.log('==> Stacked spots');
-      await openMap({ lastCenter: [-84.86708, 36.07868], lastZoom: 16 });
+      // the badge sits about 100 px below the map center, clear of the center crosshair
+      await openMap({ lastCenter: [-84.86708, 36.07955], lastZoom: 16 });
       await page.locator('.wp-group').first().waitFor({ timeout: 30000 }).catch(async (e) => {
         await page.screenshot({ path: join(work, 'stack-debug.png') });
         console.error('markers:', await page.locator('.wp-marker').count(), await page.evaluate(() => [...document.querySelectorAll('.wp-label')].map((x) => x.textContent).join('|')));
@@ -1069,7 +1088,7 @@ async function main() {
       console.log('==> GPS');
       await openMap();
       await visible('[data-test="gps-meter"]').waitFor({ timeout: 30000 });
-      await shot('map-gps-pill', { clip: { x: 0, y: 0, width: VIEW.width, height: 150 } });
+      await shot('map-gps-pill', { clip: { x: 0, y: 0, width: VIEW.width, height: 200 } });
       await visible('[data-test="gps-meter"]').click();
       await page.waitForURL(/\/gps/);
       for (const acc of [9, 7, 6, 5]) {
