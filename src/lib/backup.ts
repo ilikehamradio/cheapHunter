@@ -205,6 +205,12 @@ export async function createBackup(
   return { bytes: enc, filename: `${name}.chbk`, counts: c };
 }
 
+export const INCOMPLETE_BACKUP =
+  "This backup is incomplete: the file was cut short, as when a download or copy doesn't finish. Get the file again (download or copy it once more), then restore it. Nothing on this phone was changed.";
+
+/** A zip file's first bytes ("PK", 3, 4). */
+const looksLikeZip = (b: Uint8Array) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+
 /** Read and check a backup zip (already decrypted) without changing anything. */
 export function readBackup(bytes: Uint8Array): { backup: Backup; files: Record<string, Uint8Array>; counts: BackupCounts } {
   if (isEncryptedBackup(bytes)) throw new Error('This backup is password protected.');
@@ -212,6 +218,8 @@ export function readBackup(bytes: Uint8Array): { backup: Backup; files: Record<s
   try {
     entries = unzipSync(bytes);
   } catch {
+    // starts like a zip but won't open: a backup cut short (a download or copy that didn't finish), not the wrong file
+    if (looksLikeZip(bytes)) throw new Error(INCOMPLETE_BACKUP);
     throw new Error("That file isn't a Cheap Hunter backup (it isn't a zip file).");
   }
   const raw = entries[MANIFEST];
@@ -288,11 +296,68 @@ function safeCustomSources(rows: Row[]): Row[] {
   return out;
 }
 
+export type RestoreDifferences = { spots: number; tracks: number; areas: number; contacts: number; slips: number; total: number };
+
+/** The tables a restore can overwrite item by item, with each one's key. */
+const EDITABLE: [Table, string, keyof Omit<RestoreDifferences, 'total'>][] = [
+  ['waypoints', 'id', 'spots'],
+  ['tracks', 'id', 'tracks'],
+  ['shapes', 'id', 'areas'],
+  ['landowner_contacts', 'feature_key', 'contacts'],
+  ['permission_docs', 'id', 'slips'],
+];
+
+const same = (a: SqlValue | undefined, b: SqlValue | undefined) => (a ?? null) === (b ?? null) || String(a ?? '') === String(b ?? '');
+
+/**
+ * Items on this phone that the backup also has, but different (edited since the backup was made, or since it was
+ * restored somewhere else). Restoring "the backup's copy" would undo those changes. Nothing is changed.
+ */
+export async function restoreDifferences(backup: Backup): Promise<RestoreDifferences> {
+  const db = await getDb();
+  const out: RestoreDifferences = { spots: 0, tracks: 0, areas: 0, contacts: 0, slips: 0, total: 0 };
+  for (const [table, key, what] of EDITABLE) {
+    const rows = (backup.tables[table] ?? []) as Row[];
+    if (!rows.length) continue;
+    const known = await columnsOf(table);
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500).filter((r) => r[key] != null);
+      if (!chunk.length) continue;
+      const mine = await db.all<Row>(`SELECT * FROM ${table} WHERE ${key} IN (${chunk.map(() => '?').join(',')})`, ...chunk.map((r) => r[key] as SqlValue));
+      const byKey = new Map(mine.map((m) => [String(m[key]), m]));
+      for (const r of chunk) {
+        const m = byKey.get(String(r[key]));
+        // a backup from before several photos per spot has no photo list: the restore fills it in from "photo"
+        const differs = (c: string) => known.has(c) && !(c === 'photos' && r.photos == null) && !same(r[c], m![c]);
+        if (m && Object.keys(r).some(differs)) out[what]++;
+      }
+    }
+  }
+  out.total = out.spots + out.tracks + out.areas + out.contacts + out.slips;
+  return out;
+}
+
+/** "3 spots and 1 track" */
+export function describeDifferences(d: RestoreDifferences): string {
+  const n = (k: number, one: string, many: string) => (k ? `${k} ${k === 1 ? one : many}` : '');
+  const parts = [
+    n(d.spots, 'spot', 'spots'),
+    n(d.tracks, 'track', 'tracks'),
+    n(d.areas, 'area or line', 'areas and lines'),
+    n(d.contacts, 'landowner contact', 'landowner contacts'),
+    n(d.slips, 'permission slip', 'permission slips'),
+  ].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '';
+}
+
 /**
  * Merge a backup into this phone's data. Returns what was restored.
  * A password-protected backup needs its password; it's decrypted and checked before anything changes.
+ * keepMine: an item that's on this phone already stays as it is (only items the phone doesn't have are added);
+ * otherwise the backup's copy replaces it.
  */
-export async function restoreBackup(bytes: Uint8Array, password = ''): Promise<BackupCounts> {
+export async function restoreBackup(bytes: Uint8Array, password = '', opts: { keepMine?: boolean } = {}): Promise<BackupCounts> {
+  const merge = opts.keepMine ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
   if (isEncryptedBackup(bytes)) bytes = await decryptBackup(bytes, password);
   const { backup, files, counts: c } = readBackup(bytes);
   const t = backup.tables;
@@ -302,20 +367,23 @@ export async function restoreBackup(bytes: Uint8Array, password = ''): Promise<B
 
   const db = await getDb();
   await insertRows('features', t.features ?? [], 'INSERT OR IGNORE'); // never overwrite fresher downloaded data
-  await insertRows('waypoints', t.waypoints ?? [], 'INSERT OR REPLACE');
+  await insertRows('waypoints', t.waypoints ?? [], merge);
   await fillWaypointPhotos(db); // backups from before several photos per spot
-  await insertRows('tracks', t.tracks ?? [], 'INSERT OR REPLACE');
+  // keeping mine: a track already on this phone keeps its own points too
+  const had = new Set<string>();
+  if (opts.keepMine) for (const r of await db.all<{ id: string }>('SELECT id FROM tracks')) had.add(r.id);
+  await insertRows('tracks', t.tracks ?? [], merge);
   // a restored track's points replace the ones already here (no duplicates on a second restore)
-  const trackIds = (t.tracks ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string');
+  const trackIds = (t.tracks ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string' && !had.has(id));
   for (let i = 0; i < trackIds.length; i += 500) {
     const ids = trackIds.slice(i, i + 500);
     await db.run(`DELETE FROM track_points WHERE track_id IN (${ids.map(() => '?').join(',')})`, ...ids);
   }
   const restoredTracks = new Set(trackIds);
   await insertRows('track_points', (t.track_points ?? []).filter((p) => restoredTracks.has(p.track_id as string)), 'INSERT');
-  await insertRows('shapes', t.shapes ?? [], 'INSERT OR REPLACE');
-  await insertRows('landowner_contacts', withoutCopiedOwners(t.landowner_contacts ?? [], t.features ?? []), 'INSERT OR REPLACE');
-  await insertRows('permission_docs', t.permission_docs ?? [], 'INSERT OR REPLACE');
+  await insertRows('shapes', t.shapes ?? [], merge);
+  await insertRows('landowner_contacts', withoutCopiedOwners(t.landowner_contacts ?? [], t.features ?? []), merge);
+  await insertRows('permission_docs', t.permission_docs ?? [], merge);
   await insertRows('custom_sources', safeCustomSources(t.custom_sources ?? []), 'INSERT OR REPLACE');
   // a backup from an older version may hold owner data the app no longer keeps
   await purgePrivateData(db, { force: true });

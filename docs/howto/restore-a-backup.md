@@ -12,10 +12,15 @@ disclaimers: backup
 2. Tap **More → Restore from a backup** and pick the file.
 3. If it has a password, type it and tap **Unlock**.
 4. Check what's in it, then tap **Restore**.
+5. If you changed some of the same spots, tracks or areas on this phone after the backup was made, it asks which
+   to keep: **Keep mine** (your changes stay; only what's missing is added) or **Use the backup's** (undoes those changes).
 
 ![Restore this backup? With the date it was made and its spots, track and shape, merged with what's on this phone](../images/backup-restore-confirm.webp)
 
 ![Backup restored, with what was restored](../images/backup-restored.webp)
 
-A restore **merges**: items in the backup replace the same items on the phone, and nothing else is deleted. It works
-between the Android app and the web app (iPhone or Android) both ways.
+A restore **adds** what's in the backup to the phone, and nothing is deleted. It works between the Android app and the
+web app (iPhone or Android) both ways.
+
+If it says **This backup is incomplete**, the file was cut short (a download or copy that didn't finish). Get the file
+again, then restore it. Nothing on the phone was changed.

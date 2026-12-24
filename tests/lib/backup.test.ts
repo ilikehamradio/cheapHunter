@@ -451,3 +451,45 @@ describe('harvest date and time taken', () => {
     expect(await getWaypoint('h1')).toMatchObject({ takenAt: null });
   });
 });
+
+describe('a cut-short backup and newer edits on the phone (A34)', () => {
+  test('a real backup cut short says "incomplete", not "not a zip file", and changes nothing', async () => {
+    await seed();
+    const { bytes } = await createBackup();
+    const db = await getDb();
+    const before = await db.first('SELECT COUNT(*) n FROM waypoints');
+    expect(() => readBackup(bytes.slice(0, 1500))).toThrow(/This backup is incomplete/);
+    await expect(restoreBackup(bytes.slice(0, 1500))).rejects.toThrow(/Get the file again/);
+    expect(await db.first('SELECT COUNT(*) n FROM waypoints')).toEqual(before);
+    // a file that isn't a zip at all still says so
+    expect(() => readBackup(strToU8('just some text, not a backup'))).toThrow(/isn't a zip file/);
+  });
+
+  test('items edited since the backup are counted; Keep mine leaves them, adds the rest; the backup\'s copy replaces them', async () => {
+    const { restoreDifferences, describeDifferences } = await import('../../src/lib/backup');
+    await seed();
+    const { bytes } = await createBackup();
+    const db = await getDb();
+    // edits after the backup, and one spot deleted (it comes back either way)
+    await db.run(`UPDATE waypoints SET name = 'Big oak stand (moved)' WHERE id = 'w1'`);
+    await db.run(`UPDATE tracks SET name = 'Walk in' WHERE id = 't1'`);
+    await db.run(`DELETE FROM track_points WHERE track_id = 't1' AND t >= 10`);
+    await db.run(`DELETE FROM waypoints WHERE id = 'w2'`);
+    const diff = await restoreDifferences(readBackup(bytes).backup);
+    expect(diff).toMatchObject({ spots: 1, tracks: 1, areas: 0, contacts: 0, slips: 0, total: 2 });
+    expect(describeDifferences(diff)).toBe('1 spot and 1 track');
+
+    await restoreBackup(bytes, '', { keepMine: true });
+    expect(await db.all('SELECT id, name FROM waypoints ORDER BY id')).toEqual([
+      { id: 'w1', name: 'Big oak stand (moved)' },
+      { id: 'w2', name: 'Scrape' },
+    ]);
+    expect(await db.first('SELECT name FROM tracks')).toEqual({ name: 'Walk in' });
+    expect(await db.first('SELECT COUNT(*) n FROM track_points')).toEqual({ n: 10 }); // its own points kept
+
+    await restoreBackup(bytes);
+    expect(await db.first(`SELECT name FROM waypoints WHERE id = 'w1'`)).toEqual({ name: 'Big oak stand' });
+    expect(await db.first('SELECT COUNT(*) n FROM track_points')).toEqual({ n: 2500 });
+    expect(await restoreDifferences(readBackup(bytes).backup)).toMatchObject({ total: 0 });
+  });
+});

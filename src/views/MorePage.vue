@@ -8,12 +8,14 @@ import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import UiSwitch from '../components/ui/UiSwitch.vue';
-import { confirmDialog, passwordDialog, showAlert, toast } from '../composables/dialogs';
+import { choose, confirmDialog, passwordDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import {
   autoBackup, autoBackupSupported, chooseBackupFile, forgetBackupFile, runAutoBackup, setAutoBackupEnabled, setAutoBackupPassword,
 } from '../lib/autoBackup';
-import { decryptBackup, describeCounts, isEncryptedBackup, readBackup, restoreBackup, writeBackupFile } from '../lib/backup';
+import {
+  decryptBackup, describeCounts, describeDifferences, isEncryptedBackup, readBackup, restoreBackup, restoreDifferences, writeBackupFile,
+} from '../lib/backup';
 import { deleteAllTiles } from '../lib/basemaps';
 import { storageStats } from '../lib/db';
 import { clearBrowseCache } from '../lib/landData';
@@ -93,11 +95,25 @@ async function restore() {
     const made = new Date(backup.created).toLocaleString();
     const ok = await confirmDialog(
       'Restore this backup?',
-      `Made ${made}: ${describeCounts(counts)}. It's merged with what's on this phone: matching items are replaced by the backup's copy, nothing else is deleted. Your settings are restored too.`,
+      `Made ${made}: ${describeCounts(counts)}. It's added to what's on this phone, and nothing is deleted. Your settings are restored too.`,
       'Restore',
     );
     if (!ok) return;
-    const restored = await restoreBackup(bytes);
+    // items changed on this phone since the backup was made: restoring the backup's copy would undo those changes
+    const diff = await restoreDifferences(backup);
+    let keepMine = false;
+    if (diff.total) {
+      const pick = await choose<'mine' | 'backup'>(
+        `${describeDifferences(diff)} on this phone ${diff.total === 1 ? 'is' : 'are'} different from the backup's copy. Which do you want?`,
+        [
+          { text: 'Keep mine (the changes on this phone)', value: 'mine' },
+          { text: "Use the backup's (undo my changes)", value: 'backup', destructive: true },
+        ],
+      );
+      if (!pick) return;
+      keepMine = pick === 'mine';
+    }
+    const restored = await restoreBackup(bytes, '', { keepMine });
     mapBus.bumpData();
     await showAlert('Backup restored', `Restored ${describeCounts(restored)}.`);
   } catch (e: any) {
