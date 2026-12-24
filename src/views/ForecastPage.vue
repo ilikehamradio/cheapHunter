@@ -28,7 +28,7 @@ import { savedAtLabel } from '../lib/savedCopy';
 import { percent } from '../lib/serverStorage';
 import { cameraLabels } from '../lib/serverUpload';
 import { canSeePhotos } from '../lib/serverPhotos';
-import { howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine } from '../lib/serverUpdates';
+import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
 
 const { push } = useNav();
@@ -299,7 +299,16 @@ async function openSettings() {
 
 /** Check for new versions (the server's own setting, off by default; serverUpdates.ts): read from the status. */
 const update = computed(() => updateInfo(status.value));
-const updateNotice = computed(() => updateLine(update.value));
+/** The version hidden with the notice's ✕ (saved on the phone): it stays hidden until a newer one is out. */
+const hiddenUpdate = ref<string | null>(null);
+void dismissedUpdate().then((v) => (hiddenUpdate.value = v));
+const updateNotice = computed(() => visibleUpdateLine(update.value, hiddenUpdate.value));
+async function hideUpdateNotice() {
+  const v = update.value.latest;
+  if (!v) return;
+  hiddenUpdate.value = v;
+  await dismissUpdate(v);
+}
 const savingUpdate = ref(false);
 async function toggleUpdateCheck(on: boolean) {
   if (savingUpdate.value) return;
@@ -474,15 +483,20 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
       <template v-if="admin">
         <UiSection title="Server">
           <template v-if="status">
-            <UiRow
-              v-if="updateNotice"
-              icon="update"
-              icon-color="var(--ch-brand-ink)"
-              :label="updateNotice"
-              sub="Tap for the steps to update your server"
-              data-test="update-notice"
-              @click="openUpdateHowTo"
-            />
+            <div v-if="updateNotice" class="update-notice">
+              <UiRow
+                class="update-notice-row"
+                icon="update"
+                icon-color="var(--ch-brand-ink)"
+                :label="updateNotice"
+                sub="Tap for the steps to update your server"
+                data-test="update-notice"
+                @click="openUpdateHowTo"
+              />
+              <button type="button" class="update-x" aria-label="Hide until the next version" data-test="update-notice-hide" @click="hideUpdateNotice">
+                <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
+              </button>
+            </div>
             <UiRow label="Photos up to" :value="dayOnly(status.data_as_of)" />
             <UiRow label="Forecast built" :value="dayOnly(status.forecast_built_at)" />
             <UiRow
@@ -524,6 +538,32 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 </template>
 
 <style scoped>
+.update-notice {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--ch-line);
+}
+.update-notice .update-notice-row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+  padding-right: 4px;
+}
+.update-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.update-x:active {
+  background: var(--ch-soft);
+}
 .setup-guide-note {
   margin: 8px 0 0;
   font-size: 13px;

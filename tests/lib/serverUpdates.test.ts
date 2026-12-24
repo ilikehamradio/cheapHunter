@@ -3,7 +3,7 @@
 // contacted (the app never asks it: the server does).
 import { Preferences } from '@capacitor/preferences';
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
-import { howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine } from '../../src/lib/serverUpdates';
+import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine, visibleUpdateLine } from '../../src/lib/serverUpdates';
 
 const URL_ = 'https://forecast.example.com';
 const ON = { version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-12-20T09:00:00',
@@ -98,5 +98,27 @@ describe('the switch', () => {
     await pair(manualPairing(URL_, 'chs_share'));
     await expect(setUpdateCheck(true)).rejects.toThrow(/admin access key/);
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+});
+
+describe('hiding the notice (its ✕)', () => {
+  beforeEach(async () => {
+    await Preferences.clear();
+  });
+
+  test('hidden for that version only; a newer one shows again', async () => {
+    expect(await dismissedUpdate()).toBeNull();
+    await dismissUpdate('0.1.30');
+    expect(await dismissedUpdate()).toBe('0.1.30');
+    expect(visibleUpdateLine(updateInfo(ON), await dismissedUpdate())).toBeNull();
+    expect(visibleUpdateLine(updateInfo({ ...ON, latest_version: '0.1.31' }), '0.1.30')).toBe('Version 0.1.31 is out (you have 0.1.29)');
+    expect(visibleUpdateLine(updateInfo(ON), null)).toBe('Version 0.1.30 is out (you have 0.1.29)');
+  });
+
+  test('only a plain version number is saved', async () => {
+    await dismissUpdate('not a version');
+    expect(await dismissedUpdate()).toBeNull();
+    await Preferences.set({ key: 'forecastUpdateDismissed', value: '<b>1</b>' });
+    expect(await dismissedUpdate()).toBeNull();
   });
 });

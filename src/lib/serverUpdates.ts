@@ -7,10 +7,12 @@
  *   PUT /api/v1/admin/update-check        {"enabled": true|false} -> the same fields
  *
  * A server too old to have the setting sends none of these fields: the switch and the notice just don't show.
- * Nothing here is saved on the phone. Offline there is no status, so neither the switch nor the notice shows.
+ * Only one thing is saved on the phone: the version whose notice was hidden with its ✕ (like the web banner), so the
+ * notice stays hidden until a newer version is out. Offline there is no status, so neither the switch nor the notice shows.
  */
 import { adminRequest, type ServerStatus } from './forecastServer';
 import { putJson } from './platform/http';
+import { Preferences } from '@capacitor/preferences';
 
 export const UPDATE_CHECK_LABEL = 'Check for new versions';
 /** The same words as the web app's Updates card (the forecast server's webapp/updates.js). */
@@ -64,4 +66,26 @@ export function howToUpdateUrl(serverUrl: string): string {
 export async function setUpdateCheck(enabled: boolean): Promise<UpdateInfo> {
   const r = await adminRequest('/admin/update-check');
   return updateInfo(await putJson(r.url, { enabled }, { headers: r.headers, timeoutMs: 15000 }));
+}
+
+const DISMISSED = 'forecastUpdateDismissed';
+
+/** The version whose notice was hidden with its ✕, or null. */
+export async function dismissedUpdate(): Promise<string | null> {
+  try {
+    return ver((await Preferences.get({ key: DISMISSED })).value);
+  } catch {
+    return null;
+  }
+}
+
+/** Hide the notice for this version; a newer one shows it again. */
+export async function dismissUpdate(version: string): Promise<void> {
+  const v = ver(version);
+  if (v) await Preferences.set({ key: DISMISSED, value: v });
+}
+
+/** The notice's line, unless its version was hidden. */
+export function visibleUpdateLine(u: UpdateInfo, dismissed: string | null): string | null {
+  return u.latest && u.latest === dismissed ? null : updateLine(u);
 }

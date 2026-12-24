@@ -375,6 +375,28 @@ describe('check for new versions (the server’s setting)', () => {
     expect(paths.every((h: string) => h === 'forecast.example.com')).toBe(true); // never GitHub
   });
 
+  test('the notice’s ✕ hides it until the next version, kept on the phone', async () => {
+    statusExtra = NEWER;
+    opened.length = 0;
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    const x = w.get('[data-test="update-notice-hide"]');
+    expect(x.attributes('aria-label')).toBe('Hide until the next version');
+    await x.trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+    expect(opened).toEqual([]); // the ✕ doesn't also open the How-to
+    expect(w.find('[data-test="update-check-row"]').exists()).toBe(true); // the switch stays
+    expect((await Preferences.get({ key: 'forecastUpdateDismissed' })).value).toBe('0.1.30');
+    w.unmount();
+    w = await show(); // the page again: still hidden
+    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+    w.unmount();
+    statusExtra = { ...NEWER, latest_version: '0.1.31' }; // a newer one: shown again
+    w = await show();
+    expect(w.get('[data-test="update-notice"]').text()).toContain('Version 0.1.31 is out');
+  });
+
   test('the switch shows the setting and turns it on through the admin API', async () => {
     statusExtra = { version: '0.1.29', update_check: false, update_available: false, latest_version: null, checked_at: null };
     await pair(manualPairing(URL_, 'test-token'));
