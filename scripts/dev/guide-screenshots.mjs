@@ -523,6 +523,8 @@ async function main() {
       await open('/contacts');
       await shot('land-contacts-empty');
       await open('/sources');
+      await visible('[data-test="all-states"]').click();
+      await scrollTo(visible('[data-test="all-states"]'));
       await shot('land-data-sources');
       await scrollTo(visible('ion-content').getByText('Your county sources'));
       await shot('land-add-county');
