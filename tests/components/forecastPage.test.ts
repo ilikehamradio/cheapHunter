@@ -354,6 +354,7 @@ async function ageSaved(hours: number) {
 describe('offline', () => {
   const original = structuredClone(forecast.animals.deer_all);
   afterEach(() => {
+    vi.useRealTimers();
     forecast.animals.deer_all = structuredClone(original);
   });
 
@@ -396,6 +397,10 @@ describe('offline', () => {
   });
 
   test('windows that have ended are left out of an old copy; past hours in the grid are greyed out', async () => {
+    // Local noon today: the hour 2 h back is still today (just after midnight it would be yesterday, which the grid
+    // leaves out), so the result doesn't depend on the clock or time zone the tests run in.
+    const d = new Date();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0) });
     forecast.animals.deer_all = {
       ...original,
       windows: [
