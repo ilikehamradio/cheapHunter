@@ -307,10 +307,10 @@ function again() {
 
         <UiSection title="Photos">
           <div class="pad col">
-            <UiButton title="Choose photos" icon="image-multiple-outline" kind="secondary" :disabled="busy" data-test="choose" @click="choose" />
+            <UiButton title="Choose photos (one or many)" icon="image-multiple-outline" kind="secondary" :disabled="busy" data-test="choose" @click="choose" />
             <p class="muted small" data-test="pick-hint">
-              Camera photos (.JPG files), up to {{ fmtBytes(info.limits.maxFileBytes) }} each. In the picker, open the phone or the SD card, then
-              its camera folder (often called DCIM). Touch and hold a photo to select several.
+              Pick as many photos as you like, or a whole camera folder: open the folder (often called DCIM), then tap ⋮ and Select all.
+              Camera photos (.JPG files), up to {{ fmtBytes(info.limits.maxFileBytes) }} each.
             </p>
             <p v-if="picked.length || leftOut.notPhoto || leftOut.tooBig" data-test="picked">
               <template v-if="picked.length"><b>{{ picked.length.toLocaleString() }} {{ picked.length === 1 ? 'photo' : 'photos' }}</b> picked ({{ fmtBytes(pickedBytes) }}).</template>
