@@ -52,7 +52,9 @@ import {
 import {
   groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
-import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, placeLabels, type Box, type Placed, type ScreenSpot } from '../map/stacking';
+import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, type Box, type Placed, type ScreenSpot } from '../map/stacking';
+import { areaLabelPoint, guessAreaLabel, lineLabelPoint, type Pt } from '../map/labelAnchors';
+import { controlsBottom } from '../map/mapControls';
 import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
 import { onAppResume } from '../lib/resumeRecovery';
 import '../map/markers.css';
@@ -595,6 +597,8 @@ onMounted(() => {
   });
   m.touchPitch.disable();
   m.addControl(new maplibregl.ScaleControl({ unit: settings.units === 'metric' ? 'metric' : 'imperial' }), 'bottom-left');
+  // a toast sits above the map credits' ⓘ too, never over it (composables/dialogs.ts toastAnchor)
+  for (const c of ['bottom-left', 'bottom-right']) m.getContainer().querySelector(`.maplibregl-ctrl-${c}`)?.setAttribute('data-toast-anchor', '');
   map.value = m;
   // back in the app: redraw the map, or get its WebGL surface back (map/glRecovery.ts)
   glWatch = watchMapContext(m, { onScreen: () => mapShowing.value && document.visibilityState !== 'hidden', giveUp: () => reloadOnce() });
@@ -627,6 +631,9 @@ onMounted(() => {
   // stacked spots: group badges and label collisions, once the map stops (see layoutStacks)
   m.on('moveend', queueStackLayout);
   m.on('resize', queueStackLayout);
+  // area labels (saved shapes, public land names) go where they fit on the clear map, once the map stops
+  m.on('moveend', queueAreaLabels);
+  m.on('resize', queueAreaLabels);
   // the + on the map center hides while it's on the selected pin; the wind label says when the cone is off screen
   m.on('move', checkCenterMark);
   m.on('moveend', checkConeShown);
@@ -743,6 +750,8 @@ watch(
     }),
   ),
 );
+// area labels follow the land records and saved shapes
+watch([ready, fc, shapes], whenReady(() => queueAreaLabels()));
 watch([ready, shapes, () => settings.showShapes], whenReady((m) => {
   setData(m, 'shapes', shapesGeoJSON(shapes.value));
   setVisible(m, GROUPS.shapes, settings.showShapes);
@@ -867,6 +876,95 @@ function keepClearBoxes(m: MlMap): Box[] {
   }
   return out;
 }
+/**
+ * Everything over the map (pixels in the map), which labels keep clear of: the status bar strip, the search bar and
+ * pills, the map buttons, and the card, measure panel or toolbar at the bottom.
+ */
+function overlayBoxes(m: MlMap): Box[] {
+  const box = m.getContainer().getBoundingClientRect();
+  const wrap = m.getContainer().parentElement;
+  const els = [
+    ...(wrap?.querySelectorAll('.top > *') ?? []),
+    wrap?.querySelector('.fabs'),
+    bottomEl.value, // the card, panel or toolbar, and the gesture bar strip under it
+  ];
+  const out: Box[] = [];
+  const top = wrap?.querySelector('.top')?.getBoundingClientRect();
+  if (top) out.push({ x0: 0, y0: -100, x1: box.width, y1: top.top - box.top });
+  for (const el of els) {
+    if (el?.classList.contains('card-slot')) continue; // the card in it counts, not the empty slot around it
+    const r = el?.getBoundingClientRect();
+    if (r && r.width && r.height) out.push({ x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top });
+  }
+  return out;
+}
+/**
+ * The map left clear for area labels (pixels in the map): below the search bar and pills, above the card or bottom
+ * panel, a little in from the edges; and the map buttons, which labels keep clear of inside it.
+ */
+function labelRoom(m: MlMap): { clear: Box; blockers: Box[] } {
+  const box = m.getContainer().getBoundingClientRect();
+  const wrap = m.getContainer().parentElement;
+  const rel = (el: Element | null | undefined) => {
+    const r = el?.getBoundingClientRect();
+    return r && r.width && r.height ? { x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top } : null;
+  };
+  const tops = [...(wrap?.querySelectorAll('.top > *') ?? [])].map(rel).filter((b): b is Box => !!b);
+  const bottoms = [...(bottomEl.value?.querySelectorAll(':scope > :not(.card-slot), .card-slot > *') ?? [])].map(rel).filter((b): b is Box => !!b);
+  const fabs = rel(wrap?.querySelector('.fabs'));
+  const y0 = Math.max(rel(wrap?.querySelector('.top'))?.y0 ?? 0, ...tops.map((b) => b.y1)) + 6;
+  const y1 = Math.min(box.height, ...bottoms.map((b) => b.y0)) - 6;
+  return { clear: { x0: 6, y0, x1: box.width - 6, y1 }, blockers: fabs ? [fabs] : [] };
+}
+// area labels (saved shapes, public land names): one per name, on the clear map (see map/labelAnchors.ts)
+let areaFrame = 0;
+/** The spots' pins and shown labels on screen, from the last layoutStacks: area labels keep off them. */
+let markerBoxes: Box[] = [];
+function queueAreaLabels() {
+  if (areaFrame) return;
+  areaFrame = requestAnimationFrame(() => {
+    areaFrame = 0;
+    if (ready.value && map.value) layoutAreaLabels(map.value);
+  });
+}
+function layoutAreaLabels(m: MlMap) {
+  const { clear, blockers } = labelRoom(m);
+  const soft = [...markerBoxes];
+  // the map-center + (while it shows)
+  const mark = m.getContainer().parentElement?.querySelector('.center-mark')?.getBoundingClientRect();
+  const box = m.getContainer().getBoundingClientRect();
+  if (mark && mark.width) soft.push({ x0: mark.left - box.left, y0: mark.top - box.top, x1: mark.right - box.left, y1: mark.bottom - box.top });
+  const proj = (c: number[]): Pt => {
+    const p = m.project([c[0], c[1]]);
+    return [p.x, p.y];
+  };
+  const features: GeoJSON.Feature[] = [];
+  const put = (p: Pt | null, kind: string, name: string) => {
+    if (!p) return;
+    const ll = m.unproject(p);
+    features.push({ type: 'Feature', properties: { kind, name }, geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } });
+  };
+  // public land: every record of one name labeled once, in the biggest piece on the clear map
+  const byName = new Map<string, Pt[][]>();
+  if (m.getZoom() >= 10.5) {
+    for (const f of fc.value.features) {
+      if (f.properties?.kind !== 'public' || !f.properties?.owner) continue;
+      const g = f.geometry;
+      const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      const name = String(f.properties.owner);
+      const rings = byName.get(name) ?? byName.set(name, []).get(name)!;
+      for (const poly of polys) rings.push(poly[0].map(proj));
+    }
+  }
+  for (const [name, rings] of byName) put(areaLabelPoint(rings, guessAreaLabel(name), clear, blockers, soft), 'public', name);
+  for (const sh of shapes.value) {
+    if (!sh.name) continue;
+    const pts = sh.coords.map(proj);
+    const size = guessAreaLabel(sh.name);
+    put(sh.type === 'polygon' ? areaLabelPoint([pts], size, clear, blockers, soft, true) : lineLabelPoint(pts, size, clear, blockers, soft), 'shape', sh.name);
+  }
+  setData(m, 'labels', { type: 'FeatureCollection', features });
+}
 function layoutStacks(m: MlMap) {
   const sel = settings.showWaypoints ? (selectedSpot.value?.id ?? null) : null;
   const box = m.getContainer();
@@ -930,9 +1028,15 @@ function layoutStacks(m: MlMap) {
     const marker = groupMarkers.get(p.id)?.marker ?? wpMarkers[index.get(p.id) ?? -1];
     marker?.setOffset([dx, dy - 15]);
   }
-  const shown = placeLabels(placed);
-  for (const id of singles) setLabelShown(wpEls.get(id)!, shown.has(id));
-  for (const [key, g] of groupMarkers) setLabelShown(g.el, shown.has(key));
+  const shown = placeLabels(placed, { avoid: overlayBoxes(m), view: { w: wd, h: ht } });
+  for (const id of singles) setLabelShown(wpEls.get(id)!, shown.get(id) ?? false);
+  for (const [key, g] of groupMarkers) setLabelShown(g.el, shown.get(key) ?? false);
+  // the area labels keep off the spots' pins and labels
+  markerBoxes = placed.flatMap((p) => {
+    const side = shown.get(p.id);
+    return [pinBox(p.x, p.y, p.selected), ...(side ? [labelBox(p.x, p.y, p.w, p.selected, side)] : [])];
+  });
+  queueAreaLabels();
 }
 // spots' field-of-view cones (drawn on the map, so they turn and scale with it): the selected spot's only, if one is
 watch(
@@ -1001,6 +1105,42 @@ watch([heading, mapBearing, facing], updateArrow); // (the you-are-here arrow; n
  * the map's "center" is pushed down to that spot, so zooming and turning happen around you.
  */
 const bottomEl = ref<HTMLElement | null>(null);
+/** The scale bar and the map credits (ⓘ): just above the toolbar or panel at the bottom (see map/mapControls.ts). */
+const ctrlBottom = ref<number | null>(null);
+function measureControls() {
+  const b = bottomEl.value;
+  const wrap = b?.parentElement;
+  if (!b || !wrap) return;
+  const tops = [...b.children]
+    .filter((el) => !el.classList.contains('card-slot'))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width && r.height)
+    .map((r) => r.top);
+  const v = controlsBottom(wrap.getBoundingClientRect().bottom, tops, 0);
+  ctrlBottom.value = v || null;
+  cardOpen.value = !!b.querySelector('.card-slot > *');
+}
+/** A card is up (a spot, a parcel, the chooser): the corner controls step out of sight until it closes (they'd peek out
+ *  beside it); its X brings them back. */
+const cardOpen = ref(false);
+/** The panels over the map changed size (the measure panel opened, a card, the wind label): lay everything out again. */
+function overlaysChanged() {
+  measureControls();
+  queueStackLayout();
+  queueAreaLabels();
+}
+let overlayWatch: ResizeObserver | null = null;
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined') return;
+  overlayWatch = new ResizeObserver(overlaysChanged);
+  const wrap = bottomEl.value?.parentElement;
+  for (const el of [bottomEl.value, wrap?.querySelector('.top')]) if (el) overlayWatch.observe(el);
+});
+onBeforeUnmount(() => {
+  overlayWatch?.disconnect();
+  cancelAnimationFrame(areaFrame);
+});
+watch(() => mapBus.mode, () => void nextTick(overlaysChanged));
 function navPadding(m: MlMap): maplibregl.PaddingOptions {
   const box = m.getContainer().getBoundingClientRect();
   const h = box.height;
@@ -1244,7 +1384,7 @@ function fly(t: typeof mapBus.flyTarget) {
 <template>
   <ion-page>
     <ion-content :scroll-y="false">
-      <div class="wrap">
+      <div class="wrap" :class="{ 'card-open': cardOpen }" :style="ctrlBottom ? { '--ctrl-bottom': `${ctrlBottom}px` } : undefined">
         <div ref="mapEl" class="map" />
         <!-- moving the selected spot: a crosshair on its place and a knob to drag (outside the map: no pan) -->
         <MoveHandle
@@ -1363,7 +1503,7 @@ function fly(t: typeof mapBus.flyTarget) {
         </div>
 
         <!-- bottom -->
-        <div ref="bottomEl" class="bottom">
+        <div ref="bottomEl" class="bottom" data-toast-anchor>
           <!-- the spot chooser and the selected spot's card come first: a parcel or search pin card only without them -->
           <div v-if="choosing && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SpotChooser :spots="choosing" @pick="chooseSpot" @cancel="choosing = null" />
@@ -1782,8 +1922,13 @@ function fly(t: typeof mapBus.flyTarget) {
   padding: 6px 2px;
   font-size: 12px;
 }
+/* the scale bar and the map credits: just above the toolbar or panel at the bottom (measureControls), never behind it */
 .map :deep(.maplibregl-ctrl-bottom-left),
 .map :deep(.maplibregl-ctrl-bottom-right) {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  bottom: var(--ctrl-bottom, calc(env(safe-area-inset-bottom, 0px) + 84px));
+}
+.card-open .map :deep(.maplibregl-ctrl-bottom-left),
+.card-open .map :deep(.maplibregl-ctrl-bottom-right) {
+  visibility: hidden;
 }
 </style>

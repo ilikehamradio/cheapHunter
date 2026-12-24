@@ -1038,7 +1038,7 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 ![The Which spot? list with the two spots in the badge, and Cancel](images/map-which-spot.webp)
 
 - Zoom in and the badge splits into the separate spots.
-- Where names would overlap, the oldest spot's name shows and the others hide until you zoom in.
+- Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs. A name with no room on any side, or that would be cut off at the screen's edge or covered by the buttons, hides until you zoom in or move the map.
 
 > **Good to know**
 >
@@ -1604,6 +1604,8 @@ Want to keep it? See [Save a measured area or line](#save-a-measured-area-or-lin
 
 These are map measurements, not a survey.
 
+The scale bar and the map credits (the **ⓘ**) move up above the measure panel while you measure.
+
 > **Good to know**
 >
 > - **Property lines are not a survey:** Property lines are approximate and not a survey, and nothing here gives you permission to enter or hunt any land. [More](#property-lines-are-not-a-survey)
@@ -1639,6 +1641,9 @@ It's shown on the map as a hunt area (or a route, for a line). See [See or delet
 
 ![Areas and Lines: Lower bench, 1.63 acres, and Bench hunt area, 22.07 acres](images/areas.webp)
 
+On the map, an area's name sits on the part of it that's clear on screen, so the map buttons, the search bar and the
+screen's edge never cut it off.
+
 [Back to contents](#contents)
 
 ### Record a track of where you walk
@@ -1648,7 +1653,8 @@ It's shown on the map as a hunt area (or a route, for a line). See [See or delet
 1. Tap **Track** on the toolbar. A red **Recording track** label shows at the top of the map.
 2. Walk.
 3. Tap **Stop** on the toolbar, then **Stop** again to confirm (Cancel keeps recording). A note shows **Track saved**
-   with its length; tap **View** to open Tracks.
+   with its length, just above the toolbar; tap **View** to open Tracks. If you stop before the GPS logged any
+   distance, it says **Nothing recorded — track not saved** and keeps nothing.
 
 ![The map while recording, with the red Recording track label and the Stop button on the toolbar](images/track-recording.webp)
 

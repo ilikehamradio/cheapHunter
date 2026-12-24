@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
   right: 0;
   top: 0;
   height: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
-  background: var(--ch-nav-scrim);
+  background: var(--ch-status-scrim);
   pointer-events: none;
   z-index: 100000;
 }

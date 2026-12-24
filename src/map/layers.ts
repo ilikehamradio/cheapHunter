@@ -28,7 +28,8 @@ const contactColor: ExpressionSpecification = [
 
 const FACING_LAYERS = ['facing-fill', 'facing-edge-casing', 'facing-edge', 'facing-axis-casing', 'facing-axis'] as const;
 
-export const SOURCES = ['land', 'shapes', 'tracks', 'facing', 'scent', 'nav', 'measure', 'my-accuracy'] as const;
+// 'labels': the area labels' points (public land names, saved shapes' names), placed on the clear map (labelAnchors.ts)
+export const SOURCES = ['land', 'shapes', 'labels', 'tracks', 'facing', 'scent', 'nav', 'measure', 'my-accuracy'] as const;
 export type OverlaySource = (typeof SOURCES)[number];
 
 /** Layer groups, so a whole overlay can be shown/hidden at once. */
@@ -65,16 +66,17 @@ function layers(): LayerSpecification[] {
       paint: { 'text-color': '#ffffff', 'text-halo-color': '#3a1f00', 'text-halo-width': 1.4 },
     },
     {
-      id: 'public-labels', type: 'symbol', source: 'land', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'public'],
-      layout: { 'text-field': ['get', 'owner'], 'text-font': LABEL_FONT, 'text-size': 12, 'text-max-width': 10, 'text-padding': 30 },
+      // one point per name, set where the label fits on the clear map (MapPage layoutAreaLabels)
+      id: 'public-labels', type: 'symbol', source: 'labels', minzoom: 10.5, filter: ['==', ['get', 'kind'], 'public'],
+      layout: { 'text-field': ['get', 'name'], 'text-font': LABEL_FONT, 'text-size': 12, 'text-max-width': 10, 'text-padding': 30 },
       paint: { 'text-color': '#10301a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
     },
 
     { id: 'shapes-fill', type: 'fill', source: 'shapes', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.2 } },
     { id: 'shapes-line', type: 'line', source: 'shapes', paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [3, 1.5] } },
     {
-      id: 'shapes-label', type: 'symbol', source: 'shapes',
-      layout: { 'text-field': ['get', 'name'], 'text-font': LABEL_FONT, 'text-size': 12, 'symbol-placement': 'point' },
+      id: 'shapes-label', type: 'symbol', source: 'labels', filter: ['==', ['get', 'kind'], 'shape'],
+      layout: { 'text-field': ['get', 'name'], 'text-font': LABEL_FONT, 'text-size': 12, 'text-max-width': 10, 'symbol-placement': 'point' },
       paint: { 'text-color': '#ffffff', 'text-halo-color': '#5d4300', 'text-halo-width': 1.4 },
     },
 

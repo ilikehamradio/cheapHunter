@@ -11,7 +11,8 @@ disclaimers: gps-accuracy, web-app
 1. Tap **Track** on the toolbar. A red **Recording track** label shows at the top of the map.
 2. Walk.
 3. Tap **Stop** on the toolbar, then **Stop** again to confirm (Cancel keeps recording). A note shows **Track saved**
-   with its length; tap **View** to open Tracks.
+   with its length, just above the toolbar; tap **View** to open Tracks. If you stop before the GPS logged any
+   distance, it says **Nothing recorded — track not saved** and keeps nothing.
 
 ![The map while recording, with the red Recording track label and the Stop button on the toolbar](../images/track-recording.webp)
 

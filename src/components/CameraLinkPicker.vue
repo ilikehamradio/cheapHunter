@@ -48,7 +48,7 @@ const sub = (c: { camera: string; meters: number | null; facing?: number | null 
 
 <template>
   <div class="sheet-bg" role="dialog" aria-label="Link to forecast camera" data-test="camlink-picker" @click.self="emit('close')">
-    <div class="sheet">
+    <div class="sheet" data-toast-anchor>
       <div class="top">
         <h2>Link to forecast camera</h2>
         <button class="x" aria-label="Close" @click="emit('close')"><MdiIcon name="close" :size="22" /></button>

@@ -1,13 +1,15 @@
-import { toastController } from '@ionic/vue';
 import { formatDistance } from '../lib/geo';
 import { settings } from '../lib/settings';
 import { tracking } from '../lib/tracking';
-import { confirmDialog } from './dialogs';
+import { confirmDialog, presentToast } from './dialogs';
 
 /** The note after Stop: what was saved, and where to find it. */
-export function savedTrackText(t: { distance: number } | null, units: 'imperial' | 'metric'): string {
+export function savedTrackText(t: { distance: number; empty?: boolean } | null, units: 'imperial' | 'metric'): string {
+  if (t?.empty) return NOTHING_RECORDED;
   return t ? `Track saved · ${formatDistance(t.distance, units)}` : 'Track saved';
 }
+/** Stopped before the GPS logged a line (fewer than two points): nothing is kept (see tracking.stop). */
+export const NOTHING_RECORDED = 'Nothing recorded — track not saved';
 
 /**
  * Stop the recording, asked first (Stop sits on the toolbar between Spots and Measure: a mis-tap with gloves must not
@@ -16,12 +18,11 @@ export function savedTrackText(t: { distance: number } | null, units: 'imperial'
 export async function stopTrackAsked(openTracks?: () => void): Promise<boolean> {
   if (!(await confirmDialog('Stop recording?', 'The track so far is saved. Tap Track again to start a new one.', 'Stop', true))) return false;
   const t = await tracking.stop();
-  const note = await toastController.create({
+  await presentToast({
     message: savedTrackText(t, settings.units),
     duration: 4000,
-    position: 'bottom',
-    buttons: openTracks ? [{ text: 'View', handler: openTracks }] : undefined,
+    // nothing kept: nothing to view
+    buttons: openTracks && !t?.empty ? [{ text: 'View', handler: openTracks }] : undefined,
   });
-  await note.present();
   return true;
 }

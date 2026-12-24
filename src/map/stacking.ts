@@ -5,9 +5,10 @@
  * 1. Grouping: markers whose pins overlap on screen (within STACK_PX, chained) become one group badge with a count
  *    ("3 spots"); a tap on it opens the "Which spot?" chooser. Zoomed in far enough, they split apart again.
  *    The selected spot never joins a group: selected mode wins (its marker stays enlarged, on top, labeled).
- * 2. Label collision: a label that would overlap a higher-priority label, or another marker's pin, is hidden; the
- *    pins stay. Priority: the selected spot, then the oldest spot first (a group counts as its oldest member), so
- *    which label wins doesn't change as you pan.
+ * 2. Label collision: a label that would overlap a higher-priority label, another marker's pin, the controls over the
+ *    map or the screen's edge moves beside or above its pin; only with no side free is it hidden (the pin stays).
+ *    Priority: the selected spot, then the oldest spot first (a group counts as its oldest member), so which label
+ *    wins doesn't change as you pan.
  * 3. Clear of the selected spot: a marker or badge that would sit under the selected pin or its label chip is pushed
  *    just clear of it, never under the spot card or the map buttons (see clearOfSelected).
  *
@@ -83,31 +84,58 @@ export const pinBox = (x: number, y: number, selected = false): Box => {
   const r = selected ? SEL_PIN_R : PIN_R;
   return { x0: x - r, y0: y - r, x1: x + r, y1: y + r };
 };
-export const labelBox = (x: number, y: number, w: number, selected = false): Box => {
-  const top = y + PIN_R + (selected ? SEL_LABEL_GAP : LABEL_GAP);
-  return { x0: x - w / 2 - PAD, y0: top - PAD, x1: x + w / 2 + PAD, y1: top + (selected ? SEL_LABEL_H : LABEL_H) + PAD };
+/** Where a marker's label sits: under its pin (the usual place), or beside or above it when that's taken. */
+export type LabelSide = 'below' | 'right' | 'left' | 'above';
+/** The order sides are tried in: under the pin first, then right, left and above (the selected spot's: under only). */
+export const LABEL_SIDES: LabelSide[] = ['below', 'right', 'left', 'above'];
+export const labelBox = (x: number, y: number, w: number, selected = false, side: LabelSide = 'below'): Box => {
+  if (selected || side === 'below') {
+    const top = y + PIN_R + (selected ? SEL_LABEL_GAP : LABEL_GAP);
+    return { x0: x - w / 2 - PAD, y0: top - PAD, x1: x + w / 2 + PAD, y1: top + (selected ? SEL_LABEL_H : LABEL_H) + PAD };
+  }
+  // beside the pin: centered on its middle row (see .lbl-right / .lbl-left in markers.css)
+  if (side === 'right' || side === 'left') {
+    const x0 = side === 'right' ? x + PIN_R + LABEL_GAP : x - PIN_R - LABEL_GAP - w;
+    return { x0: x0 - PAD, y0: y - LABEL_H / 2 - PAD, x1: x0 + w + PAD, y1: y + LABEL_H / 2 + PAD };
+  }
+  const bottom = y - PIN_R - LABEL_GAP;
+  return { x0: x - w / 2 - PAD, y0: bottom - LABEL_H - PAD, x1: x + w / 2 + PAD, y1: bottom + PAD };
 };
 
 /** A shown marker (a spot or a group badge) for label placement. `rank`: lower wins; `w`: its label's width. */
 export type Placed = { id: string; x: number; y: number; w: number; rank: number; selected?: boolean };
 
 /**
- * Which labels to show: in rank order, a label shows if it overlaps no label already shown and no other marker's
- * pin. The selected spot's label (rank it first) always shows.
+ * Which labels to show, and on which side of their pin: in rank order, a label takes the first side (under the pin,
+ * then right, left, above) where it overlaps no label already shown, no other marker's pin and nothing in `avoid`
+ * (the search bar and pills, the map buttons, the card and bottom panels), and fits whole inside `view` (the map's
+ * size, so no label is cut off at the screen's edge). A label with no such side hides; its pin stays.
+ * The selected spot's label (rank it first) always shows, under its pin.
  */
-export function placeLabels(items: Placed[]): Set<string> {
+export function placeLabels(items: Placed[], opts: { avoid?: Box[]; view?: { w: number; h: number } } = {}): Map<string, LabelSide> {
+  const { avoid = [], view } = opts;
   const order = [...items].sort((a, b) => a.rank - b.rank);
   const pins = order.map((p) => ({ id: p.id, box: pinBox(p.x, p.y, p.selected) }));
   const shown: Box[] = [];
-  const out = new Set<string>();
+  const out = new Map<string, LabelSide>();
+  const inView = (b: Box) => !view || (b.x0 >= 0 && b.y0 >= 0 && b.x1 <= view.w && b.y1 <= view.h);
   for (const p of order) {
-    const box = labelBox(p.x, p.y, p.w, p.selected);
-    if (!p.selected) {
+    if (p.selected) {
+      const box = labelBox(p.x, p.y, p.w, true);
+      shown.push(box);
+      out.set(p.id, 'below');
+      continue;
+    }
+    for (const side of LABEL_SIDES) {
+      const box = labelBox(p.x, p.y, p.w, false, side);
+      if (!inView(box)) continue;
       if (shown.some((b) => hit(b, box))) continue;
       if (pins.some((q) => q.id !== p.id && hit(q.box, box))) continue;
+      if (avoid.some((b) => hit(b, box))) continue;
+      shown.push(box);
+      out.set(p.id, side);
+      break;
     }
-    shown.push(box);
-    out.add(p.id);
   }
   return out;
 }

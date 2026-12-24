@@ -1,12 +1,12 @@
 /** Stop track: asked first, then a "Track saved" note with the length and View. */
 const confirm = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => true));
 const toastCreate = vi.hoisted(() => vi.fn(async (_o: Record<string, unknown>) => ({ present: vi.fn() })));
-const stop = vi.hoisted(() => vi.fn(async () => ({ name: 'Track 1', distance: 965.6 })));
-vi.mock('../../src/composables/dialogs', () => ({ confirmDialog: confirm }));
-vi.mock('@ionic/vue', () => ({ toastController: { create: toastCreate } }));
+const stop = vi.hoisted(() => vi.fn(async (): Promise<{ name: string; distance: number; empty?: boolean }> => ({ name: 'Track 1', distance: 965.6 })));
+// the note goes through the shared toast (presentToast), like every toast in the app
+vi.mock('../../src/composables/dialogs', () => ({ confirmDialog: confirm, presentToast: toastCreate }));
 vi.mock('../../src/lib/tracking', () => ({ tracking: { stop } }));
 
-import { savedTrackText, stopTrackAsked } from '../../src/composables/trackStop';
+import { NOTHING_RECORDED, savedTrackText, stopTrackAsked } from '../../src/composables/trackStop';
 
 beforeEach(() => {
   confirm.mockClear();
@@ -34,4 +34,13 @@ test('Stop stops, then the note offers View', async () => {
   const opts = toastCreate.mock.calls[0][0] as { message: string; buttons: { text: string; handler: () => void }[] };
   expect(opts.message).toMatch(/^Track saved · /);
   expect(opts.buttons[0].text).toBe('View');
+});
+
+test('stopped with nothing recorded: says so plainly, and offers no View (nothing was kept)', async () => {
+  stop.mockResolvedValueOnce({ name: '', distance: 0, empty: true });
+  expect(await stopTrackAsked(vi.fn())).toBe(true);
+  const opts = toastCreate.mock.calls[0][0] as { message: string; buttons?: unknown };
+  expect(opts.message).toBe(NOTHING_RECORDED);
+  expect(NOTHING_RECORDED).toBe('Nothing recorded \u2014 track not saved');
+  expect(opts.buttons).toBeUndefined();
 });

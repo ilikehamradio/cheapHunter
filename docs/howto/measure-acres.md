@@ -15,3 +15,5 @@ disclaimers: not-survey
 ![Area mode: the points as a shape, 1.63 acres, perimeter 1.89 miles](../images/measure-area.webp)
 
 These are map measurements, not a survey.
+
+The scale bar and the map credits (the **ⓘ**) move up above the measure panel while you measure.

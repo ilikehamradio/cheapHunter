@@ -124,6 +124,29 @@
 .wp-marker.label-off .wp-label {
   visibility: hidden;
 }
+/* where the space under the pin is taken, the label sits beside or above it (see placeLabels); out of the flow, so
+   the marker stays the pin's size and stays centered on the spot */
+.wp-marker.lbl-right .wp-label,
+.wp-marker.lbl-left .wp-label,
+.wp-marker.lbl-above .wp-label {
+  position: absolute;
+  margin: 0;
+  line-height: 16px;
+}
+.wp-marker.lbl-right .wp-label {
+  left: 32px;
+  top: 7px;
+}
+.wp-marker.lbl-left .wp-label {
+  right: 32px;
+  top: 7px;
+  text-align: right;
+}
+.wp-marker.lbl-above .wp-label {
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+}
 /* the group badge: a dark pin with the count, ringed white, with a second ring offset behind (a stack) */
 .wp-group-pin {
   background: #263238;

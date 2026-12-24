@@ -62,21 +62,33 @@ describe('groupStacks', () => {
 
 describe('placeLabels', () => {
   const W = 70;
-  test('side by side labels that would overlap: the older one shows, both pins stay', () => {
+  test('side by side labels that would overlap: the older one keeps its place under the pin, the newer moves beside its pin', () => {
     const shown = placeLabels([
       { id: 'new', x: 140, y: 100, w: W, rank: 2 },
       { id: 'old', x: 100, y: 100, w: W, rank: 1 },
     ]);
-    expect([...shown]).toEqual(['old']);
+    expect(shown.get('old')).toBe('below');
+    expect(shown.get('new')).toBe('right');
   });
-  test('far enough apart: both show', () => {
-    expect(placeLabels([{ id: 'a', x: 100, y: 100, w: W, rank: 1 }, { id: 'b', x: 200, y: 100, w: W, rank: 2 }]).size).toBe(2);
+  test('boxed in on every side: the label hides, the pin stays', () => {
+    const shown = placeLabels([
+      { id: 'old', x: 100, y: 100, w: W, rank: 1 }, // takes below-left
+      { id: 'east', x: 200, y: 100, w: W, rank: 2 }, // its pin blocks the right
+      { id: 'north', x: 140, y: 55, w: W, rank: 3 }, // its pin blocks above
+      { id: 'new', x: 140, y: 100, w: W, rank: 4 },
+    ]);
+    expect(shown.has('new')).toBe(false);
+    expect(shown.get('old')).toBe('below');
   });
-  test('a label running over another marker\'s pin hides; the marker above it keeps its own', () => {
-    // b's pin sits just below a: a's label would cover it
+  test('far enough apart: both show under their pins', () => {
+    const shown = placeLabels([{ id: 'a', x: 100, y: 100, w: W, rank: 1 }, { id: 'b', x: 200, y: 100, w: W, rank: 2 }]);
+    expect([...shown.values()]).toEqual(['below', 'below']);
+  });
+  test('a label that would run over another marker\'s pin moves beside its own pin; the marker below keeps its own', () => {
+    // b's pin sits just below a: a's label under it would cover b
     const shown = placeLabels([{ id: 'a', x: 100, y: 100, w: W, rank: 1 }, { id: 'b', x: 100, y: 135, w: W, rank: 2 }]);
-    expect(shown.has('a')).toBe(false);
-    expect(shown.has('b')).toBe(true);
+    expect(shown.get('a')).toBe('right');
+    expect(shown.get('b')).toBe('below');
   });
   test('a long name is capped and collides like any other', () => {
     // bold 12 px labels (readable with old eyes, in a moving truck)
@@ -86,19 +98,67 @@ describe('placeLabels', () => {
       { id: 'long', x: 100, y: 100, w: 130, rank: 1 },
       { id: 'oak', x: 190, y: 104, w: guessLabelWidth('Big oak'), rank: 2 },
     ]);
-    expect([...shown]).toEqual(['long']);
+    expect(shown.get('long')).toBe('below');
+    expect(shown.get('oak')).toBe('right');
   });
-  test('the selected spot\'s label always shows, and wins over older ones', () => {
+  test('the reported zoom 16 scene: "Creek camera" beside a "2 spots" badge keeps its label (beside its pin)', () => {
+    // the badge is older (its oldest spot), so it keeps the place under its pin; before, Creek camera's label hid
+    const shown = placeLabels([
+      { id: 'badge', x: 180, y: 300, w: guessLabelWidth(groupLabel(2)), rank: 1 },
+      { id: 'creek', x: 140, y: 290, w: guessLabelWidth('Creek camera'), rank: 5 },
+    ], { view: { w: 360, h: 700 } });
+    expect(shown.get('badge')).toBe('below');
+    expect(shown.get('creek')).toBe('left');
+  });
+  test('never cut off at the screen\'s edge: a spot at the left edge labels to its right, at the right edge to its left', () => {
+    const view = { w: 360, h: 700 };
+    expect(placeLabels([{ id: 'l', x: 12, y: 300, w: W, rank: 1 }], { view }).get('l')).toBe('right');
+    expect(placeLabels([{ id: 'r', x: 348, y: 300, w: W, rank: 1 }], { view }).get('r')).toBe('left');
+    expect(placeLabels([{ id: 'b', x: 180, y: 690, w: W, rank: 1 }], { view }).get('b')).toBe('right');
+    // a pin in a corner with a wide label: no side fits whole, so it hides rather than show cut in two
+    expect(placeLabels([{ id: 'c', x: 5, y: 695, w: 130, rank: 1 }], { view }).has('c')).toBe(false);
+  });
+  test('labels keep clear of the controls over the map (search bar, map buttons, card): another side, or hidden', () => {
+    const fabs = { x0: 290, y0: 110, x1: 360, y1: 420 };
+    const search = { x0: 12, y0: 30, x1: 348, y1: 80 };
+    // right next to the map buttons: its label goes left rather than under them
+    expect(placeLabels([{ id: 'a', x: 262, y: 200, w: W, rank: 1 }], { avoid: [fabs] }).get('a')).toBe('left');
+    // just under the search bar: the label stays under its pin (the bar is above)
+    expect(placeLabels([{ id: 's', x: 180, y: 96, w: W, rank: 1 }], { avoid: [search] }).get('s')).toBe('below');
+    // a pin peeking out under the search bar: its label can't go above (under the bar)
+    expect(placeLabels([{ id: 'p', x: 180, y: 100, w: W, rank: 1 }, { id: 'q', x: 180, y: 135, w: W, rank: 0 }, { id: 'e', x: 250, y: 100, w: W, rank: 0 }, { id: 'w', x: 110, y: 100, w: W, rank: 0 }], { avoid: [search] }).has('p')).toBe(false);
+  });
+  test('the selected spot\'s label always shows under its pin, and wins over older ones', () => {
     const shown = placeLabels([
       { id: 'old', x: 100, y: 100, w: W, rank: 1 },
       { id: 'sel', x: 110, y: 100, w: W, rank: -Infinity, selected: true },
-    ]);
-    expect([...shown]).toEqual(['sel']);
+    ], { avoid: [{ x0: 0, y0: 0, x1: 400, y1: 400 }] });
+    expect(shown.get('sel')).toBe('below');
+    expect(shown.has('old')).toBe(false);
   });
-  test('boxes: label below the pin, the selected one lower and bigger', () => {
+  test('boxes: label below the pin, the selected one lower and bigger; beside and above clear of the pin', () => {
     expect(labelBox(0, 0, 40).y0).toBeGreaterThan(pinBox(0, 0).y1 - 2 - 1);
     expect(labelBox(0, 0, 40, true).y0).toBeGreaterThan(labelBox(0, 0, 40).y0);
     expect(pinBox(0, 0, true).x1).toBeGreaterThan(pinBox(0, 0).x1);
+    expect(labelBox(0, 0, 40, false, 'right').x0).toBeGreaterThanOrEqual(pinBox(0, 0).x1 - 2);
+    expect(labelBox(0, 0, 40, false, 'left').x1).toBeLessThanOrEqual(pinBox(0, 0).x0 + 2);
+    expect(labelBox(0, 0, 40, false, 'above').y1).toBeLessThanOrEqual(pinBox(0, 0).y0 + 2);
+    // the selected spot's chip is always under it, whatever side is asked
+    expect(labelBox(0, 0, 40, true, 'right')).toEqual(labelBox(0, 0, 40, true));
+  });
+  test('markers: the label side becomes a class (beside or above the pin), or the label hides', () => {
+    const el = groupElement(['A', 'B'], () => {});
+    setLabelShown(el, 'right');
+    expect(el.classList.contains('lbl-right')).toBe(true);
+    setLabelShown(el, 'above');
+    expect([el.classList.contains('lbl-right'), el.classList.contains('lbl-above')]).toEqual([false, true]);
+    setLabelShown(el, false);
+    expect(el.classList.contains('label-off')).toBe(true);
+    expect(el.classList.contains('lbl-above')).toBe(false);
+    setLabelShown(el, true);
+    expect(el.className).toBe('wp-marker wp-group');
+    const css = readFileSync('src/map/markers.css', 'utf8');
+    for (const s of ['right', 'left', 'above']) expect(css).toContain(`.wp-marker.lbl-${s} .wp-label`);
   });
 });
 
@@ -178,7 +238,7 @@ describe('clearOfSelected (a stack beside the selected spot)', () => {
       { id: 'blind', ...blind, rank: -Infinity, selected: true },
       { id: 'g', x: moved.x, y: moved.y, w: guessLabelWidth(groupLabel(3)), rank: 0 },
     ]);
-    expect([...shown].sort()).toEqual(['blind', 'g']);
+    expect([...shown.keys()].sort()).toEqual(['blind', 'g']);
   });
   test('a badge right under the selected pin goes to the nearer side; one above goes up', () => {
     const [dx, dy] = clearOfSelected([{ id: 'g', x: 170, y: 405 }], blind).get('g')!;
@@ -197,7 +257,7 @@ describe('clearOfSelected (a stack beside the selected spot)', () => {
     const i = src.indexOf('clearOfSelected(placed.filter((p) => !p.selected), selItem, keepClearBoxes(m))');
     expect(i).toBeGreaterThan(0);
     expect(src.indexOf('marker?.setOffset([dx, dy - 15]);', i)).toBeGreaterThan(i);
-    expect(src.indexOf('const shown = placeLabels(placed);', i)).toBeGreaterThan(i);
+    expect(src.indexOf('const shown = placeLabels(placed, { avoid: overlayBoxes(m), view: { w: wd, h: ht } });', i)).toBeGreaterThan(i);
   });
 });
 

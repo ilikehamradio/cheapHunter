@@ -1,5 +1,5 @@
 /** Native-feeling alerts / confirms / prompts / toasts (Ionic overlays). */
-import { actionSheetController, alertController, toastController } from '@ionic/vue';
+import { actionSheetController, alertController, toastController, type ToastOptions } from '@ionic/vue';
 
 export async function showAlert(header: string, message?: string) {
   const a = await alertController.create({ header, message, buttons: ['OK'] });
@@ -87,7 +87,43 @@ export async function choose<T extends string>(header: string, options: { text: 
   return role === 'cancel' || role === 'backdrop' ? null : ((data as T) ?? null);
 }
 
-export async function toast(message: string, ms = 2200) {
-  const t = await toastController.create({ message, duration: ms, position: 'bottom' });
+/**
+ * What a toast must sit above on the page showing now: the highest of its bottom bars and panels (the map's toolbar
+ * with any card or measure panel over it, and the map credits' ⓘ above that, marked data-toast-anchor; a page's footer
+ * buttons). None: undefined, and
+ * the toast keeps clear of the system's navigation bar on its own (the .ch-toast safe area in app.css).
+ */
+export function toastAnchor(doc: Document = document): HTMLElement | undefined {
+  const pages = [...doc.querySelectorAll<HTMLElement>('.ion-page:not(.ion-page-hidden)')].filter((p) => !p.closest('.ion-page-hidden'));
+  const scope: ParentNode = pages[pages.length - 1] ?? doc;
+  const h = doc.defaultView?.innerHeight ?? 0;
+  let best: HTMLElement | undefined;
+  let bestTop = Infinity;
+  for (const el of scope.querySelectorAll<HTMLElement>('[data-toast-anchor], ion-footer')) {
+    const r = el.getBoundingClientRect();
+    // shown, and along the bottom of the screen (not a bar higher up)
+    if (!r.width || !r.height || (h && r.bottom < h * 0.6)) continue;
+    if (doc.defaultView?.getComputedStyle(el).visibility === 'hidden') continue;
+    if (r.top < bestTop) [best, bestTop] = [el, r.top];
+  }
+  return best;
+}
+
+/**
+ * Every toast in the app goes through here, so none ever covers the toolbar, a card, a panel or a footer's buttons:
+ * it shows just above them (see toastAnchor), on a dark backing with a readable action color (app.css .ch-toast).
+ */
+export async function presentToast(opts: ToastOptions) {
+  const t = await toastController.create({
+    position: 'bottom',
+    ...opts,
+    positionAnchor: toastAnchor(),
+    cssClass: ['ch-toast', ...(Array.isArray(opts.cssClass) ? opts.cssClass : opts.cssClass ? [opts.cssClass] : [])],
+  });
   await t.present();
+  return t;
+}
+
+export async function toast(message: string, ms = 2200) {
+  await presentToast({ message, duration: ms });
 }

@@ -21,6 +21,8 @@
   --ch-float: rgba(255, 255, 255, 0.92);
   /* behind Android's 2/3-button navigation bar */
   --ch-nav-scrim: rgba(255, 255, 255, 0.75);
+  /* behind the status bar: nearly solid, so map labels and pins never show through under the clock and icons */
+  --ch-status-scrim: rgba(255, 255, 255, 0.94);
 
   --ion-color-primary: #2f5d3a;
   --ion-color-primary-rgb: 47, 93, 58;
@@ -58,6 +60,7 @@ html.ion-palette-dark.ios {
   --ch-danger-soft: #3a2222;
   --ch-float: rgba(30, 34, 30, 0.92);
   --ch-nav-scrim: rgba(18, 21, 18, 0.75);
+  --ch-status-scrim: rgba(18, 21, 18, 0.94);
 
   --ion-color-primary: #4f8a5c;
   --ion-color-primary-rgb: 79, 138, 92;
@@ -200,9 +203,15 @@ ion-action-sheet .action-sheet-destructive {
   font-weight: 600;
 }
 
-/* Toast buttons (e.g. "View" on Track saved): a light green that reads on the dark toast, not the brand green. */
-ion-toast {
+/* Toasts (composables/dialogs.ts presentToast): the same dark backing in light and dark appearance (Ionic's own
+   turns light gray in dark mode, where the light green "View" all but vanished), white text, and the action in a
+   light green that reads on it (8:1). With nothing to sit above, they keep clear of Android's navigation bar. */
+ion-toast,
+ion-toast.ch-toast {
+  --background: #263238;
+  --color: #ffffff;
   --button-color: #a5d6a7;
+  --ion-safe-area-bottom: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
 }
 
 /* Back from another app: a one-frame change that makes the WebView draw the page again (lib/resumeRecovery.ts). */

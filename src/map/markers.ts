@@ -2,7 +2,7 @@
 import { iconPath } from '../components/icons';
 import { facingLabel, normalizeFacing } from '../lib/facing';
 import { iconFor, spotSummary, type Waypoint } from '../lib/markups';
-import { groupLabel } from './stacking';
+import { groupLabel, type LabelSide } from './stacking';
 
 const svg = (name: string, size: number, color: string) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPath(name)}" fill="${color}"/></svg>`;
@@ -68,9 +68,14 @@ export function setMarkerStacked(el: HTMLElement, on: boolean) {
   el.classList.toggle('stacked', on);
 }
 
-/** Hide a marker's label where it would collide with another (the pin stays), or show it again. */
-export function setLabelShown(el: HTMLElement, on: boolean) {
-  el.classList.toggle('label-off', !on);
+/**
+ * Show a marker's label on a side of its pin (see placeLabels: under it, or beside or above it where that's taken),
+ * or hide it where it collides on every side (`false`; the pin stays). `true` is under the pin.
+ */
+export function setLabelShown(el: HTMLElement, on: boolean | LabelSide) {
+  const side = on === true ? 'below' : on;
+  el.classList.toggle('label-off', !side);
+  for (const s of ['right', 'left', 'above'] as const) el.classList.toggle(`lbl-${s}`, side === s);
 }
 
 export function searchPinElement(onClick: () => void) {

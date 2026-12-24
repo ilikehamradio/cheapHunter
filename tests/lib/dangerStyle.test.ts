@@ -11,8 +11,8 @@ test('the class the dialogs use for destructive buttons is styled red in the the
   expect(css).toMatch(/\.action-sheet-destructive[^{]*\{[^}]*color: var\(--ch-danger\)/);
 });
 
-test('toast buttons are a light color that reads on the dark toast', async () => {
+test('toast buttons are a light color that reads on the toast backing (in light and dark appearance)', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync('src/theme/app.css', 'utf8');
-  expect(css).toMatch(/ion-toast \{\s*--button-color: #a5d6a7;/);
+  expect(css).toMatch(/ion-toast,\s*ion-toast\.ch-toast \{\s*--background: #263238;\s*--color: #ffffff;\s*--button-color: #a5d6a7;/);
 });

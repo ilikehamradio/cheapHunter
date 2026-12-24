@@ -109,7 +109,8 @@ test('stop ends the track and stops the service; init restores an active recordi
   tracking.activeId = null;
   await tracking.init(); // app relaunched while still recording
   expect(tracking.activeId).toBe(id);
-  await tracking.stop();
+  await feed([fix(39.9, -89.7, 1000), fix(39.901, -89.7, 2000)]);
+  expect(await tracking.stop()).toMatchObject({ distance: expect.any(Number) });
   expect(mockBg.started).toBe(false);
   expect(tracking.activeId).toBeNull();
   expect((await listTracks())[0].ended).toEqual(expect.any(Number));
@@ -135,4 +136,19 @@ test('the web app (iPhone home screen) records with the foreground GPS watch', a
   await vi.waitFor(async () => expect((await trackCoords(tracking.activeId!)).length).toBe(2));
   await tracking.stop();
   expect(webFix.stopped).toBe(true);
+});
+
+test('stopped before two points were logged: nothing is kept (no empty "0 ft" track), and stop says so', async () => {
+  await tracking.start();
+  const id = tracking.activeId!;
+  await feed([fix(39.9, -89.7, 1000)]); // one fix only
+  expect(await tracking.stop()).toMatchObject({ empty: true, distance: 0 });
+  expect((await listTracks()).some((t) => t.id === id)).toBe(false);
+  const db = await getDb();
+  expect((await db.first<{ n: number }>('SELECT COUNT(*) n FROM track_points WHERE track_id = ?', id))!.n).toBe(0);
+  // no fix at all: the same
+  await tracking.start();
+  const id2 = tracking.activeId!;
+  expect(await tracking.stop()).toMatchObject({ empty: true });
+  expect((await listTracks()).some((t) => t.id === id2)).toBe(false);
 });

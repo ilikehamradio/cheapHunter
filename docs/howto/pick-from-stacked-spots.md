@@ -18,4 +18,4 @@ disclaimers: gps-accuracy
 ![The Which spot? list with the two spots in the badge, and Cancel](../images/map-which-spot.webp)
 
 - Zoom in and the badge splits into the separate spots.
-- Where names would overlap, the oldest spot's name shows and the others hide until you zoom in.
+- Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs. A name with no room on any side, or that would be cut off at the screen's edge or covered by the buttons, hides until you zoom in or move the map.

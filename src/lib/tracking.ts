@@ -128,15 +128,26 @@ export const tracking = reactive({
     }
     tracking.activeId = id;
   },
-  /** Stop recording; the saved track (its name and length), or null when nothing was recording. */
-  async stop(): Promise<{ name: string; distance: number } | null> {
+  /**
+   * Stop recording; the saved track (its name and length), `empty` when it had fewer than two points (then it's not
+   * kept), or null when nothing was recording.
+   */
+  async stop(): Promise<{ name: string; distance: number; empty?: boolean } | null> {
     const id = tracking.activeId;
     await stopWatcher();
-    let saved: { name: string; distance: number } | null = null;
+    let saved: { name: string; distance: number; empty?: boolean } | null = null;
     if (id) {
       const db = await getDb();
       await db.run('UPDATE tracks SET ended = ? WHERE id = ?', Date.now(), id);
       saved = (await db.first<{ name: string; distance: number }>('SELECT name, distance FROM tracks WHERE id = ?', id)) ?? null;
+      // fewer than two points is no line to draw (stopped before the GPS moved, or no fix at all): not kept, so the
+      // Tracks list doesn't fill up with empty "0 ft" tracks
+      const n = (await db.first<{ n: number }>('SELECT COUNT(*) n FROM track_points WHERE track_id = ?', id))?.n ?? 0;
+      if (n < 2) {
+        await db.run('DELETE FROM track_points WHERE track_id = ?', id);
+        await db.run('DELETE FROM tracks WHERE id = ?', id);
+        saved = { name: saved?.name ?? '', distance: 0, empty: true };
+      }
     }
     await kvSet(ACTIVE_KEY, null);
     tracking.activeId = null;

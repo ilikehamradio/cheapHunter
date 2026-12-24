@@ -45,7 +45,7 @@ async function go() {
 </script>
 
 <template>
-  <div class="panel">
+  <div class="panel" data-toast-anchor>
     <div class="title">Download this area for offline</div>
     <div class="muted">Everything inside the frame: property lines, parcel IDs, public land, and map imagery.</div>
     <input v-model="name" class="ch-input" style="margin-top: 10px" placeholder="Name (e.g. Deer Camp)" />
