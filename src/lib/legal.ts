@@ -1,5 +1,5 @@
 /**
- * The disclaimer users must accept before using the app (and can re-read in Settings).
+ * The disclaimer users must accept before using the app (and can re-read on the More page).
  * Bump DISCLAIMER_VERSION when the wording changes materially — everyone is asked again.
  */
 export const DISCLAIMER_VERSION = 4;

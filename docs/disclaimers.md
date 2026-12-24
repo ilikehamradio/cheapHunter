@@ -2,7 +2,7 @@
 
 These are Cheap Hunter's safety and legal notes, each with a short ID. Every how-to in the user guide lists the ones
 that apply to it, and shows them in a "Good to know" box. The full terms are in the app under
-*Settings → Disclaimer & terms* (shown on first start) and in the [README](../README.md).
+*More → Disclaimer & terms* (shown on first start) and in the [README](../README.md).
 
 ## Check your state's regulations {#regs}
 
@@ -44,7 +44,7 @@ Cheap Hunter has no accounts, no ads, no analytics and no server of its own. You
 landowner contacts and downloaded maps stay on your phone (or in your browser, for the web app) and in backups you make. To work, the app
 asks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or
 county GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap
-Nominatim), plus your own forecast server if you pair one. Nothing else is sent. See *Settings → Privacy* for the
+Nominatim), plus your own forecast server if you pair one. Nothing else is sent. See *More → Privacy* for the
 full list.
 
 ## Weather credits {#weather-credit}
@@ -136,7 +136,7 @@ them.
 Short: The web app keeps its data in your browser, which may clear it: back up now and then.
 
 The web app keeps its data in your browser, which may clear it, block location or stop GPS when the screen locks.
-Back up now and then with *Settings → Back up my data*.
+Back up now and then with *More → Back up my data*.
 
 ## Provided as-is {#as-is}
 

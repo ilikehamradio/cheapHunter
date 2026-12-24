@@ -16,7 +16,7 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 4. When your phone asks, **allow location**. Cheap Hunter uses it to show where you are. Your location stays on your
    phone.
 5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centers on your blue dot),
-   read the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap
+   read the three tips (press and hold to mark a spot, tap land to see who manages it, More → How to…), then tap
    **Got it**. It only shows once.
 
 ![The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue](../images/start-disclaimer.webp)

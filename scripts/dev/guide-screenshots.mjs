@@ -477,7 +477,7 @@ async function main() {
 
     console.log('==> Loading the demo data through Restore from a backup');
     await openMap();
-    await toolbar('Settings');
+    await toolbar('More');
     await page.getByText('Restore from a backup').waitFor();
     const chooser = page.waitForEvent('filechooser');
     await page.getByText('Restore from a backup').click();
@@ -677,7 +677,11 @@ async function main() {
       await open('/tracks');
       await shot('tracks');
       await openMap();
-      await toolbar('Track');
+      await toolbar('Record');
+      // the first time, Record asks before it starts (Start / Cancel, Don't ask again)
+      await page.locator('ion-alert').waitFor();
+      await shot('track-record-ask', { wait: 900 });
+      await alertBtn('Start').click();
       await page.locator('.pill.rec').waitFor();
       await shot('track-recording', { wait: 1200 });
       // Stop asks first: say Stop, or the recording runs on into every later map shot
@@ -722,7 +726,7 @@ async function main() {
     if (want('offline')) {
       console.log('==> Offline maps');
       await openMap();
-      await toolbar('Settings');
+      await toolbar('More');
       await page.locator('[data-testid="row-offline-maps"]').filter({ visible: true }).click();
       await page.getByRole('button', { name: 'Download a new area' }).waitFor();
       await shot('offline-empty', { wait: 800 });
@@ -743,8 +747,8 @@ async function main() {
     if (want('settings')) {
       console.log('==> Settings');
       await openMap();
-      await toolbar('Settings');
-      await page.getByText('Hunt tools').waitFor();
+      await toolbar('More');
+      await page.getByText('Hunting', { exact: true }).waitFor();
       await shot('settings', { wait: 800 });
       await scrollTo(visible('ion-content').getByText('Your data'));
       await shot('settings-your-data');
@@ -1085,7 +1089,7 @@ async function main() {
       await page.waitForURL(/\/howto\//);
       await shot('howto-article', { wait: 1200 });
       await openMap();
-      await toolbar('Settings');
+      await toolbar('More');
       await visible('[data-testid="row-howto"]').waitFor();
       await shot('settings-help', { wait: 800 });
     }

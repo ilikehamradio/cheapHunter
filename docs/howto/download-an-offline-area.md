@@ -1,6 +1,6 @@
 ---
 title: Download a map for no-signal use
-summary: Tap Settings, Offline maps, Download a new area; frame the area, name it, pick the detail and basemaps, then Download.
+summary: Tap More, Offline maps, Download a new area; frame the area, name it, pick the detail and basemaps, then Download.
 keywords: offline, download, no signal, no service, cache, maps, save area, tiles
 synonyms: use the map without cell service, download maps, save maps offline, no signal in the woods, map is blank
 section: Offline maps
@@ -12,7 +12,7 @@ Download before you go. The area then works with no signal: map imagery, propert
 elevation.
 
 1. On the map, move to your hunting area.
-2. Tap **Settings**, then **Offline maps**, then **Download a new area**.
+2. Tap **More**, then **Offline maps**, then **Download a new area**.
 3. Move and zoom the map so the area is inside the yellow frame.
 4. Type a **name**, e.g. "Deer camp".
 5. Pick the **Map detail**: **Standard**, **Detailed** or **Max detail**. More detail is a bigger download.

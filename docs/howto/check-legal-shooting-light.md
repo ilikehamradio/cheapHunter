@@ -1,6 +1,6 @@
 ---
 title: Check legal shooting light, sunrise and sunset
-summary: Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset in Settings.
+summary: Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset under More.
 keywords: legal light, shooting hours, sunrise, sunset, shooting light, legal hours, offset
 synonyms: when can i shoot, shooting time, legal shooting hours, what time is sunrise, last light, first light
 section: Wind and hunt weather
@@ -10,7 +10,7 @@ disclaimers: regs
 ---
 1. Tap **Weather** on the toolbar.
 2. Under **Today's hunting times**: **Legal light starts**, **Sunrise**, **Sunset** and **Legal light ends**.
-3. To match your state's rule, tap **Settings** and under **Units & display → Legal shooting light** pick 0, 15, 30 or
+3. To match your state's rule, tap **More** and under **Units & display → Legal shooting light** pick 0, 15, 30 or
    45 minutes before sunrise and after sunset (30 by default).
 
 ![Weather with Today's hunting times: legal light starts, sunrise, sunset and legal light ends](../images/conditions.webp)

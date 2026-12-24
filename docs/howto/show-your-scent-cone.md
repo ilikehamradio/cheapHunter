@@ -25,6 +25,6 @@ disclaimers: weather-credit, gps-accuracy
   map brings the cone back into view.
 
 - The cone gets wider as the wind gets lighter, because light wind swirls more.
-- Set how far it reaches under **Settings → Units & display → Scent cone length**.
+- Set how far it reaches under **More → Units & display → Scent cone length**.
 - The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline
   until it runs out. Wind in the woods swirls: use it as a guide.

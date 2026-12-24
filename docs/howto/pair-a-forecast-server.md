@@ -8,7 +8,7 @@ order: 20
 image: forecast-pair.webp
 disclaimers: http, privacy, forecast-limits
 ---
-1. Tap **Forecast** on the toolbar (or **Settings → Forecast**), then **Pair a server**.
+1. Tap **Forecast** on the toolbar (or **More → Forecast**), then **Pair a server**.
 2. Pick one way:
    - **Scan QR code**: in your server's web control panel open **Settings**, "Pair CheapHunter (admin)", and scan the
      QR code. Or tap **Read QR code from a photo** for a picture or screenshot of it.

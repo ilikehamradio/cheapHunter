@@ -23,7 +23,7 @@ What's on the screen:
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
   the **Compass**. On a small phone with a card open, the buttons that don't fit above the card go into **More**
   (three dots): tap it to pick one.
-- **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
+- **Toolbar** (bottom): **Spots**, **Record**, **Measure**, **Forecast**, **Weather** and **More** (your tracks, offline maps, areas, help and settings).
 - **Blue dot**: you. **Shaded color**: public land.
 
 <details>

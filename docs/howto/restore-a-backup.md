@@ -1,6 +1,6 @@
 ---
 title: Restore a backup or move to a new phone
-summary: Get the backup file onto the phone, tap Settings, Restore from a backup, pick the file, unlock it if needed and tap Restore.
+summary: Get the backup file onto the phone, tap More, Restore from a backup, pick the file, unlock it if needed and tap Restore.
 keywords: restore, backup, new phone, move, transfer, merge, import
 synonyms: new phone, move my spots to another phone, get my data back, switch from android to iphone, lost my spots
 section: Back up and move your data
@@ -9,7 +9,7 @@ image: backup-restore-confirm.webp
 disclaimers: backup
 ---
 1. Get the backup file onto the phone (from Drive, email…).
-2. Tap **Settings → Restore from a backup** and pick the file.
+2. Tap **More → Restore from a backup** and pick the file.
 3. If it has a password, type it and tap **Unlock**.
 4. Check what's in it, then tap **Restore**.
 

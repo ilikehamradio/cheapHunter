@@ -74,6 +74,29 @@ export async function checklistDialog<T extends string>(
   return role === 'confirm' ? ((data?.values as T[] | undefined) ?? []) : null;
 }
 
+/**
+ * A yes/no question with one "Don't ask again"-style box under it. Returns null when canceled, otherwise
+ * whether the box was checked.
+ */
+export async function confirmWithBox(header: string, message: string, okText: string, boxLabel: string): Promise<{ checked: boolean } | null> {
+  const a = await alertController.create({
+    header,
+    message,
+    // Start or Cancel only: a stray tap beside the box neither starts nor silently cancels
+    backdropDismiss: false,
+    inputs: [{ type: 'checkbox', label: boxLabel, value: 'checked', checked: false }],
+    buttons: [
+      { text: 'Cancel', role: 'cancel' },
+      { text: okText, role: 'confirm' },
+    ],
+  });
+  await a.present();
+  const { role, data } = await a.onDidDismiss();
+  if (role !== 'confirm') return null;
+  const values = (data?.values as string[] | undefined) ?? [];
+  return { checked: values.includes('checked') };
+}
+
 export async function choose<T extends string>(header: string, options: { text: string; value: T; destructive?: boolean }[]): Promise<T | null> {
   const s = await actionSheetController.create({
     header,

@@ -1,4 +1,4 @@
-// Help in Settings: a How to row and a ? button that open the How-to screen, and a User guide row that opens the
+// Help on the More page: a How to row and a ? button that open the How-to screen, and a User guide row that opens the
 // docs website in the system browser. The How-to screen searches the bundled how-tos and shows one.
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted, reactive } from 'vue';
@@ -45,7 +45,7 @@ beforeEach(() => {
   route.query = {};
 });
 
-describe('Help in Settings', () => {
+describe('Help on the More page', () => {
   test('How to and the ? button open the How-to screen; User guide opens the website in the browser', async () => {
     const w = mount(MorePage);
     await flushPromises();

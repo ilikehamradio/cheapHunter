@@ -1,6 +1,6 @@
 ---
 title: Back up your spots and data
-summary: Tap Settings, Back up my data, add a password if you like, tap Back up and save the file somewhere safe.
+summary: Tap More, Back up my data, add a password if you like, tap Back up and save the file somewhere safe.
 keywords: backup, back up, save, export, file, password, encrypt, drive, icloud
 synonyms: don't lose my spots, save my data, back up before a new phone, copy my stands, protect my data
 section: Back up and move your data
@@ -12,7 +12,7 @@ Your spots, photos, tracks, areas, landowner contacts (the names, phones and ema
 and settings live **only on your phone**, and a backup holds all of them. Back them up now and then, with a password
 if you can: without one, anyone who has the file can read it.
 
-1. Tap **Settings**, then **Back up my data**.
+1. Tap **More**, then **Back up my data**.
 2. Type a password to encrypt the backup, or leave it blank for none. **A forgotten password can't be recovered.**
 3. Tap **Back up**.
 4. Pick where to save or send the file: Drive, iCloud, email, a messaging app…

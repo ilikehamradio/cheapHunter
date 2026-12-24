@@ -263,7 +263,7 @@ async function main() {
 
     console.log('==> Loading the demo data through Restore from a backup');
     await openMap();
-    await toolbar('Settings');
+    await toolbar('More');
     const chooser = page.waitForEvent('filechooser');
     await page.getByText('Restore from a backup').click();
     await (await chooser).setFiles(backupFile);

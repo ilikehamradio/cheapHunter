@@ -10,7 +10,7 @@ disclaimers: not-survey
 ---
 1. Tap **Layers** and switch on **Property lines**.
 2. Zoom in: lines show only closer up.
-3. Check that the state's source is on under **Settings → Data sources → All states**.
+3. Check that the state's source is on under **More → Data sources → All states**.
 4. Your state isn't built in? [Add your county](add-your-county.md).
 
 ![Map Layers with the Property lines switch](../images/layers.webp)

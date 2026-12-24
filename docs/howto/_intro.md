@@ -5,7 +5,7 @@ works with no cell signal. This guide shows how to do each thing, one short how-
 screen. You don't need any tech know-how.
 
 **Looking for one thing?** Use the searchable guide at **https://ilikehamradio.github.io/cheapHunter/guide/** (also
-linked from the app's Settings). Type what you're trying to do, like "share a spot" or "gps is wrong", and it
+linked from the app's More page). Type what you're trying to do, like "share a spot" or "gps is wrong", and it
 takes you straight there.
 
 **New here?** Start with [Install the web app](install-the-web-app.md) (any phone) or [Install the Android app](install-the-android-app.md), then [The first start](first-start.md)

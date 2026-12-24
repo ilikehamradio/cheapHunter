@@ -173,25 +173,25 @@ async function deleteTiles() {
 </script>
 
 <template>
-  <AppPage title="Settings & Tools">
+  <AppPage title="More">
     <template #actions>
       <button class="help-btn" aria-label="How to: search the help" data-testid="help-button" @click="push('/howto')">
         <MdiIcon name="help-circle-outline" :size="24" />
       </button>
     </template>
+    <UiSection title="Hunting">
+      <UiRow icon="download-circle-outline" label="Offline maps" sub="Download areas for no-signal use" data-testid="row-offline-maps" @click="push('/downloads')" />
+      <UiRow icon="map-marker-multiple-outline" label="Spots" sub="Stands, cameras, sign, photos & notes" data-testid="row-spots" @click="push('/spots')" />
+      <UiRow icon="map-marker-path" label="Tracks" sub="Walks you recorded with Record" data-testid="row-tracks" @click="push('/tracks')" />
+      <UiRow icon="vector-polygon" label="Areas & lines" sub="Saved from Measure" data-testid="row-areas" @click="push('/areas')" />
+      <UiRow icon="account-box-multiple-outline" label="Landowner contacts" sub="Permission requests & status" data-testid="row-contacts" @click="push('/contacts')" />
+      <UiRow icon="weather-partly-cloudy" label="Weather" sub="Wind, legal light, sun, moon & solunar" data-testid="row-weather" @click="push('/conditions')" />
+      <UiRow icon="paw" label="Forecast" sub="Best sits from your trail cameras (your own CheapHunter Forecast server)" data-testid="row-forecast" @click="push('/forecast')" />
+    </UiSection>
+
     <UiSection title="Help">
       <UiRow icon="help-circle-outline" label="How to…" sub="Search how to do anything · works with no signal" data-testid="row-howto" @click="push('/howto')" />
       <UiRow icon="book-open-outline" label="User guide" sub="Every how-to on one page · opens your browser" data-testid="row-user-guide" @click="openExternal(GUIDE_SITE_URL)" />
-    </UiSection>
-
-    <UiSection title="Hunt tools">
-      <UiRow icon="download-circle-outline" label="Offline maps" sub="Download areas for no-signal use" data-testid="row-offline-maps" @click="push('/downloads')" />
-      <UiRow icon="account-box-multiple-outline" label="Landowner contacts" sub="Permission requests & status" @click="push('/contacts')" />
-      <UiRow icon="map-marker-multiple-outline" label="Spots" sub="Stands, cameras, sign, photos & notes" @click="push('/spots')" />
-      <UiRow icon="map-marker-path" label="Tracks" @click="push('/tracks')" />
-      <UiRow icon="vector-polygon" label="Areas & lines" sub="Saved from Measure" @click="push('/areas')" />
-      <UiRow icon="weather-partly-cloudy" label="Weather" sub="Wind, legal light, sun, moon & solunar" @click="push('/conditions')" />
-      <UiRow icon="paw" label="Forecast" sub="Best sits from your trail cameras (your own CheapHunter Forecast server)" @click="push('/forecast')" />
     </UiSection>
 
     <UiSection title="Your data">
@@ -273,6 +273,11 @@ async function deleteTiles() {
           />
         </div>
       </div>
+      <UiRow label="Ask before recording a walk" sub="When you tap Record on the map" data-testid="row-ask-record">
+        <template #right
+          ><UiSwitch :model-value="settings.askBeforeRecording" label="Ask before recording a walk" @update:model-value="setSettings({ askBeforeRecording: $event })"
+        /></template>
+      </UiRow>
     </UiSection>
 
     <UiSection title="Data">

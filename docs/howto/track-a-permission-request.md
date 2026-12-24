@@ -21,7 +21,7 @@ add a password when you back up.
 
 ![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission](../images/land-permission-tracker.webp)
 
-The note above the boxes says where they're saved; **Backup settings** opens Settings, where you back up. On a New
+The note above the boxes says where they're saved; **Backup settings** opens More, where you back up. On a New
 Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only
 save details the landowner gave you for this purpose.
 

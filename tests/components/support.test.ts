@@ -1,4 +1,4 @@
-// The optional tip jar: one "Support the project" row in Settings that opens the tip page in the system browser
+// The optional tip jar: one "Support the project" row on the More page that opens the tip page in the system browser
 // (through openExternal, like every other outside link). No in-app payment, no widget, nothing loaded from Ko-fi.
 import { flushPromises, mount } from '@vue/test-utils';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -42,7 +42,7 @@ describe('Support the project', () => {
     expect(TIP_URL).toBe('https://ko-fi.com/cheaphunter');
   });
 
-  test('Settings has the row, and it opens the tip page in the system browser', async () => {
+  test('the More page has the row, and it opens the tip page in the system browser', async () => {
     const w = mount(MorePage);
     await flushPromises();
     const row = w.get('[data-testid="row-support"]');

@@ -22,7 +22,7 @@ const maps = ref<BasemapId[]>([settings.basemap]);
 
 const est = computed(() => (mapBus.bounds ? estimateTiles(mapBus.bounds, maxZoom.value, maps.value) : { tiles: 0, mb: 0 }));
 const km2 = computed(() => (mapBus.bounds ? bboxArea(mapBus.bounds) : 0));
-/** "About 270 acres · about 0.4 MB, plus land data", in the units chosen in Settings (no tile counts). */
+/** "About 270 acres · about 0.4 MB, plus land data", in the units chosen on the More page (no tile counts). */
 const estimateText = computed(() => offlineEstimateText(km2.value, est.value.mb, settings.units));
 const tooBig = computed(() => est.value.tiles > 120000);
 const toggle = (id: BasemapId) => (maps.value = maps.value.includes(id) ? maps.value.filter((x) => x !== id) : [...maps.value, id]);

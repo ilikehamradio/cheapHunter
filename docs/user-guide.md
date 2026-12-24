@@ -5,7 +5,7 @@ works with no cell signal. This guide shows how to do each thing, one short how-
 screen. You don't need any tech know-how.
 
 **Looking for one thing?** Use the searchable guide at **https://ilikehamradio.github.io/cheapHunter/guide/** (also
-linked from the app's Settings). Type what you're trying to do, like "share a spot" or "gps is wrong", and it
+linked from the app's More page). Type what you're trying to do, like "share a spot" or "gps is wrong", and it
 takes you straight there.
 
 **New here?** Start with [Install the web app](#install-the-web-app-on-any-phone) (any phone) or [Install the Android app](#install-the-android-app-with-obtainium), then [The first start](#the-first-start-read-the-notice-and-allow-location)
@@ -241,7 +241,7 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 4. When your phone asks, **allow location**. Cheap Hunter uses it to show where you are. Your location stays on your
    phone.
 5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centers on your blue dot),
-   read the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap
+   read the three tips (press and hold to mark a spot, tap land to see who manages it, More → How to…), then tap
    **Got it**. It only shows once.
 
 ![The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue](images/start-disclaimer.webp)
@@ -271,9 +271,9 @@ If you said no to location, see [Turn on location for the app](#turn-on-location
 
 ### Search the help (How to)
 
-*In Settings, tap How to… (or the ? at the top), type what you want to do, and tap the how-to that comes up.*
+*Tap More, then How to… (or the ? at the top), type what you want to do, and tap the how-to that comes up.*
 
-1. Tap **Settings** on the toolbar.
+1. Tap **More** on the toolbar.
 2. Tap **How to…** under **Help**, or the **?** at the top right.
 3. Type what you're trying to do, like "share a spot", "property lines" or "gps is wrong". Typos are fine.
 4. Tap the how-to you want. It opens with its steps, a picture of the screen and its **Good to know** notes.
@@ -282,7 +282,7 @@ If you said no to location, see [Turn on location for the app](#turn-on-location
 
 ![A how-to opened from the search: its steps and the picture of the Facing section](images/howto-article.webp)
 
-![Settings with the Help section at the top: How to… and User guide, and the ? button](images/settings-help.webp)
+![More, with Help just below the hunting tools: How to… and User guide, and the ? button at the top](images/settings-help.webp)
 
 - The How-to screen is inside the app, so it works with no signal.
 - **User guide** opens the whole guide, one page with every how-to, in your browser. If that page won't open, the
@@ -338,7 +338,7 @@ What's on the screen:
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
   the **Compass**. On a small phone with a card open, the buttons that don't fit above the card go into **More**
   (three dots): tap it to pick one.
-- **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
+- **Toolbar** (bottom): **Spots**, **Record**, **Measure**, **Forecast**, **Weather** and **More** (your tracks, offline maps, areas, help and settings).
 - **Blue dot**: you. **Shaded color**: public land.
 
 <details>
@@ -655,9 +655,9 @@ Ask for permission respectfully and lawfully.
 
 ### See or turn off a land data source
 
-*Open Settings, Data sources, tap All states: the built-in statewide layers and PAD-US public land, each with a switch; tap one to delete its stored data.*
+*Open More, Data sources, tap All states: the built-in statewide layers and PAD-US public land, each with a switch; tap one to delete its stored data.*
 
-1. Tap **Settings**, then **Data sources** (or **Layers → Manage data sources**).
+1. Tap **More**, then **Data sources** (or **Layers → Manage data sources**).
 2. Under **Built-in sources**, tap **All states**. It says how many there are and whether they're all on. It opens
    the list: PAD-US public land and the statewide property-line layers.
 3. Use a source's switch to turn it off.
@@ -677,13 +677,13 @@ New Jersey is marked **property lines only**, with no parcel IDs, because of Dan
 
 ### Add your county's property lines
 
-*If your state isn't built in, paste your county's public parcel layer address under Settings, Data sources, Your county sources.*
+*If your state isn't built in, paste your county's public parcel layer address under More, Data sources, Your county sources.*
 
 Most counties publish a free public parcel layer.
 
 1. In a browser, search for **"[your county] GIS parcels FeatureServer"**.
 2. Copy the layer's address. It ends in `…/FeatureServer/0` or `…/MapServer/` and a number.
-3. In Cheap Hunter tap **Settings → Data sources**. **Your county sources** is at the top.
+3. In Cheap Hunter tap **More → Data sources**. **Your county sources** is at the top.
 4. Paste the address and tap **Add county parcel layer**.
 
 ![Your county sources: a box for the layer address and the Add county parcel layer button](images/land-add-county.webp)
@@ -724,7 +724,7 @@ add a password when you back up.
 
 ![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission](images/land-permission-tracker.webp)
 
-The note above the boxes says where they're saved; **Backup settings** opens Settings, where you back up. On a New
+The note above the boxes says where they're saved; **Backup settings** opens More, where you back up. On a New
 Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only
 save details the landowner gave you for this purpose.
 
@@ -769,9 +769,9 @@ Get permission in writing where your state requires it; the app only keeps the c
 
 ### See every landowner you're tracking
 
-*Tap Settings, then Landowner contacts; filter by status and tap a row to open that parcel.*
+*Tap More, then Landowner contacts; filter by status and tap a row to open that parcel.*
 
-1. Tap **Settings**, then **Landowner contacts**.
+1. Tap **More**, then **Landowner contacts**.
 2. Tap a status at the top to filter, or **All**.
 3. Tap a row to open that parcel.
 
@@ -1477,9 +1477,9 @@ The coordinates and time are drawn onto the picture. Think before sharing photos
 
 ### Show coordinates as decimal, degrees-minutes-seconds or MGRS
 
-*Tap the coordinate pill and Show as…, or pick Decimal, Deg Min Sec or MGRS under Settings, Units & display.*
+*Tap the coordinate pill and Show as…, or pick Decimal, Deg Min Sec or MGRS under More, Units & display.*
 
-1. Tap **Settings** and scroll to **Units & display**.
+1. Tap **More** and scroll to **Units & display**.
 2. Under **Coordinates**, tap **Decimal** (36.08000, -84.86400), **Deg Min Sec** or **MGRS**.
 
 ![Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length](images/settings-units.webp)
@@ -1649,9 +1649,9 @@ It's shown on the map as a hunt area (or a route, for a line). See [See or delet
 
 ### See or delete saved areas and lines
 
-*Tap Settings, then Areas & lines; tap a row to see it on the map or the trash can to delete it.*
+*Tap More, then Areas & lines; tap a row to see it on the map or the trash can to delete it.*
 
-1. Tap **Settings**, then **Areas & lines**.
+1. Tap **More**, then **Areas & lines**.
 2. Each row shows the name, whether it's an area or a line, its size and the date.
 3. Tap a row to see it on the map. Tap the trash can to delete it.
 
@@ -1664,18 +1664,23 @@ screen's edge never cut it off.
 
 ### Record a track of where you walk
 
-*Tap Track on the toolbar to start recording, and Stop (then Stop again to confirm) to save it.*
+*Tap Record (the red dot) on the toolbar, then Start; tap Stop (then Stop again to confirm) to save it.*
 
-1. Tap **Track** on the toolbar. A red **Recording track** label shows at the top of the map.
-2. Walk.
+1. Tap **Record** (the red dot) on the toolbar. The first time, it asks **Start recording your walk?** Tap **Start**
+   (or **Cancel**). Check **Don't ask again** to skip this question next time.
+2. A red **Recording track** label shows at the top of the map. Walk.
 3. Tap **Stop** on the toolbar, then **Stop** again to confirm (Cancel keeps recording). A note shows **Track saved**
    with its length, just above the toolbar; tap **View** to open Tracks. If you stop before the GPS logged any
    distance, it says **Nothing recorded — track not saved** and keeps nothing.
+
+![The first time: Start recording your walk? with Don't ask again, Cancel and Start](images/track-record-ask.webp)
 
 ![The map while recording, with the red Recording track label and the Stop button on the toolbar](images/track-recording.webp)
 
 - **Android app:** records with the screen off and needs no signal.
 - **Web app:** recording stops when the screen locks or you switch apps. Keep the screen on.
+- Checked **Don't ask again** by mistake? Turn **Ask before recording a walk** back on under **More → Units & display**.
+- Your saved tracks are under **More → Tracks**, or tap the **Recording track** label while recording.
 
 > **Good to know**
 >
@@ -1686,9 +1691,10 @@ screen's edge never cut it off.
 
 ### See, hide or delete your tracks
 
-*Press and hold Track on the toolbar (or Settings, Tracks): each track shows its distance and time, with a show switch and a trash can.*
+*Tap More, then Tracks (or the Recording track label while recording): each track shows its distance and time, with a show switch and a trash can.*
 
-1. **Press and hold Track** on the toolbar, or tap **Settings → Tracks**.
+1. Tap **More** on the toolbar, then **Tracks**. While recording, you can also tap the red **Recording track** label
+   at the top of the map.
 2. Each track shows its distance and time.
 3. The switch shows or hides it on the map. The trash can deletes it.
 4. Tap a track to see it on the map.
@@ -1722,7 +1728,7 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
   map brings the cone back into view.
 
 - The cone gets wider as the wind gets lighter, because light wind swirls more.
-- Set how far it reaches under **Settings → Units & display → Scent cone length**.
+- Set how far it reaches under **More → Units & display → Scent cone length**.
 - The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline
   until it runs out. Wind in the woods swirls: use it as a guide.
 
@@ -1784,11 +1790,11 @@ shows with the time it was saved.
 
 ### Check legal shooting light, sunrise and sunset
 
-*Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset in Settings.*
+*Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset under More.*
 
 1. Tap **Weather** on the toolbar.
 2. Under **Today's hunting times**: **Legal light starts**, **Sunrise**, **Sunset** and **Legal light ends**.
-3. To match your state's rule, tap **Settings** and under **Units & display → Legal shooting light** pick 0, 15, 30 or
+3. To match your state's rule, tap **More** and under **Units & display → Legal shooting light** pick 0, 15, 30 or
    45 minutes before sunrise and after sunset (30 by default).
 
 ![Weather with Today's hunting times: legal light starts, sunrise, sunset and legal light ends](images/conditions.webp)
@@ -1846,13 +1852,13 @@ The stars are a guide from the moon and weather, not a promise. For your own cam
 
 ### Download a map for no-signal use
 
-*Tap Settings, Offline maps, Download a new area; frame the area, name it, pick the detail and basemaps, then Download.*
+*Tap More, Offline maps, Download a new area; frame the area, name it, pick the detail and basemaps, then Download.*
 
 Download before you go. The area then works with no signal: map imagery, property lines, parcel IDs, public land and
 elevation.
 
 1. On the map, move to your hunting area.
-2. Tap **Settings**, then **Offline maps**, then **Download a new area**.
+2. Tap **More**, then **Offline maps**, then **Download a new area**.
 3. Move and zoom the map so the area is inside the yellow frame.
 4. Type a **name**, e.g. "Deer camp".
 5. Pick the **Map detail**: **Standard**, **Detailed** or **Max detail**. More detail is a bigger download.
@@ -1882,9 +1888,9 @@ elevation.
 
 ### Pause, refresh or delete an offline area
 
-*On Settings, Offline maps, each area has buttons to pause or resume, refresh a finished one, and delete it.*
+*On More, Offline maps, each area has buttons to pause or resume, refresh a finished one, and delete it.*
 
-1. Tap **Settings**, then **Offline maps**.
+1. Tap **More**, then **Offline maps**.
 2. For each area:
    - **Pause** or **resume** a download (tap play to resume once you have signal).
    - **Refresh** a finished one to get the latest data.
@@ -1899,16 +1905,16 @@ elevation.
 
 ### Free up space or keep land data while browsing
 
-*Under Settings, Data: Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles.*
+*Under More, Data: Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles.*
 
-1. Tap **Settings** and scroll to **Data**.
+1. Tap **More** and scroll to **Data**.
 2. **Save land data while browsing** (on by default) keeps land data for areas you look at with signal.
 3. **Stored land records** shows how many parcels and public-land units are on your phone.
 4. **Clear browsing cache** frees space and keeps your downloaded offline areas.
 5. **Delete all offline map tiles** frees the most space. Land data, spots and tracks are kept; you'll need signal or
    new downloads for map imagery.
 
-![Settings, Data: Data sources, Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles](images/settings-data.webp)
+![More, Data: Data sources, Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles](images/settings-data.webp)
 
 [Back to contents](#contents)
 
@@ -1954,7 +1960,7 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
 
 *Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and access key.*
 
-1. Tap **Forecast** on the toolbar (or **Settings → Forecast**), then **Pair a server**.
+1. Tap **Forecast** on the toolbar (or **More → Forecast**), then **Pair a server**.
 2. Pick one way:
    - **Scan QR code**: in your server's web control panel open **Settings**, "Pair CheapHunter (admin)", and scan the
      QR code. Or tap **Read QR code from a photo** for a picture or screenshot of it.
@@ -2470,13 +2476,13 @@ seeing your admin access key.
 
 ### Back up your spots and data
 
-*Tap Settings, Back up my data, add a password if you like, tap Back up and save the file somewhere safe.*
+*Tap More, Back up my data, add a password if you like, tap Back up and save the file somewhere safe.*
 
 Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents
 and settings live **only on your phone**, and a backup holds all of them. Back them up now and then, with a password
 if you can: without one, anyone who has the file can read it.
 
-1. Tap **Settings**, then **Back up my data**.
+1. Tap **More**, then **Back up my data**.
 2. Type a password to encrypt the backup, or leave it blank for none. **A forgotten password can't be recovered.**
 3. Tap **Back up**.
 4. Pick where to save or send the file: Drive, iCloud, email, a messaging app…
@@ -2496,10 +2502,10 @@ Your forecast server's key and saved forecast aren't in backups.
 
 ### Restore a backup or move to a new phone
 
-*Get the backup file onto the phone, tap Settings, Restore from a backup, pick the file, unlock it if needed and tap Restore.*
+*Get the backup file onto the phone, tap More, Restore from a backup, pick the file, unlock it if needed and tap Restore.*
 
 1. Get the backup file onto the phone (from Drive, email…).
-2. Tap **Settings → Restore from a backup** and pick the file.
+2. Tap **More → Restore from a backup** and pick the file.
 3. If it has a password, type it and tap **Unlock**.
 4. Check what's in it, then tap **Restore**.
 
@@ -2518,16 +2524,16 @@ between the Android app and the web app (iPhone or Android) both ways.
 
 ### Turn on automatic backup (Android app)
 
-*In Settings switch on Automatic backup, add a password if you like, and choose one file on the phone or in a storage app.*
+*On the More page switch on Automatic backup, add a password if you like, and choose one file on the phone or in a storage app.*
 
 Android app only. Browsers don't let web apps save files on their own.
 
-1. Tap **Settings** and switch on **Automatic backup**.
+1. Tap **More** and switch on **Automatic backup**.
 2. Type a password to encrypt it, or leave it blank.
 3. Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).
 4. **Back up now** runs it right away. **Password** changes the encryption, **Stop automatic backups** turns it off.
 
-![Settings, Your data, where Automatic backup sits in the Android app (the web app shows a note instead)](images/settings-your-data.webp)
+![More, Your data, where Automatic backup sits in the Android app (the web app shows a note instead)](images/settings-your-data.webp)
 
 It backs up only after you change something. The password isn't saved: only a key made from it is kept on the phone.
 
@@ -2539,9 +2545,9 @@ It backs up only after you change something. The password isn't saved: only a ke
 
 ### Export spots, tracks and areas to GPX
 
-*Tap Settings, Export spots, tracks & areas (GPX) to get a file for other map apps and GPS units.*
+*Tap More, Export spots, tracks & areas (GPX) to get a file for other map apps and GPS units.*
 
-1. Tap **Settings**.
+1. Tap **More**.
 2. Tap **Export spots, tracks & areas (GPX)**.
 3. Pick where to save or send the file.
 
@@ -2560,9 +2566,9 @@ left out. A GPX file isn't a backup: use [Back up my data](#back-up-your-spots-a
 
 ### Change units, dark mode and display
 
-*Tap Settings and scroll to Units & display: appearance (light or dark), imperial or metric, coordinates, legal light and scent cone length.*
+*Tap More and scroll to Units & display: appearance (light or dark), imperial or metric, coordinates, legal light and scent cone length.*
 
-1. Tap **Settings** on the toolbar and scroll to **Units & display**.
+1. Tap **More** on the toolbar and scroll to **Units & display**.
 2. **Appearance**: **System** follows your phone, or pick **Light** or **Dark**.
 3. **Units**: **Imperial** (feet, miles, acres) or **Metric**.
 4. **Coordinates**: **Decimal**, **Deg Min Sec** or **MGRS**.
@@ -2571,7 +2577,7 @@ left out. A GPX file isn't a backup: use [Back up my data](#back-up-your-spots-a
 
 ![Units and display: appearance, units, coordinates, legal shooting light and scent cone length](images/settings-units.webp)
 
-![The Settings screen: Hunt tools and Your data](images/settings.webp)
+![The More page: Hunting tools first, then Help, then your data and settings](images/settings.webp)
 
 > **Good to know**
 >
@@ -2581,11 +2587,11 @@ left out. A GPX file isn't a backup: use [Back up my data](#back-up-your-spots-a
 
 ### Tip the project (optional)
 
-*Settings, Support the project opens the optional Ko-fi tip page in your browser; Cheap Hunter is free and always will be.*
+*More, Support the project opens the optional Ko-fi tip page in your browser; Cheap Hunter is free and always will be.*
 
 Like CheapHunter? It's free and always will be. If it helped you, tip whatever it was worth to you.
 
-1. Tap **Settings** and scroll to **Support the project**.
+1. Tap **More** and scroll to **Support the project**.
 2. Tap the row. The tip page (Ko-fi) opens in your browser.
 
 ![Legal, and Support the project: an optional tip on Ko-fi, free forever](images/settings-data-legal.webp)
@@ -2602,9 +2608,9 @@ There are no ads, paid tiers or in-app payments, and the app loads nothing from 
 
 ### See what leaves your phone (privacy)
 
-*Tap Settings, Privacy: no accounts, ads or analytics; the list of public services the app asks for data, and nothing else.*
+*Tap More, Privacy: no accounts, ads or analytics; the list of public services the app asks for data, and nothing else.*
 
-1. Tap **Settings** and scroll to **Legal**.
+1. Tap **More** and scroll to **Legal**.
 2. Tap **Privacy**.
 
 ![Privacy: no accounts, ads, analytics or server of its own, and the list of public services the app asks for data](images/privacy.webp)
@@ -2622,9 +2628,9 @@ that screen for privacy questions.
 
 ### Read the disclaimer and terms
 
-*Tap Settings, Disclaimer & terms to read the notice from the first start again.*
+*Tap More, Disclaimer & terms to read the notice from the first start again.*
 
-1. Tap **Settings** and scroll to **Legal**.
+1. Tap **More** and scroll to **Legal**.
 2. Tap **Disclaimer & terms**.
 
 ![Disclaimer and terms: provided as-is, with no warranty; land information may be wrong](images/disclaimer.webp)
@@ -2642,9 +2648,9 @@ All the safety notes in one place: [Disclaimers and safety notes](#safety-and-le
 
 ### See open-source licenses and data credits
 
-*Tap Settings, Open-source licenses: the app's GPL license, every library's license, and credits for USGS, NWS, OpenStreetMap and state data.*
+*Tap More, Open-source licenses: the app's GPL license, every library's license, and credits for USGS, NWS, OpenStreetMap and state data.*
 
-1. Tap **Settings** and scroll to **Legal**.
+1. Tap **More** and scroll to **Legal**.
 2. Tap **Open-source licenses**.
 
 ![Open-source licenses: the app's license and data credits for USGS, Nominatim, the National Weather Service and state land data](images/licenses.webp)
@@ -2667,7 +2673,7 @@ Cheap Hunter is free software under the GNU General Public License v3 or later.
 1. Check your signal. With signal, the map loads in a moment.
 2. With no signal, only areas you [downloaded](#download-a-map-for-no-signal-use) show. Download your hunting areas before
    you go.
-3. If you deleted the map tiles under Settings, run your offline areas again (**Refresh**).
+3. If you deleted the map tiles under More, run your offline areas again (**Refresh**).
 
 ![Offline maps with the Download a new area button](images/offline-empty.webp)
 
@@ -2679,7 +2685,7 @@ Cheap Hunter is free software under the GNU General Public License v3 or later.
 
 1. Tap **Layers** and switch on **Property lines**.
 2. Zoom in: lines show only closer up.
-3. Check that the state's source is on under **Settings → Data sources → All states**.
+3. Check that the state's source is on under **More → Data sources → All states**.
 4. Your state isn't built in? [Add your county](#add-your-countys-property-lines).
 
 ![Map Layers with the Property lines switch](images/layers.webp)
@@ -2832,7 +2838,7 @@ guide is not legal advice. Know and follow your state's trespass, hunting and pr
 
 These are Cheap Hunter's safety and legal notes, each with a short ID. Every how-to in the user guide lists the ones
 that apply to it, and shows them in a "Good to know" box. The full terms are in the app under
-*Settings → Disclaimer & terms* (shown on first start) and in the [README](../README.md).
+*More → Disclaimer & terms* (shown on first start) and in the [README](../README.md).
 
 ### Check your state's regulations
 
@@ -2866,7 +2872,7 @@ Cheap Hunter has no accounts, no ads, no analytics and no server of its own. You
 landowner contacts and downloaded maps stay on your phone (or in your browser, for the web app) and in backups you make. To work, the app
 asks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or
 county GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap
-Nominatim), plus your own forecast server if you pair one. Nothing else is sent. See *Settings → Privacy* for the
+Nominatim), plus your own forecast server if you pair one. Nothing else is sent. See *More → Privacy* for the
 full list.
 
 ### Weather credits
@@ -2936,7 +2942,7 @@ them.
 ### Web app storage
 
 The web app keeps its data in your browser, which may clear it, block location or stop GPS when the screen locks.
-Back up now and then with *Settings → Back up my data*.
+Back up now and then with *More → Back up my data*.
 
 ### Provided as-is
 

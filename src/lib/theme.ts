@@ -1,5 +1,5 @@
 /**
- * Light / dark appearance (Settings → Appearance): "system" follows the phone.
+ * Light / dark appearance (More → Appearance): "system" follows the phone.
  * Dark is the `ion-palette-dark` class on <html>, which switches both Ionic's palette and the
  * app's own colors (theme/app.css). The status bar / button-nav icons follow along.
  */

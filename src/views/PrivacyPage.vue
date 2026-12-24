@@ -47,9 +47,9 @@ async function copyEmail() {
         published source code says it holds coded summaries of the page’s text boxes, not what you type. In the web app, your browser’s own autofill
         settings apply.
       </p>
-      <p class="t">Android doesn’t back up Cheap Hunter’s data to the cloud or copy it to a new phone; use “Back up my data” in Settings instead.</p>
+      <p class="t">Android doesn’t back up Cheap Hunter’s data to the cloud or copy it to a new phone; use “Back up my data” on the More page instead.</p>
       <p class="t">
-        “Support the project” in Settings only opens the optional tip page (ko-fi.com) in your browser. The app loads nothing from Ko-fi, sends it
+        “Support the project” on the More page only opens the optional tip page (ko-fi.com) in your browser. The app loads nothing from Ko-fi, sends it
         nothing and has no in-app payment; what you do on that page is between you and Ko-fi.
       </p>
       <p class="t">

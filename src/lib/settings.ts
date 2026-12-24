@@ -35,6 +35,8 @@ export type SettingsData = {
   lastFollow: 'off' | 'follow' | 'headingUp';
   /** Version of the disclaimer the user accepted (0 = never). See lib/legal.ts. */
   acceptedDisclaimerVersion: number;
+  /** Ask "Start recording your walk?" before the map's Record button starts a track ("Don't ask again" turns it off). */
+  askBeforeRecording: boolean;
 };
 
 export const DEFAULT_SETTINGS: SettingsData = {
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   lastBearing: 0,
   lastFollow: 'headingUp',
   acceptedDisclaimerVersion: 0,
+  askBeforeRecording: true,
 };
 
 const KEY = 'cheaphunter-settings';

@@ -11,6 +11,6 @@ disclaimers: none
 1. Check your signal. With signal, the map loads in a moment.
 2. With no signal, only areas you [downloaded](download-an-offline-area.md) show. Download your hunting areas before
    you go.
-3. If you deleted the map tiles under Settings, run your offline areas again (**Refresh**).
+3. If you deleted the map tiles under More, run your offline areas again (**Refresh**).
 
 ![Offline maps with the Download a new area button](../images/offline-empty.webp)

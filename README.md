@@ -10,7 +10,7 @@ website in your browser.
 
 > **How do I…?** Search the **[How-to guide](https://ilikehamradio.github.io/cheapHunter/guide/)**: type what you're
 > trying to do ("share a spot", "gps is wrong", "download maps") and it takes you straight to the steps, with a
-> picture of each screen. In the app, it's **Settings → How to…** (or the **?** at the top of Settings), and works
+> picture of each screen. In the app, it's **More → How to…** (or the **?** at the top of More), and works
 > with no signal. The same how-tos are in one page in the **[user guide](docs/user-guide.md)**, and the
 > safety notes are in **[Disclaimers and safety notes](docs/disclaimers.md)**.
 
@@ -43,7 +43,7 @@ On iPhone and iPad, use the web app. (Had the old sideloaded iPhone app? It no l
 | **Android** 7+ | Full app, with [Obtainium](https://github.com/ImranR98/Obtainium) | Just the phone. About 5 minutes. |
 
 Your maps, spots, tracks and permission slips stay on the phone and carry over through every update.
-To move to a new phone (Android app ↔ iPhone web app works too), use *Settings → Back up my data* on the old one and
+To move to a new phone (Android app ↔ iPhone web app works too), use *More → Back up my data* on the old one and
 *Restore from a backup* on the new one.
 
 ### Web app (any phone)
@@ -85,7 +85,7 @@ public land, spots, offline areas, heading-up, Weather. Compared with the full a
 - It can't appear in the phone's share sheet / "open with" lists.
 - Everything is stored in the browser's storage for the web app. Very large offline downloads use a lot of
   memory on older phones: download the areas you hunt rather than whole counties, and use
-  *Settings → Back up my data* now and then.
+  *More → Back up my data* now and then.
 - No automatic backup: browsers don't let web apps save files on their own (iPhone or Android), so it's in the Android app only.
 - No trail-camera photos from your forecast server: the Season log lists the visits as text. Photos show in the Android app only. On an iPhone, open your server's own web page in Safari to see them.
 - The web app and the full app keep **separate** data. To switch, back up in one and restore in the other.
@@ -138,7 +138,7 @@ Done: Cheap Hunter is in your app drawer.
 
 > Coming from an older Cheap Hunter you installed by hand? Install over it the same way; your data is kept.
 > If Android says the app "conflicts with an existing package", that copy was signed differently: back up
-> first (*Settings → Back up my data*; on older versions, export GPX), uninstall it, install from Obtainium,
+> first (*More → Back up my data*; on older versions, export GPX), uninstall it, install from Obtainium,
 > then *Restore from a backup*.
 
 ## Features
@@ -154,15 +154,15 @@ Everything below works offline unless it says otherwise. A few things only work 
 - **Your location:** the locate button cycles through *follow me, heading up* (the map turns with the way you face), *follow me, north up* and *off*. Panning the map stops following. Tap the compass to turn north back up.
 - **Coordinate pill:** the top-left pill shows your position (captioned **You**, in blue) while the map follows you, otherwise the map center (captioned **Map center**, with a small **+** on the map). Tap it for the share menu (see [Sharing locations](#sharing-locations)).
 - **GPS pill:** beside the coordinates (and on Tracks while recording), how much to trust your position, from the accuracy the phone reports and how fresh the fix is: "±26 ft · Good" (within 10 m), *Fair* (within 30 m), *Poor* (further) or *No fix* (nothing new for 15 s; 2 min in the web app, since browsers may only send a fix when you move). Phones don't give apps satellite counts or signal strength, so this is the honest measure. The light-blue circle around your dot is the same radius. The pill only shows while the app already has GPS on, and never turns it on itself. Tap it for the GPS page: the rating, your coordinates (with Copy), altitude, speed and heading when the phone gives them, the last 5 minutes of accuracy (in memory only) and tips, live while it's open; it keeps GPS on only while it's on screen. Nothing about it leaves the phone.
-- **Coordinate formats:** decimal degrees, degrees-minutes-seconds or MGRS. Pick one in *Settings*, or cycle from the coordinate pill.
+- **Coordinate formats:** decimal degrees, degrees-minutes-seconds or MGRS. Pick one in *More → Units & display*, or cycle from the coordinate pill.
 
 ### Land
 
 - **Property lines (tax parcels):** lines, acreage, parcel ID and county. No owner information from land records is kept or shown. A parcel is labeled **Tax parcel**, or **Public land** (with the area and its manager) only when the public-land maps cover it; check the boundary and your state's regulations either way. Tap a parcel, then **Who owns this?** to open the county's or state's own record site in your browser.
 - **Public land:** USGS PAD-US federal, state, local and NGO land, colored by agency (BLM, USFS, NPS, FWS, state, trust…), with who manages it and whether it's open to the public. Closed-access land gets a dashed outline. Tennessee also shows TWRA wildlife management areas.
-- **Permission tracker:** on any parcel, track where you stand with the landowner (not contacted, letter sent, called, waiting, granted, denied). You can add a name, phone, email and notes that you type yourself; a note at the boxes says they're saved only on the phone and in your backups (and, on New Jersey parcels, that some people's details are protected by Daniel's Law). Parcels can be colored on the map by status, and *Settings → Landowner contacts* lists them all.
+- **Permission tracker:** on any parcel, track where you stand with the landowner (not contacted, letter sent, called, waiting, granted, denied). You can add a name, phone, email and notes that you type yourself; a note at the boxes says they're saved only on the phone and in your backups (and, on New Jersey parcels, that some people's details are protected by Daniel's Law). Parcels can be colored on the map by status, and *More → Landowner contacts* lists them all.
 - **Written permission:** keep signed permission slips with the parcel, as photos (camera or library) or PDFs. View them in the field, or share one if a warden asks.
-- **Your county's data:** where a state has no statewide parcel layer, add your county's layer under *Settings → Data sources* (see [Data sources](#data-sources-all-public)).
+- **Your county's data:** where a state has no statewide parcel layer, add your county's layer under *More → Data sources* (see [Data sources](#data-sources-all-public)).
 
 ### Spots
 
@@ -221,7 +221,7 @@ Mix them freely, e.g. stand → truck, or your location → a scrape. The readou
 
 ### Tracks
 
-- Tap **Track** to start recording, and **Stop** to end it (it asks first, then a **Track saved** note shows its length with **View**, just above the toolbar; stopped before anything was recorded, it says **Nothing recorded — track not saved** and keeps nothing); long-press it for your saved tracks.
+- Tap **Record** (the red dot) to start recording: the first time it asks **Start recording your walk?** (Start, Cancel, and **Don't ask again**, which you can turn back on under *More → Units & display*). Tap **Stop** to end it (it asks first, then a **Track saved** note shows its length with **View**, just above the toolbar; stopped before anything was recorded, it says **Nothing recorded — track not saved** and keeps nothing). Your saved tracks are under *More → Tracks*, or tap the red **Recording track** label while recording.
 - **(Android app)** Records with the screen off and needs no signal. In the web app, recording stops when the screen locks.
 - Each track shows its distance and duration, can be shown or hidden on the map, and can be exported as GPX.
 
@@ -229,13 +229,13 @@ Mix them freely, e.g. stand → truck, or your location → a scrape. The readou
 
 - **Weather:** National Weather Service hourly wind, legal shooting light, sunrise and sunset, moon phase and rise/set, solunar major and minor periods, and a 7-day hunt rating. Sun, moon and solunar times are calculated on the phone, so they work offline; the last weather forecast is kept too and shows, with when it was saved, when you have no signal. They're a guide only: check your state's regulations for legal hours and seasons.
 - **Scent cone:** a downwind cone drawn from your position (the wind button on the map), from the spot picked on the map, or from any spot. The wind label says where it starts ("From: you", "From: Ridge stand", or "From: map center" with no GPS fix), and the map moves so the whole cone shows, clear of the buttons and the card; tap the label to bring it back into view. Its width follows the wind speed. The last forecast is kept, so the cone works offline.
-- Set the legal-light offset and the cone length in *Settings*.
+- Set the legal-light offset and the cone length in *More → Units & display*.
 
 ### Forecast (optional, your own server)
 
-To set up your own forecast server, see the [CheapHunter Forecast setup guide](https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md) on GitHub (the app links to it from *Settings → Forecast* too).
+To set up your own forecast server, see the [CheapHunter Forecast setup guide](https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md) on GitHub (the app links to it from *More → Forecast* too).
 
-If you run a CheapHunter Forecast server for your trail cameras, pair it under **Forecast** on the map toolbar (or *Settings → Forecast*): scan its pairing QR code (a photo of it; nothing extra to install), paste the pairing text, or type the address and key. A new server first shows a one-time setup link (in its log and from the installer): scan or paste it there and the app opens it in your browser (https links only; it never fetches it or sends a key to it), then scan the pairing code the setup page shows at the end. The app then shows the best 2-hour sits for each animal, a 7-day hour-by-hour grid and the server's notes, with a property picker on servers that have several properties and a camera picker when the selection has two or more cameras. The last forecast for each property and camera you look at is kept on the phone, so it still shows (with when it was saved) when you are out of signal or the server is down; it tries again by itself when the connection is back, or pull down to refresh. Hours that have passed are grayed out or left out. A key the server no longer accepts deletes that saved copy. The forecast is a guess from your own camera history and the weather, not a promise.
+If you run a CheapHunter Forecast server for your trail cameras, pair it under **Forecast** on the map toolbar (or *More → Forecast*): scan its pairing QR code (a photo of it; nothing extra to install), paste the pairing text, or type the address and key. A new server first shows a one-time setup link (in its log and from the installer): scan or paste it there and the app opens it in your browser (https links only; it never fetches it or sends a key to it), then scan the pairing code the setup page shows at the end. The app then shows the best 2-hour sits for each animal, a 7-day hour-by-hour grid and the server's notes, with a property picker on servers that have several properties and a camera picker when the selection has two or more cameras. The last forecast for each property and camera you look at is kept on the phone, so it still shows (with when it was saved) when you are out of signal or the server is down; it tries again by itself when the connection is back, or pull down to refresh. Hours that have passed are grayed out or left out. A key the server no longer accepts deletes that saved copy. The forecast is a guess from your own camera history and the weather, not a promise.
 
 - **Admin access key:** also the server's status (photo queue, cameras), *Log a visit* (a feed refill or check, which the forecast uses), *Share with someone* and a link to the server's web control panel.
 - **Share with someone** (admin access key only; the forecast server's settings, or the Server section of the forecast): make a read-only key for another person. Say who it's for, check what they can see (Forecast on by default; Activity off by default, and turning it on shows the state-law notice and asks first) and which cameras (all, or chosen properties and cameras), then tap *Make share key*. The key is shown once: a QR code to scan, *Copy*, or *Share* through your phone's share sheet (you pick the app; nothing is sent by itself). The app doesn't keep it, and the server keeps only a hash. The list shows each key with when it was made and last used; tap one to change what it can see, make a new key for a lost one (same name and access; the old one stops working at once), or revoke it (it stops working right away and stays listed, grayed, to restore or delete; older servers delete it). The person you share with pastes the whole message under *Or paste the key someone sent you*, or scans the QR code.
@@ -250,9 +250,9 @@ If you run a CheapHunter Forecast server for your trail cameras, pair it under *
 
 ### Offline areas
 
-- In **Settings → Offline maps**, frame an area and download basemap tiles plus all the parcel, public-land and elevation data inside it.
+- In **More → Offline maps**, frame an area and download basemap tiles plus all the parcel, public-land and elevation data inside it.
 - Pause, resume, refresh or delete each area.
-- While **Save land data while browsing** is on (*Settings*), land data for areas you look at online is kept too.
+- While **Save land data while browsing** is on (*More → Data*), land data for areas you look at online is kept too.
 
 ### Search
 
@@ -260,7 +260,7 @@ Search for parcel IDs, your spots (by name, notes or game, e.g. "buck"), coordin
 
 ### Backup, restore and export
 
-- **Back up my data** (*Settings*): one file with everything you made: spots and their photos, tracks, saved areas, landowner contacts, permission documents and settings. Send it anywhere from the share sheet. Add a password to encrypt it on the phone (AES-256, a `.chbk` file). A forgotten password can't be recovered.
+- **Back up my data** (*More*): one file with everything you made: spots and their photos, tracks, saved areas, landowner contacts, permission documents and settings. Send it anywhere from the share sheet. Add a password to encrypt it on the phone (AES-256, a `.chbk` file). A forgotten password can't be recovered.
 - **Automatic backup (Android app only, not the web app):** choose one file once, on the phone or in any storage app that appears in the file picker (Proton Drive, Google Drive, Dropbox, Tresorit…), and the app keeps it up to date.
   - It only backs up after you change something, so it does no work otherwise.
   - It can be encrypted with a password. Only a key made from the password is kept on the phone, never the password itself.
@@ -268,9 +268,9 @@ Search for parcel IDs, your spots (by name, notes or game, e.g. "buck"), coordin
 - **Restore from a backup:** on any phone, Android app or web app. It merges with what's already there: matching items are replaced by the backup's copy, nothing else is deleted.
 - **GPX export:** spots, tracks and saved areas for other map apps and GPS units. A harvest or sighting carries its game (e.g. "Harvest · Deer · Buck") in the description with its notes; the date and time taken, weapon, weight and antler points are left out.
 
-### Settings
+### Settings (at the bottom of More)
 
-Appearance (system, light, dark), units (imperial or metric), coordinate format, legal shooting light offset, scent cone length, data sources, saving land data while browsing, clearing the browsing cache and deleting offline tiles. The *Legal* section has the disclaimer, the privacy statement and open-source licenses.
+The toolbar's **More** (☰) page lists the hunting tools first (Offline maps, Spots, Tracks, Areas & lines, Landowner contacts, Weather, Forecast), then Help, then the settings: appearance (system, light, dark), units (imperial or metric), coordinate format, legal shooting light offset, scent cone length, whether Record asks before it starts, backups, data sources, saving land data while browsing, clearing the browsing cache and deleting offline tiles. The *Legal* section has the disclaimer, the privacy statement and open-source licenses.
 
 ## Data sources (all public)
 
@@ -299,7 +299,7 @@ parcel-ID fields automatically. It keeps only lines, acres and parcel IDs from t
 
 ## Privacy
 
-Cheap Hunter has no accounts, analytics or server. Everything you save stays on your phone. To work, it asks public services for data: USGS (map tiles, elevation), Esri ArcGIS Online (PAD-US public land), state and county GIS servers, some hosted by Esri ArcGIS Online, state universities or state contractors (property lines and state public land for the area on screen), the National Weather Service (forecast for your location; the last few areas' forecasts are kept on the phone for offline use), OpenStreetMap Nominatim (place searches), Google (only to resolve a maps.app.goo.gl short link you share or open with the app) and GitHub (the web app). If you pair your own CheapHunter Forecast server (optional), the app also talks to that server, and only to it, over https unless you agree to plain http, for its forecast (admins: also its status, the visits they log and the share keys they make, change or revoke; admins and share keys allowed it: recent activity as text, and the season log, when opened); for photos only on the Season log in the Android app, for the admin access key or a share key the server's owner allowed photos (shown, never saved on the phone; the web app asks for none) and for a linked Trail Camera spot's recent photos the same way, and in an admin's *Server settings*, which shows the server's own web page in the app. With *Upload photos* (admin only), the photos you pick are sent to that server only, when you press Upload. A spot linked to one of its cameras shows that camera's forecast, recent sightings (as counts) and photos while it's open, saved nowhere; with the admin access key, *Save to the server* on a linked spot sends that spot's location, facing and field of view to it, only after you confirm. Admins also see the server's own *Check for new versions* switch (off by default): the app sends only that choice to your server; if it's on, your server, not the app, asks GitHub once a day for the newest version number, sending nothing about you, and the app shows the notice the server gives it (hiding it with its ✕ saves only that version number on the phone). The server gets its weather from Open-Meteo; the app sends Open-Meteo nothing (the credit link opens its site in your browser only when tapped). The key and the last forecast for each property and camera viewed (with their names; text only, kept for offline use and deleted on unpair or when the key stops working) stay on the phone and aren't in backups. A new server's setup link, if you scan it in the app, opens in your browser (https only); the app doesn't fetch it. Official record sites open in your browser only when you tap them, and so does the optional tip page (Ko-fi, from *Settings → Support the project*); the app loads nothing from it. Android doesn't back up Cheap Hunter's data to the cloud or copy it to a new phone; use *Settings → Back up my data* instead, or turn on automatic backup (Android), which writes to one file you choose; if that's in a storage app, that app uploads it under its own terms. Sharing a spot sends only what you check, through your phone's share sheet (never its forecast-camera link or anything from the server), and photos go without their hidden GPS and camera data. Android System WebView, the part of Android that draws the app's screens, would on its own contact Google's autofill server (content-autofill.googleapis.com) when you use a text box such as place search, and turning autofill off in Android's settings doesn't stop it; the Android app blocks that request on the phone, so it isn't sent. Only on a phone whose Android System WebView is too old for that block (update it from the Play Store) does it still go to Google, with your internet address; it's encrypted, and WebView's published source code says it holds coded summaries of the page's text boxes, not what you type. In the web app, your browser's own autofill settings apply.
+Cheap Hunter has no accounts, analytics or server. Everything you save stays on your phone. To work, it asks public services for data: USGS (map tiles, elevation), Esri ArcGIS Online (PAD-US public land), state and county GIS servers, some hosted by Esri ArcGIS Online, state universities or state contractors (property lines and state public land for the area on screen), the National Weather Service (forecast for your location; the last few areas' forecasts are kept on the phone for offline use), OpenStreetMap Nominatim (place searches), Google (only to resolve a maps.app.goo.gl short link you share or open with the app) and GitHub (the web app). If you pair your own CheapHunter Forecast server (optional), the app also talks to that server, and only to it, over https unless you agree to plain http, for its forecast (admins: also its status, the visits they log and the share keys they make, change or revoke; admins and share keys allowed it: recent activity as text, and the season log, when opened); for photos only on the Season log in the Android app, for the admin access key or a share key the server's owner allowed photos (shown, never saved on the phone; the web app asks for none) and for a linked Trail Camera spot's recent photos the same way, and in an admin's *Server settings*, which shows the server's own web page in the app. With *Upload photos* (admin only), the photos you pick are sent to that server only, when you press Upload. A spot linked to one of its cameras shows that camera's forecast, recent sightings (as counts) and photos while it's open, saved nowhere; with the admin access key, *Save to the server* on a linked spot sends that spot's location, facing and field of view to it, only after you confirm. Admins also see the server's own *Check for new versions* switch (off by default): the app sends only that choice to your server; if it's on, your server, not the app, asks GitHub once a day for the newest version number, sending nothing about you, and the app shows the notice the server gives it (hiding it with its ✕ saves only that version number on the phone). The server gets its weather from Open-Meteo; the app sends Open-Meteo nothing (the credit link opens its site in your browser only when tapped). The key and the last forecast for each property and camera viewed (with their names; text only, kept for offline use and deleted on unpair or when the key stops working) stay on the phone and aren't in backups. A new server's setup link, if you scan it in the app, opens in your browser (https only); the app doesn't fetch it. Official record sites open in your browser only when you tap them, and so does the optional tip page (Ko-fi, from *More → Support the project*); the app loads nothing from it. Android doesn't back up Cheap Hunter's data to the cloud or copy it to a new phone; use *More → Back up my data* instead, or turn on automatic backup (Android), which writes to one file you choose; if that's in a storage app, that app uploads it under its own terms. Sharing a spot sends only what you check, through your phone's share sheet (never its forecast-camera link or anything from the server), and photos go without their hidden GPS and camera data. Android System WebView, the part of Android that draws the app's screens, would on its own contact Google's autofill server (content-autofill.googleapis.com) when you use a text box such as place search, and turning autofill off in Android's settings doesn't stop it; the Android app blocks that request on the phone, so it isn't sent. Only on a phone whose Android System WebView is too old for that block (update it from the Play Store) does it still go to Google, with your internet address; it's encrypted, and WebView's published source code says it holds coded summaries of the page's text boxes, not what you type. In the web app, your browser's own autofill settings apply.
 
 The app never keeps or shows owner information from land records (Texas's service sends whole records, and everything but the parcel ID, county and acres is discarded before storage): from parcel data it keeps only lines, acres, parcel ID, county and the source's record link (in New Jersey, lines and acres only). Owner details stay on the government's own site, so if a county record is about you, ask that county. What you add yourself in the permission tracker (a landowner's name, phone number, email, notes, signed permission documents) is saved on your phone and in every backup you make (including automatic backups; a backup without a password can be read by anyone who has the file), is never sent anywhere else by the app (unless you share it yourself), and is yours to keep or delete. The tracker shows this note right at its boxes; on New Jersey parcels it adds that some people's names and contact details are protected by law (Daniel's Law), so save only details the landowner gave you for this purpose. Data from older versions that showed owner information is erased on start-up and after restoring a backup.
 
@@ -412,7 +412,7 @@ Like CheapHunter? It's free and always will be. If it helped you,
 [tip whatever it was worth to you](https://ko-fi.com/cheaphunter). It keeps the updates coming. ☕
 
 Tips are optional, aren't tax-deductible, and don't buy support or features. The software stays as is under the
-GPL. There are no ads, no paid tiers, no in-app payment and no tracking: *Settings → Support the project* only opens
+GPL. There are no ads, no paid tiers, no in-app payment and no tracking: *More → Support the project* only opens
 the tip page in your browser, and the app loads nothing from it.
 
 ## License

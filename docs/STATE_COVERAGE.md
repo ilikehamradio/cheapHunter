@@ -3,7 +3,7 @@
 Surveyed **December 2026** (rechecked 2026-12-13) with `scripts/dev/survey-states.mjs` (ArcGIS Online catalog, with probe points spread across each state) plus manual checks of state GIS servers. Every source listed as **built-in** passes the live contract tests (`npm run test:live`).
 
 **The short answer:** not all 50. 27 states have a free statewide parcel layer built into the app.
-Elsewhere, parcels are published county by county, and those can be added in the app under *Settings → Data sources*.
+Elsewhere, parcels are published county by county, and those can be added in the app under *More → Data sources*.
 
 The app keeps **property lines only** for private land, from every source (built-in or added): geometry, acres,
 parcel ID, county and the source's own record link. Owner names, addresses, values and other record fields are never
@@ -44,7 +44,7 @@ check your state's regulations and the managing agency. See [Disclaimers and saf
 | Oklahoma | ❌ County only | No statewide public layer |
 
 So 10 of the 17 southern states have built-in parcel lines. For the county-only states (KY, GA, SC, AL, LA, OK), paste
-the county's ArcGIS parcel layer URL into *Settings → Data sources*. The app auto-detects the acreage and parcel-ID
+the county's ArcGIS parcel layer URL into *More → Data sources*. The app auto-detects the acreage and parcel-ID
 fields and keeps nothing else.
 
 ## Rest of the country
@@ -70,7 +70,7 @@ published free to the public with no stated restriction.
 
 **Non-commercial, with an optional tip jar.** Cheap Hunter is free and always will be: no ads, no subscriptions or
 paid tiers, no in-app payment, and nothing is sold (not the app, its features, support or any data). The only money
-link is an optional tip jar (<https://ko-fi.com/cheaphunter>, from *Settings → Support the project*, the README and
+link is an optional tip jar (<https://ko-fi.com/cheaphunter>, from *More → Support the project*, the README and
 the repo's `FUNDING.yml`); it opens in the system browser and the app loads nothing from it. Tips are optional,
 aren't tax-deductible and don't buy support or features. Terms here that limit commercial use or resale (TN, CO,
 NC) are about selling the data or the service, which this doesn't do. For the paired forecast server's weather,

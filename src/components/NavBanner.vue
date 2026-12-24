@@ -94,7 +94,7 @@ const hint = computed(() => (s.value ? turnHint(s.value.relative) : null));
       </div>
     </template>
     <div v-else-if="terrain.status.value === 'loading'" class="trow small">Loading terrain…</div>
-    <div v-else class="trow small">No terrain here yet — it loads with signal, or download an offline map in Settings. ETA assumes flat ground.</div>
+    <div v-else class="trow small">No terrain here yet — it loads with signal, or download an offline map from More → Offline maps. ETA assumes flat ground.</div>
   </div>
 </template>
 

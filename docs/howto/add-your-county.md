@@ -1,6 +1,6 @@
 ---
 title: Add your county's property lines
-summary: If your state isn't built in, paste your county's public parcel layer address under Settings, Data sources, Your county sources.
+summary: If your state isn't built in, paste your county's public parcel layer address under More, Data sources, Your county sources.
 keywords: add county, custom source, featureserver, mapserver, arcgis, county gis, parcels
 synonyms: my state has no property lines, no lines in my county, add a county layer, county parcel layer, missing state
 section: Land and property lines
@@ -12,7 +12,7 @@ Most counties publish a free public parcel layer.
 
 1. In a browser, search for **"[your county] GIS parcels FeatureServer"**.
 2. Copy the layer's address. It ends in `…/FeatureServer/0` or `…/MapServer/` and a number.
-3. In Cheap Hunter tap **Settings → Data sources**. **Your county sources** is at the top.
+3. In Cheap Hunter tap **More → Data sources**. **Your county sources** is at the top.
 4. Paste the address and tap **Add county parcel layer**.
 
 ![Your county sources: a box for the layer address and the Add county parcel layer button](../images/land-add-county.webp)

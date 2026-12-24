@@ -111,13 +111,13 @@
     "regs",
     "not-legal-advice"
    ],
-   "text": "The first time you open Cheap Hunter it shows a notice about what the app can and can't promise. 1. Read the notice. The button at the bottom says Scroll to the end to continue . 2. Scroll all the way down. The button turns green. 3. Tap I understand and agree . 4. When your phone asks, allow location . Cheap Hunter uses it to show where you are. Your location stays on your phone. 5. The map opens with a Welcome card: tap Use my location if it offers it (the map centers on your blue dot), read the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap Got it . It only shows once. You can read the notice again any time: see Read the disclaimer. More detail When the terms change in a later version, you're asked to agree again. If you said no to location, see Turn on location for the app.",
-   "html": "<p>The first time you open Cheap Hunter it shows a notice about what the app can and can't promise.</p>\n<ol><li>Read the notice. The button at the bottom says <strong>Scroll to the end to continue</strong>.</li><li>Scroll all the way down. The button turns green.</li><li>Tap <strong>I understand and agree</strong>.</li><li>When your phone asks, <strong>allow location</strong>. Cheap Hunter uses it to show where you are. Your location stays on your\nphone.</li><li>The map opens with a <strong>Welcome</strong> card: tap <strong>Use my location</strong> if it offers it (the map centers on your blue dot),\nread the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap\n<strong>Got it</strong>. It only shows once.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer.webp\" alt=\"The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer-accept.webp\" alt=\"The end of the notice with the green I understand and agree button\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}start-welcome.webp\" alt=\"The Welcome card on the map: Use my location, three tips and Got it\" loading=\"lazy\"></p>\n<p>You can read the notice again any time: see <a href=\"#howto/read-the-disclaimer\" data-howto=\"read-the-disclaimer\">Read the disclaimer</a>.</p>\n<details>\n<summary>More detail</summary>\n<p>When the terms change in a later version, you're asked to agree again.</p>\n<p>If you said no to location, see <a href=\"#howto/turn-on-location\" data-howto=\"turn-on-location\">Turn on location for the app</a>.</p>\n</details>"
+   "text": "The first time you open Cheap Hunter it shows a notice about what the app can and can't promise. 1. Read the notice. The button at the bottom says Scroll to the end to continue . 2. Scroll all the way down. The button turns green. 3. Tap I understand and agree . 4. When your phone asks, allow location . Cheap Hunter uses it to show where you are. Your location stays on your phone. 5. The map opens with a Welcome card: tap Use my location if it offers it (the map centers on your blue dot), read the three tips (press and hold to mark a spot, tap land to see who manages it, More → How to…), then tap Got it . It only shows once. You can read the notice again any time: see Read the disclaimer. More detail When the terms change in a later version, you're asked to agree again. If you said no to location, see Turn on location for the app.",
+   "html": "<p>The first time you open Cheap Hunter it shows a notice about what the app can and can't promise.</p>\n<ol><li>Read the notice. The button at the bottom says <strong>Scroll to the end to continue</strong>.</li><li>Scroll all the way down. The button turns green.</li><li>Tap <strong>I understand and agree</strong>.</li><li>When your phone asks, <strong>allow location</strong>. Cheap Hunter uses it to show where you are. Your location stays on your\nphone.</li><li>The map opens with a <strong>Welcome</strong> card: tap <strong>Use my location</strong> if it offers it (the map centers on your blue dot),\nread the three tips (press and hold to mark a spot, tap land to see who manages it, More → How to…), then tap\n<strong>Got it</strong>. It only shows once.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer.webp\" alt=\"The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}start-disclaimer-accept.webp\" alt=\"The end of the notice with the green I understand and agree button\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}start-welcome.webp\" alt=\"The Welcome card on the map: Use my location, three tips and Got it\" loading=\"lazy\"></p>\n<p>You can read the notice again any time: see <a href=\"#howto/read-the-disclaimer\" data-howto=\"read-the-disclaimer\">Read the disclaimer</a>.</p>\n<details>\n<summary>More detail</summary>\n<p>When the terms change in a later version, you're asked to agree again.</p>\n<p>If you said no to location, see <a href=\"#howto/turn-on-location\" data-howto=\"turn-on-location\">Turn on location for the app</a>.</p>\n</details>"
   },
   {
    "slug": "search-the-help",
    "title": "Search the help (How to)",
-   "summary": "In Settings, tap How to… (or the ? at the top), type what you want to do, and tap the how-to that comes up.",
+   "summary": "Tap More, then How to… (or the ? at the top), type what you want to do, and tap the how-to that comes up.",
    "keywords": [
     "help",
     "how to",
@@ -139,8 +139,8 @@
    "section": "Getting started",
    "image": "howto-search.webp",
    "disclaimers": [],
-   "text": "1. Tap Settings on the toolbar. 2. Tap How to… under Help , or the ? at the top right. 3. Type what you're trying to do, like \"share a spot\", \"property lines\" or \"gps is wrong\". Typos are fine. 4. Tap the how-to you want. It opens with its steps, a picture of the screen and its Good to know notes. - The How-to screen is inside the app, so it works with no signal. - User guide opens the whole guide, one page with every how-to, in your browser. If that page won't open, the How-to screen also has User guide on GitHub .",
-   "html": "<ol><li>Tap <strong>Settings</strong> on the toolbar.</li><li>Tap <strong>How to…</strong> under <strong>Help</strong>, or the <strong>?</strong> at the top right.</li><li>Type what you're trying to do, like &quot;share a spot&quot;, &quot;property lines&quot; or &quot;gps is wrong&quot;. Typos are fine.</li><li>Tap the how-to you want. It opens with its steps, a picture of the screen and its <strong>Good to know</strong> notes.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}howto-search.webp\" alt=\"The How to screen: &quot;camra direction&quot; typed in the search box, with the matching how-tos below\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}howto-article.webp\" alt=\"A how-to opened from the search: its steps and the picture of the Facing section\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}settings-help.webp\" alt=\"Settings with the Help section at the top: How to… and User guide, and the ? button\" loading=\"lazy\"></p>\n<ul><li>The How-to screen is inside the app, so it works with no signal.</li><li><strong>User guide</strong> opens the whole guide, one page with every how-to, in your browser. If that page won't open, the\nHow-to screen also has <strong>User guide on GitHub</strong>.</li></ul>"
+   "text": "1. Tap More on the toolbar. 2. Tap How to… under Help , or the ? at the top right. 3. Type what you're trying to do, like \"share a spot\", \"property lines\" or \"gps is wrong\". Typos are fine. 4. Tap the how-to you want. It opens with its steps, a picture of the screen and its Good to know notes. - The How-to screen is inside the app, so it works with no signal. - User guide opens the whole guide, one page with every how-to, in your browser. If that page won't open, the How-to screen also has User guide on GitHub .",
+   "html": "<ol><li>Tap <strong>More</strong> on the toolbar.</li><li>Tap <strong>How to…</strong> under <strong>Help</strong>, or the <strong>?</strong> at the top right.</li><li>Type what you're trying to do, like &quot;share a spot&quot;, &quot;property lines&quot; or &quot;gps is wrong&quot;. Typos are fine.</li><li>Tap the how-to you want. It opens with its steps, a picture of the screen and its <strong>Good to know</strong> notes.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}howto-search.webp\" alt=\"The How to screen: &quot;camra direction&quot; typed in the search box, with the matching how-tos below\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}howto-article.webp\" alt=\"A how-to opened from the search: its steps and the picture of the Facing section\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}settings-help.webp\" alt=\"More, with Help just below the hunting tools: How to… and User guide, and the ? button at the top\" loading=\"lazy\"></p>\n<ul><li>The How-to screen is inside the app, so it works with no signal.</li><li><strong>User guide</strong> opens the whole guide, one page with every how-to, in your browser. If that page won't open, the\nHow-to screen also has <strong>User guide on GitHub</strong>.</li></ul>"
   },
   {
    "slug": "turn-on-location",
@@ -202,8 +202,8 @@
     "gps-accuracy",
     "not-survey"
    ],
-   "text": "1. Drag with one finger to move the map. 2. Pinch with two fingers to zoom in and out. Twist two fingers to turn the map. 3. Tap empty map to see the land there (see See who manages public land). 4. Press and hold the map to make a new spot there (see Add a spot). What's on the screen: - Search bar (top): places, coordinates, parcel IDs and your spots. - Coordinate pill : where you are ( You ) while the map follows you, otherwise the Map center , marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them. - GPS pill : how much to trust your position. See Check how accurate your GPS is. - Round buttons (right): Layers , My location , Mark spot , Scent cone (each labeled under it) and, when the map is turned, the Compass . On a small phone with a card open, the buttons that don't fit above the card go into More (three dots): tap it to pick one. - Toolbar (bottom): Spots , Track , Measure , Forecast , Weather and Settings . - Blue dot : you. Shaded color : public land. More detail - The map is blank or gray. You have no signal and haven't downloaded this area. See Download a map for no-signal use. - The map keeps jumping back to you. Following is on. Drag the map once, or see Follow your location. - The compass button only shows when the map is turned. Tap it to put north back up. - A spot looks faded at the edge of the search bar or a button. It's behind them. Drag the map to bring it out. A faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.",
-   "html": "<ol><li>Drag with one finger to move the map.</li><li>Pinch with two fingers to zoom in and out. Twist two fingers to turn the map.</li><li>Tap empty map to see the land there (see <a href=\"#howto/see-public-land\" data-howto=\"see-public-land\">See who manages public land</a>).</li><li><strong>Press and hold</strong> the map to make a new spot there (see <a href=\"#howto/add-a-spot\" data-howto=\"add-a-spot\">Add a spot</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-overview.webp\" alt=\"The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom\" loading=\"lazy\"></p>\n<p>What's on the screen:</p>\n<ul><li><strong>Search bar</strong> (top): places, coordinates, parcel IDs and your spots.</li><li><strong>Coordinate pill</strong>: where you are (<strong>You</strong>) while the map follows you, otherwise the <strong>Map center</strong>, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.</li><li><strong>GPS pill</strong>: how much to trust your position. See <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">Check how accurate your GPS is</a>.</li><li><strong>Round buttons</strong> (right): <strong>Layers</strong>, <strong>My location</strong>, <strong>Mark spot</strong>, <strong>Scent cone</strong> (each labeled under it) and, when the map is turned,\nthe <strong>Compass</strong>. On a small phone with a card open, the buttons that don't fit above the card go into <strong>More</strong>\n(three dots): tap it to pick one.</li><li><strong>Toolbar</strong> (bottom): <strong>Spots</strong>, <strong>Track</strong>, <strong>Measure</strong>, <strong>Forecast</strong>, <strong>Weather</strong> and <strong>Settings</strong>.</li><li><strong>Blue dot</strong>: you. <strong>Shaded color</strong>: public land.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>The map is blank or gray.</em> You have no signal and haven't downloaded this area. See\n<a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">Download a map for no-signal use</a>.</li><li><em>The map keeps jumping back to you.</em> Following is on. Drag the map once, or see\n<a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">Follow your location</a>.</li><li>The compass button only shows when the map is turned. Tap it to put north back up.</li><li><em>A spot looks faded at the edge of the search bar or a button.</em> It's behind them. Drag the map to bring it out. A\nfaded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.</li></ul>\n</details>"
+   "text": "1. Drag with one finger to move the map. 2. Pinch with two fingers to zoom in and out. Twist two fingers to turn the map. 3. Tap empty map to see the land there (see See who manages public land). 4. Press and hold the map to make a new spot there (see Add a spot). What's on the screen: - Search bar (top): places, coordinates, parcel IDs and your spots. - Coordinate pill : where you are ( You ) while the map follows you, otherwise the Map center , marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them. - GPS pill : how much to trust your position. See Check how accurate your GPS is. - Round buttons (right): Layers , My location , Mark spot , Scent cone (each labeled under it) and, when the map is turned, the Compass . On a small phone with a card open, the buttons that don't fit above the card go into More (three dots): tap it to pick one. - Toolbar (bottom): Spots , Record , Measure , Forecast , Weather and More (your tracks, offline maps, areas, help and settings). - Blue dot : you. Shaded color : public land. More detail - The map is blank or gray. You have no signal and haven't downloaded this area. See Download a map for no-signal use. - The map keeps jumping back to you. Following is on. Drag the map once, or see Follow your location. - The compass button only shows when the map is turned. Tap it to put north back up. - A spot looks faded at the edge of the search bar or a button. It's behind them. Drag the map to bring it out. A faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.",
+   "html": "<ol><li>Drag with one finger to move the map.</li><li>Pinch with two fingers to zoom in and out. Twist two fingers to turn the map.</li><li>Tap empty map to see the land there (see <a href=\"#howto/see-public-land\" data-howto=\"see-public-land\">See who manages public land</a>).</li><li><strong>Press and hold</strong> the map to make a new spot there (see <a href=\"#howto/add-a-spot\" data-howto=\"add-a-spot\">Add a spot</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-overview.webp\" alt=\"The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom\" loading=\"lazy\"></p>\n<p>What's on the screen:</p>\n<ul><li><strong>Search bar</strong> (top): places, coordinates, parcel IDs and your spots.</li><li><strong>Coordinate pill</strong>: where you are (<strong>You</strong>) while the map follows you, otherwise the <strong>Map center</strong>, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.</li><li><strong>GPS pill</strong>: how much to trust your position. See <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">Check how accurate your GPS is</a>.</li><li><strong>Round buttons</strong> (right): <strong>Layers</strong>, <strong>My location</strong>, <strong>Mark spot</strong>, <strong>Scent cone</strong> (each labeled under it) and, when the map is turned,\nthe <strong>Compass</strong>. On a small phone with a card open, the buttons that don't fit above the card go into <strong>More</strong>\n(three dots): tap it to pick one.</li><li><strong>Toolbar</strong> (bottom): <strong>Spots</strong>, <strong>Record</strong>, <strong>Measure</strong>, <strong>Forecast</strong>, <strong>Weather</strong> and <strong>More</strong> (your tracks, offline maps, areas, help and settings).</li><li><strong>Blue dot</strong>: you. <strong>Shaded color</strong>: public land.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>The map is blank or gray.</em> You have no signal and haven't downloaded this area. See\n<a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">Download a map for no-signal use</a>.</li><li><em>The map keeps jumping back to you.</em> Following is on. Drag the map once, or see\n<a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">Follow your location</a>.</li><li>The compass button only shows when the map is turned. Tap it to put north back up.</li><li><em>A spot looks faded at the edge of the search bar or a button.</em> It's behind them. Drag the map to bring it out. A\nfaded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.</li></ul>\n</details>"
   },
   {
    "slug": "follow-your-location",
@@ -522,7 +522,7 @@
   {
    "slug": "manage-data-sources",
    "title": "See or turn off a land data source",
-   "summary": "Open Settings, Data sources, tap All states: the built-in statewide layers and PAD-US public land, each with a switch; tap one to delete its stored data.",
+   "summary": "Open More, Data sources, tap All states: the built-in statewide layers and PAD-US public land, each with a switch; tap one to delete its stored data.",
    "keywords": [
     "data sources",
     "states",
@@ -546,13 +546,13 @@
     "owner-data",
     "not-survey"
    ],
-   "text": "1. Tap Settings , then Data sources (or Layers → Manage data sources ). 2. Under Built-in sources , tap All states . It says how many there are and whether they're all on. It opens the list: PAD-US public land and the statewide property-line layers. 3. Use a source's switch to turn it off. 4. Tap a source to delete the data it has stored on your phone. New Jersey is marked property lines only , with no parcel IDs, because of Daniel's Law.",
-   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Data sources</strong> (or <strong>Layers → Manage data sources</strong>).</li><li>Under <strong>Built-in sources</strong>, tap <strong>All states</strong>. It says how many there are and whether they're all on. It opens\nthe list: PAD-US public land and the statewide property-line layers.</li><li>Use a source's switch to turn it off.</li><li>Tap a source to delete the data it has stored on your phone.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-data-sources.webp\" alt=\"Data Sources: Your county sources, then All states opened to the built-in sources such as PAD-US Public Lands and statewide layers\" loading=\"lazy\"></p>\n<p>New Jersey is marked <strong>property lines only</strong>, with no parcel IDs, because of Daniel's Law.</p>"
+   "text": "1. Tap More , then Data sources (or Layers → Manage data sources ). 2. Under Built-in sources , tap All states . It says how many there are and whether they're all on. It opens the list: PAD-US public land and the statewide property-line layers. 3. Use a source's switch to turn it off. 4. Tap a source to delete the data it has stored on your phone. New Jersey is marked property lines only , with no parcel IDs, because of Daniel's Law.",
+   "html": "<ol><li>Tap <strong>More</strong>, then <strong>Data sources</strong> (or <strong>Layers → Manage data sources</strong>).</li><li>Under <strong>Built-in sources</strong>, tap <strong>All states</strong>. It says how many there are and whether they're all on. It opens\nthe list: PAD-US public land and the statewide property-line layers.</li><li>Use a source's switch to turn it off.</li><li>Tap a source to delete the data it has stored on your phone.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-data-sources.webp\" alt=\"Data Sources: Your county sources, then All states opened to the built-in sources such as PAD-US Public Lands and statewide layers\" loading=\"lazy\"></p>\n<p>New Jersey is marked <strong>property lines only</strong>, with no parcel IDs, because of Daniel's Law.</p>"
   },
   {
    "slug": "add-your-county",
    "title": "Add your county's property lines",
-   "summary": "If your state isn't built in, paste your county's public parcel layer address under Settings, Data sources, Your county sources.",
+   "summary": "If your state isn't built in, paste your county's public parcel layer address under More, Data sources, Your county sources.",
    "keywords": [
     "add county",
     "custom source",
@@ -575,8 +575,8 @@
     "owner-data",
     "not-survey"
    ],
-   "text": "Most counties publish a free public parcel layer. 1. In a browser, search for \"[your county] GIS parcels FeatureServer\" . 2. Copy the layer's address. It ends in …/FeatureServer/0 or …/MapServer/ and a number. 3. In Cheap Hunter tap Settings → Data sources . Your county sources is at the top. 4. Paste the address and tap Add county parcel layer . The app finds the acreage and parcel-ID fields by itself and keeps only lines, acres and parcel IDs. Never owner information. More detail \"That layer is not a polygon (parcel) layer\" or \"Could not add source\". Make sure the address is a single layer (it ends in a number), not the whole service. The county GIS office's website usually links the right one.",
-   "html": "<p>Most counties publish a free public parcel layer.</p>\n<ol><li>In a browser, search for <strong>&quot;[your county] GIS parcels FeatureServer&quot;</strong>.</li><li>Copy the layer's address. It ends in <code>…/FeatureServer/0</code> or <code>…/MapServer/</code> and a number.</li><li>In Cheap Hunter tap <strong>Settings → Data sources</strong>. <strong>Your county sources</strong> is at the top.</li><li>Paste the address and tap <strong>Add county parcel layer</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-add-county.webp\" alt=\"Your county sources: a box for the layer address and the Add county parcel layer button\" loading=\"lazy\"></p>\n<p>The app finds the acreage and parcel-ID fields by itself and keeps only lines, acres and parcel IDs. Never owner\ninformation.</p>\n<details>\n<summary>More detail</summary>\n<p><em>&quot;That layer is not a polygon (parcel) layer&quot; or &quot;Could not add source&quot;.</em> Make sure the address is a single layer\n(it ends in a number), not the whole service. The county GIS office's website usually links the right one.</p>\n</details>"
+   "text": "Most counties publish a free public parcel layer. 1. In a browser, search for \"[your county] GIS parcels FeatureServer\" . 2. Copy the layer's address. It ends in …/FeatureServer/0 or …/MapServer/ and a number. 3. In Cheap Hunter tap More → Data sources . Your county sources is at the top. 4. Paste the address and tap Add county parcel layer . The app finds the acreage and parcel-ID fields by itself and keeps only lines, acres and parcel IDs. Never owner information. More detail \"That layer is not a polygon (parcel) layer\" or \"Could not add source\". Make sure the address is a single layer (it ends in a number), not the whole service. The county GIS office's website usually links the right one.",
+   "html": "<p>Most counties publish a free public parcel layer.</p>\n<ol><li>In a browser, search for <strong>&quot;[your county] GIS parcels FeatureServer&quot;</strong>.</li><li>Copy the layer's address. It ends in <code>…/FeatureServer/0</code> or <code>…/MapServer/</code> and a number.</li><li>In Cheap Hunter tap <strong>More → Data sources</strong>. <strong>Your county sources</strong> is at the top.</li><li>Paste the address and tap <strong>Add county parcel layer</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-add-county.webp\" alt=\"Your county sources: a box for the layer address and the Add county parcel layer button\" loading=\"lazy\"></p>\n<p>The app finds the acreage and parcel-ID fields by itself and keeps only lines, acres and parcel IDs. Never owner\ninformation.</p>\n<details>\n<summary>More detail</summary>\n<p><em>&quot;That layer is not a polygon (parcel) layer&quot; or &quot;Could not add source&quot;.</em> Make sure the address is a single layer\n(it ends in a number), not the whole service. The county GIS office's website usually links the right one.</p>\n</details>"
   },
   {
    "slug": "track-a-permission-request",
@@ -608,8 +608,8 @@
     "not-survey",
     "not-legal-advice"
    ],
-   "text": "The permission tracker is your own notebook. You type everything in yourself ; none of it comes from land records. It's saved on your phone and in your backups. A backup without a password can be read by anyone who has the file, so add a password when you back up. 1. Tap a parcel, then Details . 2. Scroll to Permission tracker . 3. Tap a status: Not contacted , Letter sent , Called / visited , Waiting on reply , Permission granted or Denied . 4. If you like, type the landowner's name, phone, email and notes. 5. Tap Save . With a phone number, a Call button appears. The note above the boxes says where they're saved; Backup settings opens Settings, where you back up. On a New Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only save details the landowner gave you for this purpose. The tracker is on parcel screens only, not on public land.",
-   "html": "<p>The permission tracker is your own notebook. <strong>You type everything in yourself</strong>; none of it comes from land records.\nIt's saved on your phone and in your backups. A backup without a password can be read by anyone who has the file, so\nadd a password when you back up.</p>\n<ol><li>Tap a parcel, then <strong>Details</strong>.</li><li>Scroll to <strong>Permission tracker</strong>.</li><li>Tap a status: <strong>Not contacted</strong>, <strong>Letter sent</strong>, <strong>Called / visited</strong>, <strong>Waiting on reply</strong>, <strong>Permission\ngranted</strong> or <strong>Denied</strong>.</li><li>If you like, type the landowner's name, phone, email and notes.</li><li>Tap <strong>Save</strong>. With a phone number, a <strong>Call</strong> button appears.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-permission-tracker.webp\" alt=\"The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission\" loading=\"lazy\"></p>\n<p>The note above the boxes says where they're saved; <strong>Backup settings</strong> opens Settings, where you back up. On a New\nJersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only\nsave details the landowner gave you for this purpose.</p>\n<p>The tracker is on parcel screens only, not on public land.</p>"
+   "text": "The permission tracker is your own notebook. You type everything in yourself ; none of it comes from land records. It's saved on your phone and in your backups. A backup without a password can be read by anyone who has the file, so add a password when you back up. 1. Tap a parcel, then Details . 2. Scroll to Permission tracker . 3. Tap a status: Not contacted , Letter sent , Called / visited , Waiting on reply , Permission granted or Denied . 4. If you like, type the landowner's name, phone, email and notes. 5. Tap Save . With a phone number, a Call button appears. The note above the boxes says where they're saved; Backup settings opens More, where you back up. On a New Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only save details the landowner gave you for this purpose. The tracker is on parcel screens only, not on public land.",
+   "html": "<p>The permission tracker is your own notebook. <strong>You type everything in yourself</strong>; none of it comes from land records.\nIt's saved on your phone and in your backups. A backup without a password can be read by anyone who has the file, so\nadd a password when you back up.</p>\n<ol><li>Tap a parcel, then <strong>Details</strong>.</li><li>Scroll to <strong>Permission tracker</strong>.</li><li>Tap a status: <strong>Not contacted</strong>, <strong>Letter sent</strong>, <strong>Called / visited</strong>, <strong>Waiting on reply</strong>, <strong>Permission\ngranted</strong> or <strong>Denied</strong>.</li><li>If you like, type the landowner's name, phone, email and notes.</li><li>Tap <strong>Save</strong>. With a phone number, a <strong>Call</strong> button appears.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-permission-tracker.webp\" alt=\"The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission\" loading=\"lazy\"></p>\n<p>The note above the boxes says where they're saved; <strong>Backup settings</strong> opens More, where you back up. On a New\nJersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only\nsave details the landowner gave you for this purpose.</p>\n<p>The tracker is on parcel screens only, not on public land.</p>"
   },
   {
    "slug": "keep-written-permission",
@@ -644,7 +644,7 @@
   {
    "slug": "see-all-landowner-contacts",
    "title": "See every landowner you're tracking",
-   "summary": "Tap Settings, then Landowner contacts; filter by status and tap a row to open that parcel.",
+   "summary": "Tap More, then Landowner contacts; filter by status and tap a row to open that parcel.",
    "keywords": [
     "landowner contacts",
     "list",
@@ -664,8 +664,8 @@
    "disclaimers": [
     "owner-data"
    ],
-   "text": "1. Tap Settings , then Landowner contacts . 2. Tap a status at the top to filter, or All . 3. Tap a row to open that parcel. Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.",
-   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Landowner contacts</strong>.</li><li>Tap a status at the top to filter, or <strong>All</strong>.</li><li>Tap a row to open that parcel.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-contacts-empty.webp\" alt=\"The Landowner Contacts screen, here with no landowners tracked yet\" loading=\"lazy\"></p>\n<p>Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.</p>"
+   "text": "1. Tap More , then Landowner contacts . 2. Tap a status at the top to filter, or All . 3. Tap a row to open that parcel. Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.",
+   "html": "<ol><li>Tap <strong>More</strong>, then <strong>Landowner contacts</strong>.</li><li>Tap a status at the top to filter, or <strong>All</strong>.</li><li>Tap a row to open that parcel.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}land-contacts-empty.webp\" alt=\"The Landowner Contacts screen, here with no landowners tracked yet\" loading=\"lazy\"></p>\n<p>Everything in the list is what you typed yourself. It's saved on your phone and in your backups (add a password when you back up), and it isn't sent anywhere unless you share it.</p>"
   },
   {
    "slug": "color-parcels-by-permission",
@@ -1519,7 +1519,7 @@
   {
    "slug": "change-coordinate-format",
    "title": "Show coordinates as decimal, degrees-minutes-seconds or MGRS",
-   "summary": "Tap the coordinate pill and Show as…, or pick Decimal, Deg Min Sec or MGRS under Settings, Units & display.",
+   "summary": "Tap the coordinate pill and Show as…, or pick Decimal, Deg Min Sec or MGRS under More, Units & display.",
    "keywords": [
     "coordinate format",
     "decimal",
@@ -1538,8 +1538,8 @@
    "section": "Sharing",
    "image": "settings-units.webp",
    "disclaimers": [],
-   "text": "1. Tap Settings and scroll to Units & display . 2. Under Coordinates , tap Decimal (36.08000, -84.86400), Deg Min Sec or MGRS . Or tap the coordinate pill on the map and tap Show as … to switch on the spot. Search understands all three.",
-   "html": "<ol><li>Tap <strong>Settings</strong> and scroll to <strong>Units &amp; display</strong>.</li><li>Under <strong>Coordinates</strong>, tap <strong>Decimal</strong> (36.08000, -84.86400), <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p>Or tap the coordinate pill on the map and tap <strong>Show as …</strong> to switch on the spot. Search understands all three.</p>"
+   "text": "1. Tap More and scroll to Units & display . 2. Under Coordinates , tap Decimal (36.08000, -84.86400), Deg Min Sec or MGRS . Or tap the coordinate pill on the map and tap Show as … to switch on the spot. Search understands all three.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Units &amp; display</strong>.</li><li>Under <strong>Coordinates</strong>, tap <strong>Decimal</strong> (36.08000, -84.86400), <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p>Or tap the coordinate pill on the map and tap <strong>Show as …</strong> to switch on the spot. Search understands all three.</p>"
   },
   {
    "slug": "open-a-location-someone-sent",
@@ -1744,7 +1744,7 @@
   {
    "slug": "view-saved-areas-and-lines",
    "title": "See or delete saved areas and lines",
-   "summary": "Tap Settings, then Areas & lines; tap a row to see it on the map or the trash can to delete it.",
+   "summary": "Tap More, then Areas & lines; tap a row to see it on the map or the trash can to delete it.",
    "keywords": [
     "areas",
     "lines",
@@ -1762,13 +1762,13 @@
    "section": "Navigate, measure and track",
    "image": "areas.webp",
    "disclaimers": [],
-   "text": "1. Tap Settings , then Areas & lines . 2. Each row shows the name, whether it's an area or a line, its size and the date. 3. Tap a row to see it on the map. Tap the trash can to delete it. On the map, an area's name sits on the part of it that's clear on screen, so the map buttons, the search bar and the screen's edge never cut it off.",
-   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Areas &amp; lines</strong>.</li><li>Each row shows the name, whether it's an area or a line, its size and the date.</li><li>Tap a row to see it on the map. Tap the trash can to delete it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}areas.webp\" alt=\"Areas and Lines: Lower bench, 1.63 acres, and Bench hunt area, 22.07 acres\" loading=\"lazy\"></p>\n<p>On the map, an area's name sits on the part of it that's clear on screen, so the map buttons, the search bar and the\nscreen's edge never cut it off.</p>"
+   "text": "1. Tap More , then Areas & lines . 2. Each row shows the name, whether it's an area or a line, its size and the date. 3. Tap a row to see it on the map. Tap the trash can to delete it. On the map, an area's name sits on the part of it that's clear on screen, so the map buttons, the search bar and the screen's edge never cut it off.",
+   "html": "<ol><li>Tap <strong>More</strong>, then <strong>Areas &amp; lines</strong>.</li><li>Each row shows the name, whether it's an area or a line, its size and the date.</li><li>Tap a row to see it on the map. Tap the trash can to delete it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}areas.webp\" alt=\"Areas and Lines: Lower bench, 1.63 acres, and Bench hunt area, 22.07 acres\" loading=\"lazy\"></p>\n<p>On the map, an area's name sits on the part of it that's clear on screen, so the map buttons, the search bar and the\nscreen's edge never cut it off.</p>"
   },
   {
    "slug": "record-a-track",
    "title": "Record a track of where you walk",
-   "summary": "Tap Track on the toolbar to start recording, and Stop (then Stop again to confirm) to save it.",
+   "summary": "Tap Record (the red dot) on the toolbar, then Start; tap Stop (then Stop again to confirm) to save it.",
    "keywords": [
     "track",
     "record",
@@ -1777,14 +1777,16 @@
     "trail",
     "walk",
     "blood trail",
-    "recording"
+    "recording",
+    "red dot"
    ],
    "synonyms": [
     "record my path",
     "breadcrumb trail",
     "find my way back to the truck",
     "track a blood trail",
-    "where did i walk"
+    "where did i walk",
+    "start recording"
    ],
    "section": "Navigate, measure and track",
    "image": "track-recording.webp",
@@ -1792,13 +1794,13 @@
     "gps-accuracy",
     "web-app"
    ],
-   "text": "1. Tap Track on the toolbar. A red Recording track label shows at the top of the map. 2. Walk. 3. Tap Stop on the toolbar, then Stop again to confirm (Cancel keeps recording). A note shows Track saved with its length, just above the toolbar; tap View to open Tracks. If you stop before the GPS logged any distance, it says Nothing recorded — track not saved and keeps nothing. - Android app: records with the screen off and needs no signal. - Web app: recording stops when the screen locks or you switch apps. Keep the screen on.",
-   "html": "<ol><li>Tap <strong>Track</strong> on the toolbar. A red <strong>Recording track</strong> label shows at the top of the map.</li><li>Walk.</li><li>Tap <strong>Stop</strong> on the toolbar, then <strong>Stop</strong> again to confirm (Cancel keeps recording). A note shows <strong>Track saved</strong>\nwith its length, just above the toolbar; tap <strong>View</strong> to open Tracks. If you stop before the GPS logged any\ndistance, it says <strong>Nothing recorded — track not saved</strong> and keeps nothing.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}track-recording.webp\" alt=\"The map while recording, with the red Recording track label and the Stop button on the toolbar\" loading=\"lazy\"></p>\n<ul><li><strong>Android app:</strong> records with the screen off and needs no signal.</li><li><strong>Web app:</strong> recording stops when the screen locks or you switch apps. Keep the screen on.</li></ul>"
+   "text": "1. Tap Record (the red dot) on the toolbar. The first time, it asks Start recording your walk? Tap Start (or Cancel ). Check Don't ask again to skip this question next time. 2. A red Recording track label shows at the top of the map. Walk. 3. Tap Stop on the toolbar, then Stop again to confirm (Cancel keeps recording). A note shows Track saved with its length, just above the toolbar; tap View to open Tracks. If you stop before the GPS logged any distance, it says Nothing recorded — track not saved and keeps nothing. - Android app: records with the screen off and needs no signal. - Web app: recording stops when the screen locks or you switch apps. Keep the screen on. - Checked Don't ask again by mistake? Turn Ask before recording a walk back on under More → Units & display . - Your saved tracks are under More → Tracks , or tap the Recording track label while recording.",
+   "html": "<ol><li>Tap <strong>Record</strong> (the red dot) on the toolbar. The first time, it asks <strong>Start recording your walk?</strong> Tap <strong>Start</strong>\n(or <strong>Cancel</strong>). Check <strong>Don't ask again</strong> to skip this question next time.</li><li>A red <strong>Recording track</strong> label shows at the top of the map. Walk.</li><li>Tap <strong>Stop</strong> on the toolbar, then <strong>Stop</strong> again to confirm (Cancel keeps recording). A note shows <strong>Track saved</strong>\nwith its length, just above the toolbar; tap <strong>View</strong> to open Tracks. If you stop before the GPS logged any\ndistance, it says <strong>Nothing recorded — track not saved</strong> and keeps nothing.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}track-record-ask.webp\" alt=\"The first time: Start recording your walk? with Don't ask again, Cancel and Start\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}track-recording.webp\" alt=\"The map while recording, with the red Recording track label and the Stop button on the toolbar\" loading=\"lazy\"></p>\n<ul><li><strong>Android app:</strong> records with the screen off and needs no signal.</li><li><strong>Web app:</strong> recording stops when the screen locks or you switch apps. Keep the screen on.</li><li>Checked <strong>Don't ask again</strong> by mistake? Turn <strong>Ask before recording a walk</strong> back on under <strong>More → Units &amp; display</strong>.</li><li>Your saved tracks are under <strong>More → Tracks</strong>, or tap the <strong>Recording track</strong> label while recording.</li></ul>"
   },
   {
    "slug": "view-and-manage-tracks",
    "title": "See, hide or delete your tracks",
-   "summary": "Press and hold Track on the toolbar (or Settings, Tracks): each track shows its distance and time, with a show switch and a trash can.",
+   "summary": "Tap More, then Tracks (or the Recording track label while recording): each track shows its distance and time, with a show switch and a trash can.",
    "keywords": [
     "tracks",
     "list",
@@ -1813,13 +1815,14 @@
     "hide a track",
     "delete a track",
     "how far did i walk",
-    "see my tracks"
+    "see my tracks",
+    "where are my tracks"
    ],
    "section": "Navigate, measure and track",
    "image": "tracks.webp",
    "disclaimers": [],
-   "text": "1. Press and hold Track on the toolbar, or tap Settings → Tracks . 2. Each track shows its distance and time. 3. The switch shows or hides it on the map. The trash can deletes it. 4. Tap a track to see it on the map. To use tracks in other apps, export them as GPX.",
-   "html": "<ol><li><strong>Press and hold Track</strong> on the toolbar, or tap <strong>Settings → Tracks</strong>.</li><li>Each track shows its distance and time.</li><li>The switch shows or hides it on the map. The trash can deletes it.</li><li>Tap a track to see it on the map.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}tracks.webp\" alt=\"Tracks: Start recording, and the track Walk in to the ridge stand, 0.64 miles, 12 minutes\" loading=\"lazy\"></p>\n<p>To use tracks in other apps, <a href=\"#howto/export-gpx\" data-howto=\"export-gpx\">export them as GPX</a>.</p>"
+   "text": "1. Tap More on the toolbar, then Tracks . While recording, you can also tap the red Recording track label at the top of the map. 2. Each track shows its distance and time. 3. The switch shows or hides it on the map. The trash can deletes it. 4. Tap a track to see it on the map. To use tracks in other apps, export them as GPX.",
+   "html": "<ol><li>Tap <strong>More</strong> on the toolbar, then <strong>Tracks</strong>. While recording, you can also tap the red <strong>Recording track</strong> label\nat the top of the map.</li><li>Each track shows its distance and time.</li><li>The switch shows or hides it on the map. The trash can deletes it.</li><li>Tap a track to see it on the map.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}tracks.webp\" alt=\"Tracks: Start recording, and the track Walk in to the ridge stand, 0.64 miles, 12 minutes\" loading=\"lazy\"></p>\n<p>To use tracks in other apps, <a href=\"#howto/export-gpx\" data-howto=\"export-gpx\">export them as GPX</a>.</p>"
   },
   {
    "slug": "show-your-scent-cone",
@@ -1846,8 +1849,8 @@
     "weather-credit",
     "gps-accuracy"
    ],
-   "text": "1. Tap the Scent cone button on the map (the wavy lines). On a small phone with a card open, it may be under More (three dots). 2. A cone is drawn downwind from you: where your scent goes. The label says the wind and which way your scent drifts (\"Wind SW 6 mph · scent → NE\"). Under that it says where the cone starts: From: you . With a spot picked on the map (its card open), the cone is drawn from that spot instead ( From: and the spot's name). Pick another spot and the cone moves to it; close the card and it comes back to you. With no GPS fix yet, it starts at the map center ( From: map center ). 3. The map moves (and zooms out a little if it must) so the whole cone shows, clear of the buttons on the right and the card at the bottom. 4. Tap the label's X , or the Scent cone button again, to hide it. - Moved the map away? The label says tap to show when the cone's start is out of sight. Tap the label and the map brings the cone back into view. - The cone gets wider as the wind gets lighter, because light wind swirls more. - Set how far it reaches under Settings → Units & display → Scent cone length . - The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline until it runs out. Wind in the woods swirls: use it as a guide.",
-   "html": "<ol><li>Tap the <strong>Scent cone</strong> button on the map (the wavy lines). On a small phone with a card open, it may be under\n<strong>More</strong> (three dots).</li><li>A cone is drawn <strong>downwind</strong> from you: where your scent goes. The label says the wind and which way your scent\ndrifts (&quot;Wind SW 6 mph · scent → NE&quot;). Under that it says where the cone starts: <strong>From: you</strong>.\nWith a spot picked on the map (its card open), the cone is drawn from that spot instead (<strong>From:</strong> and the spot's\nname). Pick another spot and the cone moves to it; close the card and it comes back to you.\nWith no GPS fix yet, it starts at the map center (<strong>From: map center</strong>).</li><li>The map moves (and zooms out a little if it must) so the whole cone shows, clear of the buttons on the right and\nthe card at the bottom.</li><li>Tap the label's <strong>X</strong>, or the Scent cone button again, to hide it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}wind-scent-cone.webp\" alt=\"A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE, From: you\" loading=\"lazy\"></p>\n<ul><li>Moved the map away? The label says <strong>tap to show</strong> when the cone's start is out of sight. Tap the label and the\nmap brings the cone back into view.</li></ul>\n<ul><li>The cone gets wider as the wind gets lighter, because light wind swirls more.</li><li>Set how far it reaches under <strong>Settings → Units &amp; display → Scent cone length</strong>.</li><li>The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline\nuntil it runs out. Wind in the woods swirls: use it as a guide.</li></ul>"
+   "text": "1. Tap the Scent cone button on the map (the wavy lines). On a small phone with a card open, it may be under More (three dots). 2. A cone is drawn downwind from you: where your scent goes. The label says the wind and which way your scent drifts (\"Wind SW 6 mph · scent → NE\"). Under that it says where the cone starts: From: you . With a spot picked on the map (its card open), the cone is drawn from that spot instead ( From: and the spot's name). Pick another spot and the cone moves to it; close the card and it comes back to you. With no GPS fix yet, it starts at the map center ( From: map center ). 3. The map moves (and zooms out a little if it must) so the whole cone shows, clear of the buttons on the right and the card at the bottom. 4. Tap the label's X , or the Scent cone button again, to hide it. - Moved the map away? The label says tap to show when the cone's start is out of sight. Tap the label and the map brings the cone back into view. - The cone gets wider as the wind gets lighter, because light wind swirls more. - Set how far it reaches under More → Units & display → Scent cone length . - The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline until it runs out. Wind in the woods swirls: use it as a guide.",
+   "html": "<ol><li>Tap the <strong>Scent cone</strong> button on the map (the wavy lines). On a small phone with a card open, it may be under\n<strong>More</strong> (three dots).</li><li>A cone is drawn <strong>downwind</strong> from you: where your scent goes. The label says the wind and which way your scent\ndrifts (&quot;Wind SW 6 mph · scent → NE&quot;). Under that it says where the cone starts: <strong>From: you</strong>.\nWith a spot picked on the map (its card open), the cone is drawn from that spot instead (<strong>From:</strong> and the spot's\nname). Pick another spot and the cone moves to it; close the card and it comes back to you.\nWith no GPS fix yet, it starts at the map center (<strong>From: map center</strong>).</li><li>The map moves (and zooms out a little if it must) so the whole cone shows, clear of the buttons on the right and\nthe card at the bottom.</li><li>Tap the label's <strong>X</strong>, or the Scent cone button again, to hide it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}wind-scent-cone.webp\" alt=\"A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE, From: you\" loading=\"lazy\"></p>\n<ul><li>Moved the map away? The label says <strong>tap to show</strong> when the cone's start is out of sight. Tap the label and the\nmap brings the cone back into view.</li></ul>\n<ul><li>The cone gets wider as the wind gets lighter, because light wind swirls more.</li><li>Set how far it reaches under <strong>More → Units &amp; display → Scent cone length</strong>.</li><li>The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline\nuntil it runs out. Wind in the woods swirls: use it as a guide.</li></ul>"
   },
   {
    "slug": "show-scent-cone-from-a-spot",
@@ -1908,7 +1911,7 @@
   {
    "slug": "check-legal-shooting-light",
    "title": "Check legal shooting light, sunrise and sunset",
-   "summary": "Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset in Settings.",
+   "summary": "Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset under More.",
    "keywords": [
     "legal light",
     "shooting hours",
@@ -1931,8 +1934,8 @@
    "disclaimers": [
     "regs"
    ],
-   "text": "1. Tap Weather on the toolbar. 2. Under Today's hunting times : Legal light starts , Sunrise , Sunset and Legal light ends . 3. To match your state's rule, tap Settings and under Units & display → Legal shooting light pick 0, 15, 30 or 45 minutes before sunrise and after sunset (30 by default). These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.",
-   "html": "<ol><li>Tap <strong>Weather</strong> on the toolbar.</li><li>Under <strong>Today's hunting times</strong>: <strong>Legal light starts</strong>, <strong>Sunrise</strong>, <strong>Sunset</strong> and <strong>Legal light ends</strong>.</li><li>To match your state's rule, tap <strong>Settings</strong> and under <strong>Units &amp; display → Legal shooting light</strong> pick 0, 15, 30 or\n45 minutes before sunrise and after sunset (30 by default).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Weather with Today's hunting times: legal light starts, sunrise, sunset and legal light ends\" loading=\"lazy\"></p>\n<p>These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.</p>"
+   "text": "1. Tap Weather on the toolbar. 2. Under Today's hunting times : Legal light starts , Sunrise , Sunset and Legal light ends . 3. To match your state's rule, tap More and under Units & display → Legal shooting light pick 0, 15, 30 or 45 minutes before sunrise and after sunset (30 by default). These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.",
+   "html": "<ol><li>Tap <strong>Weather</strong> on the toolbar.</li><li>Under <strong>Today's hunting times</strong>: <strong>Legal light starts</strong>, <strong>Sunrise</strong>, <strong>Sunset</strong> and <strong>Legal light ends</strong>.</li><li>To match your state's rule, tap <strong>More</strong> and under <strong>Units &amp; display → Legal shooting light</strong> pick 0, 15, 30 or\n45 minutes before sunrise and after sunset (30 by default).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Weather with Today's hunting times: legal light starts, sunrise, sunset and legal light ends\" loading=\"lazy\"></p>\n<p>These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.</p>"
   },
   {
    "slug": "moon-and-solunar-times",
@@ -1996,7 +1999,7 @@
   {
    "slug": "download-an-offline-area",
    "title": "Download a map for no-signal use",
-   "summary": "Tap Settings, Offline maps, Download a new area; frame the area, name it, pick the detail and basemaps, then Download.",
+   "summary": "Tap More, Offline maps, Download a new area; frame the area, name it, pick the detail and basemaps, then Download.",
    "keywords": [
     "offline",
     "download",
@@ -2020,13 +2023,13 @@
     "not-survey",
     "web-app"
    ],
-   "text": "Download before you go. The area then works with no signal: map imagery, property lines, parcel IDs, public land and elevation. 1. On the map, move to your hunting area. 2. Tap Settings , then Offline maps , then Download a new area . 3. Move and zoom the map so the area is inside the yellow frame. 4. Type a name , e.g. \"Deer camp\". 5. Pick the Map detail : Standard , Detailed or Max detail . More detail is a bigger download. 6. Pick the Basemaps to save: Topo, Satellite, Shaded Relief. Satellite is the biggest. 7. Check the estimate (the area in acres or square miles, and about how many MB) and tap Download . ( Cancel , or Android's back button, goes back without downloading.) More detail - \"Too large — zoom in or lower the detail\". Make the frame smaller or pick less detail. Download the areas you hunt, not whole counties. - The web app runs low on space. Big downloads use a lot of storage on older phones. Delete areas you don't need. - Downloaded land data is a copy: it can be older than the county's records. Refresh it before the season. - With no signal, the map shows an Offline pill (or No map signal when the phone is connected but nothing loads): only downloaded areas show. Tap it to see your offline areas.",
-   "html": "<p>Download before you go. The area then works with no signal: map imagery, property lines, parcel IDs, public land and\nelevation.</p>\n<ol><li>On the map, move to your hunting area.</li><li>Tap <strong>Settings</strong>, then <strong>Offline maps</strong>, then <strong>Download a new area</strong>.</li><li>Move and zoom the map so the area is inside the yellow frame.</li><li>Type a <strong>name</strong>, e.g. &quot;Deer camp&quot;.</li><li>Pick the <strong>Map detail</strong>: <strong>Standard</strong>, <strong>Detailed</strong> or <strong>Max detail</strong>. More detail is a bigger download.</li><li>Pick the <strong>Basemaps</strong> to save: Topo, Satellite, Shaded Relief. Satellite is the biggest.</li><li>Check the estimate (the area in acres or square miles, and about how many MB) and tap <strong>Download</strong>. (<strong>Cancel</strong>, or\nAndroid's back button, goes back without downloading.)</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-frame.webp\" alt=\"Framing the area: name Catoosa ridge, map detail Standard, basemap Topo, the size estimate and Download\" loading=\"lazy\"></p>\n<details>\n<summary>More detail</summary>\n<ul><li><em>&quot;Too large — zoom in or lower the detail&quot;.</em> Make the frame smaller or pick less detail. Download the areas you\nhunt, not whole counties.</li><li><em>The web app runs low on space.</em> Big downloads use a lot of storage on older phones. Delete areas you don't need.</li><li>Downloaded land data is a copy: it can be older than the county's records. Refresh it before the season.</li><li>With no signal, the map shows an <strong>Offline</strong> pill (or <strong>No map signal</strong> when the phone is connected but nothing\nloads): only downloaded areas show. Tap it to see your offline areas.</li></ul>\n</details>"
+   "text": "Download before you go. The area then works with no signal: map imagery, property lines, parcel IDs, public land and elevation. 1. On the map, move to your hunting area. 2. Tap More , then Offline maps , then Download a new area . 3. Move and zoom the map so the area is inside the yellow frame. 4. Type a name , e.g. \"Deer camp\". 5. Pick the Map detail : Standard , Detailed or Max detail . More detail is a bigger download. 6. Pick the Basemaps to save: Topo, Satellite, Shaded Relief. Satellite is the biggest. 7. Check the estimate (the area in acres or square miles, and about how many MB) and tap Download . ( Cancel , or Android's back button, goes back without downloading.) More detail - \"Too large — zoom in or lower the detail\". Make the frame smaller or pick less detail. Download the areas you hunt, not whole counties. - The web app runs low on space. Big downloads use a lot of storage on older phones. Delete areas you don't need. - Downloaded land data is a copy: it can be older than the county's records. Refresh it before the season. - With no signal, the map shows an Offline pill (or No map signal when the phone is connected but nothing loads): only downloaded areas show. Tap it to see your offline areas.",
+   "html": "<p>Download before you go. The area then works with no signal: map imagery, property lines, parcel IDs, public land and\nelevation.</p>\n<ol><li>On the map, move to your hunting area.</li><li>Tap <strong>More</strong>, then <strong>Offline maps</strong>, then <strong>Download a new area</strong>.</li><li>Move and zoom the map so the area is inside the yellow frame.</li><li>Type a <strong>name</strong>, e.g. &quot;Deer camp&quot;.</li><li>Pick the <strong>Map detail</strong>: <strong>Standard</strong>, <strong>Detailed</strong> or <strong>Max detail</strong>. More detail is a bigger download.</li><li>Pick the <strong>Basemaps</strong> to save: Topo, Satellite, Shaded Relief. Satellite is the biggest.</li><li>Check the estimate (the area in acres or square miles, and about how many MB) and tap <strong>Download</strong>. (<strong>Cancel</strong>, or\nAndroid's back button, goes back without downloading.)</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-frame.webp\" alt=\"Framing the area: name Catoosa ridge, map detail Standard, basemap Topo, the size estimate and Download\" loading=\"lazy\"></p>\n<details>\n<summary>More detail</summary>\n<ul><li><em>&quot;Too large — zoom in or lower the detail&quot;.</em> Make the frame smaller or pick less detail. Download the areas you\nhunt, not whole counties.</li><li><em>The web app runs low on space.</em> Big downloads use a lot of storage on older phones. Delete areas you don't need.</li><li>Downloaded land data is a copy: it can be older than the county's records. Refresh it before the season.</li><li>With no signal, the map shows an <strong>Offline</strong> pill (or <strong>No map signal</strong> when the phone is connected but nothing\nloads): only downloaded areas show. Tap it to see your offline areas.</li></ul>\n</details>"
   },
   {
    "slug": "manage-offline-areas",
    "title": "Pause, refresh or delete an offline area",
-   "summary": "On Settings, Offline maps, each area has buttons to pause or resume, refresh a finished one, and delete it.",
+   "summary": "On More, Offline maps, each area has buttons to pause or resume, refresh a finished one, and delete it.",
    "keywords": [
     "offline maps",
     "offline areas",
@@ -2047,13 +2050,13 @@
    "section": "Offline maps",
    "image": "offline-done.webp",
    "disclaimers": [],
-   "text": "1. Tap Settings , then Offline maps . 2. For each area: - Pause or resume a download (tap play to resume once you have signal). - Refresh a finished one to get the latest data. - Delete it. 3. Tap an area to see it on the map.",
-   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Offline maps</strong>.</li><li>For each area:\n<ul><li><strong>Pause</strong> or <strong>resume</strong> a download (tap play to resume once you have signal).</li><li><strong>Refresh</strong> a finished one to get the latest data.</li><li><strong>Delete</strong> it.</li></ul></li><li>Tap an area to see it on the map.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-done.webp\" alt=\"The finished offline area Catoosa ridge with its land records, tiles and size, and refresh and delete buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline maps with no areas yet and the Download a new area button\" loading=\"lazy\"></p>"
+   "text": "1. Tap More , then Offline maps . 2. For each area: - Pause or resume a download (tap play to resume once you have signal). - Refresh a finished one to get the latest data. - Delete it. 3. Tap an area to see it on the map.",
+   "html": "<ol><li>Tap <strong>More</strong>, then <strong>Offline maps</strong>.</li><li>For each area:\n<ul><li><strong>Pause</strong> or <strong>resume</strong> a download (tap play to resume once you have signal).</li><li><strong>Refresh</strong> a finished one to get the latest data.</li><li><strong>Delete</strong> it.</li></ul></li><li>Tap an area to see it on the map.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-done.webp\" alt=\"The finished offline area Catoosa ridge with its land records, tiles and size, and refresh and delete buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline maps with no areas yet and the Download a new area button\" loading=\"lazy\"></p>"
   },
   {
    "slug": "free-up-storage-space",
    "title": "Free up space or keep land data while browsing",
-   "summary": "Under Settings, Data: Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles.",
+   "summary": "Under More, Data: Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles.",
    "keywords": [
     "storage",
     "space",
@@ -2073,8 +2076,8 @@
    "section": "Offline maps",
    "image": "settings-data.webp",
    "disclaimers": [],
-   "text": "1. Tap Settings and scroll to Data . 2. Save land data while browsing (on by default) keeps land data for areas you look at with signal. 3. Stored land records shows how many parcels and public-land units are on your phone. 4. Clear browsing cache frees space and keeps your downloaded offline areas. 5. Delete all offline map tiles frees the most space. Land data, spots and tracks are kept; you'll need signal or new downloads for map imagery.",
-   "html": "<ol><li>Tap <strong>Settings</strong> and scroll to <strong>Data</strong>.</li><li><strong>Save land data while browsing</strong> (on by default) keeps land data for areas you look at with signal.</li><li><strong>Stored land records</strong> shows how many parcels and public-land units are on your phone.</li><li><strong>Clear browsing cache</strong> frees space and keeps your downloaded offline areas.</li><li><strong>Delete all offline map tiles</strong> frees the most space. Land data, spots and tracks are kept; you'll need signal or\nnew downloads for map imagery.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-data.webp\" alt=\"Settings, Data: Data sources, Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles\" loading=\"lazy\"></p>"
+   "text": "1. Tap More and scroll to Data . 2. Save land data while browsing (on by default) keeps land data for areas you look at with signal. 3. Stored land records shows how many parcels and public-land units are on your phone. 4. Clear browsing cache frees space and keeps your downloaded offline areas. 5. Delete all offline map tiles frees the most space. Land data, spots and tracks are kept; you'll need signal or new downloads for map imagery.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Data</strong>.</li><li><strong>Save land data while browsing</strong> (on by default) keeps land data for areas you look at with signal.</li><li><strong>Stored land records</strong> shows how many parcels and public-land units are on your phone.</li><li><strong>Clear browsing cache</strong> frees space and keeps your downloaded offline areas.</li><li><strong>Delete all offline map tiles</strong> frees the most space. Land data, spots and tracks are kept; you'll need signal or\nnew downloads for map imagery.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-data.webp\" alt=\"More, Data: Data sources, Save land data while browsing, Stored land records, Clear browsing cache and Delete all offline map tiles\" loading=\"lazy\"></p>"
   },
   {
    "slug": "set-up-a-forecast-server",
@@ -2137,8 +2140,8 @@
     "privacy",
     "forecast-limits"
    ],
-   "text": "1. Tap Forecast on the toolbar (or Settings → Forecast ), then Pair a server . 2. Pick one way: - Scan QR code : in your server's web control panel open Settings , \"Pair CheapHunter (admin)\", and scan the QR code. Or tap Read QR code from a photo for a picture or screenshot of it. - Paste : copy the server's pairing text, tap Paste under \"Or paste the key someone sent you\", then Pair . - Enter by hand : type the server address and its access key (the admin access key the server shows), then tap Pair . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. The key stays on your phone and isn't included in backups.",
-   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar (or <strong>Settings → Forecast</strong>), then <strong>Pair a server</strong>.</li><li>Pick one way:\n<ul><li><strong>Scan QR code</strong>: in your server's web control panel open <strong>Settings</strong>, &quot;Pair CheapHunter (admin)&quot;, and scan the\nQR code. Or tap <strong>Read QR code from a photo</strong> for a picture or screenshot of it.</li><li><strong>Paste</strong>: copy the server's pairing text, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li><strong>Enter by hand</strong>: type the server address and its <strong>access key</strong> (the admin access key the server shows), then tap\n<strong>Pair</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Pairing text pasted into the box, with the Paste and Pair buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Enter by hand: a server address and a hidden access key, with the Pair button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
+   "text": "1. Tap Forecast on the toolbar (or More → Forecast ), then Pair a server . 2. Pick one way: - Scan QR code : in your server's web control panel open Settings , \"Pair CheapHunter (admin)\", and scan the QR code. Or tap Read QR code from a photo for a picture or screenshot of it. - Paste : copy the server's pairing text, tap Paste under \"Or paste the key someone sent you\", then Pair . - Enter by hand : type the server address and its access key (the admin access key the server shows), then tap Pair . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. The key stays on your phone and isn't included in backups.",
+   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar (or <strong>More → Forecast</strong>), then <strong>Pair a server</strong>.</li><li>Pick one way:\n<ul><li><strong>Scan QR code</strong>: in your server's web control panel open <strong>Settings</strong>, &quot;Pair CheapHunter (admin)&quot;, and scan the\nQR code. Or tap <strong>Read QR code from a photo</strong> for a picture or screenshot of it.</li><li><strong>Paste</strong>: copy the server's pairing text, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li><strong>Enter by hand</strong>: type the server address and its <strong>access key</strong> (the admin access key the server shows), then tap\n<strong>Pair</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Pairing text pasted into the box, with the Paste and Pair buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Enter by hand: a server address and a hidden access key, with the Pair button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
   },
   {
    "slug": "pair-with-a-share-key",
@@ -2676,7 +2679,7 @@
   {
    "slug": "back-up-your-data",
    "title": "Back up your spots and data",
-   "summary": "Tap Settings, Back up my data, add a password if you like, tap Back up and save the file somewhere safe.",
+   "summary": "Tap More, Back up my data, add a password if you like, tap Back up and save the file somewhere safe.",
    "keywords": [
     "backup",
     "back up",
@@ -2701,13 +2704,13 @@
     "backup",
     "web-app"
    ],
-   "text": "Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents and settings live only on your phone , and a backup holds all of them. Back them up now and then, with a password if you can: without one, anyone who has the file can read it. 1. Tap Settings , then Back up my data . 2. Type a password to encrypt the backup, or leave it blank for none. A forgotten password can't be recovered. 3. Tap Back up . 4. Pick where to save or send the file: Drive, iCloud, email, a messaging app… Your forecast server's key and saved forecast aren't in backups.",
-   "html": "<p>Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents\nand settings live <strong>only on your phone</strong>, and a backup holds all of them. Back them up now and then, with a password\nif you can: without one, anyone who has the file can read it.</p>\n<ol><li>Tap <strong>Settings</strong>, then <strong>Back up my data</strong>.</li><li>Type a password to encrypt the backup, or leave it blank for none. <strong>A forgotten password can't be recovered.</strong></li><li>Tap <strong>Back up</strong>.</li><li>Pick where to save or send the file: Drive, iCloud, email, a messaging app…</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"Your data: Back up my data, Restore from a backup, and Export spots, tracks and areas (GPX)\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}backup-password.webp\" alt=\"Password (optional): leave blank for no password. A forgotten password can't be recovered.\" loading=\"lazy\"></p>\n<p>Your forecast server's key and saved forecast aren't in backups.</p>"
+   "text": "Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents and settings live only on your phone , and a backup holds all of them. Back them up now and then, with a password if you can: without one, anyone who has the file can read it. 1. Tap More , then Back up my data . 2. Type a password to encrypt the backup, or leave it blank for none. A forgotten password can't be recovered. 3. Tap Back up . 4. Pick where to save or send the file: Drive, iCloud, email, a messaging app… Your forecast server's key and saved forecast aren't in backups.",
+   "html": "<p>Your spots, photos, tracks, areas, landowner contacts (the names, phones and emails you typed), permission documents\nand settings live <strong>only on your phone</strong>, and a backup holds all of them. Back them up now and then, with a password\nif you can: without one, anyone who has the file can read it.</p>\n<ol><li>Tap <strong>More</strong>, then <strong>Back up my data</strong>.</li><li>Type a password to encrypt the backup, or leave it blank for none. <strong>A forgotten password can't be recovered.</strong></li><li>Tap <strong>Back up</strong>.</li><li>Pick where to save or send the file: Drive, iCloud, email, a messaging app…</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"Your data: Back up my data, Restore from a backup, and Export spots, tracks and areas (GPX)\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}backup-password.webp\" alt=\"Password (optional): leave blank for no password. A forgotten password can't be recovered.\" loading=\"lazy\"></p>\n<p>Your forecast server's key and saved forecast aren't in backups.</p>"
   },
   {
    "slug": "restore-a-backup",
    "title": "Restore a backup or move to a new phone",
-   "summary": "Get the backup file onto the phone, tap Settings, Restore from a backup, pick the file, unlock it if needed and tap Restore.",
+   "summary": "Get the backup file onto the phone, tap More, Restore from a backup, pick the file, unlock it if needed and tap Restore.",
    "keywords": [
     "restore",
     "backup",
@@ -2729,13 +2732,13 @@
    "disclaimers": [
     "backup"
    ],
-   "text": "1. Get the backup file onto the phone (from Drive, email…). 2. Tap Settings → Restore from a backup and pick the file. 3. If it has a password, type it and tap Unlock . 4. Check what's in it, then tap Restore . A restore merges : items in the backup replace the same items on the phone, and nothing else is deleted. It works between the Android app and the web app (iPhone or Android) both ways.",
-   "html": "<ol><li>Get the backup file onto the phone (from Drive, email…).</li><li>Tap <strong>Settings → Restore from a backup</strong> and pick the file.</li><li>If it has a password, type it and tap <strong>Unlock</strong>.</li><li>Check what's in it, then tap <strong>Restore</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}backup-restore-confirm.webp\" alt=\"Restore this backup? With the date it was made and its spots, track and shape, merged with what's on this phone\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}backup-restored.webp\" alt=\"Backup restored, with what was restored\" loading=\"lazy\"></p>\n<p>A restore <strong>merges</strong>: items in the backup replace the same items on the phone, and nothing else is deleted. It works\nbetween the Android app and the web app (iPhone or Android) both ways.</p>"
+   "text": "1. Get the backup file onto the phone (from Drive, email…). 2. Tap More → Restore from a backup and pick the file. 3. If it has a password, type it and tap Unlock . 4. Check what's in it, then tap Restore . A restore merges : items in the backup replace the same items on the phone, and nothing else is deleted. It works between the Android app and the web app (iPhone or Android) both ways.",
+   "html": "<ol><li>Get the backup file onto the phone (from Drive, email…).</li><li>Tap <strong>More → Restore from a backup</strong> and pick the file.</li><li>If it has a password, type it and tap <strong>Unlock</strong>.</li><li>Check what's in it, then tap <strong>Restore</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}backup-restore-confirm.webp\" alt=\"Restore this backup? With the date it was made and its spots, track and shape, merged with what's on this phone\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}backup-restored.webp\" alt=\"Backup restored, with what was restored\" loading=\"lazy\"></p>\n<p>A restore <strong>merges</strong>: items in the backup replace the same items on the phone, and nothing else is deleted. It works\nbetween the Android app and the web app (iPhone or Android) both ways.</p>"
   },
   {
    "slug": "turn-on-automatic-backup",
    "title": "Turn on automatic backup (Android app)",
-   "summary": "In Settings switch on Automatic backup, add a password if you like, and choose one file on the phone or in a storage app.",
+   "summary": "On the More page switch on Automatic backup, add a password if you like, and choose one file on the phone or in a storage app.",
    "keywords": [
     "automatic backup",
     "auto backup",
@@ -2756,13 +2759,13 @@
    "disclaimers": [
     "backup"
    ],
-   "text": "Android app only. Browsers don't let web apps save files on their own. 1. Tap Settings and switch on Automatic backup . 2. Type a password to encrypt it, or leave it blank. 3. Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…). 4. Back up now runs it right away. Password changes the encryption, Stop automatic backups turns it off. It backs up only after you change something. The password isn't saved: only a key made from it is kept on the phone.",
-   "html": "<p>Android app only. Browsers don't let web apps save files on their own.</p>\n<ol><li>Tap <strong>Settings</strong> and switch on <strong>Automatic backup</strong>.</li><li>Type a password to encrypt it, or leave it blank.</li><li>Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).</li><li><strong>Back up now</strong> runs it right away. <strong>Password</strong> changes the encryption, <strong>Stop automatic backups</strong> turns it off.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"Settings, Your data, where Automatic backup sits in the Android app (the web app shows a note instead)\" loading=\"lazy\"></p>\n<p>It backs up only after you change something. The password isn't saved: only a key made from it is kept on the phone.</p>"
+   "text": "Android app only. Browsers don't let web apps save files on their own. 1. Tap More and switch on Automatic backup . 2. Type a password to encrypt it, or leave it blank. 3. Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…). 4. Back up now runs it right away. Password changes the encryption, Stop automatic backups turns it off. It backs up only after you change something. The password isn't saved: only a key made from it is kept on the phone.",
+   "html": "<p>Android app only. Browsers don't let web apps save files on their own.</p>\n<ol><li>Tap <strong>More</strong> and switch on <strong>Automatic backup</strong>.</li><li>Type a password to encrypt it, or leave it blank.</li><li>Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).</li><li><strong>Back up now</strong> runs it right away. <strong>Password</strong> changes the encryption, <strong>Stop automatic backups</strong> turns it off.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"More, Your data, where Automatic backup sits in the Android app (the web app shows a note instead)\" loading=\"lazy\"></p>\n<p>It backs up only after you change something. The password isn't saved: only a key made from it is kept on the phone.</p>"
   },
   {
    "slug": "export-gpx",
    "title": "Export spots, tracks and areas to GPX",
-   "summary": "Tap Settings, Export spots, tracks & areas (GPX) to get a file for other map apps and GPS units.",
+   "summary": "Tap More, Export spots, tracks & areas (GPX) to get a file for other map apps and GPS units.",
    "keywords": [
     "gpx",
     "export",
@@ -2784,13 +2787,13 @@
    "disclaimers": [
     "share-location"
    ],
-   "text": "1. Tap Settings . 2. Tap Export spots, tracks & areas (GPX) . 3. Pick where to save or send the file. A harvest or sighting carries its game in the description; harvest details (date taken, weapon, points, weight) are left out. A GPX file isn't a backup: use Back up my data for that.",
-   "html": "<ol><li>Tap <strong>Settings</strong>.</li><li>Tap <strong>Export spots, tracks &amp; areas (GPX)</strong>.</li><li>Pick where to save or send the file.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"Your data with Export spots, tracks and areas (GPX) at the bottom\" loading=\"lazy\"></p>\n<p>A harvest or sighting carries its game in the description; harvest details (date taken, weapon, points, weight) are\nleft out. A GPX file isn't a backup: use <a href=\"#howto/back-up-your-data\" data-howto=\"back-up-your-data\">Back up my data</a> for that.</p>"
+   "text": "1. Tap More . 2. Tap Export spots, tracks & areas (GPX) . 3. Pick where to save or send the file. A harvest or sighting carries its game in the description; harvest details (date taken, weapon, points, weight) are left out. A GPX file isn't a backup: use Back up my data for that.",
+   "html": "<ol><li>Tap <strong>More</strong>.</li><li>Tap <strong>Export spots, tracks &amp; areas (GPX)</strong>.</li><li>Pick where to save or send the file.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-your-data.webp\" alt=\"Your data with Export spots, tracks and areas (GPX) at the bottom\" loading=\"lazy\"></p>\n<p>A harvest or sighting carries its game in the description; harvest details (date taken, weapon, points, weight) are\nleft out. A GPX file isn't a backup: use <a href=\"#howto/back-up-your-data\" data-howto=\"back-up-your-data\">Back up my data</a> for that.</p>"
   },
   {
    "slug": "change-units-and-display",
    "title": "Change units, dark mode and display",
-   "summary": "Tap Settings and scroll to Units & display: appearance (light or dark), imperial or metric, coordinates, legal light and scent cone length.",
+   "summary": "Tap More and scroll to Units & display: appearance (light or dark), imperial or metric, coordinates, legal light and scent cone length.",
    "keywords": [
     "settings",
     "units",
@@ -2808,20 +2811,22 @@
     "switch to meters",
     "feet or meters",
     "change to metric",
-    "make the screen dark"
+    "make the screen dark",
+    "where are the settings",
+    "settings menu"
    ],
    "section": "Settings",
    "image": "settings-units.webp",
    "disclaimers": [
     "regs"
    ],
-   "text": "1. Tap Settings on the toolbar and scroll to Units & display . 2. Appearance : System follows your phone, or pick Light or Dark . 3. Units : Imperial (feet, miles, acres) or Metric . 4. Coordinates : Decimal , Deg Min Sec or MGRS . 5. Legal shooting light : minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule. 6. Scent cone length : how far the scent cone reaches.",
-   "html": "<ol><li>Tap <strong>Settings</strong> on the toolbar and scroll to <strong>Units &amp; display</strong>.</li><li><strong>Appearance</strong>: <strong>System</strong> follows your phone, or pick <strong>Light</strong> or <strong>Dark</strong>.</li><li><strong>Units</strong>: <strong>Imperial</strong> (feet, miles, acres) or <strong>Metric</strong>.</li><li><strong>Coordinates</strong>: <strong>Decimal</strong>, <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li><li><strong>Legal shooting light</strong>: minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule.</li><li><strong>Scent cone length</strong>: how far the scent cone reaches.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}settings.webp\" alt=\"The Settings screen: Hunt tools and Your data\" loading=\"lazy\"></p>"
+   "text": "1. Tap More on the toolbar and scroll to Units & display . 2. Appearance : System follows your phone, or pick Light or Dark . 3. Units : Imperial (feet, miles, acres) or Metric . 4. Coordinates : Decimal , Deg Min Sec or MGRS . 5. Legal shooting light : minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule. 6. Scent cone length : how far the scent cone reaches.",
+   "html": "<ol><li>Tap <strong>More</strong> on the toolbar and scroll to <strong>Units &amp; display</strong>.</li><li><strong>Appearance</strong>: <strong>System</strong> follows your phone, or pick <strong>Light</strong> or <strong>Dark</strong>.</li><li><strong>Units</strong>: <strong>Imperial</strong> (feet, miles, acres) or <strong>Metric</strong>.</li><li><strong>Coordinates</strong>: <strong>Decimal</strong>, <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li><li><strong>Legal shooting light</strong>: minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule.</li><li><strong>Scent cone length</strong>: how far the scent cone reaches.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}settings.webp\" alt=\"The More page: Hunting tools first, then Help, then your data and settings\" loading=\"lazy\"></p>"
   },
   {
    "slug": "support-the-project",
    "title": "Tip the project (optional)",
-   "summary": "Settings, Support the project opens the optional Ko-fi tip page in your browser; Cheap Hunter is free and always will be.",
+   "summary": "More, Support the project opens the optional Ko-fi tip page in your browser; Cheap Hunter is free and always will be.",
    "keywords": [
     "tip",
     "donate",
@@ -2841,13 +2846,13 @@
    "disclaimers": [
     "tips-only"
    ],
-   "text": "Like CheapHunter? It's free and always will be. If it helped you, tip whatever it was worth to you. 1. Tap Settings and scroll to Support the project . 2. Tap the row. The tip page (Ko-fi) opens in your browser. There are no ads, paid tiers or in-app payments, and the app loads nothing from Ko-fi.",
-   "html": "<p>Like CheapHunter? It's free and always will be. If it helped you, tip whatever it was worth to you.</p>\n<ol><li>Tap <strong>Settings</strong> and scroll to <strong>Support the project</strong>.</li><li>Tap the row. The tip page (Ko-fi) opens in your browser.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-data-legal.webp\" alt=\"Legal, and Support the project: an optional tip on Ko-fi, free forever\" loading=\"lazy\"></p>\n<p>There are no ads, paid tiers or in-app payments, and the app loads nothing from Ko-fi.</p>"
+   "text": "Like CheapHunter? It's free and always will be. If it helped you, tip whatever it was worth to you. 1. Tap More and scroll to Support the project . 2. Tap the row. The tip page (Ko-fi) opens in your browser. There are no ads, paid tiers or in-app payments, and the app loads nothing from Ko-fi.",
+   "html": "<p>Like CheapHunter? It's free and always will be. If it helped you, tip whatever it was worth to you.</p>\n<ol><li>Tap <strong>More</strong> and scroll to <strong>Support the project</strong>.</li><li>Tap the row. The tip page (Ko-fi) opens in your browser.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-data-legal.webp\" alt=\"Legal, and Support the project: an optional tip on Ko-fi, free forever\" loading=\"lazy\"></p>\n<p>There are no ads, paid tiers or in-app payments, and the app loads nothing from Ko-fi.</p>"
   },
   {
    "slug": "read-the-privacy-statement",
    "title": "See what leaves your phone (privacy)",
-   "summary": "Tap Settings, Privacy: no accounts, ads or analytics; the list of public services the app asks for data, and nothing else.",
+   "summary": "Tap More, Privacy: no accounts, ads or analytics; the list of public services the app asks for data, and nothing else.",
    "keywords": [
     "privacy",
     "data",
@@ -2870,13 +2875,13 @@
     "privacy",
     "owner-data"
    ],
-   "text": "1. Tap Settings and scroll to Legal . 2. Tap Privacy . In short: everything you save stays on your phone. The app asks public services only for map tiles, land data, weather and place searches, and talks to your own forecast server only if you pair one. There's an email address on that screen for privacy questions.",
-   "html": "<ol><li>Tap <strong>Settings</strong> and scroll to <strong>Legal</strong>.</li><li>Tap <strong>Privacy</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}privacy.webp\" alt=\"Privacy: no accounts, ads, analytics or server of its own, and the list of public services the app asks for data\" loading=\"lazy\"></p>\n<p>In short: everything you save stays on your phone. The app asks public services only for map tiles, land data,\nweather and place searches, and talks to your own forecast server only if you pair one. There's an email address on\nthat screen for privacy questions.</p>"
+   "text": "1. Tap More and scroll to Legal . 2. Tap Privacy . In short: everything you save stays on your phone. The app asks public services only for map tiles, land data, weather and place searches, and talks to your own forecast server only if you pair one. There's an email address on that screen for privacy questions.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Legal</strong>.</li><li>Tap <strong>Privacy</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}privacy.webp\" alt=\"Privacy: no accounts, ads, analytics or server of its own, and the list of public services the app asks for data\" loading=\"lazy\"></p>\n<p>In short: everything you save stays on your phone. The app asks public services only for map tiles, land data,\nweather and place searches, and talks to your own forecast server only if you pair one. There's an email address on\nthat screen for privacy questions.</p>"
   },
   {
    "slug": "read-the-disclaimer",
    "title": "Read the disclaimer and terms",
-   "summary": "Tap Settings, Disclaimer & terms to read the notice from the first start again.",
+   "summary": "Tap More, Disclaimer & terms to read the notice from the first start again.",
    "keywords": [
     "disclaimer",
     "terms",
@@ -2900,13 +2905,13 @@
     "regs",
     "not-legal-advice"
    ],
-   "text": "1. Tap Settings and scroll to Legal . 2. Tap Disclaimer & terms . All the safety notes in one place: Disclaimers and safety notes.",
-   "html": "<ol><li>Tap <strong>Settings</strong> and scroll to <strong>Legal</strong>.</li><li>Tap <strong>Disclaimer &amp; terms</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}disclaimer.webp\" alt=\"Disclaimer and terms: provided as-is, with no warranty; land information may be wrong\" loading=\"lazy\"></p>\n<p>All the safety notes in one place: <a href=\"https://ilikehamradio.github.io/cheapHunter/guide/disclaimers.html\" target=\"_blank\" rel=\"noopener noreferrer\">Disclaimers and safety notes</a>.</p>"
+   "text": "1. Tap More and scroll to Legal . 2. Tap Disclaimer & terms . All the safety notes in one place: Disclaimers and safety notes.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Legal</strong>.</li><li>Tap <strong>Disclaimer &amp; terms</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}disclaimer.webp\" alt=\"Disclaimer and terms: provided as-is, with no warranty; land information may be wrong\" loading=\"lazy\"></p>\n<p>All the safety notes in one place: <a href=\"https://ilikehamradio.github.io/cheapHunter/guide/disclaimers.html\" target=\"_blank\" rel=\"noopener noreferrer\">Disclaimers and safety notes</a>.</p>"
   },
   {
    "slug": "see-open-source-licenses",
    "title": "See open-source licenses and data credits",
-   "summary": "Tap Settings, Open-source licenses: the app's GPL license, every library's license, and credits for USGS, NWS, OpenStreetMap and state data.",
+   "summary": "Tap More, Open-source licenses: the app's GPL license, every library's license, and credits for USGS, NWS, OpenStreetMap and state data.",
    "keywords": [
     "licenses",
     "open source",
@@ -2928,8 +2933,8 @@
     "as-is",
     "weather-credit"
    ],
-   "text": "1. Tap Settings and scroll to Legal . 2. Tap Open-source licenses . Cheap Hunter is free software under the GNU General Public License v3 or later.",
-   "html": "<ol><li>Tap <strong>Settings</strong> and scroll to <strong>Legal</strong>.</li><li>Tap <strong>Open-source licenses</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}licenses.webp\" alt=\"Open-source licenses: the app's license and data credits for USGS, Nominatim, the National Weather Service and state land data\" loading=\"lazy\"></p>\n<p>Cheap Hunter is free software under the GNU General Public License v3 or later.</p>"
+   "text": "1. Tap More and scroll to Legal . 2. Tap Open-source licenses . Cheap Hunter is free software under the GNU General Public License v3 or later.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Legal</strong>.</li><li>Tap <strong>Open-source licenses</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}licenses.webp\" alt=\"Open-source licenses: the app's license and data credits for USGS, Nominatim, the National Weather Service and state land data\" loading=\"lazy\"></p>\n<p>Cheap Hunter is free software under the GNU General Public License v3 or later.</p>"
   },
   {
    "slug": "fix-a-blank-map",
@@ -2955,8 +2960,8 @@
    "section": "Quick fixes",
    "image": "offline-empty.webp",
    "disclaimers": [],
-   "text": "1. Check your signal. With signal, the map loads in a moment. 2. With no signal, only areas you downloaded show. Download your hunting areas before you go. 3. If you deleted the map tiles under Settings, run your offline areas again ( Refresh ).",
-   "html": "<ol><li>Check your signal. With signal, the map loads in a moment.</li><li>With no signal, only areas you <a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">downloaded</a> show. Download your hunting areas before\nyou go.</li><li>If you deleted the map tiles under Settings, run your offline areas again (<strong>Refresh</strong>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline maps with the Download a new area button\" loading=\"lazy\"></p>"
+   "text": "1. Check your signal. With signal, the map loads in a moment. 2. With no signal, only areas you downloaded show. Download your hunting areas before you go. 3. If you deleted the map tiles under More, run your offline areas again ( Refresh ).",
+   "html": "<ol><li>Check your signal. With signal, the map loads in a moment.</li><li>With no signal, only areas you <a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">downloaded</a> show. Download your hunting areas before\nyou go.</li><li>If you deleted the map tiles under More, run your offline areas again (<strong>Refresh</strong>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline maps with the Download a new area button\" loading=\"lazy\"></p>"
   },
   {
    "slug": "fix-missing-property-lines",
@@ -2980,8 +2985,8 @@
    "disclaimers": [
     "not-survey"
    ],
-   "text": "1. Tap Layers and switch on Property lines . 2. Zoom in: lines show only closer up. 3. Check that the state's source is on under Settings → Data sources → All states . 4. Your state isn't built in? Add your county. No signal and no download for the area? See Fix a blank or gray map.",
-   "html": "<ol><li>Tap <strong>Layers</strong> and switch on <strong>Property lines</strong>.</li><li>Zoom in: lines show only closer up.</li><li>Check that the state's source is on under <strong>Settings → Data sources → All states</strong>.</li><li>Your state isn't built in? <a href=\"#howto/add-your-county\" data-howto=\"add-your-county\">Add your county</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}layers.webp\" alt=\"Map Layers with the Property lines switch\" loading=\"lazy\"></p>\n<p>No signal and no download for the area? See <a href=\"#howto/fix-a-blank-map\" data-howto=\"fix-a-blank-map\">Fix a blank or gray map</a>.</p>"
+   "text": "1. Tap Layers and switch on Property lines . 2. Zoom in: lines show only closer up. 3. Check that the state's source is on under More → Data sources → All states . 4. Your state isn't built in? Add your county. No signal and no download for the area? See Fix a blank or gray map.",
+   "html": "<ol><li>Tap <strong>Layers</strong> and switch on <strong>Property lines</strong>.</li><li>Zoom in: lines show only closer up.</li><li>Check that the state's source is on under <strong>More → Data sources → All states</strong>.</li><li>Your state isn't built in? <a href=\"#howto/add-your-county\" data-howto=\"add-your-county\">Add your county</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}layers.webp\" alt=\"Map Layers with the Property lines switch\" loading=\"lazy\"></p>\n<p>No signal and no download for the area? See <a href=\"#howto/fix-a-blank-map\" data-howto=\"fix-a-blank-map\">Fix a blank or gray map</a>.</p>"
   },
   {
    "slug": "fix-poor-gps",
@@ -3161,7 +3166,7 @@
   "privacy": {
    "title": "What leaves your phone",
    "short": "Your data stays on your phone; the app only asks public map, land, weather and search services for what you use.",
-   "html": "<p>Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Your spots, tracks, notes, photos,\nlandowner contacts and downloaded maps stay on your phone (or in your browser, for the web app) and in backups you make. To work, the app\nasks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or\ncounty GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap\nNominatim), plus your own forecast server if you pair one. Nothing else is sent. See <em>Settings → Privacy</em> for the\nfull list.</p>"
+   "html": "<p>Cheap Hunter has no accounts, no ads, no analytics and no server of its own. Your spots, tracks, notes, photos,\nlandowner contacts and downloaded maps stay on your phone (or in your browser, for the web app) and in backups you make. To work, the app\nasks public services only for what its features need: map tiles and elevation (USGS), land data (PAD-US and state or\ncounty GIS servers), weather (National Weather Service) and the words you type into place search (OpenStreetMap\nNominatim), plus your own forecast server if you pair one. Nothing else is sent. See <em>More → Privacy</em> for the\nfull list.</p>"
   },
   "weather-credit": {
    "title": "Weather credits",
@@ -3216,7 +3221,7 @@
   "web-app": {
    "title": "Web app storage",
    "short": "The web app keeps its data in your browser, which may clear it: back up now and then.",
-   "html": "<p>The web app keeps its data in your browser, which may clear it, block location or stop GPS when the screen locks.\nBack up now and then with <em>Settings → Back up my data</em>.</p>"
+   "html": "<p>The web app keeps its data in your browser, which may clear it, block location or stop GPS when the screen locks.\nBack up now and then with <em>More → Back up my data</em>.</p>"
   },
   "as-is": {
    "title": "Provided as-is",
@@ -3236,18 +3241,18 @@
  },
  "images": {
   "areas.webp": "48ead6e06c00",
-  "backup-password.webp": "c7c87a86b984",
-  "backup-restore-confirm.webp": "92e4d35c4c2d",
-  "backup-restored.webp": "fe2a5ae78307",
+  "backup-password.webp": "fea8089194ae",
+  "backup-restore-confirm.webp": "05337c2b7737",
+  "backup-restored.webp": "afaea964fcb9",
   "camlink-panel.webp": "0312fb78d3bc",
   "camlink-picker.webp": "56a3565ad58c",
   "camlink-save-confirm.webp": "e28f9596d77d",
   "camlink-server.webp": "e19895daa560",
   "camlink-suggest.webp": "a58ca498aae7",
-  "conditions-solunar.webp": "9d00dc3c208b",
-  "conditions-week.webp": "3f64074f729b",
+  "conditions-solunar.webp": "6598a35677af",
+  "conditions-week.webp": "00afe96b7d4b",
   "conditions.webp": "c79772716ff1",
-  "disclaimer.webp": "c145052c9442",
+  "disclaimer.webp": "fbd2c73a6856",
   "forecast-activity.webp": "71b9d99ac865",
   "forecast-http-home.webp": "11b179d5ffc2",
   "forecast-http-strong-1.webp": "8943c8a5b457",
@@ -3273,54 +3278,54 @@
   "forecast-week.webp": "47690bee2df4",
   "forecast.webp": "cc9aba0f6f6b",
   "gps-page.webp": "c797c0f4b70a",
-  "howto-article.webp": "b33e62db63f1",
+  "howto-article.webp": "309f7d8a1e68",
   "howto-search.webp": "495a31096919",
   "install-android.webp": "2d3f4a3ff7b9",
   "install-web-iphone.webp": "c2913709d782",
   "land-add-county.webp": "1d829b771ec0",
   "land-contacts-empty.webp": "e3a2ce01ccf0",
   "land-data-sources.webp": "ee295656ab90",
-  "land-parcel-card.webp": "5d33851120c9",
+  "land-parcel-card.webp": "7663c48b8c9e",
   "land-parcel-details.webp": "72ba35143c85",
-  "land-parcel-lines.webp": "349e37ac8519",
+  "land-parcel-lines.webp": "532f8f53b3dc",
   "land-parcel-location.webp": "8addb9fdf40d",
   "land-permission-tracker.webp": "8d96084dc79f",
-  "land-public-card.webp": "bed894515351",
+  "land-public-card.webp": "ecd318b18fd2",
   "land-public-details.webp": "1184ed03e56c",
   "layers-legend.webp": "d16ab57f1ff3",
   "layers.webp": "8c3e44f78c1d",
-  "licenses.webp": "58c95b0f1a3a",
+  "licenses.webp": "4b7ae57603e3",
   "map-coordinates-menu.webp": "245ea09b8957",
-  "map-dark-relief.webp": "b14e21aa64ab",
-  "map-facing-cones.webp": "a3a11ac8619e",
+  "map-dark-relief.webp": "9c81a4d96ae9",
+  "map-facing-cones.webp": "9476d2457c0a",
   "map-gps-pill.webp": "0aaa25244da1",
   "map-keep-changes.webp": "a554446b210e",
-  "map-overview.webp": "8de40dd4b334",
-  "map-satellite.webp": "05e2cbcb3a2c",
-  "map-spot-adjust.webp": "578dc65d6e24",
-  "map-spot-move.webp": "fb9b72bc94f4",
-  "map-spot-selected.webp": "1b8b3cc5811a",
-  "map-spots-stacked.webp": "c4648d0fce80",
-  "map-which-spot.webp": "9a8d35e4347f",
+  "map-overview.webp": "49762bc99ac6",
+  "map-satellite.webp": "6cc33bf6a22c",
+  "map-spot-adjust.webp": "e251c0dedcd4",
+  "map-spot-move.webp": "6c8937143029",
+  "map-spot-selected.webp": "93d48d1f19ba",
+  "map-spots-stacked.webp": "c52bb2810c42",
+  "map-which-spot.webp": "859e09e5992b",
   "measure-area.webp": "4e42d7768653",
   "measure-distance.webp": "19ec0b7b2670",
   "measure-save.webp": "301da2ac7001",
-  "navigate.webp": "ab62173a489e",
-  "offline-done.webp": "3e47e0f38410",
+  "navigate.webp": "86d1b191b90f",
+  "offline-done.webp": "cdf2623e55dd",
   "offline-empty.webp": "6bbc36cabb73",
   "offline-frame.webp": "868d0c2421c0",
-  "privacy.webp": "e55c2bc8d4fa",
+  "privacy.webp": "7971437bbc78",
   "search-coordinates.webp": "b872d2b2d60a",
   "search-parcel-id.webp": "ea171400550d",
-  "search-pin.webp": "ae2210b1e88f",
+  "search-pin.webp": "b474c9d304e1",
   "search-places.webp": "d369e9bc2f39",
   "search-spots.webp": "6cfcc6f035e9",
-  "settings-data-legal.webp": "885395a3e4ce",
-  "settings-data.webp": "dec3b82da288",
-  "settings-help.webp": "c29ef954bd67",
-  "settings-units.webp": "efd63ddccbd1",
-  "settings-your-data.webp": "88a1f00bbce7",
-  "settings.webp": "dade3473f8d2",
+  "settings-data-legal.webp": "f6cff8ab9f79",
+  "settings-data.webp": "5f889a165e7f",
+  "settings-help.webp": "e062fab6d9f4",
+  "settings-units.webp": "5a5608a32715",
+  "settings-your-data.webp": "cb6e0dad3c3c",
+  "settings.webp": "e062fab6d9f4",
   "spot-facing-unset.webp": "723542d48d29",
   "spot-facing.webp": "60622db2c1fa",
   "spot-harvest-details.webp": "7b4763defe0f",
@@ -3336,13 +3341,14 @@
   "spots-list.webp": "4dfe0a3010ef",
   "start-disclaimer-accept.webp": "43b9f5370734",
   "start-disclaimer.webp": "f56c6c5f9b4b",
-  "start-welcome.webp": "c82328dfb35e",
+  "start-welcome.webp": "f34e00e783b5",
   "storage-drive.webp": "80e39fd1a470",
   "storage.webp": "282292debabb",
-  "track-recording.webp": "c4ef6f1b8d68",
+  "track-record-ask.webp": "9b20c75e1cb7",
+  "track-recording.webp": "f08d08dc8897",
   "tracks.webp": "e2df438759fb",
-  "wind-scent-cone-spot.webp": "61422d0e6a5b",
-  "wind-scent-cone.webp": "bf95c26775fc"
+  "wind-scent-cone-spot.webp": "3ea138b8fb43",
+  "wind-scent-cone.webp": "adea9574f78b"
  },
  "site": "https://ilikehamradio.github.io/cheapHunter/guide/",
  "guide": "https://github.com/ilikehamradio/cheapHunter/blob/master/docs/user-guide.md"

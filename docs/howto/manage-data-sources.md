@@ -1,6 +1,6 @@
 ---
 title: See or turn off a land data source
-summary: Open Settings, Data sources, tap All states: the built-in statewide layers and PAD-US public land, each with a switch; tap one to delete its stored data.
+summary: Open More, Data sources, tap All states: the built-in statewide layers and PAD-US public land, each with a switch; tap one to delete its stored data.
 keywords: data sources, states, coverage, pad-us, statewide parcels, sources, delete data
 synonyms: which states are covered, is my state covered, turn off a state, where does the data come from, delete stored parcels
 section: Land and property lines
@@ -8,7 +8,7 @@ order: 50
 image: land-data-sources.webp
 disclaimers: as-is, owner-data, not-survey
 ---
-1. Tap **Settings**, then **Data sources** (or **Layers → Manage data sources**).
+1. Tap **More**, then **Data sources** (or **Layers → Manage data sources**).
 2. Under **Built-in sources**, tap **All states**. It says how many there are and whether they're all on. It opens
    the list: PAD-US public land and the statewide property-line layers.
 3. Use a source's switch to turn it off.

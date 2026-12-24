@@ -66,7 +66,7 @@ const open = (key: string) => router.push(`/parcel/${encodeURIComponent(key)}`);
       <div class="sub coords">{{ coords }}</div>
       <div v-if="land === undefined" class="checking">Looking up the land here…</div>
       <div v-else-if="land === null" class="none">
-        No land record here yet. Property lines load in covered states when you have signal, or from an offline map you download (Settings → Offline maps).
+        No land record here yet. Property lines load in covered states when you have signal, or from an offline map you download (More → Offline maps).
       </div>
       <div v-else class="land">
         <template v-if="land.kind === 'public'">
