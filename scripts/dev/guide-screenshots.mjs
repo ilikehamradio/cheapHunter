@@ -453,6 +453,10 @@ async function main() {
       await page.locator('[data-testid="disclaimer-scroll"]').evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await page.waitForTimeout(800);
       await shot('start-disclaimer-accept');
+      await page.locator('.accept').filter({ hasText: 'I understand and agree' }).click();
+      await page.locator('.maplibregl-canvas').waitFor();
+      await page.locator('[data-test="welcome-card"]').waitFor({ timeout: 30000 });
+      await shot('start-welcome', { wait: 2500 });
     }
 
     console.log('==> Loading the demo data through Restore from a backup');

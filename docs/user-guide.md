@@ -247,6 +247,8 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 
 ![The end of the notice with the green I understand and agree button](images/start-disclaimer-accept.webp)
 
+![The Welcome card on the map: Use my location, three tips and Got it](images/start-welcome.webp)
+
 You can read the notice again any time: see [Read the disclaimer](#read-the-disclaimer-and-terms).
 
 <details>
