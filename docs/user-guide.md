@@ -63,7 +63,7 @@ and [Move around the map](#move-around-the-map).
   - [Add notes and photos to a spot](#add-notes-and-photos-to-a-spot)
   - [Change or copy a spot's coordinates](#change-or-copy-a-spots-coordinates)
   - [Pick a spot on the map and use its card](#pick-a-spot-on-the-map-and-use-its-card)
-  - [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together)
+  - [Pick one of several spots or pieces of land](#pick-one-of-several-spots-or-pieces-of-land)
   - [Edit a spot from the map (name, facing, field of view)](#edit-a-spot-from-the-map-name-facing-field-of-view)
   - [Move a spot on the map](#move-a-spot-on-the-map)
   - [See all your spots, search them and filter by type](#see-all-your-spots-search-them-and-filter-by-type)
@@ -538,7 +538,8 @@ wildlife management areas.
 2. Tap anywhere on shaded land. A card slides up with the kind of land, its name and acres, who manages it and
    whether the public can get in. Its buttons: **Navigate** (to where you tapped), **Mark spot** (a new spot where you
    tapped), **Measure** (from where you tapped), **Save offline** (frames the whole area for an
-   [offline download](#download-a-map-for-no-signal-use)) and **Details**.
+   [offline download](#download-a-map-for-no-signal-use)) and **Details**. Where property lines or other public land overlap
+   it, a **Which one?** list asks which piece first (see [Pick one of several spots or pieces of land](#pick-one-of-several-spots-or-pieces-of-land)).
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
    **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 
@@ -605,6 +606,9 @@ wrong side of a road, fence or creek. Confirm on the ground.
    - **Measure**: start measuring from where you tapped.
    - **Save offline**: frames the whole parcel for an [offline download](#download-a-map-for-no-signal-use).
    - **Details**: the parcel screen.
+
+   Where the parcel lies inside public land (or two pieces of land overlap), a **Which one?** list asks first: one row
+   per piece, named by its parcel ID or the public land's name (never an owner). Tap one for its card, or **Cancel**.
 2. Tap **Details** for the parcel screen.
 3. Under **Parcel**: the parcel ID (tap **Copy**, e.g. to give the county office), county, size, center point and
    which public source the lines came from.
@@ -821,18 +825,21 @@ The colors only show what you entered. Always confirm permission and the boundar
 
 ### Go to a set of coordinates
 
-*Type or paste coordinates in the search bar and tap Go to coordinates; a red pin and a land card show the spot.*
+*Type or paste coordinates in the search bar and tap Go to coordinates; a red pin and a card show the land there, with Navigate, Mark spot, Measure and Save offline.*
 
 1. Tap the search bar at the top of the map.
 2. Type or paste the coordinates, e.g. `36.0795, -84.8652` or `36°04'46"N 84°51'55"W`.
 3. Tap **Go to coordinates**.
 4. A red pin drops there and a card shows the land under it.
-5. From the card: **Details** opens the land, **Save spot** makes it a spot, **Copy** copies the coordinates.
+5. **Copy** next to the coordinates copies them. The card's buttons work like the land card's, starting at the pin:
+   **Navigate** (to the pin), **Mark spot** (a new spot at the pin, named after what you searched for), **Measure**
+   (from the pin), **Save offline** (frames about 2 miles across, around the pin, for an
+   [offline download](#download-a-map-for-no-signal-use)) and, when the pin is on land, **Details**.
 6. Tap the **X** on the card to remove the pin.
 
 ![Search with 36.0795, -84.8652 typed in and a Go to coordinates result](images/search-coordinates.webp)
 
-![A red pin on the map with a card: Dropped pin, the coordinates, Public land, and Details, Save spot and Copy](images/search-pin.webp)
+![A red pin on the map with a card: Dropped pin, the coordinates with Copy, Public land, and Navigate, Mark spot, Measure, Save offline and Details](images/search-pin.webp)
 
 Decimal, degrees-minutes-seconds and MGRS all work.
 
@@ -887,7 +894,8 @@ IDs in the app.
 3. Public land the phone already has shows right away. For places, press the keyboard's **Search** (Enter) key, or
    tap **Search the internet for "…"** (needs signal). When nothing on the phone matches, the screen says so and the
    button turns green.
-4. Tap a result to drop a pin there.
+4. Tap a result to drop a pin there. Its card has **Navigate**, **Mark spot** (named after the place), **Measure**,
+   **Save offline** and, on land, **Details** (see [Go to a set of coordinates](#go-to-a-set-of-coordinates)).
 
 ![Searching for Catoosa Wildlife Management Area finds it in the land records and, after Search the internet, under Places](images/search-places.webp)
 
@@ -920,7 +928,7 @@ Other ways to make a spot:
 - Tap the **Mark spot** button: where you stand, or at the **+** in the middle of the map (see
   [Mark where you're standing](#mark-where-youre-standing-or-the-place-at-the-)).
 - Tap **Spots → Add spot**, then type or paste coordinates.
-- Tap **Save spot** on a search pin or on a location someone sent you.
+- Tap **Mark spot** on a search pin or on a location someone sent you.
 - Tap land on the map, then **Mark spot** on its card: the spot starts where you tapped.
 
 <details>
@@ -1047,7 +1055,7 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 ![Creek camera picked on the map: its cone only, and a card with Edit, Move, Navigate, Share, Measure, Delete and a close button](images/map-spot-selected.webp)
 
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
-  opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together).
+  opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots or pieces of land](#pick-one-of-several-spots-or-pieces-of-land).
 - Where names would overlap, some hide until you zoom in. The icons and cones stay.
 - A badge or spot right under the picked one moves just aside, so both read. It never moves under the card or the
   buttons.
@@ -1063,9 +1071,9 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 
 [Back to contents](#contents)
 
-### Pick one of several spots that sit together
+### Pick one of several spots or pieces of land
 
-*Spots close together show as one badge with a count ("2 spots"); tap it and choose from the Which spot? list, or zoom in until they split.*
+*Spots close together show as one badge with a count ("2 spots"); tap it and choose from the Which spot? list, or zoom in until they split. A tap where land overlaps asks Which one?.*
 
 1. Spots whose icons would cover each other show as one round badge with a number, and a label like **2 spots**.
 2. Tap the badge. A **Which spot?** list shows the spots in it.
@@ -1081,6 +1089,18 @@ On a small phone the card never covers the round buttons: if they don't all fit 
   A long name with no room shows a short form in smaller type ("Feeder came…"). Only a name with no room even for
   that hides until you zoom in or move the map. Tap a spot to see its full name.
 
+#### Where land overlaps: Which one?
+
+A tax parcel can lie inside public land (a WMA, a national forest), and two public areas can overlap. A tap there
+asks **Which one?** instead of guessing:
+
+1. Tap the land. The **Which one?** list shows one row per piece of land under your finger, then any spot right by
+   it. Land is named by the public land's name or **Parcel** and its ID, never by an owner.
+2. Tap a row to open its card (see [Look up a parcel](#look-up-a-parcel-id-acres-and-county) and
+   [See public land](#see-who-manages-public-land-and-whether-its-open)). **Cancel**, Android's back button or a tap on the map closes the list.
+
+![The Which one? list: a tax parcel by its ID, the wildlife management area by name, and Cancel](images/map-which-one.webp)
+
 > **Good to know**
 >
 > - **GPS, compass and navigation can be wrong:** GPS, compass, distances and navigation can be wrong under cover: carry a map, a compass and a way to call for help. [More](#gps-compass-and-navigation-can-be-wrong)
@@ -1094,7 +1114,8 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
 2. Tap **Edit** on its card.
 3. Change what you need:
-   - **Name**: type a new name. A spot must have a name.
+   - **Name**: type a new name. A spot must have a name. **Move**, beside the name, drags the spot on the map (see
+     [Move a spot](#move-a-spot-on-the-map)).
    - **Facing**: move the slider, or tap one of the eight directions.
    - **Field of view**: move its slider. How wide the cone is.
 4. The spot's yellow cone and its name on the map follow as you go.
@@ -1102,6 +1123,8 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 
 ![The spot card open for editing: the name, the Facing and Field of view sliders, All details, the yellow cone on the map above, and Save and Cancel](images/map-spot-adjust.webp)
 
+- **Cancel**, **All details** and **Save** stay at the bottom of the card. On a small phone the sliders scroll above
+  them, and the map center and GPS pills step aside while you edit so the spot and its cone stay in view.
 - For the type, notes, photos and the rest, tap **All details**, between Cancel and Save. It opens the spot's page. With
   changes not saved, the app asks **Keep your changes?** first.
 - Tap the map with changes not saved and the app asks **Keep your changes?**: **Save**, **Discard**, or **Cancel** to
@@ -1538,9 +1561,10 @@ Android app only.
 
 1. In the text, email or app, select the coordinates or the map link (Google, Apple, OpenStreetMap or a geo: link).
 2. Tap **Share** or **Open with** and pick **Cheap Hunter**.
-3. The place opens on the map with the land there. Tap **Save spot** to keep it.
+3. The place opens on the map with the land there. Tap **Mark spot** to keep it as a spot (nothing is saved until you
+   tap Save), or **Navigate** to go there.
 
-![A red pin on the map with its land card and the Save spot button](images/search-pin.webp)
+![A red pin on the map with its card: the coordinates with Copy, the land, and Navigate, Mark spot, Measure, Save offline and Details](images/search-pin.webp)
 
 - In the web app, copy the coordinates and [paste them into search](#go-to-a-set-of-coordinates) instead.
 - Google short links (maps.app.goo.gl) need signal: the app asks Google where the link points. Nothing else is sent.

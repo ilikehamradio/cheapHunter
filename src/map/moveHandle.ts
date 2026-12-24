@@ -216,3 +216,12 @@ export function knobDrag(opts: {
   }
   return { down, move, up, cancel: up, dragging: () => drag !== null, panning: () => !!drag && drag.frame !== null };
 }
+
+/**
+ * Which side of the knob its "moved 12 ft" chip goes: away from the spot when the knob is beside it; else toward the
+ * middle of the room, so near the map buttons on the right it reads leftward and never runs under their labels.
+ */
+export function chipSide(knobX: number, side: Side, room: Room): 'left' | 'right' {
+  if (side === 'left' || side === 'right') return side;
+  return knobX > (room.left + room.right) / 2 ? 'left' : 'right';
+}

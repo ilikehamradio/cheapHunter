@@ -1,8 +1,8 @@
 ---
-title: Pick one of several spots that sit together
-summary: Spots close together show as one badge with a count ("2 spots"); tap it and choose from the Which spot? list, or zoom in until they split.
-keywords: stacked, badge, cluster, group, which spot, overlap, count, zoom
-synonyms: 2 spots, 3 spots, spots on top of each other, can't tap the right spot, number on the map, markers overlapping, grouped spots
+title: Pick one of several spots or pieces of land
+summary: Spots close together show as one badge with a count ("2 spots"); tap it and choose from the Which spot? list, or zoom in until they split. A tap where land overlaps asks Which one?.
+keywords: stacked, badge, cluster, group, which spot, which one, overlap, count, zoom, parcel, public land
+synonyms: 2 spots, 3 spots, spots on top of each other, can't tap the right spot, number on the map, markers overlapping, grouped spots, parcel inside public land, wrong land card opens
 section: Spots
 order: 56
 image: map-spots-stacked.webp
@@ -21,3 +21,15 @@ disclaimers: gps-accuracy
 - Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs.
   A long name with no room shows a short form in smaller type ("Feeder came…"). Only a name with no room even for
   that hides until you zoom in or move the map. Tap a spot to see its full name.
+
+#### Where land overlaps: Which one?
+
+A tax parcel can lie inside public land (a WMA, a national forest), and two public areas can overlap. A tap there
+asks **Which one?** instead of guessing:
+
+1. Tap the land. The **Which one?** list shows one row per piece of land under your finger, then any spot right by
+   it. Land is named by the public land's name or **Parcel** and its ID, never by an owner.
+2. Tap a row to open its card (see [Look up a parcel](look-up-a-parcel.md) and
+   [See public land](see-public-land.md)). **Cancel**, Android's back button or a tap on the map closes the list.
+
+![The Which one? list: a tax parcel by its ID, the wildlife management area by name, and Cancel](../images/map-which-one.webp)

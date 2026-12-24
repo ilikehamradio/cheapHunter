@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { focusMaxZoom } from '../../src/lib/basemaps';
 import { distanceM } from '../../src/lib/geo';
 import {
-  EDGE_PX, edgeVelocity, KNOB_PX, knobDrag, metresPerPx, MOVE_ZOOM, PAN_MAX, PAN_MIN, placeKnob, STEM_PX, unprojectOffset, type DragMap,
+  chipSide, EDGE_PX, edgeVelocity, KNOB_PX, knobDrag, metresPerPx, MOVE_ZOOM, PAN_MAX, PAN_MIN, placeKnob, STEM_PX, unprojectOffset, type DragMap,
 } from '../../src/map/moveHandle';
 
 const O: [number, number] = [-108.45, 33.3];
@@ -238,5 +238,17 @@ describe('move zoom', () => {
     const mini = readFileSync('src/components/FacingMiniMap.vue', 'utf8');
     expect(mini).toContain('Math.min(MOVE_ZOOM,');
     expect(mini).not.toContain('MOVE_MAX_ZOOM');
+  });
+});
+
+describe('chipSide (the "moved 12 ft" chip)', () => {
+  const room = { top: 100, bottom: 450, left: 8, right: 290 };
+  test('beside the spot: away from it', () => {
+    expect(chipSide(100, 'left', room)).toBe('left');
+    expect(chipSide(250, 'right', room)).toBe('right');
+  });
+  test('below or above: toward the middle, so it never runs under the map buttons on the right', () => {
+    expect(chipSide(200, 'below', room)).toBe('left');
+    expect(chipSide(100, 'above', room)).toBe('right');
   });
 });

@@ -16,11 +16,11 @@ import ParcelCard from '../components/ParcelCard.vue';
 import SearchPinCard from '../components/SearchPinCard.vue';
 import MoveHandle from '../components/MoveHandle.vue';
 import SpotCard from '../components/SpotCard.vue';
-import SpotChooser from '../components/SpotChooser.vue';
+import SpotChooser, { type ChooserRow } from '../components/SpotChooser.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { choose, confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
-import { mapTapClosesSpot, stackedSpots, tapGroup, tapSpot, useSpotBack } from '../composables/spotSelection';
+import { mapTapClosesSpot, spotsNearPoint, stackedSpots, tapGroup, tapSpot, useSpotBack } from '../composables/spotSelection';
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
 import { BASEMAPS, buildStyle, capFocusZoom, focusMaxZoom, TILE_PROTOCOL } from '../lib/basemaps';
 import { focusZoom } from '../lib/facing';
@@ -42,7 +42,8 @@ import { listShapes, listWaypoints, saveShape, type Shape, type Waypoint } from 
 import { setSettings, settings } from '../lib/settings';
 import type { Bbox } from '../lib/sources';
 import { LAUNCH_ZOOM, locateOnLaunch } from '../lib/startLocation';
-import { kvGet, kvSet } from '../lib/db';
+import { getFeature, kvGet, kvSet, type FeatureRow } from '../lib/db';
+import { isLandChoice, landChoices } from '../lib/landCard';
 import WelcomeCard from '../components/WelcomeCard.vue';
 import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
 import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
@@ -55,8 +56,8 @@ import {
 } from '../map/markers';
 import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
 import { areaLabelPoint, guessAreaLabel, lineLabelPoint, type Pt } from '../map/labelAnchors';
-import { controlsBottom } from '../map/mapControls';
-import { cardCap, cardComfort, FAB_CLEAR_PX, fabsBeside, fitFabs, toolsBadge } from '../map/fabFit';
+import { CONTROLS_GAP, controlsBottom } from '../map/mapControls';
+import { cardCap, cardComfort, EDIT_FAB_SLOTS, FAB_CLEAR_PX, fabsBeside, fitFabs, overlayBottom, toolsBadge } from '../map/fabFit';
 import { compassText, isTurned } from '../map/mapTurn';
 import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
 import { onAppResume } from '../lib/resumeRecovery';
@@ -117,8 +118,8 @@ const mapShowing = ref(false);
 let glWatch: GlWatch | null = null;
 let stopResume: (() => void) | null = null;
 onIonViewWillLeave(() => (mapShowing.value = false));
-/** Spots stacked under one tap ("Which spot?"), or null. */
-const choosing = ref<Waypoint[] | null>(null);
+/** Spots stacked under one tap ("Which spot?"), or land overlapping under it ("Which one?"), or null. */
+const choosing = ref<ChooserRow[] | null>(null);
 // Android back closes what's open on the map (a move, quick edit, the chooser, the spot, land card, search pin,
 // Measure, the area picker, navigation) one at a time, before it leaves the map
 useSpotBack(() => mapShowing.value, choosing, {
@@ -191,9 +192,12 @@ function liftForAdjust() {
  */
 function clearMapArea(m: MlMap, bottom: number) {
   const box = m.getContainer().getBoundingClientRect();
-  const fabs = m.getContainer().parentElement?.querySelector('.fabs')?.getBoundingClientRect();
+  const wrap = m.getContainer().parentElement;
+  const fabs = wrap?.querySelector('.fabs')?.getBoundingClientRect();
   const right = fabs && fabs.width ? fabs.left - box.left - 6 : box.width;
-  return { left: 0, right, top: 100, bottom };
+  // under whatever shows at the top (the search bar, the coordinate and GPS pills, the wind label)
+  const tops = [...(wrap?.querySelectorAll(':scope > .top > *') ?? [])].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+  return { left: 0, right, top: overlayBottom(tops, box.top), bottom };
 }
 /**
  * Short phones: the tallest a card may be (px), so at least Layers and More stay clear above it (see map/fabFit.ts). The
@@ -223,15 +227,26 @@ function fitControls() {
   // north up and not turning with you: the compass steps aside first (nothing to put back), so a card or panel doesn't
   // push My location behind Map tools just to keep it
   const optional = !settings.mapTurns && !mapTurned.value;
-  const panelTops = slot ? [] : tops();
+  // a panel at the bottom (Measure, navigation): the map credits (USGS The National Map ⓘ) sit just above it, under the
+  // buttons' labels, so the buttons fit above the credits too (a 320 px phone: no label under the chip)
+  // (placed CONTROLS_GAP above the panel: see measureControls; measured from the panel, as it may not have moved yet)
+  const credit = slot ? 0 : (b.parentElement?.querySelector('.maplibregl-ctrl-bottom-right')?.getBoundingClientRect().height ?? 0);
+  const bare = slot ? [] : tops();
+  const panelTops = bare.length && credit ? [...bare, Math.min(...bare) - CONTROLS_GAP - credit] : bare;
   const ids = fabsBeside(fabIds.value, optional, (n) =>
     slot ? cardComfort(slotBottom, fabsTop, n) : !panelTops.length || fitFabs(fabIds.value, Math.min(...panelTops) - FAB_CLEAR_PX - fabsTop).shown.length >= n,
   );
-  cardRoom.value = slot ? cardCap(slotBottom, fabsTop, ids.length) : null;
+  // the quick edit (not a move: that wants the map) gets the room of one more button for its sliders
+  const editing = !!spotAdjust.editing && !spotAdjust.editing.moving;
+  cardRoom.value = slot ? cardCap(slotBottom, fabsTop, ids.length, undefined, editing ? EDIT_FAB_SLOTS : undefined) : null;
   const t = slot ? tops() : panelTops;
   const fit = t.length ? fitFabs(ids, Math.min(...t) - FAB_CLEAR_PX - fabsTop) : null;
   fabFit.value = fit && fit.shown.length < fabIds.value.length ? fit : null;
 }
+// the quick edit's card grew once it got more room (short phone, see fitControls): glide the spot into the clear map again
+watch(cardRoom, () => {
+  if (spotAdjust.editing && !spotAdjust.editing.moving) liftForAdjust();
+});
 /** Each round button's icon, also on its row under Map tools and on the Map tools button itself. */
 const fabIcon = (id: FabId) =>
   ({ layers: 'layers-outline', locate: me.value ? 'crosshairs-gps' : 'crosshairs', mark: 'map-marker-plus', scent: 'weather-windy', compass: 'compass-outline' })[id];
@@ -282,11 +297,27 @@ function keepAboveCard(w: Waypoint) {
     m.easeTo({ center: [w.lon, w.lat], zoom, offset: [(r.right - m.getContainer().clientWidth) / 2, -CARD_LIFT_PX], duration: 500 });
   }
 }
-/** Picked in "Which spot?": selected (its card has Edit). */
-function chooseSpot(w: Waypoint) {
+/** Picked in "Which spot?" or "Which one?": a spot is selected (its card has Edit); land opens its card. */
+function chooseSpot(w: ChooserRow) {
   choosing.value = null;
+  if (isLandChoice(w)) {
+    mapBus.select(w.key, w.at);
+    return;
+  }
   mapBus.selectSpot(w.id);
   keepAboveCard(w);
+}
+let chooseSeq = 0;
+/** "Which one?": a row per piece of land under the tap (named by public land name or parcel ID), then the spots. */
+async function chooseAt(keys: string[], near: Waypoint[], at: [number, number]) {
+  const seq = ++chooseSeq;
+  const rows = (await Promise.all(keys.map((k) => getFeature(k)))).filter((r): r is FeatureRow => !!r);
+  if (seq !== chooseSeq || mapBus.mode !== 'browse') return;
+  const lands = landChoices(rows, at);
+  if (lands.length + near.length > 1) {
+    mapBus.select(null);
+    choosing.value = [...lands, ...near];
+  } else mapBus.select(lands[0]?.key ?? null, at);
 }
 function select(w: Waypoint) {
   const was = mapBus.selectedSpot;
@@ -739,6 +770,9 @@ onMounted(() => {
   m.on('move', checkCenterMark);
   m.on('moveend', checkConeShown);
   m.on('resize', fitControls);
+  // the credits opened or closed (ⓘ): fit the buttons above them again
+  const creditCorner = m.getContainer().querySelector('.maplibregl-ctrl-bottom-right');
+  if (creditCorner && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fitControls()).observe(creditCorner);
   // markers sliding under the search bar, the pills, the buttons or the card fade and take no taps
   m.on('move', queueFadeCovered);
   m.on('dragstart', (e) => {
@@ -757,8 +791,16 @@ onMounted(() => {
     // a spot selected (or being picked): this tap only closes it, and opens no parcel; the next tap is a normal one
     if (mapTapClosesSpot(choosing, () => void settleAdjust())) return;
     const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-hit'] });
+    const at: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+    // land overlapping under the tap (a parcel inside public land), or land with a spot right by the tap: "Which one?"
+    const keys = [...new Set(feats.map((f) => f.properties?.key as string | undefined).filter((k): k is string => !!k))];
+    const near = keys.length ? spotsNearPoint([e.point.x, e.point.y], waypoints.value.filter((w) => wpEls.has(w.id)), (c) => { const p = m.project(c); return [p.x, p.y]; }) : [];
+    if (keys.length > 1 || (keys.length && near.length)) {
+      void chooseAt(keys, near, at);
+      return;
+    }
     const hit = feats.find((f) => f.properties?.kind === 'parcel') ?? feats[0];
-    mapBus.select((hit?.properties?.key as string) ?? null, [e.lngLat.lng, e.lngLat.lat]);
+    mapBus.select((hit?.properties?.key as string) ?? null, at);
   });
 
   // long-press (touch) or right-click (mouse): drop a waypoint.
@@ -1017,7 +1059,7 @@ function labelRoom(m: MlMap): { clear: Box; blockers: Box[] } {
     const r = el?.getBoundingClientRect();
     return r && r.width && r.height ? { x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top } : null;
   };
-  const tops = [...(wrap?.querySelectorAll('.top > *') ?? [])].map(rel).filter((b): b is Box => !!b);
+  const tops = [...(wrap?.querySelectorAll(':scope > .top > *') ?? [])].map(rel).filter((b): b is Box => !!b);
   const bottoms = [...(bottomEl.value?.querySelectorAll(':scope > :not(.card-slot), .card-slot > *') ?? [])].map(rel).filter((b): b is Box => !!b);
   const fabs = rel(wrap?.querySelector('.fabs'));
   const y0 = Math.max(rel(wrap?.querySelector('.top'))?.y0 ?? 0, ...tops.map((b) => b.y1)) + 6;
@@ -1428,7 +1470,7 @@ const compass = computed(() => compassText(settings.mapTurns, mapTurned.value));
 /** While navigating, the compass (in the banner) shows when the map isn't north up. On the map it always shows. */
 const showCompassRose = computed(() => facing.value || mapTurned.value);
 // the compass came or went: fit the map buttons again (see fitControls)
-watch([fabIds, () => settings.mapTurns, mapTurned], () => void nextTick(fitControls));
+watch([fabIds, () => settings.mapTurns, mapTurned, () => !!spotAdjust.editing && !spotAdjust.editing.moving], () => void nextTick(fitControls));
 function northUp() {
   if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
   else map.value?.easeTo({ bearing: 0, duration: 500 });
@@ -1524,7 +1566,7 @@ function fly(t: typeof mapBus.flyTarget) {
 <template>
   <ion-page>
     <ion-content :scroll-y="false">
-      <div class="wrap" :class="{ 'card-open': cardOpen }" :style="ctrlBottom ? { '--ctrl-bottom': `${ctrlBottom}px` } : undefined">
+      <div class="wrap" :class="{ 'card-open': cardOpen, 'spot-editing': !!spotAdjust.editing }" :style="ctrlBottom ? { '--ctrl-bottom': `${ctrlBottom}px` } : undefined">
         <div ref="mapEl" class="map" />
         <!-- moving the selected spot: a crosshair on its place and a knob to drag (outside the map: no pan) -->
         <MoveHandle
@@ -1672,7 +1714,7 @@ function fly(t: typeof mapBus.flyTarget) {
         <div ref="bottomEl" class="bottom" data-toast-anchor :style="cardRoom ? { '--card-room': `${cardRoom}px` } : undefined">
           <!-- the spot chooser and the selected spot's card come first: a parcel or search pin card only without them -->
           <div v-if="choosing && mapBus.mode === 'browse' && !navigating" class="card-slot">
-            <SpotChooser :spots="choosing" @pick="chooseSpot" @cancel="choosing = null" />
+            <SpotChooser :rows="choosing" @pick="chooseSpot" @cancel="choosing = null" />
           </div>
           <div v-else-if="selectedSpot && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SpotCard
@@ -1687,7 +1729,7 @@ function fly(t: typeof mapBus.flyTarget) {
             <ParcelCard :feature-key="mapBus.selectedKey" :at="mapBus.selectedAt" @close="mapBus.select(null)" @measure="measureFromLand" />
           </div>
           <div v-else-if="mapBus.searchPin && !mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
-            <SearchPinCard :pin="mapBus.searchPin" @land="pinLandKey = $event" @close="mapBus.setSearchPin(null)" />
+            <SearchPinCard :pin="mapBus.searchPin" @land="pinLandKey = $event" @close="mapBus.setSearchPin(null)" @measure="measureFromLand" />
           </div>
           <div v-else-if="welcome && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <WelcomeCard :located="!!me" :denied="meStatus === 'denied'" @locate="welcomeLocate" @done="welcomeDone" />
@@ -1895,6 +1937,13 @@ function fly(t: typeof mapBus.flyTarget) {
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+}
+/* a short phone editing or moving a spot: the map center and GPS pills step aside, so the spot and its cone show in
+   the clear map between the search bar and the card (the card's Move has its own My location ±accuracy) */
+@media (max-height: 700px) {
+  .spot-editing .coord-row {
+    display: none;
+  }
 }
 .rec {
   background: var(--ch-accent);

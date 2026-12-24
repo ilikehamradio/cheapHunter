@@ -459,6 +459,13 @@ async function main() {
       await page.waitForTimeout(500);
     };
     const want = (g) => !ONLY || ONLY.has(g);
+    /** A tap where land overlaps opens "Which one?": pick the row whose name matches (no chooser: nothing to do). */
+    const pickLand = async (name) => {
+      await page.waitForTimeout(600);
+      if (!(await page.locator('[aria-label="Which one?"]').count())) return;
+      await page.locator('[data-test^="choose-land-"]', { has: page.locator('.nm', { hasText: name }) }).first().click();
+      await page.locator('[data-test="land-card"]').waitFor();
+    };
 
     // ------------------------------------------------------------------------ first start
     if (want('start')) {
@@ -529,6 +536,7 @@ async function main() {
       await openMap({ showWaypoints: false, showTracks: false, showShapes: false });
       await tapMap(...LAND_TAP);
       await page.locator('.map-card').waitFor();
+      await pickLand(/WMA|Wildlife/);
       await shot('land-public-card', { wait: 1200 });
       await page.locator('[data-test="land-details"]').click();
       await page.waitForURL(/\/parcel\//);
@@ -540,6 +548,10 @@ async function main() {
       await openMap({ showParcels: true, showWaypoints: false, showTracks: false, showShapes: false });
       await tapMap(...LAND_TAP);
       await page.locator('.map-card').waitFor();
+      // the tax parcel overlaps the public land here: "Which one?" lists each piece (by parcel ID or public land name)
+      await page.locator('[aria-label="Which one?"]').waitFor({ timeout: 15000 });
+      await shot('map-which-one', { wait: 900 });
+      await pickLand(/^Parcel|Property lines/);
       await shot('land-parcel-card', { wait: 1200 });
       await page.locator('[data-test="land-details"]').click();
       await page.waitForURL(/\/parcel\//);
@@ -1090,7 +1102,16 @@ async function main() {
       await visible('[data-test="spot-move"]').click();
       const knob = visible('[data-test="move-knob"]');
       await knob.waitFor();
-      const kb = await knob.boundingBox();
+      // Move glides the spot clear of the card first: grab the knob only once it holds still, else the press lands on
+      // the map where the knob was (and nothing moves: no "moved" chip)
+      let kb = await knob.boundingBox();
+      for (let i = 0; i < 40; i++) {
+        await page.waitForTimeout(150);
+        const nb = await knob.boundingBox();
+        const still = Math.abs(nb.x - kb.x) < 0.5 && Math.abs(nb.y - kb.y) < 0.5;
+        kb = nb;
+        if (still) break;
+      }
       const kx = kb.x + kb.width / 2;
       const ky = kb.y + kb.height / 2;
       await page.mouse.move(kx, ky);

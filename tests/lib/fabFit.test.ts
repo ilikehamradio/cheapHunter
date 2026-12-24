@@ -3,7 +3,7 @@
  * scrolls inside (its actions never run behind the toolbar), and markers under the bars fade and take no taps.
  */
 import { readFileSync } from 'node:fs';
-import { CARD_FAB_SLOTS, cardCap, cardComfort, COMFORT_CARD_PX, FAB_CLEAR_PX, FAB_SLOT_PX, fabsBeside, fitFabs, MIN_CARD_PX, toolsBadge } from '../../src/map/fabFit';
+import { CARD_FAB_SLOTS, cardCap, EDIT_FAB_SLOTS, overlayBottom, cardComfort, COMFORT_CARD_PX, FAB_CLEAR_PX, FAB_SLOT_PX, fabsBeside, fitFabs, MIN_CARD_PX, toolsBadge } from '../../src/map/fabFit';
 import { underOverlay } from '../../src/map/stacking';
 
 const FABS = ['layers', 'locate', 'mark', 'scent'] as const;
@@ -43,6 +43,10 @@ describe('fitFabs', () => {
 });
 
 describe('cardCap', () => {
+  test('the quick edit keeps only Map tools beside it: one more button of room (short phone)', () => {
+    expect(cardCap(546, 134, 4, FAB_SLOT_PX, EDIT_FAB_SLOTS) - cardCap(546, 134, 4)).toBe(FAB_SLOT_PX);
+    expect(cardCap(706, 136, 4, FAB_SLOT_PX, EDIT_FAB_SLOTS)).toBe(cardCap(706, 136, 4)); // a tall phone: no change
+  });
   // 360 x 640 with a 24 px status bar: the buttons start at 134; the card's bottom sits at 546 (above the toolbar)
   test('a tall phone (360 x 800): the card stops under all four buttons, as before, so none go behind More', () => {
     const cap = cardCap(706, 136, 4);
@@ -118,7 +122,7 @@ describe('MapPage wiring', () => {
   const page = readFileSync('src/views/MapPage.vue', 'utf8');
   test('the map buttons fit above the card or panel; the rest go behind More', () => {
     expect(page).toContain('const fit = t.length ? fitFabs(ids, Math.min(...t) - FAB_CLEAR_PX - fabsTop) : null;');
-    expect(page).toContain('cardRoom.value = slot ? cardCap(slotBottom, fabsTop, ids.length) : null;');
+    expect(page).toContain('cardRoom.value = slot ? cardCap(slotBottom, fabsTop, ids.length, undefined, editing ? EDIT_FAB_SLOTS : undefined) : null;');
     expect(page).toContain('const optional = !settings.mapTurns && !mapTurned.value;');
     for (const id of ['layers', 'locate', 'mark', 'scent', 'compass']) expect(page).toContain(`v-show="fabOn('${id}')"`);
     expect(page).toContain('data-test="fab-tools" @click="onFabTools"');
@@ -129,7 +133,7 @@ describe('MapPage wiring', () => {
     // laid out again whenever the panels change size, the window turns, or the compass comes and goes
     expect(page).toMatch(/cardOpen\.value = [^\n]+\n {2}fitControls\(\);/);
     expect(page).toContain("m.on('resize', fitControls);");
-    expect(page).toContain('watch([fabIds, () => settings.mapTurns, mapTurned], () => void nextTick(fitControls));');
+    expect(page).toContain('watch([fabIds, () => settings.mapTurns, mapTurned, () => !!spotAdjust.editing && !spotAdjust.editing.moving], () => void nextTick(fitControls));');
     // the watch reads the compass's computed at once: declared after it, or the map page fails to start
     expect(page.indexOf('watch([fabIds,')).toBeGreaterThan(page.indexOf('const showCompassRose = computed('));
   });
@@ -168,4 +172,26 @@ test('Edit and Move fit side by side on a 320 px phone (a shorter card)', () => 
   const card = readFileSync('src/components/SpotCard.vue', 'utf8');
   expect(card).toMatch(/\.pills \{\n {2}display: flex;\n {2}gap: 6px;/);
   expect(card).toContain('padding: 0 14px; /* Edit and Move side by side on a 320 px phone */');
+});
+
+describe('overlayBottom (the clear map under the search bar and the pills)', () => {
+  test('under the lowest overlay, plus a gap; never above the search bar', () => {
+    expect(overlayBottom([{ bottom: 80 }, { bottom: 205 }, { bottom: 150 }], 0)).toBe(211);
+    expect(overlayBottom([{ bottom: 120 }], 40)).toBe(100);
+    expect(overlayBottom([], 0)).toBe(100);
+  });
+  test('the map measures them (they were a fixed 100 px, before the coordinate and GPS pills)', () => {
+    const page = readFileSync('src/views/MapPage.vue', 'utf8');
+    expect(page).toContain("return { left: 0, right, top: overlayBottom(tops, box.top), bottom };");
+    expect(page).toMatch(/@media \(max-height: 700px\) \{\n {2}\.spot-editing \.coord-row \{\n {4}display: none;/);
+  });
+});
+
+test('Measure on a 320 px phone: the map buttons fit above the credits chip too (no label under "USGS The National Map")', () => {
+  const page = readFileSync('src/views/MapPage.vue', 'utf8');
+  expect(page).toContain('const panelTops = bare.length && credit ? [...bare, Math.min(...bare) - CONTROLS_GAP - credit] : bare;');
+  expect(page).toContain('new ResizeObserver(() => fitControls()).observe(creditCorner)');
+  // 568 px tall: a 30 px chip above the panel leaves one slot fewer for the buttons
+  const panelTop = 430, fabsTop = 153;
+  expect(fitFabs(['a', 'b', 'c', 'd'], panelTop - 6 - 30 - FAB_CLEAR_PX - fabsTop).shown.length).toBeLessThan(fitFabs(['a', 'b', 'c', 'd'], panelTop - FAB_CLEAR_PX - fabsTop).shown.length);
 });

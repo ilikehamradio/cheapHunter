@@ -177,6 +177,8 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
           <div class="sub moved" data-test="move-distance">{{ movedText }}</div>
         </template>
         <template v-else>
+          <!-- the name and Move on one row (no row of their own for the place: a short phone keeps the sliders in view) -->
+          <div class="name-row">
           <input
             class="ch-input name-in"
             :class="{ bad: !nameOk }"
@@ -187,6 +189,11 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
             data-test="quick-name"
             @input="onName"
           />
+          <button class="adjust small" data-test="panel-move" aria-label="Move the spot on the map" @click="startMoveInPanel">
+            <MdiIcon name="cursor-move" :size="18" />Move
+          </button>
+          </div>
+          <p v-if="moved(adjusting)" class="sub coords moved-line" data-test="quick-moved">{{ liveCoords }} · {{ movedText }}</p>
           <p v-if="!nameOk" class="err" data-test="quick-name-err">Give the spot a name.</p>
           <p v-else-if="linkedRename" class="hint" data-test="quick-name-hint">Renames the spot on this phone; your server's camera keeps its name.</p>
         </template>
@@ -222,12 +229,6 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
     </template>
     <template v-else-if="adjusting">
       <div class="adjust-panel" data-test="spot-adjust-panel">
-        <div class="place-row">
-          <span class="sub coords">{{ liveCoords }}<template v-if="moved(adjusting)"> · {{ movedText }}</template></span>
-          <button class="adjust small" data-test="panel-move" aria-label="Move the spot on the map" @click="startMoveInPanel">
-            <MdiIcon name="cursor-move" :size="18" />Move
-          </button>
-        </div>
         <FacingEditor
           compact
           :model-value="adjusting.facing"
@@ -238,8 +239,9 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
           @update:fov="spotAdjust.setFov"
         />
       </div>
-      <!-- All details (the spot page: type, notes, photos) between Cancel and Save: no extra row on a short phone -->
-      <div class="adjust-acts">
+      <!-- always in sight at the card's foot (the panel above scrolls): Cancel, All details (the spot page: type, notes,
+           photos) and Save, sharing the width so Save never runs past the card's edge on a 320 px phone -->
+      <div class="adjust-acts quick-acts">
         <UiButton style="flex: 1" title="Cancel" kind="secondary" data-test="quick-cancel" @click="spotAdjust.cancel()" />
         <button class="details-link" aria-label="All details: type, notes, photos" data-test="quick-details" @click="allDetails">
           All details<MdiIcon name="chevron-right" :size="18" />
@@ -294,15 +296,21 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   flex-shrink: 0;
   padding-left: 50px; /* under the name, past the icon */
 }
-.place-row {
+.name-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 2px;
+}
+.name-row .name-in {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .adjust.small {
   margin: 0;
+  padding: 0 12px;
+}
+.moved-line {
+  margin: 3px 0 0;
 }
 .moved {
   font-weight: 700;
@@ -363,6 +371,25 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   gap: 10px;
   padding: 6px 4px 2px 0;
   flex-shrink: 0;
+}
+/* the quick edit's foot: a line above it shows the panel scrolls under it; each button may shrink, All details wraps */
+.quick-acts {
+  gap: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--ch-line);
+}
+.quick-acts > * {
+  min-width: 0;
+}
+.quick-acts :deep(.ui-btn) {
+  padding: 8px 8px;
+  min-height: 44px;
+}
+/* a short phone (320 x 568): a slimmer name box, so the sliders get the room */
+@media (max-height: 700px) {
+  .adjusting .name-in {
+    min-height: 40px;
+  }
 }
 .note {
   margin: 6px 4px 2px 0;
@@ -431,13 +458,15 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
 }
 /* the quick edit's way to the spot page: a plain text link, thumb-sized, between Cancel and Save */
 .details-link {
-  flex-shrink: 0;
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0;
   min-height: 44px;
   padding: 0 2px;
-  white-space: nowrap;
+  text-align: center;
+  line-height: 1.15;
   border: 0;
   border-radius: 8px;
   background: none;

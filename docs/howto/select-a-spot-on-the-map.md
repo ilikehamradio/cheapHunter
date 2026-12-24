@@ -28,7 +28,7 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 ![Creek camera picked on the map: its cone only, and a card with Edit, Move, Navigate, Share, Measure, Delete and a close button](../images/map-spot-selected.webp)
 
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
-  opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](pick-from-stacked-spots.md).
+  opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots or pieces of land](pick-from-stacked-spots.md).
 - Where names would overlap, some hide until you zoom in. The icons and cones stay.
 - A badge or spot right under the picked one moves just aside, so both read. It never moves under the card or the
   buttons.

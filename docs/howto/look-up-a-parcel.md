@@ -15,6 +15,9 @@ disclaimers: not-survey, owner-data
    - **Measure**: start measuring from where you tapped.
    - **Save offline**: frames the whole parcel for an [offline download](download-an-offline-area.md).
    - **Details**: the parcel screen.
+
+   Where the parcel lies inside public land (or two pieces of land overlap), a **Which one?** list asks first: one row
+   per piece, named by its parcel ID or the public land's name (never an owner). Tap one for its card, or **Cancel**.
 2. Tap **Details** for the parcel screen.
 3. Under **Parcel**: the parcel ID (tap **Copy**, e.g. to give the county office), county, size, center point and
    which public source the lines came from.

@@ -17,12 +17,18 @@ vi.mock('../../src/lib/platform/share', () => ({ copyText }));
 
 import SpotCard from '../../src/components/SpotCard.vue';
 import SpotChooser from '../../src/components/SpotChooser.vue';
+import { landChoice, landChoices } from '../../src/lib/landCard';
 import { forecastServer } from '../../src/lib/forecastServer';
 import { mapBus } from '../../src/lib/mapBus';
 import { draftWaypoint, type Waypoint } from '../../src/lib/markups';
 import { serverIdOf } from '../../src/lib/spotLink';
 
 const URL_ = 'https://forecast.example.com';
+const parcel = {
+  key: 'tn:1', kind: 'parcel' as const, owner: 'DOE JANE', owner2: 'DOE JOHN', mail: '123 SAMPLE RD, ANYTOWN', site: '456 SAMPLE LN',
+  value: 120000, legal: 'LOT 4', unit_name: null, parcel_no: 'DEMO-0001', cls: 'private', acres: 18.92,
+};
+const publicLand = { key: 'padus:1', kind: 'public' as const, owner: 'State Fish & Wildlife', unit_name: 'Catoosa WMA (demo)', parcel_no: null, cls: 'state', acres: 59000 };
 const spot = (over: Partial<Waypoint> = {}): Waypoint => ({ ...draftWaypoint(-108.45, 33.3, 'stand', 'North blind'), id: 'wp1', facing: 45, ...over });
 const btn = (w: ReturnType<typeof mount>, t: string) => w.get(`[data-test="${t}"]`);
 
@@ -124,7 +130,7 @@ describe('<SpotCard>', () => {
 describe('<SpotChooser>', () => {
   const spots = [spot({ id: 'a', icon: 'camera', name: 'Creek camera' }), spot({ id: 'b', icon: 'feeder', name: 'Corn feeder' })];
   test('lists the stacked spots; a tap picks one; Cancel cancels', async () => {
-    const w = mount(SpotChooser, { props: { spots } });
+    const w = mount(SpotChooser, { props: { rows: spots } });
     expect(w.text()).toContain('Which spot?');
     expect(w.text()).toContain('Creek camera');
     expect(w.text()).toContain('Trail Camera');
@@ -136,12 +142,28 @@ describe('<SpotChooser>', () => {
   });
 });
 
+describe('<SpotChooser> where land overlaps ("Which one?")', () => {
+  test('a row per piece of land, then the spots; named by public land name or parcel ID, never the owner', async () => {
+    const rows = [...landChoices([publicLand, parcel], [-84.86, 36.08]), spot({ id: 'a', name: 'Ridge stand' })];
+    const w = mount(SpotChooser, { props: { rows } });
+    expect(w.text()).toContain('Which one?');
+    expect(w.findAll('.item .nm').map((n) => n.text())).toEqual(['Parcel DEMO-0001', 'Catoosa WMA (demo)', 'Ridge stand']);
+    expect(w.text()).toMatch(/Tax parcel · 18\.9 ac/);
+    for (const bad of ['DOE', 'SAMPLE', 'ANYTOWN', '120000', 'LOT 4']) expect(w.html()).not.toContain(bad);
+    await btn(w, 'choose-land-tn:1').trigger('click');
+    expect(w.emitted('pick')![0]).toEqual([rows[0]]);
+    await btn(w, 'chooser-cancel').trigger('click');
+    expect(w.emitted('cancel')).toHaveLength(1);
+  });
+});
+
 describe('taps never fall through to the map', () => {
   const host = (inner: unknown, props: Record<string, unknown>, onMap: () => void) =>
     defineComponent({ setup: () => () => h('div', { class: 'map', onClick: onMap, onPointerdown: onMap, onTouchstart: onMap, onMousedown: onMap }, [h(inner as any, props)]) });
   for (const [name, comp, props, sel] of [
     ['card', SpotCard, { spot: spot() }, ['spot-card', 'spot-close', 'spot-measure', 'spot-share']],
-    ['chooser', SpotChooser, { spots: [spot({ id: 'a' }), spot({ id: 'b' })] }, ['spot-chooser', 'choose-a', 'chooser-cancel']],
+    ['chooser', SpotChooser, { rows: [spot({ id: 'a' }), spot({ id: 'b' })] }, ['spot-chooser', 'choose-a', 'chooser-cancel']],
+    ['land chooser', SpotChooser, { rows: [landChoice(parcel, [0, 0]), spot({ id: 'a' })] }, ['spot-chooser', 'choose-land-tn:1', 'choose-a', 'chooser-cancel']],
   ] as const) {
     test(name, async () => {
       const onMap = vi.fn();

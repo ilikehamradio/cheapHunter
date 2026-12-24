@@ -13,7 +13,8 @@ disclaimers: privacy
 3. Public land the phone already has shows right away. For places, press the keyboard's **Search** (Enter) key, or
    tap **Search the internet for "…"** (needs signal). When nothing on the phone matches, the screen says so and the
    button turns green.
-4. Tap a result to drop a pin there.
+4. Tap a result to drop a pin there. Its card has **Navigate**, **Mark spot** (named after the place), **Measure**,
+   **Save offline** and, on land, **Details** (see [Go to a set of coordinates](go-to-coordinates.md)).
 
 ![Searching for Catoosa Wildlife Management Area finds it in the land records and, after Search the internet, under Places](../images/search-places.webp)
 

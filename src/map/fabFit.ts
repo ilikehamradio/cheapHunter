@@ -32,13 +32,20 @@ export function fitFabs<T>(items: readonly T[], room: number, slot = FAB_SLOT_PX
 /**
  * The tallest a card may be (px), from its bottom (just above the toolbar) up: under all `count` buttons when that
  * leaves it COMFORT_CARD_PX or more (a tall phone keeps every button); else under CARD_FAB_SLOTS buttons (Layers and
- * Map tools). Never under MIN_CARD_PX: then fitFabs hides the buttons it would cover.
+ * Map tools; `keep` of them: the quick edit keeps EDIT_FAB_SLOTS). Never under MIN_CARD_PX: then fitFabs hides the
+ * buttons it would cover.
  */
-export function cardCap(cardBottom: number, fabsTop: number, count: number, slot = FAB_SLOT_PX): number {
+export function cardCap(cardBottom: number, fabsTop: number, count: number, slot = FAB_SLOT_PX, keep = CARD_FAB_SLOTS): number {
   const under = (n: number) => Math.round(cardBottom - fabsTop - (n * slot - FAB_GAP_PX) - FAB_CLEAR_PX);
   if (under(count) >= COMFORT_CARD_PX) return under(count);
-  return Math.max(MIN_CARD_PX, under(Math.min(count, CARD_FAB_SLOTS)));
+  return Math.max(MIN_CARD_PX, under(Math.min(count, keep)));
 }
+
+/**
+ * Buttons kept beside the spot card's quick edit on a short phone: Map tools only (Layers goes in it too), so the
+ * sliders and the direction chips get one more button's height.
+ */
+export const EDIT_FAB_SLOTS = 1;
 
 /**
  * What the "Map tools" button shows for the buttons behind it: the first one's icon and how many more ("◎ +2"), so it
@@ -63,4 +70,12 @@ export function cardComfort(cardBottom: number, fabsTop: number, count: number, 
  */
 export function fabsBeside<T>(items: readonly T[], optional: boolean, allFit: (n: number) => boolean): T[] {
   return optional && items.length > 1 && !allFit(items.length) ? items.slice(0, -1) : [...items];
+}
+
+/**
+ * Where the clear map starts (px from the map's top): under the lowest overlay at the top (the search bar, the coordinate
+ * and GPS pills, the wind label), plus `gap`; never above `min` (the search bar's usual bottom).
+ */
+export function overlayBottom(rects: readonly { bottom: number }[], mapTop: number, min = 100, gap = 6): number {
+  return Math.max(min, ...rects.map((r) => Math.round(r.bottom - mapTop + gap)));
 }

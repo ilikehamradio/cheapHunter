@@ -7,7 +7,7 @@
  */
 import type { Map as MlMap } from 'maplibre-gl';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { knobDrag, placeKnob, STEM_PX, type Room, type Side } from '../map/moveHandle';
+import { chipSide, knobDrag, placeKnob, STEM_PX, type Room, type Side } from '../map/moveHandle';
 import MdiIcon from './ui/MdiIcon.vue';
 
 const props = withDefaults(
@@ -81,7 +81,7 @@ const geo = computed(() => {
   const side = locked.value ?? placed.side;
   const knob: [number, number] =
     side === 'below' ? [p.x, p.y + s] : side === 'above' ? [p.x, p.y - s] : side === 'left' ? [p.x - s, p.y] : [p.x + s, p.y];
-  return { x: p.x, y: p.y, knob, side };
+  return { x: p.x, y: p.y, knob, side, chip: chipSide(knob[0], side, room) };
 });
 </script>
 
@@ -117,7 +117,7 @@ const geo = computed(() => {
       v-if="label"
       class="chip"
       data-test="move-chip"
-      :class="{ 'chip-left': geo.side === 'left', 'chip-right': geo.side !== 'left' }"
+      :class="{ 'chip-left': geo.chip === 'left', 'chip-right': geo.chip !== 'left' }"
       :style="{ left: `${geo.knob[0]}px`, top: `${geo.knob[1]}px` }"
     >
       {{ label }}

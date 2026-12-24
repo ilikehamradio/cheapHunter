@@ -526,4 +526,40 @@ onUnmounted(stopPoint);
 .compact .unset-note {
   font-size: 12px;
 }
+/* the quick edit's rows stay one line each on a 320 px phone: labels don't wrap; the field of view's "Default …" note
+   steps aside there (Reset still says it can go back) */
+.compact .deg > .muted {
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .compact .fov-note {
+    display: none;
+  }
+  .compact .deg-in input {
+    width: 56px;
+  }
+}
+/* a short phone (320 x 568, the quick edit above the toolbar): tighter rows and slimmer sliders (the thumb stays 30 px) */
+@media (max-height: 700px) {
+  .compact .deg-in input {
+    min-height: 36px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .compact .slider {
+    margin-top: 0;
+  }
+  .compact .slider input {
+    height: 36px;
+  }
+  .compact .presets {
+    margin-top: 2px;
+  }
+  .compact .presets > * {
+    min-height: 34px;
+  }
+  .compact .fov-top {
+    margin-top: 6px;
+  }
+}
 </style>

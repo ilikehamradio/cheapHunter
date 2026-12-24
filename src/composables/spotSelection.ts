@@ -110,6 +110,26 @@ export function stackedSpots<T extends { id: string; lon: number; lat: number }>
 }
 
 /**
+ * The spots whose markers are within `px` of a tap on the map at `xy` (screen pixels), nearest first: a tap on land
+ * right by a spot is ambiguous, so the "Which one?" chooser lists them with the land.
+ */
+export function spotsNearPoint<T extends { id: string; lon: number; lat: number }>(
+  xy: [number, number],
+  spots: T[],
+  project: (c: [number, number]) => [number, number],
+  px = STACK_PX,
+): T[] {
+  return spots
+    .map((s) => {
+      const [x, y] = project([s.lon, s.lat]);
+      return { s, d: Math.hypot(x - xy[0], y - xy[1]) };
+    })
+    .filter((n) => n.d < px)
+    .sort((a, b) => a.d - b.d)
+    .map((n) => n.s);
+}
+
+/**
  * A tap on a group badge (spots stacked on screen, see map/stacking.ts), browse mode: "Which spot?" lists them. The
  * selection (if any) stays until one is picked; Cancel, Android back or a tap on empty map close the chooser.
  */

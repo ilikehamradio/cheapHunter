@@ -1,6 +1,6 @@
 ---
 title: Go to a set of coordinates
-summary: Type or paste coordinates in the search bar and tap Go to coordinates; a red pin and a land card show the spot.
+summary: Type or paste coordinates in the search bar and tap Go to coordinates; a red pin and a card show the land there, with Navigate, Mark spot, Measure and Save offline.
 keywords: coordinates, lat long, gps coordinates, dms, mgrs, search, pin, go to
 synonyms: find coordinates, someone sent me gps numbers, enter lat long, plug in coordinates, find a gps point
 section: Search
@@ -12,11 +12,14 @@ disclaimers: not-survey, regs
 2. Type or paste the coordinates, e.g. `36.0795, -84.8652` or `36°04'46"N 84°51'55"W`.
 3. Tap **Go to coordinates**.
 4. A red pin drops there and a card shows the land under it.
-5. From the card: **Details** opens the land, **Save spot** makes it a spot, **Copy** copies the coordinates.
+5. **Copy** next to the coordinates copies them. The card's buttons work like the land card's, starting at the pin:
+   **Navigate** (to the pin), **Mark spot** (a new spot at the pin, named after what you searched for), **Measure**
+   (from the pin), **Save offline** (frames about 2 miles across, around the pin, for an
+   [offline download](download-an-offline-area.md)) and, when the pin is on land, **Details**.
 6. Tap the **X** on the card to remove the pin.
 
 ![Search with 36.0795, -84.8652 typed in and a Go to coordinates result](../images/search-coordinates.webp)
 
-![A red pin on the map with a card: Dropped pin, the coordinates, Public land, and Details, Save spot and Copy](../images/search-pin.webp)
+![A red pin on the map with a card: Dropped pin, the coordinates with Copy, Public land, and Navigate, Mark spot, Measure, Save offline and Details](../images/search-pin.webp)
 
 Decimal, degrees-minutes-seconds and MGRS all work.

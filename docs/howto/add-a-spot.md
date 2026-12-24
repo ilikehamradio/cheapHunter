@@ -22,7 +22,7 @@ Other ways to make a spot:
 - Tap the **Mark spot** button: where you stand, or at the **+** in the middle of the map (see
   [Mark where you're standing](mark-your-location.md)).
 - Tap **Spots → Add spot**, then type or paste coordinates.
-- Tap **Save spot** on a search pin or on a location someone sent you.
+- Tap **Mark spot** on a search pin or on a location someone sent you.
 - Tap land on the map, then **Mark spot** on its card: the spot starts where you tapped.
 
 <details>

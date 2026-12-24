@@ -98,10 +98,10 @@ describe('<SearchPinCard>', () => {
     expect(w.emitted('close')).toBeTruthy();
   });
 
-  test('Save waypoint opens an unsaved waypoint at the pin (saved only from the editor)', async () => {
+  test('Mark spot opens an unsaved waypoint at the pin (saved only from the editor)', async () => {
     const w = mount(SearchPinCard, { props: { pin } });
     await flushPromises();
-    await button(w, 'Save spot')!.trigger('click');
+    await button(w, 'Mark spot')!.trigger('click');
     await flushPromises();
     expect(push).toHaveBeenCalledWith({ path: '/spot/new', query: { lon: '-88.2600000', lat: '35.5700000' } });
     expect(addWaypoint).not.toHaveBeenCalled();
@@ -110,8 +110,58 @@ describe('<SearchPinCard>', () => {
   test('a named search result keeps its name for the new waypoint', async () => {
     const w = mount(SearchPinCard, { props: { pin: { ...pin, label: 'Exampleton' } } });
     await flushPromises();
-    await button(w, 'Save spot')!.trigger('click');
+    await button(w, 'Mark spot')!.trigger('click');
     expect(push).toHaveBeenCalledWith({ path: '/spot/new', query: { lon: '-88.2600000', lat: '35.5700000', name: 'Exampleton' } });
+    expect(w.emitted('close')).toBeTruthy(); // the pin goes: the new spot marks the place
+  });
+
+  describe('the same action row as the land card', () => {
+    beforeEach(() => {
+      mapBus.reset();
+      choose.mockClear();
+    });
+    test('Navigate, Mark spot, Measure, Save offline; Details only on land', async () => {
+      const w = mount(SearchPinCard, { props: { pin } });
+      await flushPromises();
+      expect(w.findAll('.place-acts .act').map((b) => b.text())).toEqual(['Navigate', 'Mark spot', 'Measure', 'Save offline']);
+      rows.atPoint = [row({})];
+      mapBus.bumpData();
+      await flushPromises();
+      expect(w.findAll('.place-acts .act').map((b) => b.text())).toEqual(['Navigate', 'Mark spot', 'Measure', 'Save offline', 'Details']);
+    });
+    test('Navigate goes to the pin, named by its label; Measure starts at the pin', async () => {
+      const w = mount(SearchPinCard, { props: { pin: { ...pin, label: 'Exampleton' } } });
+      await flushPromises();
+      await w.get('[data-test=land-nav]').trigger('click');
+      await vi.waitFor(() => expect(mapBus.navTarget).toMatchObject({ name: 'Exampleton', coord: pin.coord, mode: 'walk' }));
+      await w.get('[data-test=land-measure]').trigger('click');
+      expect(w.emitted('measure')![0]).toEqual([pin.coord]);
+    });
+    test('Navigate on a parcel names the pin, never the owner', async () => {
+      rows.atPoint = [row({})];
+      const w = mount(SearchPinCard, { props: { pin } });
+      await flushPromises();
+      await w.get('[data-test=land-nav]').trigger('click');
+      await vi.waitFor(() => expect(mapBus.navTarget).not.toBeNull());
+      expect(JSON.stringify(mapBus.navTarget)).not.toContain('DOE');
+      expect(String(choose.mock.calls[0][0])).not.toContain('DOE');
+    });
+    test('Save offline frames about 3 km around the pin in the offline-area picker', async () => {
+      const w = mount(SearchPinCard, { props: { pin } });
+      await flushPromises();
+      await w.get('[data-test=land-offline]').trigger('click');
+      expect(mapBus.mode).toBe('selectArea');
+      const b = mapBus.flyTarget!.bbox!;
+      expect((b[0] + b[2]) / 2).toBeCloseTo(pin.coord[0]);
+      expect((b[1] + b[3]) / 2).toBeCloseTo(pin.coord[1]);
+      expect(b[3] - b[1]).toBeCloseTo(3 / 111.32);
+    });
+    test('Copy copies the coordinates', async () => {
+      const w = mount(SearchPinCard, { props: { pin } });
+      await w.get('[data-test=pin-copy]').trigger('click');
+      await flushPromises();
+      expect(w.get('[data-test=pin-copy]').text()).toContain('Copied');
+    });
   });
 });
 
@@ -156,7 +206,7 @@ describe('<ParcelCard> actions (no dead end)', () => {
   };
   test('Navigate, Mark spot, Measure, Save offline and Details, in one row', async () => {
     const w = await card();
-    expect(w.findAll('.land-acts .act').map((b) => b.text())).toEqual(['Navigate', 'Mark spot', 'Measure', 'Save offline', 'Details']);
+    expect(w.findAll('.place-acts .act').map((b) => b.text())).toEqual(['Navigate', 'Mark spot', 'Measure', 'Save offline', 'Details']);
   });
   test('Mark spot opens an unsaved spot at the tapped point; Measure starts there', async () => {
     const w = await card();

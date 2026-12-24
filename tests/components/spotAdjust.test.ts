@@ -316,7 +316,7 @@ describe('move', () => {
     spotAdjust.setPos([-108.4499, 33.3001]);
     await w.vm.$nextTick();
     await w.get('[data-test="move-done"]').trigger('click');
-    expect(w.get('[data-test="spot-adjust-panel"]').text()).toMatch(/moved \d+ ft/);
+    expect(w.get('[data-test="quick-moved"]').text()).toMatch(/moved \d+ ft/); // under the name (no row of its own before the sliders)
     await w.get('[data-test="quick-save"]').trigger('click');
     await flushPromises();
     expect(db.updated).toEqual([expect.objectContaining({ lat: 33.3001, lon: -108.4499, name: 'Oak stand' })]);
@@ -400,5 +400,20 @@ describe('<MoveHandle>', () => {
     expect(mapGotIt).not.toHaveBeenCalled();
     w.unmount();
     parent.remove();
+  });
+});
+
+describe('quick edit on a 320 x 568 phone', () => {
+  test('Move shares the name row; Cancel, All details and Save stay in the foot, outside the scrolling panel', async () => {
+    const w = mount(SpotCard, { props: { spot: spot() } });
+    await w.get('[data-test="spot-edit"]').trigger('click');
+    expect(w.get('.name-row').find('[data-test="panel-move"]').exists()).toBe(true);
+    const panel = w.get('[data-test="spot-adjust-panel"]');
+    const foot = w.get('.quick-acts');
+    for (const t of ['quick-cancel', 'quick-details', 'quick-save']) {
+      expect(foot.find(`[data-test="${t}"]`).exists()).toBe(true);
+      expect(panel.find(`[data-test="${t}"]`).exists()).toBe(false);
+    }
+    expect(w.find('[data-test="quick-moved"]').exists()).toBe(false); // only once it has moved
   });
 });

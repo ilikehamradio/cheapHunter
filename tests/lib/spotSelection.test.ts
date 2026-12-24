@@ -5,7 +5,7 @@ import { ref } from 'vue';
 vi.mock('@ionic/vue', () => ({ useBackButton: vi.fn(() => ({ unregister: vi.fn() })) }));
 
 import { useBackButton } from '@ionic/vue';
-import { mapTapClosesSpot, SPOT_BACK_PRIORITY, spotBackHandler, stackedSpots, STACK_PX, tapSpot, useSpotBack } from '../../src/composables/spotSelection';
+import { mapTapClosesSpot, SPOT_BACK_PRIORITY, spotBackHandler, spotsNearPoint, stackedSpots, STACK_PX, tapSpot, useSpotBack } from '../../src/composables/spotSelection';
 import { mapBus } from '../../src/lib/mapBus';
 import { draftWaypoint } from '../../src/lib/markups';
 import { facingGeoJSON } from '../../src/map/layers';
@@ -255,4 +255,20 @@ describe('focus zoom: the selected cone shows past its marker', () => {
     expect(30 / mPerPx).toBeCloseTo(110, 0);
     expect(focusZoom(spot('p', 'pin', 0, null))).toBeNull();
   });
+});
+
+describe('spotsNearPoint (a tap on land right by a spot: "Which one?")', () => {
+  const at = (id: string, x: number) => ({ id, lon: x, lat: 0 });
+  const project = (c: [number, number]): [number, number] => [c[0], c[1]];
+  test('the spots within STACK_PX of the tap, nearest first', () => {
+    expect(spotsNearPoint([0, 0], [at('far', 40), at('b', 20), at('a', 5)], project).map((s) => s.id)).toEqual(['a', 'b']);
+    expect(spotsNearPoint([0, 0], [at('far', STACK_PX)], project)).toEqual([]);
+  });
+});
+
+test('the map: a tap where land overlaps (or by a spot) asks "Which one?" instead of opening the parcel', () => {
+  const page = readFileSync('src/views/MapPage.vue', 'utf8');
+  expect(page).toMatch(/if \(keys\.length > 1 \|\| \(keys\.length && near\.length\)\) \{\n\s+void chooseAt\(keys, near, at\);/);
+  expect(page).toMatch(/choosing\.value = \[\.\.\.lands, \.\.\.near\]/);
+  expect(page).toMatch(/if \(isLandChoice\(w\)\) \{\n\s+mapBus\.select\(w\.key, w\.at\);/);
 });

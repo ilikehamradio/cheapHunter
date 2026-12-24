@@ -15,7 +15,8 @@ wildlife management areas.
 2. Tap anywhere on shaded land. A card slides up with the kind of land, its name and acres, who manages it and
    whether the public can get in. Its buttons: **Navigate** (to where you tapped), **Mark spot** (a new spot where you
    tapped), **Measure** (from where you tapped), **Save offline** (frames the whole area for an
-   [offline download](download-an-offline-area.md)) and **Details**.
+   [offline download](download-an-offline-area.md)) and **Details**. Where property lines or other public land overlap
+   it, a **Which one?** list asks which piece first (see [Pick one of several spots or pieces of land](pick-from-stacked-spots.md)).
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
    **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 

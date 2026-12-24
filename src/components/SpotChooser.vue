@@ -1,21 +1,29 @@
 <script setup lang="ts">
 /**
- * "Which spot?": a tap on the map landed on several stacked spot markers (two cameras and a feeder a few meters apart).
- * Lists them (icon, name, type); a tap on one selects it. Cancel (or Android back) closes it. Taps stay on the card:
- * none reach the map below.
+ * The chooser for an ambiguous tap on the map:
+ * - "Which spot?": the tap landed on several stacked spot markers (two cameras and a feeder a few meters apart).
+ * - "Which one?": the tap landed where pieces of land overlap (a tax parcel inside public land), maybe with spots
+ *   there too. One row per piece of land (named by its public land name or "Parcel <ID>", never who owns it: see
+ *   lib/landCard.ts landChoice), then the spots.
+ * A tap on a row opens that spot's or land's card. Cancel (or Android back) closes it. Taps stay on the card: none
+ * reach the map below.
  */
+import { computed } from 'vue';
+import { isLandChoice, type LandChoice } from '../lib/landCard';
 import { iconFor, spotSummary, type Waypoint } from '../lib/markups';
 import MdiIcon from './ui/MdiIcon.vue';
 
-defineProps<{ spots: Waypoint[] }>();
-const emit = defineEmits<{ pick: [w: Waypoint]; cancel: [] }>();
+export type ChooserRow = Waypoint | LandChoice;
+const props = defineProps<{ rows: ChooserRow[] }>();
+const emit = defineEmits<{ pick: [row: ChooserRow]; cancel: [] }>();
+const title = computed(() => (props.rows.some(isLandChoice) ? 'Which one?' : 'Which spot?'));
 </script>
 
 <template>
   <div
     class="map-card chooser"
     role="dialog"
-    aria-label="Which spot?"
+    :aria-label="title"
     data-test="spot-chooser"
     @click.stop
     @dblclick.stop
@@ -26,17 +34,26 @@ const emit = defineEmits<{ pick: [w: Waypoint]; cancel: [] }>();
     @contextmenu.stop.prevent
   >
     <div class="head">
-      <div class="title">Which spot?</div>
+      <div class="title">{{ title }}</div>
       <button class="cancel" data-test="chooser-cancel" @click="emit('cancel')">Cancel</button>
     </div>
     <div class="list">
-      <button v-for="w in spots" :key="w.id" class="item" :data-test="`choose-${w.id}`" @click="emit('pick', w)">
-        <span class="ic" :style="{ background: w.color || iconFor(w.icon).color }"><MdiIcon :name="iconFor(w.icon).icon" :size="18" color="#fff" /></span>
-        <span class="txt">
-          <span class="nm">{{ w.name }}</span>
-          <span class="ty">{{ spotSummary(w) }}</span>
-        </span>
-      </button>
+      <template v-for="r in rows" :key="isLandChoice(r) ? `land:${r.key}` : r.id">
+        <button v-if="isLandChoice(r)" class="item" :data-test="`choose-land-${r.key}`" @click="emit('pick', r)">
+          <span class="ic land" :style="{ borderColor: r.color, background: `${r.color}33` }"><MdiIcon name="vector-polygon" :size="18" :color="r.color" /></span>
+          <span class="txt">
+            <span class="nm">{{ r.name }}</span>
+            <span class="ty">{{ r.kind }}</span>
+          </span>
+        </button>
+        <button v-else class="item" :data-test="`choose-${r.id}`" @click="emit('pick', r)">
+          <span class="ic" :style="{ background: r.color || iconFor(r.icon).color }"><MdiIcon :name="iconFor(r.icon).icon" :size="18" color="#fff" /></span>
+          <span class="txt">
+            <span class="nm">{{ r.name }}</span>
+            <span class="ty">{{ spotSummary(r) }}</span>
+          </span>
+        </button>
+      </template>
     </div>
   </div>
 </template>
@@ -91,6 +108,11 @@ const emit = defineEmits<{ pick: [w: Waypoint]; cancel: [] }>();
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+.ic.land {
+  box-sizing: border-box;
+  border: 2px solid;
+  border-radius: 8px;
 }
 .txt {
   display: flex;
