@@ -266,7 +266,7 @@ async function deleteTiles() {
           <UiChip
             v-for="m in [200, 400, 800]"
             :key="m"
-            :label="settings.units === 'metric' ? `${m} m` : `${Math.round(m * 1.094)} yd`"
+            :label="settings.units === 'metric' ? `${m} m` : `~${Math.round((m * 1.094) / 100) * 100} yd`"
             :active="settings.scentConeLengthM === m"
             @click="setSettings({ scentConeLengthM: m })"
           />
