@@ -8,7 +8,7 @@ import { normalizeFacing, normalizeFov } from './facing';
 import { cleanGame, gameKind, gameSubtype, gameSummary, NO_GAME, takenDate, withDefaultTakenAt, type GameFields } from './game';
 import { copyIn, deleteFile, writeText } from './platform/files';
 import { shareFile } from './platform/share';
-import { listTracks, trackCoords } from './tracking';
+import { listTracks, trackCoords, type TrackRow } from './tracking';
 
 export type WaypointIcon = {
   id: string;
@@ -255,6 +255,14 @@ export async function saveShape(name: string, type: Shape['type'], coords: [numb
   );
 }
 
+/** Rename a saved area or line (an empty name is ignored). */
+export async function renameShape(id: string, name: string) {
+  const n = name.trim();
+  if (!n) return;
+  const db = await getDb();
+  await db.run('UPDATE shapes SET name = ? WHERE id = ?', n.slice(0, 80), id);
+}
+
 export async function deleteShape(id: string) {
   const db = await getDb();
   await db.run('DELETE FROM shapes WHERE id = ?', id);
@@ -377,10 +385,9 @@ export async function contactStatusMap(): Promise<Record<string, string>> {
 
 const esc = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!);
 
-export async function exportGpx() {
-  const wps = await listWaypoints();
-  const tracks = await listTracks();
-  const shapes = await listShapes();
+type GpxParts = { wps?: Waypoint[]; tracks?: TrackRow[]; shapes?: Shape[] };
+
+async function buildGpx({ wps = [], tracks = [], shapes = [] }: GpxParts) {
   let out = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Cheap Hunter" xmlns="http://www.topografix.com/GPX/1/1">\n`;
   for (const w of wps) {
     out += `  <wpt lat="${w.lat}" lon="${w.lon}"><time>${new Date(w.created).toISOString()}</time><name>${esc(w.name)}</name>`;
@@ -405,9 +412,35 @@ export async function exportGpx() {
     out += `  </rte>\n`;
   }
   out += '</gpx>\n';
+  return out;
+}
+
+async function shareGpx(out: string, name: string, title: string) {
+  await writeText(`exports/${name}`, out);
+  await shareFile(`exports/${name}`, { mime: 'application/gpx+xml', title, filename: name });
+}
+
+/** A file-name-safe version of a name ("Walk in, Nov 14" -> "walk-in-nov-14"). */
+const fileSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'item';
+
+export async function exportGpx() {
+  const out = await buildGpx({ wps: await listWaypoints(), tracks: await listTracks(), shapes: await listShapes() });
   const d = new Date(); // local date, not UTC
   const name = `cheap-hunter-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.gpx`;
-  await writeText(`exports/${name}`, out);
-  await shareFile(`exports/${name}`, { mime: 'application/gpx+xml', title: 'Export GPX', filename: name });
+  await shareGpx(out, name, 'Export GPX');
+  return out;
+}
+
+/** One track as a GPX file, through the share sheet. */
+export async function shareTrackGpx(t: TrackRow) {
+  const out = await buildGpx({ tracks: [t] });
+  await shareGpx(out, `${fileSlug(t.name)}.gpx`, 'Share track (GPX)');
+  return out;
+}
+
+/** One saved area or line as a GPX route, through the share sheet. */
+export async function shareShapeGpx(s: Shape) {
+  const out = await buildGpx({ shapes: [s] });
+  await shareGpx(out, `${fileSlug(s.name)}.gpx`, s.type === 'polygon' ? 'Share area (GPX)' : 'Share line (GPX)');
   return out;
 }

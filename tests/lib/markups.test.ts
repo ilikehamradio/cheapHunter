@@ -372,3 +372,28 @@ describe('harvest date and time taken', () => {
     expect(m.spotMatches(w, 'Nov')).toBe(false);
   });
 });
+
+describe('one track or area as GPX, and renaming an area (A18)', () => {
+  test('shareTrackGpx has only that track; shareShapeGpx only that route; renameShape trims and ignores blanks', async () => {
+    const db = await getDb();
+    await db.run(`INSERT INTO tracks (id, name, color, started) VALUES ('t1', 'Walk in, Nov 14', '#f00', 0), ('t2', 'Other', '#f00', 0)`);
+    await db.run(`INSERT INTO track_points (track_id, t, lat, lon) VALUES ('t1', 1000, 33.3, -108.45), ('t2', 1000, 33.31, -108.46)`);
+    await m.addWaypoint(-108.45, 33.3, 'stand', 'Not in it');
+    const [t1] = (await (await import('../../src/lib/tracking')).listTracks()).filter((t) => t.id === 't1');
+    const gpx = await m.shareTrackGpx(t1);
+    expect(mockShare.mock.calls.at(-1)![0]).toBe('exports/walk-in-nov-14.gpx');
+    expect(gpx).toContain('<name>Walk in, Nov 14</name>');
+    expect(gpx).not.toContain('Other');
+    expect(gpx).not.toContain('<wpt');
+
+    await m.saveShape('Food plot', 'polygon', [[0, 0], [1, 0], [1, 1]]);
+    let [s] = await m.listShapes();
+    await m.renameShape(s.id, '  North plot  ');
+    await m.renameShape(s.id, '   ');
+    [s] = await m.listShapes();
+    expect(s.name).toBe('North plot');
+    const r = await m.shareShapeGpx(s);
+    expect(r).toContain('<rte><name>North plot</name>');
+    expect(r).not.toContain('<trk>');
+  });
+});

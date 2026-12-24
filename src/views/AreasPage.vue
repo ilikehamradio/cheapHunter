@@ -4,10 +4,10 @@ import { ref } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
-import { confirmDialog } from '../composables/dialogs';
+import { choose, confirmDialog, promptDialog } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { distanceM, formatArea, formatDistance, polygonAreaM2 } from '../lib/geo';
-import { deleteShape, listShapes, type Shape } from '../lib/markups';
+import { deleteShape, listShapes, renameShape, shareShapeGpx, type Shape } from '../lib/markups';
 import { mapBus } from '../lib/mapBus';
 import { settings } from '../lib/settings';
 
@@ -32,6 +32,25 @@ function show(s: Shape) {
   mapBus.flyTo({ bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
   toMap();
 }
+async function rename(s: Shape) {
+  const name = await promptDialog(s.type === 'polygon' ? 'Rename area' : 'Rename line', { value: s.name, okText: 'Save' });
+  if (!name?.trim() || name.trim() === s.name) return;
+  await renameShape(s.id, name);
+  await load();
+}
+/** The row's More menu, the same as on Tracks; Delete last (it asks again). */
+async function rowMenu(s: Shape) {
+  const pick = await choose<'show' | 'rename' | 'share' | 'delete'>(s.name, [
+    { text: 'Show on map', value: 'show' },
+    { text: 'Rename', value: 'rename' },
+    { text: 'Share (GPX file)', value: 'share' },
+    { text: 'Delete', value: 'delete', destructive: true },
+  ]);
+  if (pick === 'show') show(s);
+  else if (pick === 'rename') await rename(s);
+  else if (pick === 'share') await shareShapeGpx(s);
+  else if (pick === 'delete') await remove(s);
+}
 async function remove(s: Shape) {
   if (!(await confirmDialog(s.type === 'polygon' ? 'Delete area?' : 'Delete line?', s.name, 'Delete', true))) return;
   await deleteShape(s.id);
@@ -53,7 +72,9 @@ async function remove(s: Shape) {
         <div class="name">{{ s.name }}</div>
         <div class="muted">{{ s.type === 'polygon' ? 'Area' : 'Line' }} · {{ size(s) }} · {{ new Date(s.created).toLocaleDateString() }}</div>
       </div>
-      <button class="go" :aria-label="`Delete ${s.name}`" @click.stop="remove(s)"><MdiIcon name="trash-can-outline" :size="22" color="var(--ch-danger)" /></button>
+      <button class="go" :aria-label="`More for ${s.name}: rename, share or delete`" :data-test="`area-menu-${s.id}`" @click.stop="rowMenu(s)">
+        <MdiIcon name="dots-vertical" :size="24" color="var(--ch-sub)" /><span class="go-t" aria-hidden="true">More</span>
+      </button>
     </div>
   </AppPage>
 </template>
@@ -87,6 +108,19 @@ async function remove(s: Shape) {
 .go {
   background: none;
   border: 0;
-  padding: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.go-t {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ch-sub);
 }
 </style>
