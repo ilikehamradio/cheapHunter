@@ -15,7 +15,17 @@ test('chips, the GPS pill, the map pills and the Spots list buttons are at least
   expect(rule(src('components/ui/UiChip.vue'), '.chip')).toContain('min-height: 44px');
   expect(rule(src('components/GpsMeter.vue'), '.gps')).toContain('min-height: 44px');
   expect(rule(src('views/MapPage.vue'), '.pill')).toContain('min-height: 44px');
-  expect(rule(src('views/WaypointsPage.vue'), '.go')).toContain('min-height: 44px');
+  expect(rule(src('views/WaypointsPage.vue'), '.go')).toMatch(/min-height: (4[4-9]|5\d)px/);
+});
+
+test('row buttons on Tracks, Areas & lines and the Copy buttons on Photos & storage are at least 44 px (A33)', () => {
+  const big = /min-height: (4[4-9]|5\d)px/;
+  const wide = /min-width: (4[4-9]|5\d)px/;
+  for (const [file, sel] of [['views/TracksPage.vue', '.more'], ['views/AreasPage.vue', '.go'], ['views/ForecastStoragePage.vue', '.copy'], ['views/WaypointsPage.vue', '.go']]) {
+    expect(rule(src(file), sel)).toMatch(big);
+    expect(rule(src(file), sel)).toMatch(wide);
+  }
+  expect(rule(src('views/TracksPage.vue'), '.onmap')).toMatch(wide);
 });
 
 test('spot labels on the map are 12 px (13 px when selected)', () => {
