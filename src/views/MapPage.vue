@@ -1212,13 +1212,18 @@ function fly(t: typeof mapBus.flyTarget) {
             <div class="measure-text">{{ measureText }}</div>
             <div v-if="measureEnds" class="measure-ends">{{ measureEnds }}</div>
             <div v-if="saveName !== null" class="measure-save">
-              <input v-model="saveName" class="ch-input" placeholder="Name this area" autofocus />
+              <input v-model="saveName" class="ch-input" :placeholder="measurePoly ? 'Name this area' : 'Name this line'" data-test="measure-name" autofocus />
               <button class="mini" @click="saveMeasure">Save</button>
             </div>
-            <div v-else class="measure-btns">
-              <button class="mini" @click="measurePoly = !measurePoly">
-                <MdiIcon :name="measurePoly ? 'vector-polygon' : 'vector-line'" :size="16" color="#fff" />{{ measurePoly ? 'Area' : 'Distance' }}
+            <div v-if="saveName === null" class="measure-kind" role="radiogroup" aria-label="Measure">
+              <button class="seg" role="radio" data-test="measure-line" :aria-checked="!measurePoly" :class="{ on: !measurePoly }" @click="measurePoly = false">
+                <MdiIcon name="vector-line" :size="16" color="#fff" />Line
               </button>
+              <button class="seg" role="radio" data-test="measure-area" :aria-checked="measurePoly" :class="{ on: measurePoly }" @click="measurePoly = true">
+                <MdiIcon name="vector-polygon" :size="16" color="#fff" />Area
+              </button>
+            </div>
+            <div v-if="saveName === null" class="measure-btns">
               <button class="mini" @click="measureFromList"><MdiIcon name="map-marker-outline" :size="16" color="#fff" />Spot</button>
               <button class="mini" @click="measurePts = measurePts.slice(0, -1)"><MdiIcon name="undo" :size="16" color="#fff" />Undo</button>
               <button class="mini" @click="measurePts.length >= 2 && (saveName = '')">
@@ -1478,6 +1483,30 @@ function fly(t: typeof mapBus.flyTarget) {
   justify-content: space-between;
   margin-top: 10px;
   gap: 6px;
+}
+/* Line or Area: a two-way switch that shows both choices, so it's clear which one is on. */
+.measure-kind {
+  display: flex;
+  margin-top: 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.measure-kind .seg {
+  flex: 1;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+}
+.measure-kind .seg.on {
+  background: var(--ch-brand);
 }
 .measure-save {
   display: flex;

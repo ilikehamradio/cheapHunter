@@ -1682,13 +1682,13 @@
     "gps-accuracy",
     "not-survey"
    ],
-   "text": "1. Tap Measure on the toolbar. 2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap Spot to pick My location or a spot from a list, nearest first. 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you (\"0.99 mi · Point → Truck parking\"). 4. Undo removes the last point. Tap Done to finish. Want to keep it? See Save a measured area or line.",
-   "html": "<ol><li>Tap <strong>Measure</strong> on the toolbar.</li><li>Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap <strong>Spot</strong> to pick\n<strong>My location</strong> or a spot from a list, nearest first.</li><li>The bar at the bottom shows the total distance, and names the ends when they're spots or you\n(&quot;0.99 mi · Point → Truck parking&quot;).</li><li><strong>Undo</strong> removes the last point. Tap <strong>Done</strong> to finish.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}measure-distance.webp\" alt=\"Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking\" loading=\"lazy\"></p>\n<p>Want to keep it? See <a href=\"#howto/save-a-measured-area\" data-howto=\"save-a-measured-area\">Save a measured area or line</a>.</p>"
+   "text": "1. Tap Measure on the toolbar. Line is on in the Line / Area switch. 2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap Spot to pick My location or a spot from a list, nearest first. 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you (\"0.99 mi · Point → Truck parking\"). 4. Undo removes the last point. Tap Done to finish. Want to keep it? See Save a measured area or line.",
+   "html": "<ol><li>Tap <strong>Measure</strong> on the toolbar. <strong>Line</strong> is on in the <strong>Line / Area</strong> switch.</li><li>Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap <strong>Spot</strong> to pick\n<strong>My location</strong> or a spot from a list, nearest first.</li><li>The bar at the bottom shows the total distance, and names the ends when they're spots or you\n(&quot;0.99 mi · Point → Truck parking&quot;).</li><li><strong>Undo</strong> removes the last point. Tap <strong>Done</strong> to finish.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}measure-distance.webp\" alt=\"Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking\" loading=\"lazy\"></p>\n<p>Want to keep it? See <a href=\"#howto/save-a-measured-area\" data-howto=\"save-a-measured-area\">Save a measured area or line</a>.</p>"
   },
   {
    "slug": "measure-acres",
    "title": "Measure acres",
-   "summary": "In Measure, add points around the area and tap Distance to switch to Area: you get acres and the perimeter.",
+   "summary": "In Measure, add points around the area and tap Area in the Line / Area switch: you get acres and the perimeter.",
    "keywords": [
     "acres",
     "area",
@@ -1709,8 +1709,8 @@
    "disclaimers": [
     "not-survey"
    ],
-   "text": "1. Tap Measure on the toolbar. 2. Tap the map around the area's edge. 3. Tap Distance to switch to Area . The bar shows the acres and the perimeter. These are map measurements, not a survey.",
-   "html": "<ol><li>Tap <strong>Measure</strong> on the toolbar.</li><li>Tap the map around the area's edge.</li><li>Tap <strong>Distance</strong> to switch to <strong>Area</strong>. The bar shows the acres and the perimeter.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}measure-area.webp\" alt=\"Area mode: the points as a shape, 1.63 acres, perimeter 1.89 miles\" loading=\"lazy\"></p>\n<p>These are map measurements, not a survey.</p>"
+   "text": "1. Tap Measure on the toolbar. 2. Tap the map around the area's edge. 3. Tap Area in the Line / Area switch. The bar shows the acres and the perimeter. These are map measurements, not a survey.",
+   "html": "<ol><li>Tap <strong>Measure</strong> on the toolbar.</li><li>Tap the map around the area's edge.</li><li>Tap <strong>Area</strong> in the <strong>Line / Area</strong> switch. The bar shows the acres and the perimeter.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}measure-area.webp\" alt=\"Area mode: the points as a shape, 1.63 acres, perimeter 1.89 miles\" loading=\"lazy\"></p>\n<p>These are map measurements, not a survey.</p>"
   },
   {
    "slug": "save-a-measured-area",

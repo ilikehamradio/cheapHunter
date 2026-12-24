@@ -1568,7 +1568,7 @@ app you pick gets the destination, under its own terms.
 
 *Tap Measure on the toolbar, then tap the map (or a spot) to add points; the bar shows the total distance.*
 
-1. Tap **Measure** on the toolbar.
+1. Tap **Measure** on the toolbar. **Line** is on in the **Line / Area** switch.
 2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap **Spot** to pick
    **My location** or a spot from a list, nearest first.
 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you
@@ -1588,11 +1588,11 @@ Want to keep it? See [Save a measured area or line](#save-a-measured-area-or-lin
 
 ### Measure acres
 
-*In Measure, add points around the area and tap Distance to switch to Area: you get acres and the perimeter.*
+*In Measure, add points around the area and tap Area in the Line / Area switch: you get acres and the perimeter.*
 
 1. Tap **Measure** on the toolbar.
 2. Tap the map around the area's edge.
-3. Tap **Distance** to switch to **Area**. The bar shows the acres and the perimeter.
+3. Tap **Area** in the **Line / Area** switch. The bar shows the acres and the perimeter.
 
 ![Area mode: the points as a shape, 1.63 acres, perimeter 1.89 miles](images/measure-area.webp)
 

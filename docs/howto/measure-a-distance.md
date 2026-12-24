@@ -8,7 +8,7 @@ order: 30
 image: measure-distance.webp
 disclaimers: gps-accuracy, not-survey
 ---
-1. Tap **Measure** on the toolbar.
+1. Tap **Measure** on the toolbar. **Line** is on in the **Line / Area** switch.
 2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap **Spot** to pick
    **My location** or a spot from a list, nearest first.
 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you
