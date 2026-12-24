@@ -53,13 +53,15 @@ const info = (w: Waypoint) => {
   const d = distanceM(from.value.coord, [w.lon, w.lat]);
   return spotListLine(w, `${formatDistance(d, settings.units)} ${degToCardinal(bearingDeg(from.value.coord, [w.lon, w.lat]))}`);
 };
-/** The row's ⋮ menu: Share and Delete (Delete asks again). Show on map keeps its own button. */
+/** The row's More menu: Share, Edit and Delete (Delete asks again). Show on map keeps its own button. */
 async function rowMenu(w: Waypoint) {
-  const pick = await choose<'share' | 'delete'>(w.name, [
+  const pick = await choose<'share' | 'edit' | 'delete'>(w.name, [
     { text: 'Share', value: 'share' },
+    { text: 'Edit', value: 'edit' },
     { text: 'Delete', value: 'delete', destructive: true },
   ]);
   if (pick === 'share') await shareSpot(w);
+  else if (pick === 'edit') push(`/spot/${w.id}`);
   else if (pick === 'delete') await remove(w);
 }
 async function remove(w: Waypoint) {
@@ -108,8 +110,12 @@ function show(w: Waypoint) {
         <div class="name">{{ w.name }}</div>
         <div class="muted">{{ info(w) }}<template v-if="w.photos.length"> · {{ w.photos.length === 1 ? "1 photo" : `${w.photos.length} photos` }}</template></div>
       </div>
-      <button class="go" aria-label="Show on map" @click.stop="show(w)"><MdiIcon name="map-marker-radius-outline" :size="24" color="var(--ch-brand-ink)" /></button>
-      <button class="go" :aria-label="`More for ${w.name}: share or delete`" :data-test="`row-menu-${w.id}`" @click.stop="rowMenu(w)"><MdiIcon name="dots-vertical" :size="24" color="var(--ch-sub)" /></button>
+      <button class="go" :aria-label="`Show ${w.name} on the map`" :data-test="`row-map-${w.id}`" @click.stop="show(w)">
+        <MdiIcon name="map-marker-radius-outline" :size="24" color="var(--ch-brand-ink)" /><span class="go-t" aria-hidden="true">Map</span>
+      </button>
+      <button class="go" :aria-label="`More for ${w.name}: share, edit or delete`" :data-test="`row-menu-${w.id}`" @click.stop="rowMenu(w)">
+        <MdiIcon name="dots-vertical" :size="24" color="var(--ch-sub)" /><span class="go-t" aria-hidden="true">More</span>
+      </button>
     </div>
     <template v-if="unspotted.length">
       <h2 class="cams-head">Forecast cameras without a spot</h2>
@@ -185,11 +191,19 @@ function show(w: Waypoint) {
 .go {
   background: none;
   border: 0;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
+  color: var(--ch-sub);
+}
+.go-t {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
 }
 </style>

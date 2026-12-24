@@ -2,8 +2,9 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
+const router = vi.hoisted(() => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }));
 vi.mock('@ionic/vue', () => ({
-  useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
+  useIonRouter: () => router,
   onIonViewWillEnter: (f: () => void) => onMounted(f),
 }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
@@ -72,4 +73,20 @@ test('no red trash can on the rows: Delete is in the ⋮ menu, red, and asks aga
   await w.find('[data-test=row-menu-a]').trigger('click');
   await flushPromises();
   expect(share).toHaveBeenCalledTimes(1);
+});
+
+test('row buttons say Map and More, each map button names its spot, and More offers Share, Edit, Delete (A17, A33)', async () => {
+  const w = await page();
+  const map = w.find('[data-test=row-map-b]');
+  expect(map.text()).toContain('Map');
+  expect(map.attributes('aria-label')).toBe('Show Canyon camera on the map');
+  const names = w.findAll('[data-test^=row-map-]').map((b) => b.attributes('aria-label'));
+  expect(new Set(names).size).toBe(names.length);
+  expect(w.find('[data-test=row-menu-b]').text()).toContain('More');
+  dialogs.choose.mockResolvedValueOnce('edit');
+  await w.find('[data-test=row-menu-b]').trigger('click');
+  await flushPromises();
+  const [, opts] = dialogs.choose.mock.calls.at(-1)! as [string, { text: string }[]];
+  expect(opts.map((o) => o.text)).toEqual(['Share', 'Edit', 'Delete']);
+  expect(router.push).toHaveBeenCalledWith('/spot/b');
 });
