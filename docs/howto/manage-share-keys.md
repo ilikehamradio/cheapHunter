@@ -14,7 +14,7 @@ Admin key only.
 2. Tap a key:
    - Change what it can see and tap **Save changes**.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.
-   - **Revoke key**: it stops working right away and stays in the list, greyed, with **Restore** and **Delete**.
+   - **Revoke key**: it stops working right away and stays in the list, grayed, with **Restore** and **Delete**.
 
 ![The Share with someone screen where your share keys are listed](../images/forecast-share.webp)
 

@@ -12,7 +12,7 @@ Useful when the coordinates must arrive even through apps that drop the message 
 
 1. Tap the **coordinate pill**.
 2. Tap **Take a photo with my position** to take a new picture, or **Add my position to a saved photo** to use one you
-   have. With no GPS fix yet, these use the **map centre** (the **+** on the map) and say so.
+   have. With no GPS fix yet, these use the **map center** (the **+** on the map) and say so.
 3. Pick an app and send it.
 
 ![The coordinate menu with Take a photo with my position and Add my position to a saved photo](../images/map-coordinates-menu.webp)

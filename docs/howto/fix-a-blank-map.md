@@ -1,8 +1,8 @@
 ---
-title: Fix a blank or grey map
+title: Fix a blank or gray map
 summary: A blank map means no signal and no download for this area: download the area beforehand, or wait for signal.
-keywords: blank map, grey map, no map, tiles, offline, no signal
-synonyms: map is blank, map won't load, map is grey, nothing on the map, white screen
+keywords: blank map, gray map, grey map, no map, tiles, offline, no signal
+synonyms: map is blank, map won't load, map is gray, map is grey, nothing on the map, white screen
 section: Quick fixes
 order: 10
 image: offline-empty.webp

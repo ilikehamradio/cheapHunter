@@ -20,4 +20,4 @@ disclaimers: forecast-limits, photos-sharing, regs
 - It's fetched while the spot is open. Nothing from the server is saved with the spot.
 - The web app shows "Photos show in the Android app, not in the web app." On an iPhone, open your server's web page
   in Safari to see them.
-- "No longer on your server" means the camera was removed or your key can't see it any more: tap **Unlink**.
+- "No longer on your server" means the camera was removed or your key can't see it anymore: tap **Unlink**.

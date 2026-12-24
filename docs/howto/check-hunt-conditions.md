@@ -12,7 +12,7 @@ disclaimers: weather-credit, regs
 2. At the top: the temperature, the sky, the **wind** and which way your scent drifts. Tap **Show scent cone on map**
    to see it.
 3. Scroll for **Today's hunting times**, **Moon & solunar**, **Hourly wind** (direction, speed, temperature and chance
-   of rain by hour; past hours greyed out) and the **Next 7 days**.
+   of rain by hour; past hours grayed out) and the **Next 7 days**.
 4. Pull the screen down to refresh.
 
 ![Weather: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset](../images/conditions.webp)

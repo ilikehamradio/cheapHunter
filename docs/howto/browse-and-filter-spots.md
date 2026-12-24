@@ -12,7 +12,7 @@ disclaimers: none
 2. Type in **Search spots** to find one by its name, notes, game or type. Or tap a type at the top (**Tree Stand**,
    **Harvest**…) to show only that type; tap **All** to show them all.
 3. Each row shows the type, the game and date for harvests and sightings, the distance and direction **from you** (from
-   the map centre when there's no GPS fix yet; the line above the list says which), and the date.
+   the map center when there's no GPS fix yet; the line above the list says which), and the date.
 4. Tap a row to open the spot. The **pin** button shows it on the map; the **⋮** button has **Share** and **Delete**.
 
 ![The spots list with type filters and rows such as Ridge buck, Gobbler sighting and Rub cluster](../images/spots-list.webp)

@@ -15,4 +15,4 @@ disclaimers: not-survey
 
 ![Map Layers with the Property lines switch](../images/layers.webp)
 
-No signal and no download for the area? See [Fix a blank or grey map](fix-a-blank-map.md).
+No signal and no download for the area? See [Fix a blank or gray map](fix-a-blank-map.md).

@@ -140,7 +140,7 @@ and [Move around the map](#move-around-the-map).
   - [Read the disclaimer and terms](#read-the-disclaimer-and-terms)
   - [See open-source licenses and data credits](#see-open-source-licenses-and-data-credits)
 - **[Quick fixes](#quick-fixes)**
-  - [Fix a blank or grey map](#fix-a-blank-or-grey-map)
+  - [Fix a blank or gray map](#fix-a-blank-or-gray-map)
   - [Fix missing property lines](#fix-missing-property-lines)
   - [Fix a GPS that says Poor or No fix](#fix-a-gps-that-says-poor-or-no-fix)
   - [Fix a compass or map that doesn't turn (iPhone)](#fix-a-compass-or-map-that-doesnt-turn-iphone)
@@ -239,7 +239,7 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 3. Tap **I understand and agree**.
 4. When your phone asks, **allow location**. Cheap Hunter uses it to show where you are. Your location stays on your
    phone.
-5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centres on your blue dot),
+5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centers on your blue dot),
    read the three tips (press and hold to mark a spot, tap land to see who manages it, Settings → How to…), then tap
    **Got it**. It only shows once.
 
@@ -330,9 +330,9 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map centre**, marked by a small cross. Tap it to share or copy them.
+- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross. Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
-- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labelled under it) and, when the map is turned,
+- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
   the **Compass**.
 - **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
 - **Blue dot**: you. **Shaded color**: public land.
@@ -340,7 +340,7 @@ What's on the screen:
 <details>
 <summary>More detail</summary>
 
-- *The map is blank or grey.* You have no signal and haven't downloaded this area. See
+- *The map is blank or gray.* You have no signal and haven't downloaded this area. See
   [Download a map for no-signal use](#download-a-map-for-no-signal-use).
 - *The map keeps jumping back to you.* Following is on. Drag the map once, or see
   [Follow your location](#follow-your-location-on-the-map).
@@ -899,7 +899,7 @@ Other ways to make a spot:
 
 - *Long-press does nothing.* Hold still for about a second; moving your finger cancels it. If you're measuring, tap
   **Done** first.
-- *Save is grey.* The coordinates aren't valid. Check the red note under the latitude or longitude box.
+- *Save is gray.* The coordinates aren't valid. Check the red note under the latitude or longitude box.
 </details>
 
 > **Good to know**
@@ -1010,7 +1010,7 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
   opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together).
 - Where names would overlap, some hide until you zoom in. The icons and cones stay.
-- Tapping a spot's icon doesn't open its page any more. Use **Edit** on the card.
+- Tapping a spot's icon doesn't open its page anymore. Use **Edit** on the card.
 - To pick another spot, just tap it.
 
 > **Good to know**
@@ -1106,7 +1106,7 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 2. Type in **Search spots** to find one by its name, notes, game or type. Or tap a type at the top (**Tree Stand**,
    **Harvest**…) to show only that type; tap **All** to show them all.
 3. Each row shows the type, the game and date for harvests and sightings, the distance and direction **from you** (from
-   the map centre when there's no GPS fix yet; the line above the list says which), and the date.
+   the map center when there's no GPS fix yet; the line above the list says which), and the date.
 4. Tap a row to open the spot. The **pin** button shows it on the map; the **⋮** button has **Share** and **Delete**.
 
 ![The spots list with type filters and rows such as Ridge buck, Gobbler sighting and Rub cluster](images/spots-list.webp)
@@ -1344,7 +1344,7 @@ A camera with a Trail Camera spot within about 50 m isn't listed: that spot is o
 - It's fetched while the spot is open. Nothing from the server is saved with the spot.
 - The web app shows "Photos show in the Android app, not in the web app." On an iPhone, open your server's web page
   in Safari to see them.
-- "No longer on your server" means the camera was removed or your key can't see it any more: tap **Unlink**.
+- "No longer on your server" means the camera was removed or your key can't see it anymore: tap **Unlink**.
 
 > **Good to know**
 >
@@ -1407,20 +1407,20 @@ Nothing is copied on its own. The buttons only show when the two copies differ.
 
 ### Share or copy where you are
 
-*Tap the coordinate pill, then Share my position or Copy my position (or the map centre, marked + on the map).*
+*Tap the coordinate pill, then Share my position or Copy my position (or the map center, marked + on the map).*
 
 The coordinate pill under the search bar says whose coordinates it shows:
 
 - **You** (blue): while the map [follows you](#follow-your-location-on-the-map), it shows your GPS position.
-- **Map centre**: otherwise it shows the centre of the map, marked with a small **+** on the map.
+- **Map center**: otherwise it shows the center of the map, marked with a small **+** on the map.
 
-1. Tap the **coordinate pill**. The menu's title shows your position and, when it differs, the map centre.
+1. Tap the **coordinate pill**. The menu's title shows your position and, when it differs, the map center.
 2. Tap **Share my position** to send it as text with a Google Maps link, or **Copy my position** to put it on the
    clipboard.
-3. To send another place instead, move the map so the **+** sits on it and tap **Share the map centre** or **Copy the
-   map centre**. With no GPS fix yet, the menu only offers the map centre and says so.
+3. To send another place instead, move the map so the **+** sits on it and tap **Share the map center** or **Copy the
+   map center**. With no GPS fix yet, the menu only offers the map center and says so.
 
-![The coordinate menu: your position and the map centre at the top, then Take a photo with my position, Share my position, Copy my position and the map centre options](images/map-coordinates-menu.webp)
+![The coordinate menu: your position and the map center at the top, then Take a photo with my position, Share my position, Copy my position and the map center options](images/map-coordinates-menu.webp)
 
 Nothing is sent until you pick an app and send it yourself. "Copied (this device has no share sheet)" means your
 browser can't share: paste the text into your messaging app.
@@ -1441,7 +1441,7 @@ Useful when the coordinates must arrive even through apps that drop the message 
 
 1. Tap the **coordinate pill**.
 2. Tap **Take a photo with my position** to take a new picture, or **Add my position to a saved photo** to use one you
-   have. With no GPS fix yet, these use the **map centre** (the **+** on the map) and say so.
+   have. With no GPS fix yet, these use the **map center** (the **+** on the map) and say so.
 3. Pick an app and send it.
 
 ![The coordinate menu with Take a photo with my position and Add my position to a saved photo](images/map-coordinates-menu.webp)
@@ -1724,7 +1724,7 @@ Tap the wind label's **X** on the map to hide the cone.
 2. At the top: the temperature, the sky, the **wind** and which way your scent drifts. Tap **Show scent cone on map**
    to see it.
 3. Scroll for **Today's hunting times**, **Moon & solunar**, **Hourly wind** (direction, speed, temperature and chance
-   of rain by hour; past hours greyed out) and the **Next 7 days**.
+   of rain by hour; past hours grayed out) and the **Next 7 days**.
 4. Pull the screen down to refresh.
 
 ![Weather: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset](images/conditions.webp)
@@ -1996,7 +1996,7 @@ http. See the server's
 3. Tap a drop-down to change it.
 4. **Best sits**: the best 2-hour windows this week, best first, with the chance of at least one visit.
 5. Scroll to **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are
-   greyed out. With **All properties** picked it shows one property and says which; pick another property to see its.
+   grayed out. With **All properties** picked it shows one property and says which; pick another property to see its.
 6. **Notes** has the server's notes. Pull down to refresh.
 
 ![Forecast: the Property, Camera and Animal drop-downs, and Best sits with dates, times and percentages](images/forecast.webp)
@@ -2192,7 +2192,7 @@ Admin key only.
 2. Tap a key:
    - Change what it can see and tap **Save changes**.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.
-   - **Revoke key**: it stops working right away and stays in the list, greyed, with **Restore** and **Delete**.
+   - **Revoke key**: it stops working right away and stays in the list, grayed, with **Restore** and **Delete**.
 
 ![The Share with someone screen where your share keys are listed](images/forecast-share.webp)
 
@@ -2566,7 +2566,7 @@ Cheap Hunter is free software under the GNU General Public License v3 or later.
 
 ## Quick fixes
 
-### Fix a blank or grey map
+### Fix a blank or gray map
 
 *A blank map means no signal and no download for this area: download the area beforehand, or wait for signal.*
 
@@ -2590,7 +2590,7 @@ Cheap Hunter is free software under the GNU General Public License v3 or later.
 
 ![Map Layers with the Property lines switch](images/layers.webp)
 
-No signal and no download for the area? See [Fix a blank or grey map](#fix-a-blank-or-grey-map).
+No signal and no download for the area? See [Fix a blank or gray map](#fix-a-blank-or-gray-map).
 
 > **Good to know**
 >

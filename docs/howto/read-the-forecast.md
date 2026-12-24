@@ -15,7 +15,7 @@ disclaimers: forecast-limits, regs, weather-credit
 3. Tap a drop-down to change it.
 4. **Best sits**: the best 2-hour windows this week, best first, with the chance of at least one visit.
 5. Scroll to **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are
-   greyed out. With **All properties** picked it shows one property and says which; pick another property to see its.
+   grayed out. With **All properties** picked it shows one property and says which; pick another property to see its.
 6. **Notes** has the server's notes. Pull down to refresh.
 
 ![Forecast: the Property, Camera and Animal drop-downs, and Best sits with dates, times and percentages](../images/forecast.webp)

@@ -28,5 +28,5 @@ Other ways to make a spot:
 
 - *Long-press does nothing.* Hold still for about a second; moving your finger cancels it. If you're measuring, tap
   **Done** first.
-- *Save is grey.* The coordinates aren't valid. Check the red note under the latitude or longitude box.
+- *Save is gray.* The coordinates aren't valid. Check the red note under the latitude or longitude box.
 </details>

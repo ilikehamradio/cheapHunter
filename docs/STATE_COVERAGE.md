@@ -58,7 +58,7 @@ fields and keeps nothing else.
 In total, **27 states** have built-in parcel lines: AR, CO, CT, DE, FL, HI, ID, IN, MA, MD, ME, MN, MS, MT, NC, ND,
 NH, NJ, NY, OH, TN, TX, VA, VT, WA, WI, WV.
 
-"Not found" means not found in the ArcGIS Online catalog or on the state GIS servers checked. It doesn't prove no layer exists. The survey misses services that aren't catalogued; it originally missed Florida, Texas and West Virginia, which were confirmed by hand.
+"Not found" means not found in the ArcGIS Online catalog or on the state GIS servers checked. It doesn't prove no layer exists. The survey misses services that aren't cataloged; it originally missed Florida, Texas and West Virginia, which were confirmed by hand.
 
 ## Data source terms
 

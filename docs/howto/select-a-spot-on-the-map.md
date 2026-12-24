@@ -28,5 +28,5 @@ disclaimers: gps-accuracy, share-location
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
   opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](pick-from-stacked-spots.md).
 - Where names would overlap, some hide until you zoom in. The icons and cones stay.
-- Tapping a spot's icon doesn't open its page any more. Use **Edit** on the card.
+- Tapping a spot's icon doesn't open its page anymore. Use **Edit** on the card.
 - To pick another spot, just tap it.
