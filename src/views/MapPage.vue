@@ -18,7 +18,7 @@ import MoveHandle from '../components/MoveHandle.vue';
 import SpotCard from '../components/SpotCard.vue';
 import SpotChooser from '../components/SpotChooser.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
-import { choose, showAlert, toast } from '../composables/dialogs';
+import { choose, confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useLandFeatures } from '../composables/useLandFeatures';
 import { mapTapClosesSpot, stackedSpots, tapGroup, tapSpot, useSpotBack } from '../composables/spotSelection';
 import { requestCompassPermission, retryLocation, useHeading, useMyLocation } from '../composables/useMyLocation';
@@ -115,8 +115,16 @@ let stopResume: (() => void) | null = null;
 onIonViewWillLeave(() => (mapShowing.value = false));
 /** Spots stacked under one tap ("Which spot?"), or null. */
 const choosing = ref<Waypoint[] | null>(null);
-// Android back closes the chooser, then the selected spot, before it leaves the map
-useSpotBack(() => mapShowing.value, choosing);
+// Android back closes what's open on the map (a move, quick edit, the chooser, the spot, land card, search pin,
+// Measure, the area picker, navigation) one at a time, before it leaves the map
+useSpotBack(() => mapShowing.value, choosing, {
+  navigating: () => navigating.value,
+  endMeasure: () => endMeasure(),
+  endArea: () => (mapBus.setMode('browse'), router.push('/downloads')), // like its Cancel
+  endNav: async () => {
+    if (await confirmDialog('Stop navigating?', 'The line to your spot and the distance go away. You can start again from the spot.', 'Stop')) endNavigation();
+  },
+});
 const selectedSpot = computed(() => (mapBus.selectedSpot ? (waypoints.value.find((w) => w.id === mapBus.selectedSpot) ?? null) : null));
 /** "Measure from here": measuring, starting at the spot. */
 function measureFromSpot(w: Waypoint) {
@@ -446,15 +454,16 @@ watch([() => !!coneFeature.value, coneStart], ([drawn, key]) => {
 watch(coneFeature, () => void nextTick(checkConeShown));
 
 // ---------- location ----------
-function locationUnavailable() {
-  return showAlert(
-    'Location not available',
+/** `markInstead`: Mark spot was pressed; the alert offers to mark the spot at the + on the map center, so nobody's stuck. */
+async function locationUnavailable(markInstead = false) {
+  const msg =
     meStatus.value === 'denied'
       ? Capacitor.getPlatform() === 'web'
         ? 'Cheap Hunter needs location permission. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using the App. Then reopen Cheap Hunter.'
         : 'Cheap Hunter needs location permission. Allow it in Android Settings → Apps → Cheap Hunter → Permissions.'
-      : 'Waiting for a GPS fix. Make sure location is on; outdoors works best.',
-  );
+      : 'Waiting for a GPS fix. Make sure location is on; outdoors works best.';
+  if (!markInstead) return showAlert('Location not available', msg);
+  if (await confirmDialog('Location not available', msg, 'Mark at the + instead')) openNewWaypoint(mapBus.center[0], mapBus.center[1]);
 }
 /**
  * Locate button: off → follow you, heading up (the way you face is the top of the screen) →
@@ -501,7 +510,7 @@ async function welcomeLocate() {
 /** Open a new (unsaved) waypoint where you're standing: pick the type / name, then Save. */
 async function markMyLocation() {
   if (!me.value && meStatus.value === 'denied') await retryLocation();
-  if (!me.value) return locationUnavailable();
+  if (!me.value) return locationUnavailable(true);
   openNewWaypoint(me.value.coord[0], me.value.coord[1]);
 }
 function openNewWaypoint(lon: number, lat: number) {
@@ -644,10 +653,14 @@ onMounted(() => {
   m.on('data', (e: any) => {
     if (e?.sourceId === 'basemap' && e.dataType === 'source' && e.tile) tileResult(true);
   });
+  // asked before the map existed ("Show on map" or a search result with the app reopened on another screen): the
+  // request waits for the map to load, then it's carried out (else the map stayed on the last saved view)
+  if (mapBus.flyTarget) pendingFly = mapBus.flyTarget;
   m.on('load', () => {
     installOverlays(m);
     ready.value = true;
     emitView(m);
+    if (pendingFly) fly(pendingFly);
   });
   m.on('moveend', (e) => {
     mapBearing.value = m.getBearing();
@@ -1420,6 +1433,7 @@ function recenter() {
 }
 
 // fly requests from search / lists
+// A request made before the map loaded (it may not even have existed: the app reopened on Spots) waits for `load`.
 // Ionic hides the map page (display:none) while another page is open; camera moves made then are
 // computed against a 0×0 map, so hold them until the page is visible again.
 let pendingFly: typeof mapBus.flyTarget = null;
@@ -1427,7 +1441,8 @@ watch(() => mapBus.flyTarget, (t) => fly(t));
 function fly(t: typeof mapBus.flyTarget) {
   const m = map.value;
   if (!t || !m) return;
-  if (!m.getContainer().clientWidth) {
+  // hidden (0×0), or not loaded yet: held until the page shows / the map loads
+  if (!m.getContainer().clientWidth || !ready.value) {
     pendingFly = t;
     return;
   }

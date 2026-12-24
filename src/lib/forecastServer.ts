@@ -1348,6 +1348,19 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
   return [...by.values()];
 }
 
+/** The 7-day grid's colors, in plain words (its legend): cold is "quiet", warm "busy", hot "best". */
+export const HEAT_WORDS: Record<Heat, string> = { cold: 'quiet', usual: 'usual', warm: 'busy', hot: 'best' };
+
+/**
+ * A tapped square of the 7-day grid, in words (a phone has no hover, so the hour and % show in a bubble):
+ * "Thu 6 PM · 32% · best · West Fork".
+ */
+export function gridHourLabel(date: string, h: DayRow['hours'][number], property?: string): string {
+  const day = parseLocal(date).toLocaleDateString([], { weekday: 'short' });
+  const hour = h.hour === 0 ? '12 AM' : h.hour === 12 ? '12 PM' : h.hour < 12 ? `${h.hour} AM` : `${h.hour - 12} PM`;
+  return [`${day} ${hour}`, pct(h.p), h.heat ? HEAT_WORDS[h.heat] : null, h.past ? 'passed' : null, property || null].filter(Boolean).join(' · ');
+}
+
 /** Windows that haven't ended yet (an old saved copy can hold some that have). */
 export function upcomingWindows(ws: ForecastWindow[], now = new Date()): ForecastWindow[] {
   return ws.filter((w) => parseLocal(w.end).getTime() > now.getTime());

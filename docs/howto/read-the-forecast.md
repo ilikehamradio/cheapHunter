@@ -16,7 +16,9 @@ disclaimers: forecast-limits, regs, weather-credit
 4. **Best sits**: the best 2-hour windows this week, best first. On the right, just a big number: the rough chance of
    at least one visit in those 2 hours (such as **42%**). It never shows more than 99%: nothing is certain.
 5. Scroll to **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are
-   grayed out. With **All properties** picked it shows one property and says which; pick another property to see its.
+   grayed out. **Tap a square** to see that hour: a bubble shows the day, the hour, the chance and the property
+   ("Thu 6 PM · 32% · best · West Fork"). Tap it again to close it. With more than one property, **Showing:** in the
+   card says which property the grid is for; tap it to pick another.
 6. **Notes** has the server's notes. Pull down to refresh.
 
 ![Forecast: the Property, Camera and Animal drop-downs, and Best sits with dates and times, and each one's chance of a visit as a big percent on the right](../images/forecast.webp)

@@ -12,7 +12,8 @@ disclaimers: not-survey, owner-data
 2. Tap **Details** for the parcel screen.
 3. Under **Parcel**: the parcel ID (tap **Copy**, e.g. to give the county office), county, size, center point and
    which public source the lines came from.
-4. **Show on map** and **Share location** are at the bottom.
+4. **Show on map** and **Share location** are at the bottom. To close the card, tap **✕** or press Android's back
+   button.
 
 ![Parcel card: Tax parcel, the acres, the parcel ID, the county, and the green Who owns this? button](../images/land-parcel-card.webp)
 

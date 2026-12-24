@@ -573,7 +573,7 @@ async function main() {
       await visible('input.q').fill(STATE_PARCEL_ID);
       await shot('search-parcel-id', { wait: 1200 });
       await visible('input.q').fill('Catoosa Wildlife Management Area');
-      await visible('ion-content').getByText('Search places').click();
+      await visible('[data-test="search-online"]').click();
       await visible('ion-content').locator('.head', { hasText: 'Places' }).waitFor({ timeout: 20000 }).catch(() => {});
       await shot('search-places', { wait: 800 });
     }
@@ -806,7 +806,9 @@ async function main() {
       await settle(1500);
       await shot('forecast');
       await scrollTo(visible('ion-content').getByText(/^Next \d+ days/));
-      await shot('forecast-week');
+      // a tapped square: outlined, its hour and % in the bubble (tomorrow, 6 PM)
+      await visible('.grid .grid-row:nth-child(2) .cell[aria-label*=" 6 PM "]').click();
+      await shot('forecast-week', { wait: 400 });
       await scrollTo(visible('ion-content').getByText('Server', { exact: true }));
       await shot('forecast-server');
       // Check for new versions on, with a made-up newer version (MOCK_UPDATE): the notice and the switch

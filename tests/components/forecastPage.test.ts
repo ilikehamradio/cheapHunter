@@ -257,6 +257,36 @@ test('property picker shows only when the server lists properties', async () => 
   expect(w.text()).toContain('South tract');
 });
 
+test('7-day grid (A13): a tap on a square shows its hour and % in a bubble (a phone has no hover); the property picker is in the card', async () => {
+  properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [] }, { property_id: 2, name: 'South tract', cameras: [] }] };
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  expect(w.get('[data-test="grid-which"]').text()).toContain('Tap a square to see that hour.');
+  const pick = w.get('[data-test="grid-property"]');
+  expect((pick.element as HTMLSelectElement).value).toBe('1');
+  expect(pick.findAll('option').map((o) => o.text())).toEqual(['North tract', 'South tract']);
+  expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
+  const cell = w.get('button.cell');
+  const day = new Date(`${TOMORROW}T16:00:00`).toLocaleDateString([], { weekday: 'short' });
+  expect(cell.attributes('aria-label')).toBe(`${day} 4 PM · 20% · best`);
+  await cell.trigger('click');
+  expect(w.get('[data-test="grid-bubble"]').text()).toBe(`${day} 4 PM · 20% · best · North tract`);
+  expect(cell.classes()).toContain('picked');
+  expect(cell.attributes('aria-pressed')).toBe('true');
+  expect(w.find('[title]').exists()).toBe(false); // no hover-only tooltip left
+  // the same square again closes the bubble
+  await cell.trigger('click');
+  expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
+});
+
+test('gridHourLabel: day, hour, %, plain-words color, the property', async () => {
+  const { gridHourLabel } = await import('../../src/lib/forecastServer');
+  const day = new Date(`${TOMORROW}T00:00:00`).toLocaleDateString([], { weekday: 'short' });
+  expect(gridHourLabel(TOMORROW, { hour: 18, p: 0.32, heat: 'hot' }, 'West Fork')).toBe(`${day} 6 PM · 32% · best · West Fork`);
+  expect(gridHourLabel(TOMORROW, { hour: 0, p: 0.05, heat: 'cold' })).toBe(`${day} 12 AM · 5% · quiet`);
+  expect(gridHourLabel(TOMORROW, { hour: 12, p: 0.1, heat: 'warm', past: true })).toBe(`${day} 12 PM · 10% · busy · passed`);
+});
+
 test('regression: after pairing another server, the old server\'s forecast is not shown', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   enterHooks.length = 0;

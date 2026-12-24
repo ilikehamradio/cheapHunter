@@ -22,6 +22,8 @@ const wps = ref<Waypoint[]>([]);
 const places = ref<Place[]>([]);
 const busy = ref(false);
 const err = ref<string | null>(null);
+/** The text the phone's own results (land, spots) are for: they've come back for what's typed. */
+const localFor = ref('');
 let allWps: Waypoint[] = [];
 
 type LandHit = Pick<FeatureRow, 'key' | 'kind' | 'parcel_no' | 'acres' | 'county' | 'cls' | 'unit_name' | 'owner' | 'minx' | 'miny' | 'maxx' | 'maxy'>;
@@ -56,15 +58,28 @@ watch(q, (text) => {
   if (t.length < 2) {
     local.value = [];
     wps.value = [];
+    localFor.value = '';
     return;
   }
   timer = setTimeout(async () => {
     local.value = await searchLand(t).catch(() => []);
     wps.value = allWps.filter((w) => spotMatches(w, t)).slice(0, 20);
+    localFor.value = t;
   }, 250);
 });
 
 const coords = computed(() => parseCoordinates(q.value));
+/** Long enough to look up online (and not coordinates, which need no lookup). */
+const canLookUp = computed(() => q.value.trim().length >= 3 && !coords.value);
+/** The phone's own results are in for what's typed, and there are none. */
+const nothingLocal = computed(() => canLookUp.value && localFor.value === q.value.trim() && !local.value.length && !wps.value.length);
+
+/** The keyboard's Enter / Search key: coordinates go straight there; anything else is looked up online, like the button. */
+function onEnter() {
+  input.value?.blur(); // the keyboard goes away, so the results show
+  if (coords.value) go(undefined, coords.value, undefined, formatCoord(coords.value[0], coords.value[1], 'dd'));
+  else if (canLookUp.value && !busy.value) void geocode();
+}
 
 /** Fly to a result and drop a pin on it (`label` = what the pin says). Waypoints already have their own marker. */
 function go(bbox?: Bbox, c?: [number, number], key?: string, label?: string) {
@@ -108,6 +123,8 @@ const featureSub = (f: LandHit) =>
             autocomplete="off"
             autocorrect="off"
             placeholder="Place, parcel ID, spot or lat, lon"
+            data-test="search-input"
+            @keydown.enter.prevent="onEnter"
           />
           <button v-if="q" class="clear" aria-label="Clear" @click="q = ''"><MdiIcon name="close-circle" :size="18" color="var(--ch-sub)" /></button>
         </div>
@@ -149,10 +166,20 @@ const featureSub = (f: LandHit) =>
         <a href="#" @click.prevent="openUrl(OSM_COPYRIGHT_URL)">OpenStreetMap contributors</a>, available under the Open Database License.
       </p>
 
-      <div v-if="q.trim().length >= 3 && !coords" class="online">
+      <div v-if="canLookUp" class="online">
+        <div v-if="nothingLocal && !places.length && !busy && !err" class="muted nothing" data-test="search-nothing">
+          Nothing on this phone matches. Press Enter or the button to look it up online (OpenStreetMap).
+        </div>
         <div v-if="busy" class="muted">Searching…</div>
         <div v-if="err" class="err">{{ err }}</div>
-        <UiButton title="Search places" kind="secondary" icon="city-variant-outline" :disabled="busy" @click="geocode" />
+        <UiButton
+          :title="`Search the internet for “${q.trim()}”`"
+          :kind="nothingLocal ? 'primary' : 'secondary'"
+          icon="city-variant-outline"
+          :disabled="busy"
+          data-test="search-online"
+          @click="geocode"
+        />
       </div>
       <div class="page-bottom-space" />
     </ion-content>
@@ -162,6 +189,11 @@ const featureSub = (f: LandHit) =>
 <style scoped>
 .hint {
   padding: 18px 16px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.nothing {
+  text-align: center;
   font-size: 15px;
   line-height: 1.4;
 }

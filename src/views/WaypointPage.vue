@@ -362,7 +362,7 @@ function scentHere() {
             :style="w.icon === ic.id ? { background: ic.color, color: '#fff' } : undefined"
             @click="pickType(ic.id)"
           >
-            <MdiIcon :name="ic.icon" :color="w.icon === ic.id ? '#fff' : ic.color" />
+            <MdiIcon :name="ic.icon" :size="28" :color="w.icon === ic.id ? '#fff' : ic.color" />
             <span>{{ ic.label }}</span>
           </button>
         </div>
@@ -549,29 +549,32 @@ function scentHere() {
   font-size: 13px;
   color: var(--ch-danger);
 }
+/* three across, labels that wrap to two lines: full words, nothing clipped (no ellipsis, normal line height) */
 .grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
   padding: 6px;
 }
 .cell {
-  width: 25%;
+  min-height: 70px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 4px;
-  padding: 10px 2px;
+  padding: 10px 4px;
   border-radius: 10px;
   border: 0;
   background: none;
-  font-size: 10px;
+  font-size: 14px;
+  line-height: 1.25;
   color: var(--ch-ink);
   font-family: inherit;
 }
 .cell span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
+  overflow-wrap: break-word;
   max-width: 100%;
 }
 .notes {

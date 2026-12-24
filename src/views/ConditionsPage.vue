@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IonRefresher, IonRefresherContent, onIonViewWillEnter } from '@ionic/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
@@ -9,15 +9,25 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { useNav } from '../composables/nav';
+import { peekMyLocation } from '../composables/useMyLocation';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import { degToCardinal } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
 import { settings } from '../lib/settings';
 import { dayOutlook, fmtTime } from '../lib/solunar';
 import { currentPeriod, dailyFor as dailyForecastFor, getForecast, hourPassed, type Forecast } from '../lib/weather';
+import { weatherPlace, weatherPlaceLabel, type WeatherPlace } from '../lib/weatherPlace';
 
 const { toMap } = useNav();
-const [lon, lat] = mapBus.center;
+const { location: gps } = peekMyLocation();
+/** Where the weather is for (lib/weatherPlace.ts): picked again each time the page opens, and once the map has run. */
+const pickPlace = () => weatherPlace(mapBus, settings.lastCenter, gps.value?.coord);
+const place = ref<WeatherPlace>(pickPlace());
+const lon = computed(() => place.value.coord[0]);
+const lat = computed(() => place.value.coord[1]);
+const placeLabel = computed(() => weatherPlaceLabel(place.value));
+/** The forecast's own place name ("Calhoun, GA"), when it has one rather than coordinates. */
+const near = computed(() => (fc.value?.place && !/^-?\d/.test(fc.value.place) ? fc.value.place : null));
 const fc = ref<Forecast | null>(null);
 const stale = ref(false);
 /** When the shown forecast was fetched (ms). */
@@ -31,7 +41,7 @@ const nowMs = ref(Date.now());
 async function load(force = false) {
   nowMs.value = Date.now();
   try {
-    const r = await getForecast(lat, lon, false, force);
+    const r = await getForecast(lat.value, lon.value, false, force);
     fc.value = r?.forecast ?? null;
     stale.value = !!r?.stale;
     fetched.value = r?.fetched ?? 0;
@@ -44,7 +54,24 @@ async function load(force = false) {
   }
 }
 
-onIonViewWillEnter(() => load());
+/** Pick the place again; true when it moved (more than a rounding's worth), so the weather should load again. */
+function repick(): boolean {
+  const p = pickPlace();
+  const moved = Math.abs(p.coord[0] - lon.value) > 0.005 || Math.abs(p.coord[1] - lat.value) > 0.005 || p.at !== place.value.at;
+  place.value = p;
+  return moved;
+}
+onIonViewWillEnter(() => {
+  repick();
+  void load();
+});
+// opened before the map ran (the app reopened on Weather): its center arrives once it loads, so use that
+watch(
+  () => !!mapBus.bounds,
+  (ran) => {
+    if (ran && repick()) void load();
+  },
+);
 async function refresh(ev: CustomEvent) {
   await load(true);
   (ev.target as any)?.complete?.();
@@ -56,7 +83,7 @@ const days = computed(() =>
   Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    return dayOutlook(d, lat, lon, settings.shootingOffsetMin);
+    return dayOutlook(d, lat.value, lon.value, settings.shootingOffsetMin);
   }),
 );
 const today = computed(() => days.value[0]);
@@ -85,7 +112,8 @@ function scentCone() {
       <ion-refresher-content />
     </ion-refresher>
     <div class="hero">
-      <div class="place">{{ fc?.place ?? `${lat.toFixed(3)}, ${lon.toFixed(3)}` }}</div>
+      <div class="place" data-test="weather-place">{{ placeLabel }}</div>
+      <div v-if="near" class="place-near">Near {{ near }}</div>
       <div v-if="loading" class="hero-sub">Loading forecast…</div>
       <template v-else-if="now">
         <div class="temp">{{ now.temp }}°{{ now.tempUnit }}</div>
@@ -169,6 +197,11 @@ function scentCone() {
   color: #d7e6d9;
   font-size: 14px;
   font-weight: 600;
+}
+.place-near {
+  color: #d7e6d9;
+  font-size: 13px;
+  margin-top: 2px;
 }
 .temp {
   font-size: 52px;

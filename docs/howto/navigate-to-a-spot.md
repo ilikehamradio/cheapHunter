@@ -13,7 +13,7 @@ disclaimers: gps-accuracy, not-survey
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](get-road-directions.md)).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that
    allows for the terrain.
-5. When you get there it says **Arrived**. Tap **End** to stop.
+5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).
 
 ![The Ridge stand spot with Walking picked and the Start navigation button](../images/spot-stand.webp)
 

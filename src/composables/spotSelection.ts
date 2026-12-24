@@ -45,22 +45,42 @@ export function mapTapClosesSpot(choosing?: { value: unknown[] | null }, askAdju
 }
 
 /**
- * Android back while the map is showing: cancels a move in progress first (the spot goes back), then the card's quick
- * edit if it's open (the old values come back), else
- * closes the "Which spot?" chooser if it's open, else unselects the spot; with none, the next handler (the usual back).
+ * The map's other overlays, for Android back (MapPage.vue gives these): what's open and how to close it.
+ * `endMeasure` leaves Measure with its points cleared; `endArea` leaves the offline-area picker; `endNav` stops
+ * navigating (after its confirm).
  */
-export function spotBackHandler(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>) {
+export type MapBackSteps = {
+  navigating: () => boolean;
+  endMeasure: () => void;
+  endArea: () => void;
+  endNav: () => void;
+};
+
+/**
+ * Android back while the map is showing ("back closes overlays first"), one step per press, in this order: cancels a
+ * move in progress (the spot goes back), then the card's quick edit (the old values come back), then closes the
+ * "Which spot?" chooser, unselects the spot, closes the land card, removes the search pin, leaves Measure, leaves the
+ * offline-area picker, and stops navigating. With none of them open, the next handler (the usual back).
+ */
+export function spotBackHandler(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>, more?: MapBackSteps) {
   return (next: () => void) => {
-    if (mapShowing() && spotAdjust.editing?.moving) spotAdjust.cancelMove();
-    else if (mapShowing() && spotAdjust.editing) spotAdjust.cancel();
-    else if (mapShowing() && choosing?.value) choosing.value = null;
-    else if (mapShowing() && mapBus.selectedSpot) mapBus.selectSpot(null);
+    if (!mapShowing()) return next();
+    const browsing = mapBus.mode === 'browse' && !more?.navigating();
+    if (spotAdjust.editing?.moving) spotAdjust.cancelMove();
+    else if (spotAdjust.editing) spotAdjust.cancel();
+    else if (choosing?.value) choosing.value = null;
+    else if (mapBus.selectedSpot) mapBus.selectSpot(null);
+    else if (more && browsing && mapBus.selectedKey) mapBus.select(null);
+    else if (more && browsing && mapBus.searchPin) mapBus.setSearchPin(null);
+    else if (more && mapBus.mode === 'measure') more.endMeasure();
+    else if (more && mapBus.mode === 'selectArea') more.endArea();
+    else if (more?.navigating()) more.endNav();
     else next();
   };
 }
 
-export function useSpotBack(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>) {
-  return useBackButton(SPOT_BACK_PRIORITY, spotBackHandler(mapShowing, choosing));
+export function useSpotBack(mapShowing: () => boolean, choosing?: Ref<unknown[] | null>, more?: MapBackSteps) {
+  return useBackButton(SPOT_BACK_PRIORITY, spotBackHandler(mapShowing, choosing, more));
 }
 
 /** Markers closer than this on screen (pixels, center to center) overlap: the pins are 30 px across. */

@@ -69,3 +69,30 @@ describe('Round map buttons', () => {
     expect(map).toMatch(/headingUp \? 'navigation-variant'/);
   });
 });
+
+describe('Spot type grid (A7)', () => {
+  it('three across, 28 px icons, 14 px labels that wrap with a normal line height: no ellipsis, no clipped letters', () => {
+    const page = src('src/views/WaypointPage.vue');
+    expect(page).toMatch(/\.grid \{\s*display: grid;\s*grid-template-columns: repeat\(3, 1fr\);/);
+    expect(page).toMatch(/\.cell \{\s*min-height: 70px;[^}]*font-size: 14px;\s*line-height: 1\.25;/);
+    const span = page.match(/\.cell span \{[^}]*\}/)![0];
+    expect(span).not.toMatch(/nowrap|ellipsis|overflow: hidden/);
+    expect(page).toContain(':size="28"');
+  });
+});
+
+describe('Show on map with the app reopened on another screen (A29)', () => {
+  it('a fly request made before the map existed waits for the map to load, then is carried out', () => {
+    const map = src('src/views/MapPage.vue');
+    expect(map).toMatch(/if \(mapBus\.flyTarget\) pendingFly = mapBus\.flyTarget;\s*m\.on\('load', \(\) => \{[^}]*if \(pendingFly\) fly\(pendingFly\);/);
+    expect(map).toMatch(/if \(!m\.getContainer\(\)\.clientWidth \|\| !ready\.value\) \{\s*pendingFly = t;/);
+  });
+});
+
+describe('Mark spot with location refused (A26)', () => {
+  it('offers to mark the spot at the + instead', () => {
+    const map = src('src/views/MapPage.vue');
+    expect(map).toContain("confirmDialog('Location not available', msg, 'Mark at the + instead')");
+    expect(map).toMatch(/if \(!me\.value\) return locationUnavailable\(true\);\s*openNewWaypoint/);
+  });
+});

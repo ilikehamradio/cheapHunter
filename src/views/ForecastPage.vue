@@ -18,7 +18,7 @@ import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, dayOnly, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
-  isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
+  gridHourLabel, isConnectionFailure, isRefused, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
   DowngradeBlocked, openServerSettings, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, type ForecastResult, type Heat, type Selection, type ServerProperty,
   type ServerStatus,
 } from '../lib/forecastServer';
@@ -74,6 +74,20 @@ const grid = computed(() => (fc.value && animal.value ? dayRows(animalHours(fc.v
 /** The saved copy is shown because the server answered with an error (rather than not at all). */
 const serverTrouble = computed(() => cause.value instanceof HttpError);
 const gridProperty = computed(() => (multiProperty.value && propertyId.value === undefined ? fc.value?.properties?.[0]?.name : undefined));
+/** The property the grid shows: the one picked, else (all properties) the first one. Its picker sits in the card. */
+const gridPropertyId = computed(() => propertyId.value ?? fc.value?.properties?.[0]?.property_id ?? properties.value?.[0]?.property_id);
+const gridPropertyName = computed(() => properties.value?.find((p) => p.property_id === gridPropertyId.value)?.name ?? gridProperty.value);
+/** The tapped square of the grid ("date|hour"), or null: its hour and % show in a bubble (no hover on a phone). */
+const gridPick = ref<string | null>(null);
+const gridPickLabel = computed(() => {
+  if (!gridPick.value) return null;
+  const [date, hour] = gridPick.value.split('|');
+  const h = grid.value.find((d) => d.date === date)?.hours.find((x) => x.hour === Number(hour));
+  return h ? gridHourLabel(date, h, multiProps.value ? gridPropertyName.value : undefined) : null;
+});
+/** A tap on a square picks it; a tap on the picked one again closes its bubble. */
+const tapCell = (date: string, hour: number) => (gridPick.value = gridPick.value === `${date}|${hour}` ? null : `${date}|${hour}`);
+watch([animal, propertyId, cameraId], () => (gridPick.value = null));
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 const statusNote = computed(() => statusMessage(fc.value?.status));
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
@@ -442,18 +456,30 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
           </UiSection>
 
           <UiSection v-if="grid.length" :title="`Next ${grid.length} days${gridProperty ? ' · ' + gridProperty : ''}`">
-            <div v-if="gridProperty" class="pad muted small" data-test="grid-which">Shows {{ gridProperty }} only. Pick a property above to see another.</div>
+            <div class="pad muted small grid-head" data-test="grid-which">
+              <span><b>Tap a square</b> to see that hour.</span>
+              <label v-if="multiProps" class="grid-prop">
+                Showing:
+                <select :value="gridPropertyId" aria-label="Property the grid shows" data-test="grid-property" @change="pickProperty">
+                  <option v-for="p in properties!" :key="p.property_id" :value="p.property_id">{{ p.name }}</option>
+                </select>
+              </label>
+            </div>
+            <div v-if="gridPickLabel" class="grid-bubble" role="status" data-test="grid-bubble">{{ gridPickLabel }}</div>
             <div class="grid">
               <div v-for="d in grid" :key="d.date" class="grid-row">
                 <span class="grid-day">{{ d.label }}</span>
                 <div class="cells">
-                  <span
+                  <button
                     v-for="h in d.hours"
                     :key="h.hour"
+                    type="button"
                     class="cell"
-                    :class="{ past: h.past }"
+                    :class="{ past: h.past, picked: gridPick === `${d.date}|${h.hour}` }"
                     :style="{ background: cellColor(h, d.best), gridColumn: h.hour + 1 }"
-                    :title="`${h.hour}:00 · ${pct(h.p)}${h.past ? ' (passed)' : ''}`"
+                    :aria-label="gridHourLabel(d.date, h)"
+                    :aria-pressed="gridPick === `${d.date}|${h.hour}`"
+                    @click="tapCell(d.date, h.hour)"
                   />
                 </div>
               </div>
@@ -757,8 +783,44 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   gap: 1px;
 }
 .cell {
-  height: 16px;
+  height: 18px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
   border-radius: 2px;
+}
+/* the tapped square: outlined, its hour and % in the bubble above the grid */
+.cell.picked {
+  outline: 2.5px solid var(--ch-ink);
+  outline-offset: 1px;
+  position: relative;
+  z-index: 1;
+}
+.grid-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+.grid-prop select {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ch-ink);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ch-sub);
+  padding: 2px 0;
+  max-width: 60vw;
+}
+.grid-bubble {
+  margin: 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #222;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
 }
 /* an hour that has passed (an older saved copy): grayed out */
 .cell.past {

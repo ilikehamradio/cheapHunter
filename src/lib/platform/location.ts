@@ -27,7 +27,17 @@ const toFix = (p: Position): Fix => ({
 
 /** Ask for location permission if needed. True when we may read the location. */
 export async function ensureLocationPermission(): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) return 'geolocation' in navigator;
+  if (!Capacitor.isNativePlatform()) {
+    if (!('geolocation' in navigator)) return false;
+    // refused before (Safari, Chrome): no prompt will come, so don't wait for a fix that never does
+    try {
+      const st = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+      if (st?.state === 'denied') return false;
+    } catch {
+      // no Permissions API for geolocation (older Safari): the watch's error says it instead
+    }
+    return true;
+  }
   try {
     let st = await Geolocation.checkPermissions();
     if (st.location !== 'granted' && st.coarseLocation !== 'granted') st = await Geolocation.requestPermissions();

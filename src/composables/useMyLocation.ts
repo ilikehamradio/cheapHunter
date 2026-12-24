@@ -81,10 +81,24 @@ async function startWatch() {
       status.value = 'ok';
       record(f.time, f.accuracy);
     },
-    () => {
-      if (status.value !== 'ok') status.value = 'unavailable';
+    (e) => {
+      // refused (the web app: the browser's own prompt, or Safari's settings): say so, with how to allow it, rather
+      // than "waiting for a GPS fix" forever; this watch is done, a tap asks again (retryLocation)
+      if (isPermissionDenied(e)) {
+        stop?.();
+        stop = null;
+        watching.value = false;
+        status.value = 'denied';
+      } else if (status.value !== 'ok') status.value = 'unavailable';
     },
   );
+}
+
+/** A location error that means permission was refused: the browser's PERMISSION_DENIED (code 1), or the plugin's words. */
+export function isPermissionDenied(e: unknown): boolean {
+  const err = e as { code?: unknown; message?: unknown } | null;
+  if (err && err.code === 1) return true;
+  return typeof err?.message === 'string' && /permission|denied/i.test(err.message);
 }
 
 /**

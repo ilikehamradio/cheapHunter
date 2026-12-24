@@ -306,6 +306,8 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 ![The map with the blue dot for your position and the round buttons on the right](images/map-overview.webp)
 
 - iPhone: to make the map turn with you, tap the locate button once and allow **Motion & Orientation**.
+- Refused location by mistake? **My location** and **Mark spot** say so and show these steps (not "Waiting for a GPS
+  fix"). **Mark spot** also offers **Mark at the + instead**, to mark the spot at the cross in the middle of the map.
 - Your location stays on your phone. It's only used to draw the map.
 
 > **Good to know**
@@ -594,7 +596,8 @@ wrong side of a road, fence or creek. Confirm on the ground.
 2. Tap **Details** for the parcel screen.
 3. Under **Parcel**: the parcel ID (tap **Copy**, e.g. to give the county office), county, size, center point and
    which public source the lines came from.
-4. **Show on map** and **Share location** are at the bottom.
+4. **Show on map** and **Share location** are at the bottom. To close the card, tap **✕** or press Android's back
+   button.
 
 ![Parcel card: Tax parcel, the acres, the parcel ID, the county, and the green Who owns this? button](images/land-parcel-card.webp)
 
@@ -864,14 +867,16 @@ IDs in the app.
 
 ### Search for a town or place
 
-*Type a town or place name in the search bar and tap Search places; results come from OpenStreetMap and need signal.*
+*Type a town or place name in the search bar and press the keyboard's Search key (or the Search the internet button); results come from OpenStreetMap and need signal.*
 
 1. Tap the search bar on the map.
 2. Type the town, landmark or public land name.
-3. Public land the phone already has shows right away. For places, tap **Search places** (needs signal).
+3. Public land the phone already has shows right away. For places, press the keyboard's **Search** (Enter) key, or
+   tap **Search the internet for "…"** (needs signal). When nothing on the phone matches, the screen says so and the
+   button turns green.
 4. Tap a result to drop a pin there.
 
-![Searching for Catoosa Wildlife Management Area finds it in the land records and, after Search places, under Places](images/search-places.webp)
+![Searching for Catoosa Wildlife Management Area finds it in the land records and, after Search the internet, under Places](images/search-places.webp)
 
 - What you type into place search goes to OpenStreetMap Nominatim. Nothing else does.
 - Not found? Try the town name only, or add the state ("Silver City, NM").
@@ -1535,7 +1540,7 @@ Only the location is sent. Cheap Hunter has no owner information to send.
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](#get-road-directions-to-a-spot)).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that
    allows for the terrain.
-5. When you get there it says **Arrived**. Tap **End** to stop.
+5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).
 
 ![The Ridge stand spot with Walking picked and the Start navigation button](images/spot-stand.webp)
 
@@ -1590,7 +1595,7 @@ app you pick gets the destination, under its own terms.
    **My location** or a spot from a list, nearest first.
 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you
    ("0.99 mi · Point → Truck parking").
-4. **Undo** removes the last point. Tap **Done** to finish.
+4. **Undo** removes the last point. Tap **Done** (or press Android's back button) to finish.
 
 ![Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking](images/measure-distance.webp)
 
@@ -1766,7 +1771,8 @@ Tap the wind label to bring the cone back into view after moving the map. Tap it
 
 ![Weather: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset](images/conditions.webp)
 
-The weather is for the map's center, from the National Weather Service. The last forecast is kept: with no signal it
+The top line says where the weather is for: **Weather at the map center** with its coordinates (or **at your
+location**, if the map has never been moved yet). It comes from the National Weather Service. The last forecast is kept: with no signal it
 shows with the time it was saved.
 
 > **Good to know**
@@ -1851,7 +1857,8 @@ elevation.
 4. Type a **name**, e.g. "Deer camp".
 5. Pick the **Map detail**: **Standard**, **Detailed** or **Max detail**. More detail is a bigger download.
 6. Pick the **Basemaps** to save: Topo, Satellite, Shaded Relief. Satellite is the biggest.
-7. Check the estimate (the area in acres or square miles, and about how many MB) and tap **Download**.
+7. Check the estimate (the area in acres or square miles, and about how many MB) and tap **Download**. (**Cancel**, or
+   Android's back button, goes back without downloading.)
 
 ![Framing the area: name Catoosa ridge, map detail Standard, basemap Topo, the size estimate and Download](images/offline-frame.webp)
 
@@ -2034,7 +2041,9 @@ http. See the server's
 4. **Best sits**: the best 2-hour windows this week, best first. On the right, just a big number: the rough chance of
    at least one visit in those 2 hours (such as **42%**). It never shows more than 99%: nothing is certain.
 5. Scroll to **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are
-   grayed out. With **All properties** picked it shows one property and says which; pick another property to see its.
+   grayed out. **Tap a square** to see that hour: a bubble shows the day, the hour, the chance and the property
+   ("Thu 6 PM · 32% · best · West Fork"). Tap it again to close it. With more than one property, **Showing:** in the
+   card says which property the grid is for; tap it to pick another.
 6. **Notes** has the server's notes. Pull down to refresh.
 
 ![Forecast: the Property, Camera and Animal drop-downs, and Best sits with dates and times, and each one's chance of a visit as a big percent on the right](images/forecast.webp)

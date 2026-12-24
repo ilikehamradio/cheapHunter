@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /** The selected spot on the map: cone filtering, select / switch / close, marker taps, stacked spots, Android back. */
 import { ref } from 'vue';
 
@@ -154,6 +155,91 @@ describe('Android back', () => {
     spotBackHandler(() => false)(next);
     expect(mapBus.selectedSpot).toBe('cam1');
     expect(next).toHaveBeenCalled();
+  });
+});
+
+describe('Android back: the map\'s other overlays, one per press (A27)', () => {
+  const steps = (nav = false) => {
+    const s = {
+      nav,
+      navigating: () => s.nav,
+      endMeasure: vi.fn(() => mapBus.setMode('browse')),
+      endArea: vi.fn(() => mapBus.setMode('browse')),
+      endNav: vi.fn(() => (s.nav = false)),
+    };
+    return s;
+  };
+  test('closes the land card', () => {
+    const next = vi.fn();
+    mapBus.select('parcel:1');
+    spotBackHandler(() => true, ref(null), steps())(next);
+    expect(mapBus.selectedKey).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+  });
+  test('removes the search pin (and its card)', () => {
+    const next = vi.fn();
+    mapBus.setSearchPin({ coord: [LON, LAT], label: 'Gila' });
+    spotBackHandler(() => true, ref(null), steps())(next);
+    expect(mapBus.searchPin).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+  });
+  test('the spot first, then the land card, then the search pin, then the usual back', () => {
+    const next = vi.fn();
+    const h = spotBackHandler(() => true, ref(null), steps());
+    mapBus.setSearchPin({ coord: [LON, LAT], label: 'Gila' });
+    mapBus.select('parcel:1');
+    mapBus.selectedSpot = 'cam1';
+    h(next);
+    expect(mapBus.selectedSpot).toBeNull();
+    expect(mapBus.selectedKey).toBe('parcel:1');
+    h(next);
+    expect(mapBus.selectedKey).toBeNull();
+    expect(mapBus.searchPin).not.toBeNull();
+    h(next);
+    expect(mapBus.searchPin).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+    h(next);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+  test('leaves Measure (its points cleared by endMeasure)', () => {
+    const next = vi.fn();
+    const s = steps();
+    mapBus.setMode('measure');
+    spotBackHandler(() => true, ref(null), s)(next);
+    expect(s.endMeasure).toHaveBeenCalledTimes(1);
+    expect(mapBus.mode).toBe('browse');
+    expect(next).not.toHaveBeenCalled();
+  });
+  test('leaves the offline-area picker', () => {
+    const next = vi.fn();
+    const s = steps();
+    mapBus.setMode('selectArea');
+    spotBackHandler(() => true, ref(null), s)(next);
+    expect(s.endArea).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
+  });
+  test('stops navigating (through its confirm); a hidden land card under navigation is left alone', () => {
+    const next = vi.fn();
+    const s = steps(true);
+    mapBus.select('parcel:1');
+    spotBackHandler(() => true, ref(null), s)(next);
+    expect(s.endNav).toHaveBeenCalledTimes(1);
+    expect(mapBus.selectedKey).toBe('parcel:1');
+    expect(next).not.toHaveBeenCalled();
+  });
+  test('on another page none of it is touched', () => {
+    const next = vi.fn();
+    const s = steps();
+    mapBus.select('parcel:1');
+    mapBus.setMode('measure');
+    spotBackHandler(() => false, ref(null), s)(next);
+    expect(mapBus.selectedKey).toBe('parcel:1');
+    expect(s.endMeasure).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalled();
+  });
+  test('MapPage hands its overlays to the back handler', () => {
+    const page = readFileSync('src/views/MapPage.vue', 'utf8');
+    expect(page).toMatch(/useSpotBack\(\(\) => mapShowing\.value, choosing, \{[\s\S]*endMeasure: \(\) => endMeasure\(\)[\s\S]*endArea:[\s\S]*endNav:/);
   });
 });
 
