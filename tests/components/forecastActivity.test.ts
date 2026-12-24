@@ -98,6 +98,12 @@ async function show(c: any) {
   return w;
 }
 const chip = (w: any, label: string) => w.findAll('button.chip').find((b: any) => b.text() === label);
+/** The forecast screen's drop-downs (Property, Camera): pick the option with this text. */
+const pick = async (w: any, test: 'pick-property' | 'pick-camera', label: string) => {
+  const sel = w.get(`[data-test=${test}]`);
+  const opt = sel.findAll('option').find((o: any) => o.text() === label);
+  await sel.setValue(opt.element.value);
+};
 
 describe('camera picker', () => {
   test('opened for one camera (a linked spot\'s "Open in Forecast"): that camera is picked', async () => {
@@ -112,14 +118,14 @@ describe('camera picker', () => {
     const w = await show(ForecastPage);
     expect(w.text()).toContain('All cameras');
     expect(w.text()).toContain('Meadow');
-    await chip(w, 'South tract').trigger('click');
+    await pick(w, 'pick-property', 'South tract');
     await flushPromises();
     expect(w.text()).not.toContain('All cameras'); // one camera there: no picker
-    await chip(w, 'North tract').trigger('click');
+    await pick(w, 'pick-property', 'North tract');
     await flushPromises();
     expect(w.text()).toContain('All cameras');
     expect(w.text()).not.toContain('Meadow');
-    await chip(w, 'Trail').trigger('click');
+    await pick(w, 'pick-camera', 'Trail');
     await flushPromises();
     expect(calls).toContain('/api/v1/forecast?cameras=cam-b');
   });
@@ -153,7 +159,7 @@ describe('activity entry on the forecast screen', () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastPage);
     expect(calls.some((c) => /visits|sightings/.test(c))).toBe(false);
-    await chip(w, 'North tract').trigger('click');
+    await pick(w, 'pick-property', 'North tract');
     await flushPromises();
     await w.findAll('button.row').find((b: any) => b.text().includes('Recent activity'))!.trigger('click');
     expect(nav.pushed).toEqual(['/forecast/activity?property=1']);
