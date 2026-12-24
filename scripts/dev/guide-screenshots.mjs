@@ -669,9 +669,10 @@ async function main() {
       await open('/areas');
       await shot('areas');
       // the measured area would clutter every later map shot (and hide under the Rub cluster pin): delete it again
-      await page.locator('[aria-label="Delete Lower bench"]').filter({ visible: true }).click();
+      await page.locator('[aria-label^="More for Lower bench"]').filter({ visible: true }).click();
+      await page.locator('ion-action-sheet button', { hasText: 'Delete' }).first().click();
       await alertBtn('Delete').click();
-      await page.locator('[aria-label="Delete Lower bench"]').filter({ visible: true }).waitFor({ state: 'detached' });
+      await page.locator('[aria-label^="More for Lower bench"]').filter({ visible: true }).waitFor({ state: 'detached' });
       await settle(3000); // lets the web build's database save the delete before the next page load
 
       await open('/tracks');
@@ -702,7 +703,7 @@ async function main() {
       await shot('wind-scent-cone');
       // with a spot picked: the cone starts there, the label says so, and the map brings it clear of the buttons
       await toolbar('Spots');
-      await page.locator('.row', { has: page.locator('.name', { hasText: 'Ridge stand' }) }).locator('[aria-label="Show on map"]').click();
+      await page.locator('.row', { has: page.locator('.name', { hasText: 'Ridge stand' }) }).locator('[data-test^="row-map-"]').click();
       await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
       await page.locator('[data-test="wind-from"]', { hasText: 'Ridge stand' }).waitFor({ timeout: 30000 });
       await settle(2500);
@@ -1038,7 +1039,7 @@ async function main() {
       console.log('==> Selected spot');
       await openMap();
       await toolbar('Spots');
-      await spotRow('Creek camera').locator('[aria-label="Show on map"]').click();
+      await spotRow('Creek camera').locator('[data-test^="row-map-"]').click();
       await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
       await settle(2500);
       await shot('map-spot-selected');
@@ -1056,7 +1057,7 @@ async function main() {
       await page.waitForTimeout(800);
       // Move: drag the yellow knob a little; the crosshair and the "moved" chip follow (then Cancel)
       await toolbar('Spots');
-      await spotRow('Creek camera').locator('[aria-label="Show on map"]').click();
+      await spotRow('Creek camera').locator('[data-test^="row-map-"]').click();
       await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
       await settle(1500, 10000);
       await visible('[data-test="spot-move"]').click();
