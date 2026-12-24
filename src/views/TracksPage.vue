@@ -9,6 +9,7 @@ import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiSwitch from '../components/ui/UiSwitch.vue';
 import { confirmDialog, showAlert } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
+import { stopTrackAsked } from '../composables/trackStop';
 import { getDb } from '../lib/db';
 import { formatDistance } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
@@ -53,7 +54,7 @@ async function remove(t: TrackRow) {
 }
 async function toggleRecord() {
   try {
-    if (tracking.activeId) await tracking.stop();
+    if (tracking.activeId) await stopTrackAsked();
     else await tracking.start();
     await load();
   } catch (e: any) {

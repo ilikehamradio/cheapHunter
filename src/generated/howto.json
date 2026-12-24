@@ -1763,7 +1763,7 @@
   {
    "slug": "record-a-track",
    "title": "Record a track of where you walk",
-   "summary": "Tap Track on the toolbar to start recording and Stop to save it.",
+   "summary": "Tap Track on the toolbar to start recording, and Stop (then Stop again to confirm) to save it.",
    "keywords": [
     "track",
     "record",
@@ -1787,8 +1787,8 @@
     "gps-accuracy",
     "web-app"
    ],
-   "text": "1. Tap Track on the toolbar. A red Recording track label shows at the top of the map. 2. Walk. 3. Tap Stop on the toolbar. The track is saved. - Android app: records with the screen off and needs no signal. - Web app: recording stops when the screen locks or you switch apps. Keep the screen on.",
-   "html": "<ol><li>Tap <strong>Track</strong> on the toolbar. A red <strong>Recording track</strong> label shows at the top of the map.</li><li>Walk.</li><li>Tap <strong>Stop</strong> on the toolbar. The track is saved.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}track-recording.webp\" alt=\"The map while recording, with the red Recording track label and the Stop button on the toolbar\" loading=\"lazy\"></p>\n<ul><li><strong>Android app:</strong> records with the screen off and needs no signal.</li><li><strong>Web app:</strong> recording stops when the screen locks or you switch apps. Keep the screen on.</li></ul>"
+   "text": "1. Tap Track on the toolbar. A red Recording track label shows at the top of the map. 2. Walk. 3. Tap Stop on the toolbar, then Stop again to confirm (Cancel keeps recording). A note shows Track saved with its length; tap View to open Tracks. - Android app: records with the screen off and needs no signal. - Web app: recording stops when the screen locks or you switch apps. Keep the screen on.",
+   "html": "<ol><li>Tap <strong>Track</strong> on the toolbar. A red <strong>Recording track</strong> label shows at the top of the map.</li><li>Walk.</li><li>Tap <strong>Stop</strong> on the toolbar, then <strong>Stop</strong> again to confirm (Cancel keeps recording). A note shows <strong>Track saved</strong>\nwith its length; tap <strong>View</strong> to open Tracks.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}track-recording.webp\" alt=\"The map while recording, with the red Recording track label and the Stop button on the toolbar\" loading=\"lazy\"></p>\n<ul><li><strong>Android app:</strong> records with the screen off and needs no signal.</li><li><strong>Web app:</strong> recording stops when the screen locks or you switch apps. Keep the screen on.</li></ul>"
   },
   {
    "slug": "view-and-manage-tracks",

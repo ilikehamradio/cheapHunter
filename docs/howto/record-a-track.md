@@ -1,6 +1,6 @@
 ---
 title: Record a track of where you walk
-summary: Tap Track on the toolbar to start recording and Stop to save it.
+summary: Tap Track on the toolbar to start recording, and Stop (then Stop again to confirm) to save it.
 keywords: track, record, breadcrumbs, path, trail, walk, blood trail, recording
 synonyms: record my path, breadcrumb trail, find my way back to the truck, track a blood trail, where did i walk
 section: Navigate, measure and track
@@ -10,7 +10,8 @@ disclaimers: gps-accuracy, web-app
 ---
 1. Tap **Track** on the toolbar. A red **Recording track** label shows at the top of the map.
 2. Walk.
-3. Tap **Stop** on the toolbar. The track is saved.
+3. Tap **Stop** on the toolbar, then **Stop** again to confirm (Cancel keeps recording). A note shows **Track saved**
+   with its length; tap **View** to open Tracks.
 
 ![The map while recording, with the red Recording track label and the Stop button on the toolbar](../images/track-recording.webp)
 

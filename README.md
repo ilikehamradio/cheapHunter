@@ -220,7 +220,7 @@ Mix them freely, e.g. stand → truck, or your location → a scrape. The readou
 
 ### Tracks
 
-- Tap **Track** to start or stop recording; long-press it for your saved tracks.
+- Tap **Track** to start recording, and **Stop** to end it (it asks first, then a **Track saved** note shows its length with **View**); long-press it for your saved tracks.
 - **(Android app)** Records with the screen off and needs no signal. In the web app, recording stops when the screen locks.
 - Each track shows its distance and duration, can be shown or hidden on the map, and can be exported as GPX.
 

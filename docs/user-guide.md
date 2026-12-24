@@ -1631,11 +1631,12 @@ It's shown on the map as a hunt area (or a route, for a line). See [See or delet
 
 ### Record a track of where you walk
 
-*Tap Track on the toolbar to start recording and Stop to save it.*
+*Tap Track on the toolbar to start recording, and Stop (then Stop again to confirm) to save it.*
 
 1. Tap **Track** on the toolbar. A red **Recording track** label shows at the top of the map.
 2. Walk.
-3. Tap **Stop** on the toolbar. The track is saved.
+3. Tap **Stop** on the toolbar, then **Stop** again to confirm (Cancel keeps recording). A note shows **Track saved**
+   with its length; tap **View** to open Tracks.
 
 ![The map while recording, with the red Recording track label and the Stop button on the toolbar](images/track-recording.webp)
 

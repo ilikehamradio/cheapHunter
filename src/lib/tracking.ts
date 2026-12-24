@@ -128,16 +128,20 @@ export const tracking = reactive({
     }
     tracking.activeId = id;
   },
-  async stop() {
+  /** Stop recording; the saved track (its name and length), or null when nothing was recording. */
+  async stop(): Promise<{ name: string; distance: number } | null> {
     const id = tracking.activeId;
     await stopWatcher();
+    let saved: { name: string; distance: number } | null = null;
     if (id) {
       const db = await getDb();
       await db.run('UPDATE tracks SET ended = ? WHERE id = ?', Date.now(), id);
+      saved = (await db.first<{ name: string; distance: number }>('SELECT name, distance FROM tracks WHERE id = ?', id)) ?? null;
     }
     await kvSet(ACTIVE_KEY, null);
     tracking.activeId = null;
     tracking.version++;
+    return saved;
   },
   openSettings() {
     if (!Capacitor.isNativePlatform()) return Promise.resolve();

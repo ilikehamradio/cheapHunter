@@ -28,6 +28,7 @@ import { adjustChanged, adjustValid, moved, movedM, previewName, previewSpots, s
 import { ensureMapRuntime } from '../map/setup';
 import { MOVE_ZOOM } from '../map/moveHandle';
 import { coordLines, stampImage } from '../lib/coordPhoto';
+import { stopTrackAsked } from '../composables/trackStop';
 import { coordMenu as buildCoordMenu, coordSource, SOURCE_CAPTION } from '../lib/coordShare';
 import { chooseFromGallery } from '../lib/platform/gallery';
 import { copyText, shareImage, shareText } from '../lib/platform/share';
@@ -350,7 +351,7 @@ function openNewWaypoint(lon: number, lat: number) {
 }
 async function toggleRecord() {
   try {
-    if (tracking.activeId) await tracking.stop();
+    if (tracking.activeId) await stopTrackAsked(() => router.push('/tracks'));
     else await tracking.start();
   } catch (err: any) {
     await showAlert('Track recording', err?.message ?? String(err));
