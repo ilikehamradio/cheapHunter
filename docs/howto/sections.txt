@@ -9,7 +9,7 @@ Sharing
 Navigate, measure and track
 Wind and hunt weather
 Offline maps
-Trail-cam forecast
+Forecast
 Your forecast server
 Back up and move your data
 Settings

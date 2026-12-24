@@ -1,9 +1,9 @@
 ---
 title: Read the trail-cam forecast
 summary: Tap Forecast, pick the property, camera and animal: Best sits lists this week's best 2-hour windows, and Next 7 days shows every hour.
-keywords: forecast, best sits, odds, animal, buck, doe, turkey, week, hours, heat map, camera
+keywords: forecast, trail-cam forecast, hunting forecast, best sits, odds, animal, buck, doe, turkey, week, hours, heat map, camera
 synonyms: when should i hunt, best time to sit, when will the buck show, deer movement forecast, what do the colors mean, best sit
-section: Trail-cam forecast
+section: Forecast
 order: 50
 image: forecast.webp
 disclaimers: forecast-limits, regs, weather-credit
@@ -17,7 +17,7 @@ disclaimers: forecast-limits, regs, weather-credit
    greyed out.
 6. **Notes** has the server's notes. Pull down to refresh.
 
-![Trail-cam forecast: property and camera choices, animals, and Best sits with dates, times and percentages](../images/forecast.webp)
+![Forecast: property and camera choices, animals, and Best sits with dates, times and percentages](../images/forecast.webp)
 
 ![Next 7 days: a colored grid of hours for each day](../images/forecast-week.webp)
 

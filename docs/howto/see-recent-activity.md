@@ -3,7 +3,7 @@ title: See recent visits and sightings
 summary: On the forecast, tap Recent activity: the last two weeks of sightings by animal and each visit's time and camera, as text.
 keywords: recent activity, sightings, visits, counts, last 14 days, activity
 synonyms: what has been on camera, recent deer, how many bucks this week, camera activity, what came in last night
-section: Trail-cam forecast
+section: Forecast
 order: 60
 image: forecast-activity.webp
 disclaimers: photos-sharing, live-locations

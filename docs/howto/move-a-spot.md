@@ -9,7 +9,7 @@ image: map-spot-move.webp
 disclaimers: gps-accuracy
 ---
 1. Tap the spot on the map (see [Pick a spot on the map](select-a-spot-on-the-map.md)).
-2. Tap **Move** on its card. It's also in **Adjust**, and on the small map on the spot's page.
+2. Tap **Move** on its card. It's also in **Quick edit**, and on the small map on the spot's page.
 3. Drag the **yellow knob**. The spot moves with it, and the **crosshair** marks its exact new place, so your finger
    never hides it. A chip shows how far you've moved it.
 4. Near an edge, the map slides along by itself.

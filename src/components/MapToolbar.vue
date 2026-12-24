@@ -3,8 +3,9 @@ import { useIonRouter } from '@ionic/vue';
 import MdiIcon from './ui/MdiIcon.vue';
 
 /**
- * The map's bottom toolbar: Spots, Track, Measure, Forecast (the trail-cam "Hunting Forecast"), Hunt Wx and Settings.
- * Offline areas moved to Settings ("Offline maps"); /downloads still opens them.
+ * The map's bottom toolbar: Spots, Track, Measure, Forecast (the trail-cam forecast), Weather and Settings. One name per
+ * screen, the same on the toolbar, in Settings, on the screen's title and in the How-tos.
+ * Offline maps moved to Settings; /downloads still opens them.
  */
 defineProps<{ recording: boolean }>();
 const emit = defineEmits<{ record: []; measure: [] }>();
@@ -19,11 +20,10 @@ const router = useIonRouter();
       {{ recording ? 'Stop' : 'Track' }}
     </button>
     <button class="tool" @click="emit('measure')"><MdiIcon name="ruler" :size="24" color="#fff" />Measure</button>
-    <!-- "Hunting Forecast" doesn't fit a 360 px phone's toolbar, so the label is short; the full name is its accessible name -->
-    <button class="tool" aria-label="Hunting Forecast" data-testid="tool-forecast" @click="router.push('/forecast')">
+    <button class="tool" data-testid="tool-forecast" @click="router.push('/forecast')">
       <MdiIcon name="paw" :size="24" color="#fff" />Forecast
     </button>
-    <button class="tool" @click="router.push('/conditions')"><MdiIcon name="weather-partly-cloudy" :size="24" color="#fff" />Hunt Wx</button>
+    <button class="tool" @click="router.push('/conditions')"><MdiIcon name="weather-partly-cloudy" :size="24" color="#fff" />Weather</button>
     <button class="tool" @click="router.push('/more')"><MdiIcon name="cog-outline" :size="24" color="#fff" />Settings</button>
   </div>
 </template>

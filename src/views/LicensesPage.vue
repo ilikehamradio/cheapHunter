@@ -43,7 +43,7 @@ const credits = [
     </p>
     <UiSection title="Data credits">
       <p v-for="c in credits" :key="c" class="credit">{{ c }}</p>
-      <p class="credit">Trail-cam forecast weather (fetched by your own CheapHunter Forecast server, not by the app): <WeatherCredit source="open-meteo" />, used under the Creative Commons Attribution 4.0 license.</p>
+      <p class="credit">Forecast weather (fetched by your own CheapHunter Forecast server, not by the app): <WeatherCredit source="open-meteo" />, used under the Creative Commons Attribution 4.0 license.</p>
     </UiSection>
     <UiSection title="JavaScript libraries (all versions)">
       <pre v-if="bundled">{{ bundled }}</pre>

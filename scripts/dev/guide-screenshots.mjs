@@ -30,7 +30,7 @@
  *   http://forecast.example.com): the browser answers those addresses itself from the local demo server.
  * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
  *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer (the
- *   Hunt Wx screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
+ *   Weather screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
  *   scent cone always shows. One place search goes to OpenStreetMap Nominatim, as the app does when asked.
  *
  * Needs Node.js, npm and ImageMagick 7 (`magick`). Playwright and its headless Chromium are installed on first
@@ -665,20 +665,20 @@ async function main() {
       await page.locator('[aria-label="Scent cone"]').click();
 
       await openMap();
-      await toolbar('Hunt Wx');
+      await toolbar('Weather');
       await page.getByText('Legal light starts').waitFor();
       await page.getByText(/Wind from/).first().waitFor({ timeout: 30000 });
       await settle(1500);
       await shot('conditions');
       await scrollTo(visible('ion-content').getByText('Moon & solunar'));
       await shot('conditions-solunar');
-      await scrollTo(visible('ion-content').getByText('7-day hunt forecast'));
+      await scrollTo(visible('ion-content').getByText('Next 7 days'));
       await shot('conditions-week');
     }
 
     // ------------------------------------------------------------------------ offline areas
     if (want('offline')) {
-      console.log('==> Offline areas');
+      console.log('==> Offline maps');
       await openMap();
       await toolbar('Settings');
       await page.locator('[data-testid="row-offline-maps"]').filter({ visible: true }).click();
@@ -728,7 +728,7 @@ async function main() {
 
     // ------------------------------------------------------------------------ trail-cam forecast
     if (want('forecast') && fcServer) {
-      console.log('==> Trail-cam forecast');
+      console.log('==> Forecast');
       await open('/forecast');
       await page.getByText('No forecast server paired').waitFor();
       await shot('forecast-unpaired');

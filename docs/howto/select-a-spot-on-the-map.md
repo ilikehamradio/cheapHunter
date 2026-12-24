@@ -1,6 +1,6 @@
 ---
 title: Pick a spot on the map and use its card
-summary: Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Adjust or Edit; tap ✕ or empty map to close it.
+summary: Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Quick edit or Edit; tap ✕ or empty map to close it.
 keywords: select spot, spot card, marker, tap spot, show on map, which spot, close
 synonyms: tap a stand on the map, open spot from map, spot popup, too many cones, which spot did i tap, close spot card, edit spot from map, 2 spots, spots on top of each other
 section: Spots
@@ -17,8 +17,8 @@ disclaimers: gps-accuracy, share-location
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](link-a-spot-to-a-forecast-camera.md), with the admin key.
-   - **Adjust**: change its name, facing and field of view right on the card. See
-     [Adjust a spot from the map](adjust-a-spot-from-the-map.md).
+   - **Quick edit**: change its name, facing and field of view right on the card. See
+     [Quick edit a spot from the map](adjust-a-spot-from-the-map.md).
    - **Move**: drag it to a new place. See [Move a spot on the map](move-a-spot.md).
    - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.

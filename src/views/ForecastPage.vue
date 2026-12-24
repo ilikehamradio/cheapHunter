@@ -303,7 +303,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 </script>
 
 <template>
-  <AppPage title="Trail-cam forecast">
+  <AppPage title="Forecast">
     <template #actions>
       <button class="icon-btn" aria-label="Forecast server" @click="push('/forecast/pair')"><MdiIcon name="cog-outline" /></button>
     </template>

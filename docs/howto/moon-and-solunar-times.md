@@ -1,6 +1,6 @@
 ---
 title: See the moon phase and solunar times
-summary: Tap Hunt Wx and scroll to Moon & solunar: the moon phase, moonrise and moonset, and the major and minor periods.
+summary: Tap Weather and scroll to Moon & solunar: the moon phase, moonrise and moonset, and the major and minor periods.
 keywords: moon, solunar, moon phase, major, minor, moonrise, moonset, feeding times
 synonyms: best feeding times, moon phase, solunar table, when do deer move, major and minor times
 section: Wind and hunt weather
@@ -8,7 +8,7 @@ order: 50
 image: conditions-solunar.webp
 disclaimers: forecast-limits
 ---
-1. Tap **Hunt Wx** on the toolbar.
+1. Tap **Weather** on the toolbar.
 2. Scroll to **Moon & solunar**: the moon phase and how much is lit, moonrise and moonset, and the **Major** and
    **Minor** periods.
 

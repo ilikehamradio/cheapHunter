@@ -1106,7 +1106,7 @@ export function sharePairing(k: Pick<NewShareKey, 'token' | 'pairing'>, serverUr
 /** The message for the phone's Share sheet: plain steps, then the pairing data the guest pastes. */
 export function shareMessage(p: PairingPayload): string {
   return (
-    "Here's a read-only key for my CheapHunter Forecast server. In the Cheap Hunter app, open Settings, then Trail-cam forecast, tap the " +
+    "Here's a read-only key for my CheapHunter Forecast server. In the Cheap Hunter app, tap Forecast on the map's toolbar, tap the " +
     'gear, then paste this whole message under "Or paste the key someone sent you" and tap Pair. Keep it to yourself: ' +
     'anyone who has it can read what I shared.\n\n' +
     JSON.stringify(p)

@@ -3,7 +3,7 @@ title: The "unencrypted connection" question (http)
 summary: If your server only answers over plain http, the app asks before using it: a mild question on your home network, a strong two-step warning anywhere else.
 keywords: http, https, unencrypted, not encrypted, warning, home network, reverse proxy
 synonyms: use an unencrypted connection, not safe on the internet, http warning, stop using http, is it safe
-section: Trail-cam forecast
+section: Forecast
 order: 40
 image: forecast-http-home.webp
 disclaimers: http

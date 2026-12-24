@@ -12,7 +12,7 @@
   "Navigate, measure and track",
   "Wind and hunt weather",
   "Offline maps",
-  "Trail-cam forecast",
+  "Forecast",
   "Your forecast server",
   "Back up and move your data",
   "Settings",
@@ -202,8 +202,8 @@
     "gps-accuracy",
     "not-survey"
    ],
-   "text": "1. Drag with one finger to move the map. 2. Pinch with two fingers to zoom in and out. Twist two fingers to turn the map. 3. Tap empty map to see the land there (see See who manages public land). 4. Press and hold the map to make a new spot there (see Add a spot). What's on the screen: - Search bar (top): places, coordinates, parcel IDs and your spots. - Coordinate pill : the coordinates of the map's center. Tap it to share or copy them. - GPS pill : how much to trust your position. See Check how accurate your GPS is. - Round buttons (right): Layers , My location , Mark my location , Wind and, when the map is turned, the Compass . - Toolbar (bottom): Spots , Track , Measure , Forecast , Hunt Wx and Settings . - Blue dot : you. Shaded color : public land. More detail - The map is blank or grey. You have no signal and haven't downloaded this area. See Download a map for no-signal use. - The map keeps jumping back to you. Following is on. Drag the map once, or see Follow your location. - The compass button only shows when the map is turned. Tap it to put north back up.",
-   "html": "<ol><li>Drag with one finger to move the map.</li><li>Pinch with two fingers to zoom in and out. Twist two fingers to turn the map.</li><li>Tap empty map to see the land there (see <a href=\"#howto/see-public-land\" data-howto=\"see-public-land\">See who manages public land</a>).</li><li><strong>Press and hold</strong> the map to make a new spot there (see <a href=\"#howto/add-a-spot\" data-howto=\"add-a-spot\">Add a spot</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-overview.webp\" alt=\"The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom\" loading=\"lazy\"></p>\n<p>What's on the screen:</p>\n<ul><li><strong>Search bar</strong> (top): places, coordinates, parcel IDs and your spots.</li><li><strong>Coordinate pill</strong>: the coordinates of the map's center. Tap it to share or copy them.</li><li><strong>GPS pill</strong>: how much to trust your position. See <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">Check how accurate your GPS is</a>.</li><li><strong>Round buttons</strong> (right): <strong>Layers</strong>, <strong>My location</strong>, <strong>Mark my location</strong>, <strong>Wind</strong> and, when the map is turned,\nthe <strong>Compass</strong>.</li><li><strong>Toolbar</strong> (bottom): <strong>Spots</strong>, <strong>Track</strong>, <strong>Measure</strong>, <strong>Forecast</strong>, <strong>Hunt Wx</strong> and <strong>Settings</strong>.</li><li><strong>Blue dot</strong>: you. <strong>Shaded color</strong>: public land.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>The map is blank or grey.</em> You have no signal and haven't downloaded this area. See\n<a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">Download a map for no-signal use</a>.</li><li><em>The map keeps jumping back to you.</em> Following is on. Drag the map once, or see\n<a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">Follow your location</a>.</li><li>The compass button only shows when the map is turned. Tap it to put north back up.</li></ul>\n</details>"
+   "text": "1. Drag with one finger to move the map. 2. Pinch with two fingers to zoom in and out. Twist two fingers to turn the map. 3. Tap empty map to see the land there (see See who manages public land). 4. Press and hold the map to make a new spot there (see Add a spot). What's on the screen: - Search bar (top): places, coordinates, parcel IDs and your spots. - Coordinate pill : the coordinates of the map's center. Tap it to share or copy them. - GPS pill : how much to trust your position. See Check how accurate your GPS is. - Round buttons (right): Layers , My location , Mark my location , Wind and, when the map is turned, the Compass . - Toolbar (bottom): Spots , Track , Measure , Forecast , Weather and Settings . - Blue dot : you. Shaded color : public land. More detail - The map is blank or grey. You have no signal and haven't downloaded this area. See Download a map for no-signal use. - The map keeps jumping back to you. Following is on. Drag the map once, or see Follow your location. - The compass button only shows when the map is turned. Tap it to put north back up.",
+   "html": "<ol><li>Drag with one finger to move the map.</li><li>Pinch with two fingers to zoom in and out. Twist two fingers to turn the map.</li><li>Tap empty map to see the land there (see <a href=\"#howto/see-public-land\" data-howto=\"see-public-land\">See who manages public land</a>).</li><li><strong>Press and hold</strong> the map to make a new spot there (see <a href=\"#howto/add-a-spot\" data-howto=\"add-a-spot\">Add a spot</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-overview.webp\" alt=\"The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom\" loading=\"lazy\"></p>\n<p>What's on the screen:</p>\n<ul><li><strong>Search bar</strong> (top): places, coordinates, parcel IDs and your spots.</li><li><strong>Coordinate pill</strong>: the coordinates of the map's center. Tap it to share or copy them.</li><li><strong>GPS pill</strong>: how much to trust your position. See <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">Check how accurate your GPS is</a>.</li><li><strong>Round buttons</strong> (right): <strong>Layers</strong>, <strong>My location</strong>, <strong>Mark my location</strong>, <strong>Wind</strong> and, when the map is turned,\nthe <strong>Compass</strong>.</li><li><strong>Toolbar</strong> (bottom): <strong>Spots</strong>, <strong>Track</strong>, <strong>Measure</strong>, <strong>Forecast</strong>, <strong>Weather</strong> and <strong>Settings</strong>.</li><li><strong>Blue dot</strong>: you. <strong>Shaded color</strong>: public land.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>The map is blank or grey.</em> You have no signal and haven't downloaded this area. See\n<a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">Download a map for no-signal use</a>.</li><li><em>The map keeps jumping back to you.</em> Following is on. Drag the map once, or see\n<a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">Follow your location</a>.</li><li>The compass button only shows when the map is turned. Tap it to put north back up.</li></ul>\n</details>"
   },
   {
    "slug": "follow-your-location",
@@ -958,7 +958,7 @@
   {
    "slug": "select-a-spot-on-the-map",
    "title": "Pick a spot on the map and use its card",
-   "summary": "Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Adjust or Edit; tap ✕ or empty map to close it.",
+   "summary": "Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Quick edit or Edit; tap ✕ or empty map to close it.",
    "keywords": [
     "select spot",
     "spot card",
@@ -985,8 +985,8 @@
     "gps-accuracy",
     "share-location"
    ],
-   "text": "1. Tap a spot's icon on the map. You can also tap Show on map on a spot in Spots , or on a spot's own page. 2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has the spot's buttons: - Navigate : start navigating to it. - Copy : copy its coordinates. - Share : send it to someone. - Measure : measure from it. - Forecast : open its camera's forecast. This shows only on a camera spot linked to your forecast server, with the admin key. - Adjust : change its name, facing and field of view right on the card. See Adjust a spot from the map. - Move : drag it to a new place. See Move a spot on the map. - Edit : open the spot's page to change anything else. 3. To close the card, tap ✕ , tap empty map, or press Android's back button. All the cones show again. - Spots close together show as one round badge with a count, like 2 spots . Tap it and a Which spot? list opens: tap the one you meant, or zoom in until they split. See Pick one of several spots that sit together. - Where names would overlap, some hide until you zoom in. The icons and cones stay. - Tapping a spot's icon doesn't open its page any more. Use Edit on the card. - To pick another spot, just tap it.",
-   "html": "<ol><li>Tap a spot's icon on the map. You can also tap <strong>Show on map</strong> on a spot in <strong>Spots</strong>, or on a spot's own page.</li><li>The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has\nthe spot's buttons:\n<ul><li><strong>Navigate</strong>: start navigating to it.</li><li><strong>Copy</strong>: copy its coordinates.</li><li><strong>Share</strong>: <a href=\"#howto/share-a-spot\" data-howto=\"share-a-spot\">send it to someone</a>.</li><li><strong>Measure</strong>: measure from it.</li><li><strong>Forecast</strong>: open its camera's forecast. This shows only on a camera spot <a href=\"#howto/link-a-spot-to-a-forecast-camera\" data-howto=\"link-a-spot-to-a-forecast-camera\">linked to your forecast\nserver</a>, with the admin key.</li><li><strong>Adjust</strong>: change its name, facing and field of view right on the card. See\n<a href=\"#howto/adjust-a-spot-from-the-map\" data-howto=\"adjust-a-spot-from-the-map\">Adjust a spot from the map</a>.</li><li><strong>Move</strong>: drag it to a new place. See <a href=\"#howto/move-a-spot\" data-howto=\"move-a-spot\">Move a spot on the map</a>.</li><li><strong>Edit</strong>: open the spot's page to change anything else.</li></ul></li><li>To close the card, tap <strong>✕</strong>, tap empty map, or press Android's back button. All the cones show again.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spot-selected.webp\" alt=\"Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button\" loading=\"lazy\"></p>\n<ul><li>Spots close together show as one round badge with a count, like <strong>2 spots</strong>. Tap it and a <strong>Which spot?</strong> list\nopens: tap the one you meant, or zoom in until they split. See <a href=\"#howto/pick-from-stacked-spots\" data-howto=\"pick-from-stacked-spots\">Pick one of several spots that sit together</a>.</li><li>Where names would overlap, some hide until you zoom in. The icons and cones stay.</li><li>Tapping a spot's icon doesn't open its page any more. Use <strong>Edit</strong> on the card.</li><li>To pick another spot, just tap it.</li></ul>"
+   "text": "1. Tap a spot's icon on the map. You can also tap Show on map on a spot in Spots , or on a spot's own page. 2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has the spot's buttons: - Navigate : start navigating to it. - Copy : copy its coordinates. - Share : send it to someone. - Measure : measure from it. - Forecast : open its camera's forecast. This shows only on a camera spot linked to your forecast server, with the admin key. - Quick edit : change its name, facing and field of view right on the card. See Quick edit a spot from the map. - Move : drag it to a new place. See Move a spot on the map. - Edit : open the spot's page to change anything else. 3. To close the card, tap ✕ , tap empty map, or press Android's back button. All the cones show again. - Spots close together show as one round badge with a count, like 2 spots . Tap it and a Which spot? list opens: tap the one you meant, or zoom in until they split. See Pick one of several spots that sit together. - Where names would overlap, some hide until you zoom in. The icons and cones stay. - Tapping a spot's icon doesn't open its page any more. Use Edit on the card. - To pick another spot, just tap it.",
+   "html": "<ol><li>Tap a spot's icon on the map. You can also tap <strong>Show on map</strong> on a spot in <strong>Spots</strong>, or on a spot's own page.</li><li>The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has\nthe spot's buttons:\n<ul><li><strong>Navigate</strong>: start navigating to it.</li><li><strong>Copy</strong>: copy its coordinates.</li><li><strong>Share</strong>: <a href=\"#howto/share-a-spot\" data-howto=\"share-a-spot\">send it to someone</a>.</li><li><strong>Measure</strong>: measure from it.</li><li><strong>Forecast</strong>: open its camera's forecast. This shows only on a camera spot <a href=\"#howto/link-a-spot-to-a-forecast-camera\" data-howto=\"link-a-spot-to-a-forecast-camera\">linked to your forecast\nserver</a>, with the admin key.</li><li><strong>Quick edit</strong>: change its name, facing and field of view right on the card. See\n<a href=\"#howto/adjust-a-spot-from-the-map\" data-howto=\"adjust-a-spot-from-the-map\">Quick edit a spot from the map</a>.</li><li><strong>Move</strong>: drag it to a new place. See <a href=\"#howto/move-a-spot\" data-howto=\"move-a-spot\">Move a spot on the map</a>.</li><li><strong>Edit</strong>: open the spot's page to change anything else.</li></ul></li><li>To close the card, tap <strong>✕</strong>, tap empty map, or press Android's back button. All the cones show again.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spot-selected.webp\" alt=\"Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button\" loading=\"lazy\"></p>\n<ul><li>Spots close together show as one round badge with a count, like <strong>2 spots</strong>. Tap it and a <strong>Which spot?</strong> list\nopens: tap the one you meant, or zoom in until they split. See <a href=\"#howto/pick-from-stacked-spots\" data-howto=\"pick-from-stacked-spots\">Pick one of several spots that sit together</a>.</li><li>Where names would overlap, some hide until you zoom in. The icons and cones stay.</li><li>Tapping a spot's icon doesn't open its page any more. Use <strong>Edit</strong> on the card.</li><li>To pick another spot, just tap it.</li></ul>"
   },
   {
    "slug": "pick-from-stacked-spots",
@@ -1021,8 +1021,8 @@
   },
   {
    "slug": "adjust-a-spot-from-the-map",
-   "title": "Adjust a spot from the map (name, facing, field of view)",
-   "summary": "Pick the spot on the map, tap Adjust on its card, change the name or move the sliders while the yellow cone follows, then tap Save.",
+   "title": "Quick edit a spot from the map (name, facing, field of view)",
+   "summary": "Pick the spot on the map, tap Quick edit on its card, change the name or move the sliders while the yellow cone follows, then tap Save.",
    "keywords": [
     "adjust",
     "quick edit",
@@ -1046,8 +1046,8 @@
    "disclaimers": [
     "gps-accuracy"
    ],
-   "text": "1. Tap the spot on the map (see Pick a spot on the map). 2. Tap Adjust on its card. 3. Change what you need: - Name : type a new name. A spot must have a name. - Facing : move the slider, or tap one of the eight directions. - Field of view : move its slider. How wide the cone is. 4. The spot's yellow cone and its name on the map follow as you go. 5. Tap Save . Cancel puts it back the way it was. - Tap the map with changes not saved and the app asks Keep your changes? : Save , Discard , or Cancel to keep editing. - Adjust changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a linked camera's facing to the server, use Edit (see Copy a camera's location to or from the server). - For the notes, photos, type and the rest, tap Edit .",
-   "html": "<ol><li>Tap the spot on the map (see <a href=\"#howto/select-a-spot-on-the-map\" data-howto=\"select-a-spot-on-the-map\">Pick a spot on the map</a>).</li><li>Tap <strong>Adjust</strong> on its card.</li><li>Change what you need:\n<ul><li><strong>Name</strong>: type a new name. A spot must have a name.</li><li><strong>Facing</strong>: move the slider, or tap one of the eight directions.</li><li><strong>Field of view</strong>: move its slider. How wide the cone is.</li></ul></li><li>The spot's yellow cone and its name on the map follow as you go.</li><li>Tap <strong>Save</strong>. <strong>Cancel</strong> puts it back the way it was.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spot-adjust.webp\" alt=\"The spot card open for Adjust: the name, the Facing and Field of view sliders, the yellow cone on the map above, and Save and Cancel\" loading=\"lazy\"></p>\n<ul><li>Tap the map with changes not saved and the app asks <strong>Keep your changes?</strong>: <strong>Save</strong>, <strong>Discard</strong>, or <strong>Cancel</strong> to\nkeep editing.</li></ul>\n<p class=\"shot\"><img src=\"{{IMG}}map-keep-changes.webp\" alt=\"Keep your changes? with Save, Discard and Cancel, after a map tap while adjusting\" loading=\"lazy\"></p>\n<ul><li>Adjust changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a\nlinked camera's facing to the server, use <strong>Edit</strong> (see <a href=\"#howto/copy-camera-location-to-or-from-server\" data-howto=\"copy-camera-location-to-or-from-server\">Copy a camera's location to or from the\nserver</a>).</li><li>For the notes, photos, type and the rest, tap <strong>Edit</strong>.</li></ul>"
+   "text": "1. Tap the spot on the map (see Pick a spot on the map). 2. Tap Quick edit on its card. 3. Change what you need: - Name : type a new name. A spot must have a name. - Facing : move the slider, or tap one of the eight directions. - Field of view : move its slider. How wide the cone is. 4. The spot's yellow cone and its name on the map follow as you go. 5. Tap Save . Cancel puts it back the way it was. - Tap the map with changes not saved and the app asks Keep your changes? : Save , Discard , or Cancel to keep editing. - Quick edit changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a linked camera's facing to the server, use Edit (see Copy a camera's location to or from the server). - For the notes, photos, type and the rest, tap Edit .",
+   "html": "<ol><li>Tap the spot on the map (see <a href=\"#howto/select-a-spot-on-the-map\" data-howto=\"select-a-spot-on-the-map\">Pick a spot on the map</a>).</li><li>Tap <strong>Quick edit</strong> on its card.</li><li>Change what you need:\n<ul><li><strong>Name</strong>: type a new name. A spot must have a name.</li><li><strong>Facing</strong>: move the slider, or tap one of the eight directions.</li><li><strong>Field of view</strong>: move its slider. How wide the cone is.</li></ul></li><li>The spot's yellow cone and its name on the map follow as you go.</li><li>Tap <strong>Save</strong>. <strong>Cancel</strong> puts it back the way it was.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spot-adjust.webp\" alt=\"The spot card open for Quick edit: the name, the Facing and Field of view sliders, the yellow cone on the map above, and Save and Cancel\" loading=\"lazy\"></p>\n<ul><li>Tap the map with changes not saved and the app asks <strong>Keep your changes?</strong>: <strong>Save</strong>, <strong>Discard</strong>, or <strong>Cancel</strong> to\nkeep editing.</li></ul>\n<p class=\"shot\"><img src=\"{{IMG}}map-keep-changes.webp\" alt=\"Keep your changes? with Save, Discard and Cancel, after a map tap while adjusting\" loading=\"lazy\"></p>\n<ul><li>Quick edit changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a\nlinked camera's facing to the server, use <strong>Edit</strong> (see <a href=\"#howto/copy-camera-location-to-or-from-server\" data-howto=\"copy-camera-location-to-or-from-server\">Copy a camera's location to or from the\nserver</a>).</li><li>For the notes, photos, type and the rest, tap <strong>Edit</strong>.</li></ul>"
   },
   {
    "slug": "move-a-spot",
@@ -1076,8 +1076,8 @@
    "disclaimers": [
     "gps-accuracy"
    ],
-   "text": "1. Tap the spot on the map (see Pick a spot on the map). 2. Tap Move on its card. It's also in Adjust , and on the small map on the spot's page. 3. Drag the yellow knob . The spot moves with it, and the crosshair marks its exact new place, so your finger never hides it. A chip shows how far you've moved it. 4. Near an edge, the map slides along by itself. 5. Tap Save . Cancel (or Android's back button) puts it back. - My location ±… moves the spot to where your GPS says you are, with how accurate that fix is. Check the GPS pill first. - To type exact coordinates instead, see Change or copy a spot's coordinates. - A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use Edit (see Copy a camera's location to or from the server).",
-   "html": "<ol><li>Tap the spot on the map (see <a href=\"#howto/select-a-spot-on-the-map\" data-howto=\"select-a-spot-on-the-map\">Pick a spot on the map</a>).</li><li>Tap <strong>Move</strong> on its card. It's also in <strong>Adjust</strong>, and on the small map on the spot's page.</li><li>Drag the <strong>yellow knob</strong>. The spot moves with it, and the <strong>crosshair</strong> marks its exact new place, so your finger\nnever hides it. A chip shows how far you've moved it.</li><li>Near an edge, the map slides along by itself.</li><li>Tap <strong>Save</strong>. <strong>Cancel</strong> (or Android's back button) puts it back.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spot-move.webp\" alt=\"Moving Creek camera: the crosshair on its new place, the yellow knob below it, the distance moved, and Cancel, My location and Save\" loading=\"lazy\"></p>\n<ul><li><strong>My location ±…</strong> moves the spot to where your GPS says you are, with how accurate that fix is. Check the\n<a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">GPS pill</a> first.</li><li>To type exact coordinates instead, see <a href=\"#howto/edit-spot-coordinates\" data-howto=\"edit-spot-coordinates\">Change or copy a spot's coordinates</a>.</li><li>A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use\n<strong>Edit</strong> (see <a href=\"#howto/copy-camera-location-to-or-from-server\" data-howto=\"copy-camera-location-to-or-from-server\">Copy a camera's location to or from the server</a>).</li></ul>"
+   "text": "1. Tap the spot on the map (see Pick a spot on the map). 2. Tap Move on its card. It's also in Quick edit , and on the small map on the spot's page. 3. Drag the yellow knob . The spot moves with it, and the crosshair marks its exact new place, so your finger never hides it. A chip shows how far you've moved it. 4. Near an edge, the map slides along by itself. 5. Tap Save . Cancel (or Android's back button) puts it back. - My location ±… moves the spot to where your GPS says you are, with how accurate that fix is. Check the GPS pill first. - To type exact coordinates instead, see Change or copy a spot's coordinates. - A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use Edit (see Copy a camera's location to or from the server).",
+   "html": "<ol><li>Tap the spot on the map (see <a href=\"#howto/select-a-spot-on-the-map\" data-howto=\"select-a-spot-on-the-map\">Pick a spot on the map</a>).</li><li>Tap <strong>Move</strong> on its card. It's also in <strong>Quick edit</strong>, and on the small map on the spot's page.</li><li>Drag the <strong>yellow knob</strong>. The spot moves with it, and the <strong>crosshair</strong> marks its exact new place, so your finger\nnever hides it. A chip shows how far you've moved it.</li><li>Near an edge, the map slides along by itself.</li><li>Tap <strong>Save</strong>. <strong>Cancel</strong> (or Android's back button) puts it back.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spot-move.webp\" alt=\"Moving Creek camera: the crosshair on its new place, the yellow knob below it, the distance moved, and Cancel, My location and Save\" loading=\"lazy\"></p>\n<ul><li><strong>My location ±…</strong> moves the spot to where your GPS says you are, with how accurate that fix is. Check the\n<a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">GPS pill</a> first.</li><li>To type exact coordinates instead, see <a href=\"#howto/edit-spot-coordinates\" data-howto=\"edit-spot-coordinates\">Change or copy a spot's coordinates</a>.</li><li>A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use\n<strong>Edit</strong> (see <a href=\"#howto/copy-camera-location-to-or-from-server\" data-howto=\"copy-camera-location-to-or-from-server\">Copy a camera's location to or from the server</a>).</li></ul>"
   },
   {
    "slug": "browse-and-filter-spots",
@@ -1873,10 +1873,11 @@
   },
   {
    "slug": "check-hunt-conditions",
-   "title": "Check today's hunt conditions (Hunt Wx)",
-   "summary": "Tap Hunt Wx on the toolbar: temperature, sky, wind and scent drift, legal light, sunrise and sunset, moon, solunar and hourly wind.",
+   "title": "Check today's weather (wind, legal light, sun and moon)",
+   "summary": "Tap Weather on the toolbar: temperature, sky, wind and scent drift, legal light, sunrise and sunset, moon, solunar and hourly wind.",
    "keywords": [
     "hunt wx",
+    "hunt conditions",
     "weather",
     "conditions",
     "temperature",
@@ -1898,13 +1899,13 @@
     "weather-credit",
     "regs"
    ],
-   "text": "1. Tap Hunt Wx on the toolbar. 2. At the top: the temperature, the sky, the wind and which way your scent drifts. Tap Show scent cone on map to see it. 3. Scroll for Today's hunting times , Moon & solunar , Hourly wind (direction, speed, temperature and chance of rain by hour; past hours greyed out) and the 7-day hunt forecast . 4. Pull the screen down to refresh. The weather is for the map's center, from the National Weather Service. The last forecast is kept: with no signal it shows with the time it was saved.",
-   "html": "<ol><li>Tap <strong>Hunt Wx</strong> on the toolbar.</li><li>At the top: the temperature, the sky, the <strong>wind</strong> and which way your scent drifts. Tap <strong>Show scent cone on map</strong>\nto see it.</li><li>Scroll for <strong>Today's hunting times</strong>, <strong>Moon &amp; solunar</strong>, <strong>Hourly wind</strong> (direction, speed, temperature and chance\nof rain by hour; past hours greyed out) and the <strong>7-day hunt forecast</strong>.</li><li>Pull the screen down to refresh.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Hunt Conditions: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset\" loading=\"lazy\"></p>\n<p>The weather is for the map's center, from the National Weather Service. The last forecast is kept: with no signal it\nshows with the time it was saved.</p>"
+   "text": "1. Tap Weather on the toolbar. 2. At the top: the temperature, the sky, the wind and which way your scent drifts. Tap Show scent cone on map to see it. 3. Scroll for Today's hunting times , Moon & solunar , Hourly wind (direction, speed, temperature and chance of rain by hour; past hours greyed out) and the Next 7 days . 4. Pull the screen down to refresh. The weather is for the map's center, from the National Weather Service. The last forecast is kept: with no signal it shows with the time it was saved.",
+   "html": "<ol><li>Tap <strong>Weather</strong> on the toolbar.</li><li>At the top: the temperature, the sky, the <strong>wind</strong> and which way your scent drifts. Tap <strong>Show scent cone on map</strong>\nto see it.</li><li>Scroll for <strong>Today's hunting times</strong>, <strong>Moon &amp; solunar</strong>, <strong>Hourly wind</strong> (direction, speed, temperature and chance\nof rain by hour; past hours greyed out) and the <strong>Next 7 days</strong>.</li><li>Pull the screen down to refresh.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Weather: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset\" loading=\"lazy\"></p>\n<p>The weather is for the map's center, from the National Weather Service. The last forecast is kept: with no signal it\nshows with the time it was saved.</p>"
   },
   {
    "slug": "check-legal-shooting-light",
    "title": "Check legal shooting light, sunrise and sunset",
-   "summary": "Tap Hunt Wx: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset in Settings.",
+   "summary": "Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset in Settings.",
    "keywords": [
     "legal light",
     "shooting hours",
@@ -1927,13 +1928,13 @@
    "disclaimers": [
     "regs"
    ],
-   "text": "1. Tap Hunt Wx on the toolbar. 2. Under Today's hunting times : Legal light starts , Sunrise , Sunset and Legal light ends . 3. To match your state's rule, tap Settings and under Units & display → Legal shooting light pick 0, 15, 30 or 45 minutes before sunrise and after sunset (30 by default). These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.",
-   "html": "<ol><li>Tap <strong>Hunt Wx</strong> on the toolbar.</li><li>Under <strong>Today's hunting times</strong>: <strong>Legal light starts</strong>, <strong>Sunrise</strong>, <strong>Sunset</strong> and <strong>Legal light ends</strong>.</li><li>To match your state's rule, tap <strong>Settings</strong> and under <strong>Units &amp; display → Legal shooting light</strong> pick 0, 15, 30 or\n45 minutes before sunrise and after sunset (30 by default).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Hunt Conditions with Today's hunting times: legal light starts, sunrise, sunset and legal light ends\" loading=\"lazy\"></p>\n<p>These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.</p>"
+   "text": "1. Tap Weather on the toolbar. 2. Under Today's hunting times : Legal light starts , Sunrise , Sunset and Legal light ends . 3. To match your state's rule, tap Settings and under Units & display → Legal shooting light pick 0, 15, 30 or 45 minutes before sunrise and after sunset (30 by default). These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.",
+   "html": "<ol><li>Tap <strong>Weather</strong> on the toolbar.</li><li>Under <strong>Today's hunting times</strong>: <strong>Legal light starts</strong>, <strong>Sunrise</strong>, <strong>Sunset</strong> and <strong>Legal light ends</strong>.</li><li>To match your state's rule, tap <strong>Settings</strong> and under <strong>Units &amp; display → Legal shooting light</strong> pick 0, 15, 30 or\n45 minutes before sunrise and after sunset (30 by default).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Weather with Today's hunting times: legal light starts, sunrise, sunset and legal light ends\" loading=\"lazy\"></p>\n<p>These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.</p>"
   },
   {
    "slug": "moon-and-solunar-times",
    "title": "See the moon phase and solunar times",
-   "summary": "Tap Hunt Wx and scroll to Moon & solunar: the moon phase, moonrise and moonset, and the major and minor periods.",
+   "summary": "Tap Weather and scroll to Moon & solunar: the moon phase, moonrise and moonset, and the major and minor periods.",
    "keywords": [
     "moon",
     "solunar",
@@ -1956,13 +1957,13 @@
    "disclaimers": [
     "forecast-limits"
    ],
-   "text": "1. Tap Hunt Wx on the toolbar. 2. Scroll to Moon & solunar : the moon phase and how much is lit, moonrise and moonset, and the Major and Minor periods. Sun, moon and solunar times are worked out on the phone, so they always work offline. Solunar periods are a tradition, not a promise.",
-   "html": "<ol><li>Tap <strong>Hunt Wx</strong> on the toolbar.</li><li>Scroll to <strong>Moon &amp; solunar</strong>: the moon phase and how much is lit, moonrise and moonset, and the <strong>Major</strong> and\n<strong>Minor</strong> periods.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions-solunar.webp\" alt=\"Moon and solunar periods, and the hourly wind below\" loading=\"lazy\"></p>\n<p>Sun, moon and solunar times are worked out on the phone, so they always work offline. Solunar periods are a\ntradition, not a promise.</p>"
+   "text": "1. Tap Weather on the toolbar. 2. Scroll to Moon & solunar : the moon phase and how much is lit, moonrise and moonset, and the Major and Minor periods. Sun, moon and solunar times are worked out on the phone, so they always work offline. Solunar periods are a tradition, not a promise.",
+   "html": "<ol><li>Tap <strong>Weather</strong> on the toolbar.</li><li>Scroll to <strong>Moon &amp; solunar</strong>: the moon phase and how much is lit, moonrise and moonset, and the <strong>Major</strong> and\n<strong>Minor</strong> periods.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions-solunar.webp\" alt=\"Moon and solunar periods, and the hourly wind below\" loading=\"lazy\"></p>\n<p>Sun, moon and solunar times are worked out on the phone, so they always work offline. Solunar periods are a\ntradition, not a promise.</p>"
   },
   {
    "slug": "seven-day-hunt-forecast",
-   "title": "Plan the week with the 7-day hunt forecast",
-   "summary": "Tap Hunt Wx and scroll to the 7-day hunt forecast: each day's majors, moon, weather and a star rating.",
+   "title": "Plan the week with Next 7 days",
+   "summary": "Tap Weather and scroll to Next 7 days: each day's majors, moon, weather and a star rating.",
    "keywords": [
     "7 day",
     "week",
@@ -1983,8 +1984,8 @@
     "forecast-limits",
     "weather-credit"
    ],
-   "text": "1. Tap Hunt Wx on the toolbar. 2. Scroll to 7-day hunt forecast . Each day shows its solunar majors, the moon, the weather and a star rating. The stars are a guide from the moon and weather, not a promise. For your own cameras' odds, see Read the trail-cam forecast.",
-   "html": "<ol><li>Tap <strong>Hunt Wx</strong> on the toolbar.</li><li>Scroll to <strong>7-day hunt forecast</strong>. Each day shows its solunar majors, the moon, the weather and a star rating.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions-week.webp\" alt=\"The 7-day hunt forecast with a star rating for each day\" loading=\"lazy\"></p>\n<p>The stars are a guide from the moon and weather, not a promise. For your own cameras' odds, see\n<a href=\"#howto/read-the-forecast\" data-howto=\"read-the-forecast\">Read the trail-cam forecast</a>.</p>"
+   "text": "1. Tap Weather on the toolbar. 2. Scroll to Next 7 days . Each day shows its solunar majors, the moon, the weather and a star rating. The stars are a guide from the moon and weather, not a promise. For your own cameras' odds, see Read the trail-cam forecast.",
+   "html": "<ol><li>Tap <strong>Weather</strong> on the toolbar.</li><li>Scroll to <strong>Next 7 days</strong>. Each day shows its solunar majors, the moon, the weather and a star rating.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions-week.webp\" alt=\"The Next 7 days with a star rating for each day\" loading=\"lazy\"></p>\n<p>The stars are a guide from the moon and weather, not a promise. For your own cameras' odds, see\n<a href=\"#howto/read-the-forecast\" data-howto=\"read-the-forecast\">Read the trail-cam forecast</a>.</p>"
   },
   {
    "slug": "download-an-offline-area",
@@ -2021,6 +2022,7 @@
    "title": "Pause, refresh or delete an offline area",
    "summary": "On Settings, Offline maps, each area has buttons to pause or resume, refresh a finished one, and delete it.",
    "keywords": [
+    "offline maps",
     "offline areas",
     "pause",
     "resume",
@@ -2040,7 +2042,7 @@
    "image": "offline-done.webp",
    "disclaimers": [],
    "text": "1. Tap Settings , then Offline maps . 2. For each area: - Pause or resume a download (tap play to resume once you have signal). - Refresh a finished one to get the latest data. - Delete it. 3. Tap an area to see it on the map.",
-   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Offline maps</strong>.</li><li>For each area:\n<ul><li><strong>Pause</strong> or <strong>resume</strong> a download (tap play to resume once you have signal).</li><li><strong>Refresh</strong> a finished one to get the latest data.</li><li><strong>Delete</strong> it.</li></ul></li><li>Tap an area to see it on the map.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-done.webp\" alt=\"The finished offline area Catoosa ridge with its land records, tiles and size, and refresh and delete buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline Areas with no areas yet and the Download a new area button\" loading=\"lazy\"></p>"
+   "html": "<ol><li>Tap <strong>Settings</strong>, then <strong>Offline maps</strong>.</li><li>For each area:\n<ul><li><strong>Pause</strong> or <strong>resume</strong> a download (tap play to resume once you have signal).</li><li><strong>Refresh</strong> a finished one to get the latest data.</li><li><strong>Delete</strong> it.</li></ul></li><li>Tap an area to see it on the map.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-done.webp\" alt=\"The finished offline area Catoosa ridge with its land records, tiles and size, and refresh and delete buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline maps with no areas yet and the Download a new area button\" loading=\"lazy\"></p>"
   },
   {
    "slug": "free-up-storage-space",
@@ -2089,7 +2091,7 @@
     "setup link",
     "no forecast server paired"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-unpaired.webp",
    "disclaimers": [
     "forecast-limits",
@@ -2097,7 +2099,7 @@
     "photos-sharing"
    ],
    "text": "This part is optional. CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal. 1. Set up the server with the CheapHunter Forecast setup guide. 2. A brand-new server shows a one-time setup link (in its log or from the installer). In Cheap Hunter tap Forecast , Pair a server , and scan or paste the link. Cheap Hunter opens it in your browser (https links only). 3. Finish the setup in the browser. At the end it shows a pairing code: pair with it. More detail A plain-http setup link isn't opened: anyone on the network could read its one-time code and take over the server. On your home network, type the link into your browser yourself, or set up https first (see the server's reverse-proxy guide). What the forecast means is in the forecast user guide. Your server and its photos are yours: Cheap Hunter's authors don't run it and see nothing from it.",
-   "html": "<p><strong>This part is optional.</strong> CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a\nRaspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal.</p>\n<ol><li>Set up the server with the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">CheapHunter Forecast setup guide</a>.</li><li>A brand-new server shows a one-time <strong>setup link</strong> (in its log or from the installer). In Cheap Hunter tap\n<strong>Forecast</strong>, <strong>Pair a server</strong>, and scan or paste the link. Cheap Hunter opens it in your browser (https links\nonly).</li><li>Finish the setup in the browser. At the end it shows a pairing code:\n<a href=\"#howto/pair-a-forecast-server\" data-howto=\"pair-a-forecast-server\">pair with it</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-unpaired.webp\" alt=\"Trail-cam forecast: No forecast server paired, with the Pair a server button and the link to the setup guide\" loading=\"lazy\"></p>\n<details>\n<summary>More detail</summary>\n<p>A plain-http setup link isn't opened: anyone on the network could read its one-time code and take over the server.\nOn your home network, type the link into your browser yourself, or set up https first (see the server's\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md\" target=\"_blank\" rel=\"noopener noreferrer\">reverse-proxy guide</a>).\nWhat the forecast means is in the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">forecast user guide</a>.\nYour server and its photos are yours: Cheap Hunter's authors don't run it and see nothing from it.</p>\n</details>"
+   "html": "<p><strong>This part is optional.</strong> CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a\nRaspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal.</p>\n<ol><li>Set up the server with the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">CheapHunter Forecast setup guide</a>.</li><li>A brand-new server shows a one-time <strong>setup link</strong> (in its log or from the installer). In Cheap Hunter tap\n<strong>Forecast</strong>, <strong>Pair a server</strong>, and scan or paste the link. Cheap Hunter opens it in your browser (https links\nonly).</li><li>Finish the setup in the browser. At the end it shows a pairing code:\n<a href=\"#howto/pair-a-forecast-server\" data-howto=\"pair-a-forecast-server\">pair with it</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-unpaired.webp\" alt=\"Forecast: No forecast server paired, with the Pair a server button and the link to the setup guide\" loading=\"lazy\"></p>\n<details>\n<summary>More detail</summary>\n<p>A plain-http setup link isn't opened: anyone on the network could read its one-time code and take over the server.\nOn your home network, type the link into your browser yourself, or set up https first (see the server's\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/reverse-proxy.md\" target=\"_blank\" rel=\"noopener noreferrer\">reverse-proxy guide</a>).\nWhat the forecast means is in the\n<a href=\"https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/user-guide.md\" target=\"_blank\" rel=\"noopener noreferrer\">forecast user guide</a>.\nYour server and its photos are yours: Cheap Hunter's authors don't run it and see nothing from it.</p>\n</details>"
   },
   {
    "slug": "pair-a-forecast-server",
@@ -2120,15 +2122,15 @@
     "pairing code",
     "how do i connect the forecast"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-pair.webp",
    "disclaimers": [
     "http",
     "privacy",
     "forecast-limits"
    ],
-   "text": "1. Tap Forecast on the toolbar (or Settings → Trail-cam forecast ), then Pair a server . 2. Pick one way: - Scan QR code : in your server's web control panel open Settings , \"Pair CheapHunter (admin)\", and scan the QR code. Or tap Read QR code from a photo for a picture or screenshot of it. - Paste : copy the server's pairing text, tap Paste under \"Or paste the key someone sent you\", then Pair . - Enter by hand : type the server address and the key, then tap Pair . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. The key stays on your phone and isn't included in backups.",
-   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar (or <strong>Settings → Trail-cam forecast</strong>), then <strong>Pair a server</strong>.</li><li>Pick one way:\n<ul><li><strong>Scan QR code</strong>: in your server's web control panel open <strong>Settings</strong>, &quot;Pair CheapHunter (admin)&quot;, and scan the\nQR code. Or tap <strong>Read QR code from a photo</strong> for a picture or screenshot of it.</li><li><strong>Paste</strong>: copy the server's pairing text, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li><strong>Enter by hand</strong>: type the server address and the key, then tap <strong>Pair</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Pairing text pasted into the box, with the Paste and Pair buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Enter by hand: a server address and a hidden key, with the Pair button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
+   "text": "1. Tap Forecast on the toolbar (or Settings → Forecast ), then Pair a server . 2. Pick one way: - Scan QR code : in your server's web control panel open Settings , \"Pair CheapHunter (admin)\", and scan the QR code. Or tap Read QR code from a photo for a picture or screenshot of it. - Paste : copy the server's pairing text, tap Paste under \"Or paste the key someone sent you\", then Pair . - Enter by hand : type the server address and the key, then tap Pair . 3. If the server only answers over plain http, the app asks first: see The \"unencrypted connection\" question. The key stays on your phone and isn't included in backups.",
+   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar (or <strong>Settings → Forecast</strong>), then <strong>Pair a server</strong>.</li><li>Pick one way:\n<ul><li><strong>Scan QR code</strong>: in your server's web control panel open <strong>Settings</strong>, &quot;Pair CheapHunter (admin)&quot;, and scan the\nQR code. Or tap <strong>Read QR code from a photo</strong> for a picture or screenshot of it.</li><li><strong>Paste</strong>: copy the server's pairing text, tap <strong>Paste</strong> under &quot;Or paste the key someone sent you&quot;, then <strong>Pair</strong>.</li><li><strong>Enter by hand</strong>: type the server address and the key, then tap <strong>Pair</strong>.</li></ul></li><li>If the server only answers over plain http, the app asks first: see\n<a href=\"#howto/use-an-http-server\" data-howto=\"use-an-http-server\">The &quot;unencrypted connection&quot; question</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-pair.webp\" alt=\"Forecast server: Someone sent you a share key? Your own server? and the Scan QR code and Read QR code from a photo buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-paste.webp\" alt=\"Pairing text pasted into the box, with the Paste and Pair buttons\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-manual.webp\" alt=\"Enter by hand: a server address and a hidden key, with the Pair button\" loading=\"lazy\"></p>\n<p>The key stays on your phone and isn't included in backups.</p>"
   },
   {
    "slug": "pair-with-a-share-key",
@@ -2149,7 +2151,7 @@
     "how do i use a share key",
     "someone shared a forecast with me"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-paste.webp",
    "disclaimers": [
     "photos-sharing",
@@ -2179,7 +2181,7 @@
     "stop using http",
     "is it safe"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-http-home.webp",
    "disclaimers": [
     "http"
@@ -2193,6 +2195,8 @@
    "summary": "Tap Forecast, pick the property, camera and animal: Best sits lists this week's best 2-hour windows, and Next 7 days shows every hour.",
    "keywords": [
     "forecast",
+    "trail-cam forecast",
+    "hunting forecast",
     "best sits",
     "odds",
     "animal",
@@ -2212,7 +2216,7 @@
     "what do the colors mean",
     "best sit"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast.webp",
    "disclaimers": [
     "forecast-limits",
@@ -2220,7 +2224,7 @@
     "weather-credit"
    ],
    "text": "1. Tap Forecast on the toolbar. 2. If there are several properties, tap one at the top, or All properties . With two or more cameras, tap a camera or All cameras . 3. Tap an animal, e.g. Any deer , Buck or Turkey . 4. Best sits : the best 2-hour windows this week, best first, with the chance of at least one visit. 5. Scroll to Next 7 days : one row per day, one square per hour, from blue (quiet) to red (best). Past hours are greyed out. 6. Notes has the server's notes. Pull down to refresh. The forecast's weather is \"Weather data by Open-Meteo.com\" (CC BY 4.0), fetched by your server.",
-   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar.</li><li>If there are several properties, tap one at the top, or <strong>All properties</strong>. With two or more cameras, tap a camera\nor <strong>All cameras</strong>.</li><li>Tap an animal, e.g. <strong>Any deer</strong>, <strong>Buck</strong> or <strong>Turkey</strong>.</li><li><strong>Best sits</strong>: the best 2-hour windows this week, best first, with the chance of at least one visit.</li><li>Scroll to <strong>Next 7 days</strong>: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are\ngreyed out.</li><li><strong>Notes</strong> has the server's notes. Pull down to refresh.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast.webp\" alt=\"Trail-cam forecast: property and camera choices, animals, and Best sits with dates, times and percentages\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-week.webp\" alt=\"Next 7 days: a colored grid of hours for each day\" loading=\"lazy\"></p>\n<p>The forecast's weather is &quot;Weather data by Open-Meteo.com&quot; (CC BY 4.0), fetched by your server.</p>"
+   "html": "<ol><li>Tap <strong>Forecast</strong> on the toolbar.</li><li>If there are several properties, tap one at the top, or <strong>All properties</strong>. With two or more cameras, tap a camera\nor <strong>All cameras</strong>.</li><li>Tap an animal, e.g. <strong>Any deer</strong>, <strong>Buck</strong> or <strong>Turkey</strong>.</li><li><strong>Best sits</strong>: the best 2-hour windows this week, best first, with the chance of at least one visit.</li><li>Scroll to <strong>Next 7 days</strong>: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are\ngreyed out.</li><li><strong>Notes</strong> has the server's notes. Pull down to refresh.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}forecast.webp\" alt=\"Forecast: property and camera choices, animals, and Best sits with dates, times and percentages\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}forecast-week.webp\" alt=\"Next 7 days: a colored grid of hours for each day\" loading=\"lazy\"></p>\n<p>The forecast's weather is &quot;Weather data by Open-Meteo.com&quot; (CC BY 4.0), fetched by your server.</p>"
   },
   {
    "slug": "see-recent-activity",
@@ -2241,7 +2245,7 @@
     "camera activity",
     "what came in last night"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-activity.webp",
    "disclaimers": [
     "photos-sharing",
@@ -2270,7 +2274,7 @@
     "camera history",
     "photos by day"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-season.webp",
    "disclaimers": [
     "photos-sharing",
@@ -2298,7 +2302,7 @@
     "server is off",
     "old forecast"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-offline.webp",
    "disclaimers": [
     "forecast-limits"
@@ -2328,7 +2332,7 @@
     "which key am i using",
     "stop using http"
    ],
-   "section": "Trail-cam forecast",
+   "section": "Forecast",
    "image": "forecast-paired.webp",
    "disclaimers": [
     "http",
@@ -2904,7 +2908,7 @@
    "image": "offline-empty.webp",
    "disclaimers": [],
    "text": "1. Check your signal. With signal, the map loads in a moment. 2. With no signal, only areas you downloaded show. Download your hunting areas before you go. 3. If you deleted the map tiles under Settings, run your offline areas again ( Refresh ).",
-   "html": "<ol><li>Check your signal. With signal, the map loads in a moment.</li><li>With no signal, only areas you <a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">downloaded</a> show. Download your hunting areas before\nyou go.</li><li>If you deleted the map tiles under Settings, run your offline areas again (<strong>Refresh</strong>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline Areas with the Download a new area button\" loading=\"lazy\"></p>"
+   "html": "<ol><li>Check your signal. With signal, the map loads in a moment.</li><li>With no signal, only areas you <a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">downloaded</a> show. Download your hunting areas before\nyou go.</li><li>If you deleted the map tiles under Settings, run your offline areas again (<strong>Refresh</strong>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}offline-empty.webp\" alt=\"Offline maps with the Download a new area button\" loading=\"lazy\"></p>"
   },
   {
    "slug": "fix-missing-property-lines",
@@ -3033,8 +3037,8 @@
    "disclaimers": [
     "weather-credit"
    ],
-   "text": "1. Open Hunt Wx once with signal for the area you'll hunt. The forecast is then kept on the phone. 2. With no signal, the saved forecast shows with the time it was saved, until it runs out. 3. Sun, moon, solunar and legal light times work with no signal at all.",
-   "html": "<ol><li>Open <strong>Hunt Wx</strong> once with signal for the area you'll hunt. The forecast is then kept on the phone.</li><li>With no signal, the saved forecast shows with the time it was saved, until it runs out.</li><li>Sun, moon, solunar and legal light times work with no signal at all.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Hunt Conditions with the wind and today's hunting times\" loading=\"lazy\"></p>"
+   "text": "1. Open Weather once with signal for the area you'll hunt. The forecast is then kept on the phone. 2. With no signal, the saved forecast shows with the time it was saved, until it runs out. 3. Sun, moon, solunar and legal light times work with no signal at all.",
+   "html": "<ol><li>Open <strong>Weather</strong> once with signal for the area you'll hunt. The forecast is then kept on the phone.</li><li>With no signal, the saved forecast shows with the time it was saved, until it runs out.</li><li>Sun, moon, solunar and legal light times work with no signal at all.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}conditions.webp\" alt=\"Weather with the wind and today's hunting times\" loading=\"lazy\"></p>"
   },
   {
    "slug": "fix-forecast-cant-connect",

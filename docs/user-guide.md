@@ -64,7 +64,7 @@ and [Move around the map](#move-around-the-map).
   - [Change or copy a spot's coordinates](#change-or-copy-a-spots-coordinates)
   - [Pick a spot on the map and use its card](#pick-a-spot-on-the-map-and-use-its-card)
   - [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together)
-  - [Adjust a spot from the map (name, facing, field of view)](#adjust-a-spot-from-the-map-name-facing-field-of-view)
+  - [Quick edit a spot from the map (name, facing, field of view)](#quick-edit-a-spot-from-the-map-name-facing-field-of-view)
   - [Move a spot on the map](#move-a-spot-on-the-map)
   - [See all your spots and filter by type](#see-all-your-spots-and-filter-by-type)
   - [Delete a spot](#delete-a-spot)
@@ -98,15 +98,15 @@ and [Move around the map](#move-around-the-map).
 - **[Wind and hunt weather](#wind-and-hunt-weather)**
   - [See where your scent goes (scent cone)](#see-where-your-scent-goes-scent-cone)
   - [Check the wind for a stand (scent cone from a spot)](#check-the-wind-for-a-stand-scent-cone-from-a-spot)
-  - [Check today's hunt conditions (Hunt Wx)](#check-todays-hunt-conditions-hunt-wx)
+  - [Check today's weather (wind, legal light, sun and moon)](#check-todays-weather-wind-legal-light-sun-and-moon)
   - [Check legal shooting light, sunrise and sunset](#check-legal-shooting-light-sunrise-and-sunset)
   - [See the moon phase and solunar times](#see-the-moon-phase-and-solunar-times)
-  - [Plan the week with the 7-day hunt forecast](#plan-the-week-with-the-7-day-hunt-forecast)
+  - [Plan the week with Next 7 days](#plan-the-week-with-next-7-days)
 - **[Offline maps](#offline-maps)**
   - [Download a map for no-signal use](#download-a-map-for-no-signal-use)
   - [Pause, refresh or delete an offline area](#pause-refresh-or-delete-an-offline-area)
   - [Free up space or keep land data while browsing](#free-up-space-or-keep-land-data-while-browsing)
-- **[Trail-cam forecast](#trail-cam-forecast)**
+- **[Forecast](#forecast)**
   - [Get a trail-cam forecast server (what it is)](#get-a-trail-cam-forecast-server-what-it-is)
   - [Pair the app with your forecast server](#pair-the-app-with-your-forecast-server)
   - [Use a share key someone sent you](#use-a-share-key-someone-sent-you)
@@ -332,7 +332,7 @@ What's on the screen:
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
 - **Round buttons** (right): **Layers**, **My location**, **Mark my location**, **Wind** and, when the map is turned,
   the **Compass**.
-- **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Hunt Wx** and **Settings**.
+- **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
 - **Blue dot**: you. **Shaded color**: public land.
 
 <details>
@@ -985,7 +985,7 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 ### Pick a spot on the map and use its card
 
-*Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Adjust or Edit; tap ✕ or empty map to close it.*
+*Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Quick edit or Edit; tap ✕ or empty map to close it.*
 
 1. Tap a spot's icon on the map. You can also tap **Show on map** on a spot in **Spots**, or on a spot's own page.
 2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has
@@ -996,8 +996,8 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](#link-a-camera-spot-to-your-forecast-server), with the admin key.
-   - **Adjust**: change its name, facing and field of view right on the card. See
-     [Adjust a spot from the map](#adjust-a-spot-from-the-map-name-facing-field-of-view).
+   - **Quick edit**: change its name, facing and field of view right on the card. See
+     [Quick edit a spot from the map](#quick-edit-a-spot-from-the-map-name-facing-field-of-view).
    - **Move**: drag it to a new place. See [Move a spot on the map](#move-a-spot-on-the-map).
    - **Edit**: open the spot's page to change anything else.
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
@@ -1039,12 +1039,12 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 [Back to contents](#contents)
 
-### Adjust a spot from the map (name, facing, field of view)
+### Quick edit a spot from the map (name, facing, field of view)
 
-*Pick the spot on the map, tap Adjust on its card, change the name or move the sliders while the yellow cone follows, then tap Save.*
+*Pick the spot on the map, tap Quick edit on its card, change the name or move the sliders while the yellow cone follows, then tap Save.*
 
 1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
-2. Tap **Adjust** on its card.
+2. Tap **Quick edit** on its card.
 3. Change what you need:
    - **Name**: type a new name. A spot must have a name.
    - **Facing**: move the slider, or tap one of the eight directions.
@@ -1052,14 +1052,14 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 4. The spot's yellow cone and its name on the map follow as you go.
 5. Tap **Save**. **Cancel** puts it back the way it was.
 
-![The spot card open for Adjust: the name, the Facing and Field of view sliders, the yellow cone on the map above, and Save and Cancel](images/map-spot-adjust.webp)
+![The spot card open for Quick edit: the name, the Facing and Field of view sliders, the yellow cone on the map above, and Save and Cancel](images/map-spot-adjust.webp)
 
 - Tap the map with changes not saved and the app asks **Keep your changes?**: **Save**, **Discard**, or **Cancel** to
   keep editing.
 
 ![Keep your changes? with Save, Discard and Cancel, after a map tap while adjusting](images/map-keep-changes.webp)
 
-- Adjust changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a
+- Quick edit changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a
   linked camera's facing to the server, use **Edit** (see [Copy a camera's location to or from the
   server](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
 - For the notes, photos, type and the rest, tap **Edit**.
@@ -1075,7 +1075,7 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 *Pick the spot, tap Move, drag the yellow knob until the crosshair sits on the right place, then tap Save.*
 
 1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
-2. Tap **Move** on its card. It's also in **Adjust**, and on the small map on the spot's page.
+2. Tap **Move** on its card. It's also in **Quick edit**, and on the small map on the spot's page.
 3. Drag the **yellow knob**. The spot moves with it, and the **crosshair** marks its exact new place, so your finger
    never hides it. A chip shows how far you've moved it.
 4. Near an edge, the map slides along by itself.
@@ -1711,18 +1711,18 @@ Tap the wind label's **X** on the map to hide the cone.
 
 [Back to contents](#contents)
 
-### Check today's hunt conditions (Hunt Wx)
+### Check today's weather (wind, legal light, sun and moon)
 
-*Tap Hunt Wx on the toolbar: temperature, sky, wind and scent drift, legal light, sunrise and sunset, moon, solunar and hourly wind.*
+*Tap Weather on the toolbar: temperature, sky, wind and scent drift, legal light, sunrise and sunset, moon, solunar and hourly wind.*
 
-1. Tap **Hunt Wx** on the toolbar.
+1. Tap **Weather** on the toolbar.
 2. At the top: the temperature, the sky, the **wind** and which way your scent drifts. Tap **Show scent cone on map**
    to see it.
 3. Scroll for **Today's hunting times**, **Moon & solunar**, **Hourly wind** (direction, speed, temperature and chance
-   of rain by hour; past hours greyed out) and the **7-day hunt forecast**.
+   of rain by hour; past hours greyed out) and the **Next 7 days**.
 4. Pull the screen down to refresh.
 
-![Hunt Conditions: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset](images/conditions.webp)
+![Weather: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset](images/conditions.webp)
 
 The weather is for the map's center, from the National Weather Service. The last forecast is kept: with no signal it
 shows with the time it was saved.
@@ -1736,14 +1736,14 @@ shows with the time it was saved.
 
 ### Check legal shooting light, sunrise and sunset
 
-*Tap Hunt Wx: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset in Settings.*
+*Tap Weather: Today's hunting times shows legal light starts, sunrise, sunset and legal light ends; set the offset in Settings.*
 
-1. Tap **Hunt Wx** on the toolbar.
+1. Tap **Weather** on the toolbar.
 2. Under **Today's hunting times**: **Legal light starts**, **Sunrise**, **Sunset** and **Legal light ends**.
 3. To match your state's rule, tap **Settings** and under **Units & display → Legal shooting light** pick 0, 15, 30 or
    45 minutes before sunrise and after sunset (30 by default).
 
-![Hunt Conditions with Today's hunting times: legal light starts, sunrise, sunset and legal light ends](images/conditions.webp)
+![Weather with Today's hunting times: legal light starts, sunrise, sunset and legal light ends](images/conditions.webp)
 
 These times are worked out on the phone, so they work offline. They're a guide only: many states use other rules.
 
@@ -1755,9 +1755,9 @@ These times are worked out on the phone, so they work offline. They're a guide o
 
 ### See the moon phase and solunar times
 
-*Tap Hunt Wx and scroll to Moon & solunar: the moon phase, moonrise and moonset, and the major and minor periods.*
+*Tap Weather and scroll to Moon & solunar: the moon phase, moonrise and moonset, and the major and minor periods.*
 
-1. Tap **Hunt Wx** on the toolbar.
+1. Tap **Weather** on the toolbar.
 2. Scroll to **Moon & solunar**: the moon phase and how much is lit, moonrise and moonset, and the **Major** and
    **Minor** periods.
 
@@ -1772,14 +1772,14 @@ tradition, not a promise.
 
 [Back to contents](#contents)
 
-### Plan the week with the 7-day hunt forecast
+### Plan the week with Next 7 days
 
-*Tap Hunt Wx and scroll to the 7-day hunt forecast: each day's majors, moon, weather and a star rating.*
+*Tap Weather and scroll to Next 7 days: each day's majors, moon, weather and a star rating.*
 
-1. Tap **Hunt Wx** on the toolbar.
-2. Scroll to **7-day hunt forecast**. Each day shows its solunar majors, the moon, the weather and a star rating.
+1. Tap **Weather** on the toolbar.
+2. Scroll to **Next 7 days**. Each day shows its solunar majors, the moon, the weather and a star rating.
 
-![The 7-day hunt forecast with a star rating for each day](images/conditions-week.webp)
+![The Next 7 days with a star rating for each day](images/conditions-week.webp)
 
 The stars are a guide from the moon and weather, not a promise. For your own cameras' odds, see
 [Read the trail-cam forecast](#read-the-trail-cam-forecast).
@@ -1841,7 +1841,7 @@ elevation.
 
 ![The finished offline area Catoosa ridge with its land records, tiles and size, and refresh and delete buttons](images/offline-done.webp)
 
-![Offline Areas with no areas yet and the Download a new area button](images/offline-empty.webp)
+![Offline maps with no areas yet and the Download a new area button](images/offline-empty.webp)
 
 [Back to contents](#contents)
 
@@ -1860,7 +1860,7 @@ elevation.
 
 [Back to contents](#contents)
 
-## Trail-cam forecast
+## Forecast
 
 ### Get a trail-cam forecast server (what it is)
 
@@ -1877,7 +1877,7 @@ Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour s
 3. Finish the setup in the browser. At the end it shows a pairing code:
    [pair with it](#pair-the-app-with-your-forecast-server).
 
-![Trail-cam forecast: No forecast server paired, with the Pair a server button and the link to the setup guide](images/forecast-unpaired.webp)
+![Forecast: No forecast server paired, with the Pair a server button and the link to the setup guide](images/forecast-unpaired.webp)
 
 <details>
 <summary>More detail</summary>
@@ -1902,7 +1902,7 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
 
 *Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and key.*
 
-1. Tap **Forecast** on the toolbar (or **Settings → Trail-cam forecast**), then **Pair a server**.
+1. Tap **Forecast** on the toolbar (or **Settings → Forecast**), then **Pair a server**.
 2. Pick one way:
    - **Scan QR code**: in your server's web control panel open **Settings**, "Pair CheapHunter (admin)", and scan the
      QR code. Or tap **Read QR code from a photo** for a picture or screenshot of it.
@@ -1989,7 +1989,7 @@ http. See the server's
    greyed out.
 6. **Notes** has the server's notes. Pull down to refresh.
 
-![Trail-cam forecast: property and camera choices, animals, and Best sits with dates, times and percentages](images/forecast.webp)
+![Forecast: property and camera choices, animals, and Best sits with dates, times and percentages](images/forecast.webp)
 
 ![Next 7 days: a colored grid of hours for each day](images/forecast-week.webp)
 
@@ -2565,7 +2565,7 @@ Cheap Hunter is free software under the GNU General Public License v3 or later.
    you go.
 3. If you deleted the map tiles under Settings, run your offline areas again (**Refresh**).
 
-![Offline Areas with the Download a new area button](images/offline-empty.webp)
+![Offline maps with the Download a new area button](images/offline-empty.webp)
 
 [Back to contents](#contents)
 
@@ -2646,11 +2646,11 @@ Said no before? Close Cheap Hunter, open it again and tap the locate button: iPh
 
 *The weather needs signal once for an area; sun, moon and solunar times always work offline.*
 
-1. Open **Hunt Wx** once with signal for the area you'll hunt. The forecast is then kept on the phone.
+1. Open **Weather** once with signal for the area you'll hunt. The forecast is then kept on the phone.
 2. With no signal, the saved forecast shows with the time it was saved, until it runs out.
 3. Sun, moon, solunar and legal light times work with no signal at all.
 
-![Hunt Conditions with the wind and today's hunting times](images/conditions.webp)
+![Weather with the wind and today's hunting times](images/conditions.webp)
 
 > **Good to know**
 >

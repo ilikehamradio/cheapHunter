@@ -1,4 +1,4 @@
-// Hunt Conditions with no signal: the forecast saved on the phone, a plain-words banner, and a fresh try when the
+// Weather with no signal: the forecast saved on the phone, a plain-words banner, and a fresh try when the
 // connection is back. Fake weather service, test coordinates only.
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';

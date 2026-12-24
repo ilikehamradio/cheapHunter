@@ -8,8 +8,8 @@ order: 60
 image: conditions.webp
 disclaimers: weather-credit
 ---
-1. Open **Hunt Wx** once with signal for the area you'll hunt. The forecast is then kept on the phone.
+1. Open **Weather** once with signal for the area you'll hunt. The forecast is then kept on the phone.
 2. With no signal, the saved forecast shows with the time it was saved, until it runs out.
 3. Sun, moon, solunar and legal light times work with no signal at all.
 
-![Hunt Conditions with the wind and today's hunting times](../images/conditions.webp)
+![Weather with the wind and today's hunting times](../images/conditions.webp)

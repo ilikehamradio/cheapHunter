@@ -3,7 +3,7 @@ title: Use a share key someone sent you
 summary: Tap Forecast, Pair a server, then scan their QR code or paste the whole message they sent under Or paste the key someone sent you.
 keywords: share key, read-only, buddy, friend, paste, qr code, guest
 synonyms: my buddy sent me a key, friend shared his forecast, how do i use a share key, someone shared a forecast with me
-section: Trail-cam forecast
+section: Forecast
 order: 30
 image: forecast-paste.webp
 disclaimers: photos-sharing, forecast-limits, http

@@ -1,6 +1,6 @@
 /**
  * Wording and timing for a forecast shown from the copy saved on the phone (no signal, or the server is down).
- * Shared by the trail-cam forecast and Hunt Conditions so both say the same thing in plain words.
+ * Shared by the trail-cam forecast and Weather so both say the same thing in plain words.
  */
 
 /** A saved forecast older than this gets a clear "may have changed" warning. */

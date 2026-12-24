@@ -13,4 +13,4 @@ disclaimers: none
    you go.
 3. If you deleted the map tiles under Settings, run your offline areas again (**Refresh**).
 
-![Offline Areas with the Download a new area button](../images/offline-empty.webp)
+![Offline maps with the Download a new area button](../images/offline-empty.webp)

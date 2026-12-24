@@ -1,4 +1,4 @@
-// The map's bottom toolbar and where its screens live: Forecast (the trail-cam "Hunting Forecast") took the
+// The map's bottom toolbar and where its screens live: Forecast (the trail-cam forecast) took the
 // Offline spot, Offline maps moved to Settings, and the old routes still resolve.
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
@@ -25,14 +25,15 @@ beforeEach(() => (pushed.length = 0));
 describe('map toolbar', () => {
   test('has Forecast where Offline was, and no Offline tab', () => {
     const w = mount(MapToolbar, { props: { recording: false } });
-    expect(w.findAll('.tool').map((b) => b.text())).toEqual(['Spots', 'Track', 'Measure', 'Forecast', 'Hunt Wx', 'Settings']);
+    expect(w.findAll('.tool').map((b) => b.text())).toEqual(['Spots', 'Track', 'Measure', 'Forecast', 'Weather', 'Settings']);
     expect(w.text()).not.toContain('Offline');
   });
 
-  test('the Forecast tab is named Hunting Forecast and opens the trail-cam forecast', async () => {
+  test('the Forecast tab is named Forecast (its label is its name, as on its screen and in Settings) and opens the trail-cam forecast', async () => {
     const w = mount(MapToolbar, { props: { recording: false } });
     const tab = w.get('[data-testid="tool-forecast"]');
-    expect(tab.attributes('aria-label')).toBe('Hunting Forecast');
+    expect(tab.attributes('aria-label')).toBeUndefined();
+    expect(tab.text()).toBe('Forecast');
     await tab.trigger('click');
     expect(pushed).toEqual(['/forecast']);
   });
@@ -69,10 +70,14 @@ describe('Settings', () => {
     expect(pushed).toEqual(['/downloads']);
   });
 
-  test('still has the trail-cam forecast row', async () => {
+  test('uses the toolbar\'s names: Forecast and Weather', async () => {
     const w = mount(MorePage);
     await flushPromises();
-    expect(w.text()).toContain('Trail-cam forecast');
+    const labels = w.findAll('.row .label').map((l) => l.text());
+    expect(labels).toContain('Forecast');
+    expect(labels).toContain('Weather');
+    expect(w.text()).not.toContain('Trail-cam forecast');
+    expect(w.text()).not.toContain('Hunt conditions');
   });
 });
 

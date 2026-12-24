@@ -44,7 +44,7 @@ const statusText = (r: Region) =>
 </script>
 
 <template>
-  <AppPage title="Offline Areas">
+  <AppPage title="Offline maps">
     <div class="intro">
       <p class="muted" style="margin: 0">
         Downloaded areas work with no cell signal: map imagery, property lines, parcel IDs and public land.<br />

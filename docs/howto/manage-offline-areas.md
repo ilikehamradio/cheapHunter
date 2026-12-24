@@ -1,7 +1,7 @@
 ---
 title: Pause, refresh or delete an offline area
 summary: On Settings, Offline maps, each area has buttons to pause or resume, refresh a finished one, and delete it.
-keywords: offline areas, pause, resume, refresh, update, delete, download stopped
+keywords: offline maps, offline areas, pause, resume, refresh, update, delete, download stopped
 synonyms: download stopped, update my offline map, delete offline map, resume download, refresh land data
 section: Offline maps
 order: 20
@@ -17,4 +17,4 @@ disclaimers: none
 
 ![The finished offline area Catoosa ridge with its land records, tiles and size, and refresh and delete buttons](../images/offline-done.webp)
 
-![Offline Areas with no areas yet and the Download a new area button](../images/offline-empty.webp)
+![Offline maps with no areas yet and the Download a new area button](../images/offline-empty.webp)

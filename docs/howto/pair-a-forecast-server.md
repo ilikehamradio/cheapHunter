@@ -3,12 +3,12 @@ title: Pair the app with your forecast server
 summary: Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and key.
 keywords: pair, qr code, scan, admin key, token, forecast server, connect, address
 synonyms: connect to my server, scan the qr code, link the app to my server, pairing code, how do i connect the forecast
-section: Trail-cam forecast
+section: Forecast
 order: 20
 image: forecast-pair.webp
 disclaimers: http, privacy, forecast-limits
 ---
-1. Tap **Forecast** on the toolbar (or **Settings → Trail-cam forecast**), then **Pair a server**.
+1. Tap **Forecast** on the toolbar (or **Settings → Forecast**), then **Pair a server**.
 2. Pick one way:
    - **Scan QR code**: in your server's web control panel open **Settings**, "Pair CheapHunter (admin)", and scan the
      QR code. Or tap **Read QR code from a photo** for a picture or screenshot of it.

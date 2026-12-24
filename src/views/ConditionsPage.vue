@@ -80,7 +80,7 @@ function scentCone() {
 </script>
 
 <template>
-  <AppPage title="Hunt Conditions">
+  <AppPage title="Weather">
     <ion-refresher slot="fixed" @ion-refresh="refresh">
       <ion-refresher-content />
     </ion-refresher>
@@ -135,7 +135,7 @@ function scentCone() {
       </div>
     </UiSection>
 
-    <UiSection title="7-day hunt forecast">
+    <UiSection title="Next 7 days">
       <div v-for="(d, i) in days" :key="i" class="day">
         <div style="flex: 1; min-width: 0">
           <div class="day-name">{{ i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) }}</div>

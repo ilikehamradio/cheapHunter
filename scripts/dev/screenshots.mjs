@@ -15,7 +15,7 @@
  *   property lines are switched off anyway, so no private parcel can appear.
  * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
  *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer, so
- *   the Hunt Wx screen shows the coordinates (inside the public land) instead of a town outside it, and its wind
+ *   the Weather screen shows the coordinates (inside the public land) instead of a town outside it, and its wind
  *   is replaced by a made-up 5 mph from the southwest, so the scent cone shows even on a calm day.
  *
  * Needs Node.js, npm and ImageMagick 7 (`magick`). Playwright and its headless Chromium are installed on first
@@ -336,7 +336,7 @@ async function main() {
     await page.waitForTimeout(800);
 
     await openMap();
-    await toolbar('Hunt Wx');
+    await toolbar('Weather');
     await page.getByText('Legal light starts').waitFor();
     await page.getByText(/Wind from/).first().waitFor({ timeout: 30000 });
     await settle(1500);

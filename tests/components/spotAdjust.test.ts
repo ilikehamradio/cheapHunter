@@ -164,7 +164,7 @@ describe('<SpotCard> quick edit', () => {
   test('Direction opens the panel in the card; the slider moves the preview; Cancel closes with nothing saved', async () => {
     const s = spot();
     const w = mount(SpotCard, { props: { spot: s } });
-    expect(w.get('[data-test="spot-adjust"]').text()).toBe('Adjust');
+    expect(w.get('[data-test="spot-adjust"]').text()).toBe('Quick edit');
     expect(w.text()).toContain('WNW · 300°');
     await w.get('[data-test="spot-adjust"]').trigger('click');
     expect(w.emitted('adjust')).toHaveLength(1);

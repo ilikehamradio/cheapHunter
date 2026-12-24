@@ -157,8 +157,8 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
           <div class="sub coords">{{ coords }}</div>
           <!-- quick edit (name, facing, field of view, place) right here; Move drags it on the map -->
           <div class="pills">
-            <button class="adjust" data-test="spot-adjust" aria-label="Adjust name and direction" @click="startAdjust">
-              <MdiIcon name="pencil-outline" :size="18" />Adjust
+            <button class="adjust" data-test="spot-adjust" aria-label="Quick edit: name and direction" @click="startAdjust">
+              <MdiIcon name="pencil-outline" :size="18" />Quick edit
             </button>
             <button class="adjust" data-test="spot-move" aria-label="Move the spot on the map" @click="startMoveFromCard">
               <MdiIcon name="cursor-move" :size="18" />Move

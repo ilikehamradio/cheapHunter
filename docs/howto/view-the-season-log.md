@@ -3,7 +3,7 @@ title: Look back through the season log
 summary: On the forecast, tap Season log: pick a day and an animal to see that day's visits; photos show in the Android app only.
 keywords: season log, visits, days, photos, gallery, history, animals spotted
 synonyms: see old trail cam pictures, what came in on saturday, look back at the season, camera history, photos by day
-section: Trail-cam forecast
+section: Forecast
 order: 70
 image: forecast-season.webp
 disclaimers: photos-sharing, live-locations

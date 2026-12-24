@@ -22,7 +22,7 @@ What's on the screen:
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](check-gps-accuracy.md).
 - **Round buttons** (right): **Layers**, **My location**, **Mark my location**, **Wind** and, when the map is turned,
   the **Compass**.
-- **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Hunt Wx** and **Settings**.
+- **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
 - **Blue dot**: you. **Shaded color**: public land.
 
 <details>

@@ -3,7 +3,7 @@ title: Check, re-check or unpair your forecast server
 summary: Tap the gear at the top right of the forecast to see the server, key and connection, re-check it, stop using http, or unpair.
 keywords: pairing, unpair, re-check, connection, key, admin, read-only, gear, settings
 synonyms: disconnect the server, forget server, change server, which key am i using, stop using http
-section: Trail-cam forecast
+section: Forecast
 order: 90
 image: forecast-paired.webp
 disclaimers: http, privacy

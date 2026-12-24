@@ -3,7 +3,7 @@ title: See the forecast with no signal or when the server is down
 summary: The last forecast you looked at is kept on the phone and shows with a yellow note saying when it was saved.
 keywords: offline, saved forecast, no signal, server down, can't reach server, cached
 synonyms: forecast not loading, couldn't reach the server, no signal at camp, server is off, old forecast
-section: Trail-cam forecast
+section: Forecast
 order: 80
 image: forecast-offline.webp
 disclaimers: forecast-limits
