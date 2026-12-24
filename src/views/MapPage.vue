@@ -1161,23 +1161,32 @@ function fly(t: typeof mapBus.flyTarget) {
 
         <!-- right controls -->
         <div v-if="!navigating" class="fabs">
-          <button class="fab" aria-label="Map layers" @click="router.push('/layers')"><MdiIcon name="layers-outline" /></button>
+          <!-- each round button has a short label under it, so nothing needs guessing -->
+          <button class="fab-item" aria-label="Map layers" data-test="fab-layers" @click="router.push('/layers')">
+            <span class="fab"><MdiIcon name="layers-outline" /></span><span class="fab-label">Layers</span>
+          </button>
           <button
-            class="fab"
-            :class="{ active: follow }"
+            class="fab-item"
+            data-test="fab-locate"
             :aria-label="headingUp ? 'Following you, heading up' : follow ? 'Following you, north up' : 'My location'"
             @click="onLocatePress"
           >
-            <MdiIcon :name="headingUp ? 'compass-outline' : follow ? 'navigation' : me ? 'crosshairs-gps' : 'crosshairs'" :color="follow ? '#fff' : undefined" />
+            <span class="fab" :class="{ active: follow }">
+              <MdiIcon :name="headingUp ? 'navigation-variant' : follow ? 'navigation' : me ? 'crosshairs-gps' : 'crosshairs'" :color="follow ? '#fff' : undefined" />
+            </span>
+            <span class="fab-label">{{ headingUp ? 'Heading up' : follow ? 'Following' : 'My location' }}</span>
           </button>
-          <button class="fab" aria-label="Mark my location" @click="markMyLocation"><MdiIcon name="map-marker-plus" /></button>
+          <button class="fab-item" aria-label="Mark spot: a spot at your location" data-test="fab-mark" @click="markMyLocation">
+            <span class="fab"><MdiIcon name="map-marker-plus" /></span><span class="fab-label">Mark spot</span>
+          </button>
           <button
-            class="fab"
-            :class="{ active: !!mapBus.scentCone }"
+            class="fab-item"
             aria-label="Scent cone"
+            data-test="fab-scent"
             @click="mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' })"
           >
-            <MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" />
+            <span class="fab" :class="{ active: !!mapBus.scentCone }"><MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" /></span>
+            <span class="fab-label">Scent cone</span>
           </button>
           <CompassRose v-if="showCompassRose" :bearing="mapBearing" :size="46" @press="northUp" />
         </div>
@@ -1406,7 +1415,8 @@ function fly(t: typeof mapBus.flyTarget) {
   top: calc(env(safe-area-inset-top, 0px) + 110px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 6px;
 }
 .fab {
   width: 46px;
@@ -1422,6 +1432,28 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 .fab.active {
   background: var(--ch-brand);
+}
+.fab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 64px;
+  margin-right: -9px; /* the 46 px circle stays where it was; the label may be wider */
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+}
+.fab-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  padding: 0 5px;
+  border-radius: 7px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
 }
 .nav-layers {
   align-self: flex-end;

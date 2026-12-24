@@ -19,7 +19,7 @@ disclaimers: gps-accuracy
 
 Other ways to make a spot:
 
-- Tap the **Mark my location** button to mark where you stand (see [Mark where you're standing](mark-your-location.md)).
+- Tap the **Mark spot** button to mark where you stand (see [Mark where you're standing](mark-your-location.md)).
 - Tap **Spots → Add spot**, then type or paste coordinates.
 - Tap **Save spot** on a search pin or on a location someone sent you.
 

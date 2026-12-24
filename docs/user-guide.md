@@ -328,9 +328,9 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: the coordinates of the map's center. Tap it to share or copy them.
+- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map centre**, marked by a small cross. Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
-- **Round buttons** (right): **Layers**, **My location**, **Mark my location**, **Wind** and, when the map is turned,
+- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labelled under it) and, when the map is turned,
   the **Compass**.
 - **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
 - **Blue dot**: you. **Shaded color**: public land.
@@ -358,8 +358,8 @@ What's on the screen:
 
 1. Tap the **My location** button (the crosshair, second round button on the right). The map centers on you.
 2. Tap it again to cycle through:
-   - **Follow me, heading up**: the map turns with the way you face.
-   - **Follow me, north up**: the map follows you with north at the top.
+   - **Follow me, heading up**: the map turns with the way you face. The button shows an arrow and **Heading up**.
+   - **Follow me, north up**: the map follows you with north at the top. The button says **Following**.
    - **Off**.
 3. Moving the map with your finger stops following.
 4. When the map is turned, tap the **Compass** button to put north back up.
@@ -888,7 +888,7 @@ IDs in the app.
 
 Other ways to make a spot:
 
-- Tap the **Mark my location** button to mark where you stand (see [Mark where you're standing](#mark-where-youre-standing)).
+- Tap the **Mark spot** button to mark where you stand (see [Mark where you're standing](#mark-where-youre-standing)).
 - Tap **Spots → Add spot**, then type or paste coordinates.
 - Tap **Save spot** on a search pin or on a location someone sent you.
 
@@ -908,13 +908,13 @@ Other ways to make a spot:
 
 ### Mark where you're standing
 
-*Tap the Mark my location button (pin with a plus) on the map to make a spot at your GPS position.*
+*Tap the Mark spot button (pin with a plus) on the map to make a spot at your GPS position.*
 
 1. Wait until the [GPS pill](#check-how-accurate-your-gps-is-the-gps-pill) says **Good** if you can.
-2. Tap the **Mark my location** button (the pin with a plus, third round button on the right).
+2. Tap the **Mark spot** button (the pin with a plus, third round button on the right).
 3. A new spot opens at your position. Name it, pick a type and tap **Save**.
 
-![The main map with the Mark my location button among the round buttons on the right](images/map-overview.webp)
+![The main map with the Mark spot button among the round buttons on the right](images/map-overview.webp)
 
 Under heavy cover GPS drifts: stand still for half a minute or step into an opening before you mark a spot you need
 to find again.
@@ -1675,12 +1675,12 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 
 ### See where your scent goes (scent cone)
 
-*Tap the Wind button on the map: a cone is drawn downwind from you, with the wind and which way your scent drifts.*
+*Tap the Scent cone button on the map: a cone is drawn downwind from you, with the wind and which way your scent drifts.*
 
-1. Tap the **Wind** button on the map (the wavy lines).
+1. Tap the **Scent cone** button on the map (the wavy lines).
 2. A cone is drawn **downwind** from you: where your scent goes. The label says the wind and which way your scent
    drifts ("Wind SW 6 mph · scent → NE").
-3. Tap the label's **X**, or the Wind button again, to hide it.
+3. Tap the label's **X**, or the Scent cone button again, to hide it.
 
 ![A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE](images/wind-scent-cone.webp)
 

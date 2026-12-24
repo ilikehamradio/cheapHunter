@@ -18,9 +18,9 @@ disclaimers: gps-accuracy, not-survey
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: the coordinates of the map's center. Tap it to share or copy them.
+- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map centre**, marked by a small cross. Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](check-gps-accuracy.md).
-- **Round buttons** (right): **Layers**, **My location**, **Mark my location**, **Wind** and, when the map is turned,
+- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labelled under it) and, when the map is turned,
   the **Compass**.
 - **Toolbar** (bottom): **Spots**, **Track**, **Measure**, **Forecast**, **Weather** and **Settings**.
 - **Blue dot**: you. **Shaded color**: public land.

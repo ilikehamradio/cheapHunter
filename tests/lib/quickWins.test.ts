@@ -56,3 +56,15 @@ describe('Layers: parcel fill', () => {
     expect(page).toContain('Fill inside property lines');
   });
 });
+
+describe('Round map buttons', () => {
+  const map = src('src/views/MapPage.vue');
+  it('each has a visible label under it', () => {
+    for (const l of ['Layers', 'Mark spot', 'Scent cone']) expect(map).toContain(`<span class="fab-label">${l}</span>`);
+    expect(map).toContain("{{ headingUp ? 'Heading up' : follow ? 'Following' : 'My location' }}");
+  });
+  it("heading-up follow mode doesn't use a compass icon next to the real compass", () => {
+    expect(map).not.toMatch(/headingUp \? 'compass-outline'/);
+    expect(map).toMatch(/headingUp \? 'navigation-variant'/);
+  });
+});

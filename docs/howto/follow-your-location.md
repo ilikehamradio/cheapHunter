@@ -10,8 +10,8 @@ disclaimers: gps-accuracy
 ---
 1. Tap the **My location** button (the crosshair, second round button on the right). The map centers on you.
 2. Tap it again to cycle through:
-   - **Follow me, heading up**: the map turns with the way you face.
-   - **Follow me, north up**: the map follows you with north at the top.
+   - **Follow me, heading up**: the map turns with the way you face. The button shows an arrow and **Heading up**.
+   - **Follow me, north up**: the map follows you with north at the top. The button says **Following**.
    - **Off**.
 3. Moving the map with your finger stops following.
 4. When the map is turned, tap the **Compass** button to put north back up.
