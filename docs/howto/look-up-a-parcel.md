@@ -8,14 +8,20 @@ order: 30
 image: land-parcel-card.webp
 disclaimers: not-survey, owner-data
 ---
-1. With property lines on, tap inside a parcel. A card slides up with the parcel ID, acres and county.
+1. With property lines on, tap inside a parcel. A card slides up with the parcel ID, acres and county, and a row of
+   buttons:
+   - **Navigate**: start navigating to the place you tapped.
+   - **Mark spot**: a new spot where you tapped (nothing is saved until you tap Save).
+   - **Measure**: start measuring from where you tapped.
+   - **Save offline**: frames the whole parcel for an [offline download](download-an-offline-area.md).
+   - **Details**: the parcel screen.
 2. Tap **Details** for the parcel screen.
 3. Under **Parcel**: the parcel ID (tap **Copy**, e.g. to give the county office), county, size, center point and
    which public source the lines came from.
 4. **Show on map** and **Share location** are at the bottom. To close the card, tap **✕** or press Android's back
    button.
 
-![Parcel card: Tax parcel, the acres, the parcel ID, the county, and the green Who owns this? button](../images/land-parcel-card.webp)
+![Parcel card: Tax parcel, the acres, the parcel ID, the county, the green Who owns this? button, and Navigate, Mark spot, Measure, Save offline and Details](../images/land-parcel-card.webp)
 
 ![The lower part of the parcel screen: parcel ID with Copy, county, size, center with Copy, source, and Show on map](../images/land-parcel-location.webp)
 

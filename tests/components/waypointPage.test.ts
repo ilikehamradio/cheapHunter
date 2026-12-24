@@ -18,7 +18,7 @@ const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('@capacitor/camera', () => ({ Camera: {}, MediaTypeSelection: { Photo: 'photo' } }));
 vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => null) }));
-const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async () => true), showAlert: vi.fn(), toast: vi.fn(), choose: vi.fn(async (..._a: unknown[]): Promise<string | null> => 'discard') }));
+const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async () => true), showAlert: vi.fn(), toast: vi.fn(), choose: vi.fn(async (..._a: unknown[]): Promise<string | null> => 'discard'), presentToast: vi.fn(async (..._a: unknown[]) => ({ onDidDismiss: async () => ({ role: 'timeout' }) })) }));
 vi.mock('../../src/composables/dialogs', () => dialogs);
 vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
 vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
@@ -204,4 +204,15 @@ test('a link to a spot that is not on this phone says so, with a way to the map 
   expect(router.push).toHaveBeenCalledWith('/spots');
   await empty.findAll('button').find((b) => b.text().includes('Back to the map'))!.trigger('click');
   expect(router.navigate).toHaveBeenCalledWith('/', 'back', 'replace');
+});
+
+test('Delete spot asks "Delete <name>?", goes back, and offers Undo there', async () => {
+  await insertWaypoint({ ...draftWaypoint(-84.86, 36.08, 'stand', 'Ridge stand'), id: 'del1' });
+  const w = await open('del1');
+  await w.get('[data-test=spot-delete]').trigger('click');
+  await flushPromises();
+  expect(dialogs.confirmDialog).toHaveBeenCalledWith('Delete Ridge stand?', expect.any(String), 'Delete', true);
+  expect(router.back).toHaveBeenCalled();
+  expect(dialogs.presentToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Deleted Ridge stand', buttons: [expect.objectContaining({ text: 'Undo' })] }));
+  expect(await getWaypoint('del1')).toBeNull();
 });

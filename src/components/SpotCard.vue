@@ -1,28 +1,28 @@
 <script setup lang="ts">
 /**
- * The selected spot's card on the map (see composables/spotSelection.ts): its icon, name and type, and quick actions:
- * Navigate, Copy coordinates, Share (the usual share sheet, which never includes the forecast-camera link or server
- * data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin access key) and Edit. The close
- * button (or a tap on empty map) unselects the spot. Taps stay on the card: none reach the map below.
+ * The selected spot's card on the map (see composables/spotSelection.ts): its icon, name and type, Edit and Move, and
+ * quick actions: Navigate, Share (the usual share sheet, with the coordinates; it never includes the forecast-camera
+ * link or server data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin access key)
+ * and Delete (asks first, then Undo in the snackbar: composables/deleteSpot.ts). The close button (or a tap on empty map)
+ * unselects the spot. Taps stay on the card: none reach the map below.
  *
- * Adjust opens a quick edit inside the card (lib/spotAdjust.ts): the name, and the facing and field of view sliders and
- * boxes of the spot page, with the label and cone on the main map following live, and Save / Cancel. Save changes the
+ * Edit opens a quick edit inside the card (lib/spotAdjust.ts): the name, and the facing and field of view sliders and
+ * boxes, with the label and cone on the main map following live, and Save / Cancel. Save changes the
  * spot on this phone only; a spot linked to a forecast camera says so when the server's copy now differs (renaming
  * the spot never renames the server's camera).
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import { useIonRouter } from '@ionic/vue';
-import { choose, toast } from '../composables/dialogs';
+import { choose } from '../composables/dialogs';
+import { deleteSpotWithUndo } from '../composables/deleteSpot';
 import { openInMapApp } from '../composables/mapApp';
 import { shareSpot } from '../composables/shareSpot';
-import { coordLines } from '../lib/coordPhoto';
 import { facingSummary } from '../lib/facing';
 import { cachedProperties, forecastServer, loadPairing } from '../lib/forecastServer';
 import { formatCoord, formatDistance } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
 import { iconFor, listWaypoints, spotSummary, type Waypoint } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
-import { copyText } from '../lib/platform/share';
 import { settings } from '../lib/settings';
 import { peekMyLocation } from '../composables/useMyLocation';
 import { adjustChanged, adjustValid, moved, movedM, saveAdjust, serverNote, spotAdjust } from '../lib/spotAdjust';
@@ -54,18 +54,14 @@ async function navigate() {
   mapBus.setNavTarget(target);
   if (mode === 'truck') void openInMapApp(target);
 }
-async function copy() {
-  const line = coordLines(props.spot.lon, props.spot.lat, settings.coordFormat).text.split('\n')[0];
-  await copyText(line);
-  await toast(`Copied ${line}`);
-}
 const share = () => shareSpot(props.spot);
 // the map can be the first page opened: load the pairing here too, or a linked camera's card lacks Forecast
 onMounted(() => {
   if (!forecastServer.loaded && !forecastServer.pairing) void loadPairing();
 });
 const forecast = () => router.push(`/forecast?${new URLSearchParams({ camera: forecastCamera.value! })}`);
-const edit = () => router.push(`/spot/${props.spot.id}`);
+/** Delete: asks first, then Undo in the snackbar (the card closes as the spot goes; Undo selects it again). */
+const remove = () => deleteSpotWithUndo(props.spot, { onBack: (w) => mapBus.selectSpot(w.id) });
 
 // ---------- quick edit: facing and field of view ----------
 /** The panel is open on this spot. */
@@ -84,6 +80,25 @@ function startAdjust() {
   note.value = null;
   spotAdjust.open(props.spot);
   emit('adjust');
+}
+/**
+ * "All details": the spot page (type, notes, photos and the rest). Changes made here first: keep them (Save) or not
+ * (Discard), like a tap on the map; dismissed, the quick edit stays open.
+ */
+async function allDetails() {
+  const id = props.spot.id;
+  if (adjustChanged(adjusting.value)) {
+    const pick = await choose<'save' | 'discard'>('Keep your changes?', [
+      ...(nameOk.value ? [{ text: 'Save', value: 'save' as const }] : []),
+      { text: 'Discard', value: 'discard', destructive: true },
+    ]);
+    if (!pick) return;
+    if (pick === 'save') {
+      if (!(await saveAdjust())) return;
+      emit('saved');
+    } else spotAdjust.cancel();
+  } else spotAdjust.cancel();
+  router.push(`/spot/${id}`);
 }
 
 // ---------- move: drag the spot on the main map by its offset handle (MapPage draws it) ----------
@@ -155,15 +170,6 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
           <div class="title">{{ spot.name }}</div>
           <div class="sub">{{ sub }}</div>
           <div class="sub coords">{{ coords }}</div>
-          <!-- quick edit (name, facing, field of view, place) right here; Move drags it on the map -->
-          <div class="pills">
-            <button class="adjust" data-test="spot-adjust" aria-label="Quick edit: name and direction" @click="startAdjust">
-              <MdiIcon name="pencil-outline" :size="18" />Quick edit
-            </button>
-            <button class="adjust" data-test="spot-move" aria-label="Move the spot on the map" @click="startMoveFromCard">
-              <MdiIcon name="cursor-move" :size="18" />Move
-            </button>
-          </div>
         </template>
         <template v-else-if="moving">
           <div class="title">Moving {{ spot.name }}</div>
@@ -186,6 +192,16 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
         </template>
       </div>
       <button v-if="!adjusting" class="icon-btn close" aria-label="Close spot" data-test="spot-close" @click="emit('close')"><MdiIcon name="close" /></button>
+    </div>
+    <!-- one Edit: the quick edit (name, facing, field of view, place) right here, with "All details" inside it; Move
+         drags it on the map. Outside the scrolling details, so a short phone never hides them -->
+    <div v-if="!adjusting" class="pills">
+      <button class="adjust" data-test="spot-edit" aria-label="Edit spot" @click="startAdjust">
+        <MdiIcon name="pencil-outline" :size="18" />Edit
+      </button>
+      <button class="adjust" data-test="spot-move" aria-label="Move the spot on the map" @click="startMoveFromCard">
+        <MdiIcon name="cursor-move" :size="18" />Move
+      </button>
     </div>
     <template v-if="moving">
       <p class="hint move-hint">Drag the yellow knob. The crosshair is the spot's exact place.</p>
@@ -222,18 +238,21 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
           @update:fov="spotAdjust.setFov"
         />
       </div>
+      <!-- All details (the spot page: type, notes, photos) between Cancel and Save: no extra row on a short phone -->
       <div class="adjust-acts">
         <UiButton style="flex: 1" title="Cancel" kind="secondary" data-test="quick-cancel" @click="spotAdjust.cancel()" />
+        <button class="details-link" aria-label="All details: type, notes, photos" data-test="quick-details" @click="allDetails">
+          All details<MdiIcon name="chevron-right" :size="18" />
+        </button>
         <UiButton style="flex: 1" title="Save" icon="check" data-test="quick-save" :disabled="!changed || !nameOk" @click="saveQuick" />
       </div>
     </template>
     <div v-else class="spot-acts">
       <button class="act" data-test="spot-nav" @click="navigate"><MdiIcon name="navigation-variant" :size="22" />Navigate</button>
-      <button class="act" data-test="spot-copy" @click="copy"><MdiIcon name="content-copy" :size="22" />Copy</button>
       <button class="act" data-test="spot-share" @click="share"><MdiIcon name="share-variant-outline" :size="22" />Share</button>
       <button class="act" data-test="spot-measure" @click="emit('measure')"><MdiIcon name="ruler" :size="22" />Measure</button>
       <button v-if="forecastCamera" class="act" data-test="spot-forecast" @click="forecast"><MdiIcon name="paw" :size="22" />Forecast</button>
-      <button class="act" aria-label="Edit spot" data-test="spot-edit" @click="edit"><MdiIcon name="pencil-outline" :size="22" />Edit</button>
+      <button class="act danger" :aria-label="`Delete ${spot.name}`" data-test="spot-delete" @click="remove"><MdiIcon name="trash-can-outline" :size="22" />Delete</button>
     </div>
     <p v-if="note && !adjusting" class="note" data-test="quick-note">{{ note }}</p>
   </div>
@@ -256,7 +275,7 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   gap: 6px;
   max-width: 100%;
   min-height: 40px;
-  padding: 0 10px; /* Quick edit and Move side by side on a 360 px phone */
+  padding: 0 14px; /* Edit and Move side by side on a 320 px phone */
   margin: 6px 0 -2px;
   border: 1.5px solid var(--ch-brand);
   border-radius: 20px;
@@ -272,6 +291,8 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+  flex-shrink: 0;
+  padding-left: 50px; /* under the name, past the icon */
 }
 .place-row {
   display: flex;
@@ -402,6 +423,30 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   font-family: inherit;
 }
 .act:active {
+  background: var(--ch-line);
+}
+/* Delete: red, at the end of the row, away from Navigate */
+.act.danger {
+  color: var(--ch-danger);
+}
+/* the quick edit's way to the spot page: a plain text link, thumb-sized, between Cancel and Save */
+.details-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ch-brand-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.details-link:active {
   background: var(--ch-line);
 }
 /* a big, plain close target: the only way (with Android back) to unselect the spot */

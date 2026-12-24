@@ -2,16 +2,25 @@
 /**
  * Which way a spot faces, and how wide it sees. Optional on every spot type; no default facing.
  *
- * The main control is a slider and an editable number box for the facing, kept in step both ways (the slider sets
- * the box, typing moves the slider), with N/NE/E... presets. Once a facing is set, the field of view gets its own
+ * The spot page asks "Which way does it face?" with eight big word buttons laid out like a compass (North, Northeast,
+ * ...) and "Point my phone that way" (reads the phone's compass, live, until Use this). The degrees and view width are
+ * behind "Exact degrees and view width". "Not set" shows once (the mini map's badge).
+ *
+ * The map card's quick edit (`compact`) keeps a slider and an editable number box for the facing, kept in step both
+ * ways (the slider sets the box, typing moves the slider), with N/NE/E... presets, open at once. Once a facing is set, the field of view gets its own
  * slider and box (the type's default until changed). A mini map zoomed in on the spot draws the cone and its center
  * line live as either changes. Facing: degrees from true (map) north, clockwise, 0-359; null: not set, shown as
  * such, and Clear goes back to it. Field of view: 1-360 degrees; null: the type's default.
  */
-import { computed, ref, watch } from 'vue';
-import { defaultFov, effectiveFov, FACING_HELP, FACING_PRESETS, facingLabel, normalizeFacing, normalizeFov } from '../lib/facing';
+import { computed, effectScope, onUnmounted, ref, watch, type EffectScope } from 'vue';
+import { requestCompassPermission, useHeading } from '../composables/useMyLocation';
+import {
+  COMPASS_NOTE, defaultFov, effectiveFov, FACING_HELP, FACING_PRESETS, FACING_ROSE, facingLabel, facingWords, normalizeFacing, normalizeFov,
+} from '../lib/facing';
 import FacingMiniMap from './FacingMiniMap.vue';
+import UiButton from './ui/UiButton.vue';
 import UiChip from './ui/UiChip.vue';
+import MdiIcon from './ui/MdiIcon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -68,6 +77,43 @@ const fovBad = fovBox.bad;
 const slid = (e: Event) => set(Number((e.target as HTMLInputElement).value));
 const slidFov = (e: Event) => setFov(Number((e.target as HTMLInputElement).value));
 const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat === 'number');
+
+// ---------- the spot page: compass words ----------
+/** "Exact degrees and view width" is open (the slider, the boxes and the note on true north). */
+const exact = ref(false);
+const words = computed(() => facingWords(props.modelValue));
+
+/** "Point my phone that way": the compass, read live while the panel is open; Use this takes the reading. */
+const pointing = ref(false);
+const reading = ref<number | null>(null);
+/** No reading a few seconds after opening: this phone (or browser) has no compass. */
+const noCompass = ref(false);
+let scope: EffectScope | null = null;
+let waitTimer: ReturnType<typeof setTimeout> | undefined;
+function startPoint() {
+  requestCompassPermission(); // iOS asks from a tap
+  scope = effectScope();
+  reading.value = null;
+  scope.run(() => {
+    const heading = useHeading();
+    watch(heading, (h) => (reading.value = h === null ? null : normalizeFacing(h)));
+  });
+  noCompass.value = false;
+  pointing.value = true;
+  clearTimeout(waitTimer);
+  waitTimer = setTimeout(() => (noCompass.value = reading.value === null), 4000);
+}
+function stopPoint() {
+  clearTimeout(waitTimer);
+  scope?.stop();
+  scope = null;
+  pointing.value = false;
+}
+function takeReading() {
+  if (reading.value !== null) set(reading.value);
+  stopPoint();
+}
+onUnmounted(stopPoint);
 </script>
 
 <template>
@@ -84,7 +130,46 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
       @move="emit('move', $event)"
     />
 
-    <!-- facing: the slider and the number box, kept in step both ways -->
+    <!-- the spot page: eight direction words round the question, the compass, and the exact values folded away -->
+    <template v-if="!compact">
+      <div class="rose" role="group" aria-label="Which way does it face?" data-test="facing-rose">
+        <template v-for="(d, i) in FACING_ROSE" :key="i">
+          <button
+            v-if="d"
+            class="dir"
+            :class="{ on: modelValue === d.deg }"
+            :aria-pressed="modelValue === d.deg"
+            :data-test="`facing-dir-${d.short}`"
+            @click="set(d.deg)"
+          >
+            {{ d.label }}
+          </button>
+          <div v-else class="ask" aria-hidden="true">Which way does it face?</div>
+        </template>
+      </div>
+      <div v-if="modelValue !== null" class="picked" data-test="facing-picked">
+        <span>Faces <b>{{ words }}</b> · {{ modelValue }}° · {{ fovShown }}° view</span>
+        <button class="clear" data-test="facing-clear" @click="set(null)">Clear</button>
+      </div>
+      <div v-if="pointing" class="point" role="group" aria-label="Point my phone that way" data-test="facing-pointing">
+        <p class="point-how">Hold the phone flat and point its top edge the way the spot faces.</p>
+        <div class="point-read" aria-live="polite" data-test="facing-reading">
+          {{ reading === null ? (noCompass ? 'No compass reading on this phone. Tap a direction instead.' : 'Waiting for the compass…') : `${facingWords(reading)} · ${reading}°` }}
+        </div>
+        <p class="point-note muted">{{ COMPASS_NOTE }}</p>
+        <div class="point-acts">
+          <UiButton style="flex: 1" title="Cancel" kind="secondary" data-test="facing-point-cancel" @click="stopPoint" />
+          <UiButton style="flex: 1" title="Use this" icon="check" :disabled="reading === null" data-test="facing-point-use" @click="takeReading" />
+        </div>
+      </div>
+      <UiButton v-else class="point-btn" title="Point my phone that way" icon="compass-outline" data-test="facing-point" @click="startPoint" />
+      <button class="more-link" :aria-expanded="exact" data-test="facing-exact" @click="exact = !exact">
+        Exact degrees and view width<MdiIcon :name="exact ? 'chevron-up' : 'chevron-down'" :size="18" />
+      </button>
+    </template>
+
+    <!-- facing: the slider and the number box, kept in step both ways (the spot page: under Exact degrees) -->
+    <template v-if="compact || exact">
     <div class="top">
       <label class="deg">
         <span class="muted">Facing</span>
@@ -95,7 +180,7 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
             type="text"
             inputmode="numeric"
             autocomplete="off"
-            placeholder="Not set"
+            placeholder="0–359"
             aria-label="Facing in degrees"
             :value="facingText"
             data-test="facing-degrees"
@@ -104,8 +189,10 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
           <span>°</span>
         </span>
       </label>
-      <div class="now" :class="{ unset: modelValue === null }" data-test="facing-label">{{ label || 'Not set' }}</div>
-      <button v-if="modelValue !== null" class="clear" data-test="facing-clear" @click="set(null)">Clear</button>
+      <template v-if="compact">
+        <div class="now" :class="{ unset: modelValue === null }" data-test="facing-label">{{ label || 'Not set' }}</div>
+        <button v-if="modelValue !== null" class="clear" data-test="facing-clear" @click="set(null)">Clear</button>
+      </template>
     </div>
     <p v-if="facingBad" class="err">Enter 0 to 359.</p>
     <div class="slider" :class="{ unset: modelValue === null }">
@@ -121,9 +208,9 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
         @input="slid"
       />
       <div class="scale muted" aria-hidden="true"><span>N 0°</span><span>E 90°</span><span>S 180°</span><span>W 270°</span><span>359°</span></div>
-      <div v-if="modelValue === null" class="unset-note" data-test="facing-unset">Not set (optional). Move the slider or type the degrees to set it.</div>
+      <div v-if="modelValue === null && compact" class="unset-note" data-test="facing-unset">Optional. Move the slider, type the degrees or tap a direction.</div>
     </div>
-    <div class="presets" aria-label="Directions">
+    <div v-if="compact" class="presets" aria-label="Directions">
       <UiChip v-for="p in FACING_PRESETS" :key="p.label" :label="p.label" :active="modelValue === p.deg" @click="set(p.deg)" />
     </div>
 
@@ -167,12 +254,109 @@ const hasMap = computed(() => typeof props.lon === 'number' && typeof props.lat 
       </div>
     </template>
     <p v-if="!compact" class="help muted">{{ FACING_HELP }}</p>
+    </template>
   </div>
 </template>
 
 <style scoped>
 .facing {
   padding: 12px;
+}
+/* the spot page: eight word buttons round the question, glove-sized, three across (fits a 320 px phone) */
+.rose {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.dir {
+  min-height: 52px;
+  padding: 4px 2px;
+  border: 1.5px solid var(--ch-line);
+  border-radius: 12px;
+  background: var(--ch-card, #fff);
+  color: var(--ch-ink);
+  font: inherit;
+  /* "Northwest" on one line in a third of a 320 px phone */
+  font-size: clamp(13px, 4vw, 15px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dir.on {
+  border-color: var(--ch-brand);
+  background: var(--ch-brand);
+  color: #fff;
+}
+.dir:active {
+  background: var(--ch-line);
+}
+.ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ch-sub);
+}
+.picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--ch-ink);
+}
+.picked > span {
+  flex: 1;
+  min-width: 0;
+}
+.point-btn {
+  width: 100%;
+  margin-top: 12px;
+}
+.point {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1.5px solid var(--ch-brand);
+  border-radius: 12px;
+}
+.point-how,
+.point-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.point-read {
+  margin: 8px 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ch-ink);
+  font-variant-numeric: tabular-nums;
+}
+.point-acts {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.more-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: 6px 0 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ch-brand-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+.more-link:active {
+  background: var(--ch-line);
 }
 .top {
   display: flex;

@@ -6,6 +6,8 @@ const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('@ionic/vue', () => ({ useIonRouter: () => router }));
 const dialogs = vi.hoisted(() => ({ choose: vi.fn(async (..._a: unknown[]): Promise<string | null> => 'walk'), toast: vi.fn(), showAlert: vi.fn() }));
 vi.mock('../../src/composables/dialogs', () => dialogs);
+const deleteSpot = vi.hoisted(() => ({ deleteSpotWithUndo: vi.fn(async (..._a: unknown[]) => 'undone') }));
+vi.mock('../../src/composables/deleteSpot', () => deleteSpot);
 const shareSpot = vi.hoisted(() => vi.fn());
 vi.mock('../../src/composables/shareSpot', () => ({ shareSpot }));
 const openInMapApp = vi.hoisted(() => vi.fn());
@@ -31,6 +33,7 @@ beforeEach(() => {
   shareSpot.mockClear();
   openInMapApp.mockClear();
   copyText.mockClear();
+  deleteSpot.deleteSpotWithUndo.mockClear();
   forecastServer.pairing = null;
 });
 
@@ -41,10 +44,41 @@ describe('<SpotCard>', () => {
     expect(w.text()).toContain('Tree Stand');
     expect(w.text()).toContain('NE · 45°');
   });
-  test('Edit spot opens the edit page', async () => {
+  test('one Edit: the quick edit in the card, with "All details" (the spot page) inside it', async () => {
+    const w = mount(SpotCard, { props: { spot: spot() } });
+    expect(w.findAll('button').filter((b) => /edit/i.test(b.text()))).toHaveLength(1);
+    await btn(w, 'spot-edit').trigger('click');
+    expect(w.emitted('adjust')).toHaveLength(1);
+    expect(router.push).not.toHaveBeenCalled();
+    await btn(w, 'quick-details').trigger('click');
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/spot/wp1'));
+    expect(dialogs.choose).not.toHaveBeenCalled(); // nothing changed: nothing to ask
+    expect(w.find('[data-test="spot-adjust-panel"]').exists()).toBe(false);
+  });
+  test('All details after a change asks to keep it; dismissed, the quick edit stays open', async () => {
     const w = mount(SpotCard, { props: { spot: spot() } });
     await btn(w, 'spot-edit').trigger('click');
-    expect(router.push).toHaveBeenCalledWith('/spot/wp1');
+    await btn(w, 'quick-name').setValue('Oak stand');
+    dialogs.choose.mockResolvedValueOnce(null);
+    await btn(w, 'quick-details').trigger('click');
+    await vi.waitFor(() => expect(dialogs.choose).toHaveBeenCalledWith('Keep your changes?', expect.any(Array)));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(w.find('[data-test="spot-adjust-panel"]').exists()).toBe(true);
+    dialogs.choose.mockResolvedValueOnce('discard');
+    await btn(w, 'quick-details').trigger('click');
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/spot/wp1'));
+  });
+  test('Delete is on the card (red, last); it asks first and offers Undo, and Undo selects the spot again', async () => {
+    const s = spot();
+    const w = mount(SpotCard, { props: { spot: s } });
+    const del = btn(w, 'spot-delete');
+    expect(del.classes()).toContain('danger');
+    expect(w.findAll('.spot-acts .act').at(-1)!.attributes('data-test')).toBe('spot-delete');
+    await del.trigger('click');
+    expect(deleteSpot.deleteSpotWithUndo).toHaveBeenCalledWith(s, expect.objectContaining({ onBack: expect.any(Function) }));
+    const { onBack } = deleteSpot.deleteSpotWithUndo.mock.calls[0][1] as { onBack: (w: Waypoint) => void };
+    onBack(s);
+    expect(mapBus.selectedSpot).toBe('wp1');
   });
   test('✕ Close emits close; Measure emits measure', async () => {
     const w = mount(SpotCard, { props: { spot: spot() } });
@@ -67,11 +101,10 @@ describe('<SpotCard>', () => {
     await Promise.resolve();
     expect(mapBus.navTarget).toBeNull();
   });
-  test('Copy copies the coordinates; Share uses the usual share sheet', async () => {
+  test('no Copy (the coordinates are in Share); Share uses the usual share sheet', async () => {
     const s = spot();
     const w = mount(SpotCard, { props: { spot: s } });
-    await btn(w, 'spot-copy').trigger('click');
-    await vi.waitFor(() => expect(copyText).toHaveBeenCalledWith(expect.stringContaining('33.3')));
+    expect(w.find('[data-test="spot-copy"]').exists()).toBe(false);
     await btn(w, 'spot-share').trigger('click');
     expect(shareSpot).toHaveBeenCalledWith(s);
   });
@@ -107,7 +140,7 @@ describe('taps never fall through to the map', () => {
   const host = (inner: unknown, props: Record<string, unknown>, onMap: () => void) =>
     defineComponent({ setup: () => () => h('div', { class: 'map', onClick: onMap, onPointerdown: onMap, onTouchstart: onMap, onMousedown: onMap }, [h(inner as any, props)]) });
   for (const [name, comp, props, sel] of [
-    ['card', SpotCard, { spot: spot() }, ['spot-card', 'spot-edit', 'spot-close', 'spot-measure']],
+    ['card', SpotCard, { spot: spot() }, ['spot-card', 'spot-close', 'spot-measure', 'spot-share']],
     ['chooser', SpotChooser, { spots: [spot({ id: 'a' }), spot({ id: 'b' })] }, ['spot-chooser', 'choose-a', 'chooser-cancel']],
   ] as const) {
     test(name, async () => {

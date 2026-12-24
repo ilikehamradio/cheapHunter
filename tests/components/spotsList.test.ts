@@ -12,7 +12,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 }));
 const fix = vi.hoisted(() => ({ v: null as null | { lon: number; lat: number } }));
 vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => fix.v) }));
-const dialogs = vi.hoisted(() => ({ choose: vi.fn(async (..._a: unknown[]): Promise<string | null> => null), confirmDialog: vi.fn(async () => true) }));
+const dialogs = vi.hoisted(() => ({ choose: vi.fn(async (..._a: unknown[]): Promise<string | null> => null), confirmDialog: vi.fn(async () => true), presentToast: vi.fn(async (..._a: unknown[]) => ({ onDidDismiss: async () => ({ role: 'timeout' }) })) }));
 vi.mock('../../src/composables/dialogs', () => dialogs);
 const share = vi.hoisted(() => vi.fn());
 vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: share }));
@@ -58,7 +58,7 @@ test('distances are from you when there is a fix, else from the map center, and 
   expect(w.find('[data-test=spots-from]').text()).toContain('the map center');
 });
 
-test('no red trash can on the rows: Delete is in the ⋮ menu, red, and asks again', async () => {
+test('no red trash can on the rows: Delete is in the ⋮ menu, red, asks again, then offers Undo', async () => {
   const w = await page();
   expect(w.find('[aria-label^="Delete"]').exists()).toBe(false);
   dialogs.choose.mockResolvedValueOnce('delete');
@@ -67,7 +67,9 @@ test('no red trash can on the rows: Delete is in the ⋮ menu, red, and asks aga
   const [title, opts] = dialogs.choose.mock.calls.at(-1)! as [string, { value: string; destructive?: boolean }[]];
   expect(title).toBe('Canyon camera');
   expect(opts.find((o) => o.value === 'delete')!.destructive).toBe(true);
-  expect(dialogs.confirmDialog).toHaveBeenCalled();
+  expect(dialogs.confirmDialog).toHaveBeenCalledWith('Delete Canyon camera?', expect.any(String), 'Delete', true);
+  expect(dialogs.presentToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Deleted Canyon camera' }));
+  expect(w.text()).not.toContain('Canyon camera');
   expect((await listWaypoints()).map((x) => x.id)).not.toContain('b');
   dialogs.choose.mockResolvedValueOnce('share');
   await w.find('[data-test=row-menu-a]').trigger('click');

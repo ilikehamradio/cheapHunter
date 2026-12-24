@@ -237,6 +237,23 @@ export async function deleteWaypoint(id: string) {
   await db.run('DELETE FROM waypoints WHERE id = ?', id);
 }
 
+/**
+ * Take a waypoint off the map and the lists but keep its photo files, so Undo can put it back exactly as it was
+ * (insertWaypoint). Returns the spot as it was, or null when it isn't there. Finish with deleteWaypointPhotos.
+ */
+export async function removeWaypointKeepPhotos(id: string): Promise<Waypoint | null> {
+  const w = await getWaypoint(id);
+  if (!w) return null;
+  const db = await getDb();
+  await db.run('DELETE FROM waypoints WHERE id = ?', id);
+  return w;
+}
+
+/** The photo files of a spot taken out with removeWaypointKeepPhotos, once Undo is no longer offered. */
+export async function deleteWaypointPhotos(w: Pick<Waypoint, 'photos'>) {
+  for (const p of w.photos) await deleteFile(p).catch(() => {});
+}
+
 // ---------- shapes ----------
 
 export type Shape = { id: string; name: string; type: 'line' | 'polygon'; color: string; coords: [number, number][]; notes: string | null; created: number };

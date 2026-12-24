@@ -13,11 +13,13 @@ wildlife management areas.
 
 1. Make sure **Public land** is on under **Layers**.
 2. Tap anywhere on shaded land. A card slides up with the kind of land, its name and acres, who manages it and
-   whether the public can get in.
+   whether the public can get in. Its buttons: **Navigate** (to where you tapped), **Mark spot** (a new spot where you
+   tapped), **Measure** (from where you tapped), **Save offline** (frames the whole area for an
+   [offline download](download-an-offline-area.md)) and **Details**.
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
    **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 
-![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access](../images/land-public-card.webp)
+![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access, and Navigate, Mark spot, Measure, Save offline and Details](../images/land-public-card.webp)
 
 ![Public Land details: managed by State Fish and Wildlife, public access Restricted Access, local manager Tennessee Wildlife Resources Agency](../images/land-public-details.webp)
 

@@ -9,7 +9,7 @@ image: map-spot-move.webp
 disclaimers: gps-accuracy
 ---
 1. Tap the spot on the map (see [Pick a spot on the map](select-a-spot-on-the-map.md)).
-2. Tap **Move** on its card. It's also in **Quick edit**, and on the small map on the spot's page.
+2. Tap **Move** on its card. It's also in **Edit** on the card, and on the small map on the spot's page.
 3. Drag the **yellow knob**. The spot moves with it, and the **crosshair** marks its exact new place, so your finger
    never hides it. A chip shows how far you've moved it.
 4. Near an edge, the map slides along by itself.
@@ -21,4 +21,4 @@ disclaimers: gps-accuracy
   [GPS pill](check-gps-accuracy.md) first.
 - To type exact coordinates instead, see [Change or copy a spot's coordinates](edit-spot-coordinates.md).
 - A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use
-  **Edit** (see [Copy a camera's location to or from the server](copy-camera-location-to-or-from-server.md)).
+  **Edit**, then **All details** (see [Copy a camera's location to or from the server](copy-camera-location-to-or-from-server.md)).

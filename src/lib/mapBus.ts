@@ -14,6 +14,8 @@ type MapBusState = {
   mode: MapMode;
   flyTarget: FlyTarget | null;
   selectedKey: string | null;
+  /** Where the land was tapped (or the place searched for) to open its card: its Mark spot, Measure and Navigate start there. */
+  selectedAt: [number, number] | null;
   /**
    * The spot picked on the map ("Show on map", or a tap on its marker): only its field-of-view cone is drawn, its
    * marker is highlighted and its card shows. Null: every cone. Cleared by the card's close button, Android back or a tap on empty map.
@@ -25,6 +27,8 @@ type MapBusState = {
   zoom: number;
   /** Bumped whenever stored data changes so the map re-reads SQLite. */
   dataVersion: number;
+  /** Bumped when spots change away from the map (a card's Delete, or its Undo) so the map re-reads them. */
+  markupsVersion: number;
   scentCone: ScentRequest | null;
   /** Waypoint being navigated to (live line + distance banner on the map). */
   navTarget: NavTarget | null;
@@ -36,11 +40,13 @@ const initial = (): MapBusState => ({
   mode: 'browse',
   flyTarget: null,
   selectedKey: null,
+  selectedAt: null,
   selectedSpot: null,
   center: [-98.5, 39.5],
   bounds: null,
   zoom: 4,
   dataVersion: 0,
+  markupsVersion: 0,
   scentCone: null,
   searchPin: null,
   navTarget: null,
@@ -55,10 +61,13 @@ export const mapBus = reactive({
   flyTo(t: Omit<FlyTarget, 'ts'>) {
     mapBus.flyTarget = { ...t, ts: Date.now() };
     mapBus.selectedKey = t.selectKey ?? null;
+    mapBus.selectedAt = t.selectKey && t.center ? t.center : null;
     mapBus.selectedSpot = t.spotId ?? null;
   },
-  select(key: string | null) {
+  /** Open the land card for `key` (null closes it); `at`: the tapped point on it. */
+  select(key: string | null, at: [number, number] | null = null) {
     mapBus.selectedKey = key;
+    mapBus.selectedAt = key ? at : null;
   },
   /** Select a spot (switches from the one selected before), or null to show every spot's cone again. */
   selectSpot(id: string | null) {
@@ -75,6 +84,9 @@ export const mapBus = reactive({
   },
   bumpData() {
     mapBus.dataVersion++;
+  },
+  bumpMarkups() {
+    mapBus.markupsVersion++;
   },
   setScentCone(c: MapBusState['scentCone']) {
     mapBus.scentCone = c;

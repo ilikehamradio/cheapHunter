@@ -16,6 +16,10 @@ vi.mock('../../src/lib/db', () => ({
     return rows.publics;
   }),
 }));
+const choose = vi.hoisted(() => vi.fn(async (..._a: unknown[]): Promise<string | null> => 'walk'));
+vi.mock('../../src/composables/dialogs', () => ({ choose }));
+const openInMapApp = vi.hoisted(() => vi.fn());
+vi.mock('../../src/composables/mapApp', () => ({ openInMapApp }));
 const addWaypoint = vi.hoisted(() => vi.fn(async () => 'wp1'));
 vi.mock('../../src/lib/markups', () => ({ addWaypoint }));
 
@@ -134,6 +138,61 @@ describe('<ParcelCard>', () => {
     expect(w.text()).toContain('Cherokee National Forest');
     expect(w.text()).toMatch(/U\.S\. Forest Service · Open Access/);
     expect(button(w, 'Who owns this?')).toBeUndefined();
+  });
+});
+
+describe('<ParcelCard> actions (no dead end)', () => {
+  const at: [number, number] = [-84.86, 36.08];
+  beforeEach(() => {
+    mapBus.reset();
+    choose.mockClear();
+    openInMapApp.mockClear();
+  });
+  const card = async (over: Partial<FeatureRow> = {}) => {
+    rows.byKey['tn:1'] = row({ minx: -84.9, miny: 36.0, maxx: -84.8, maxy: 36.1, ...over });
+    const w = mount(ParcelCard, { props: { featureKey: 'tn:1', at } });
+    await flushPromises();
+    return w;
+  };
+  test('Navigate, Mark spot, Measure, Save offline and Details, in one row', async () => {
+    const w = await card();
+    expect(w.findAll('.land-acts .act').map((b) => b.text())).toEqual(['Navigate', 'Mark spot', 'Measure', 'Save offline', 'Details']);
+  });
+  test('Mark spot opens an unsaved spot at the tapped point; Measure starts there', async () => {
+    const w = await card();
+    await w.get('[data-test=land-mark]').trigger('click');
+    expect(push).toHaveBeenCalledWith({ path: '/spot/new', query: { lon: '-84.8600000', lat: '36.0800000' } });
+    await w.get('[data-test=land-measure]').trigger('click');
+    expect(w.emitted('measure')![0]).toEqual([at]);
+  });
+  test('Navigate: a travel mode, then the line to the tapped point, named by parcel ID, never the owner', async () => {
+    const w = await card();
+    mapBus.select('tn:1', at);
+    await w.get('[data-test=land-nav]').trigger('click');
+    await vi.waitFor(() => expect(mapBus.navTarget).toEqual({ id: 'land:tn:1', name: 'Parcel DEMO-0001', coord: at, mode: 'walk' }));
+    expect(String(choose.mock.calls[0][0])).toBe('Navigate to Parcel DEMO-0001');
+    expect(mapBus.selectedKey).toBeNull(); // the card closes for the navigation banner
+    expect(openInMapApp).not.toHaveBeenCalled();
+    choose.mockResolvedValueOnce('truck');
+    await w.get('[data-test=land-nav]').trigger('click');
+    await vi.waitFor(() => expect(openInMapApp).toHaveBeenCalledWith(expect.objectContaining({ name: 'Parcel DEMO-0001' })));
+  });
+  test('Save offline frames the whole piece in the offline-area picker', async () => {
+    const w = await card();
+    await w.get('[data-test=land-offline]').trigger('click');
+    expect(mapBus.mode).toBe('selectArea');
+    expect(mapBus.flyTarget).toMatchObject({ bbox: [-84.9, 36.0, -84.8, 36.1] });
+    expect(mapBus.selectedKey).toBeNull();
+  });
+  test('the tapped point is kept with the selection; a fly with a center (a search) gives one too', () => {
+    mapBus.select('tn:1', at);
+    expect(mapBus.selectedAt).toEqual(at);
+    mapBus.select(null, at);
+    expect(mapBus.selectedAt).toBeNull();
+    mapBus.flyTo({ center: at, selectKey: 'tn:1' });
+    expect(mapBus.selectedAt).toEqual(at);
+    mapBus.flyTo({ bbox: [0, 0, 1, 1], selectKey: 'tn:1' });
+    expect(mapBus.selectedAt).toBeNull();
   });
 });
 

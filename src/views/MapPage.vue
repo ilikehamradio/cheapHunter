@@ -107,6 +107,8 @@ async function reloadMarkups() {
   const sel = mapBus.selectedSpot;
   if (sel && !waypoints.value.some((w) => w.id === sel)) mapBus.selectSpot(null);
 }
+// a spot deleted from its card (or put back with Undo)
+watch(() => mapBus.markupsVersion, () => void reloadMarkups());
 
 // ---------- the selected spot (see composables/spotSelection.ts) ----------
 /** The map page is the one showing (Ionic keeps it alive under the others). */
@@ -131,6 +133,12 @@ const selectedSpot = computed(() => (mapBus.selectedSpot ? (waypoints.value.find
 function measureFromSpot(w: Waypoint) {
   mapBus.setMode('measure');
   measurePts.value = [{ c: [w.lon, w.lat], name: w.name }];
+}
+/** The land card's "Measure": measuring, starting where the land was tapped. */
+function measureFromLand(c: [number, number]) {
+  mapBus.select(null);
+  mapBus.setMode('measure');
+  measurePts.value = [{ c }];
 }
 /**
  * The card's quick edit (Direction) is open with changes and the map was tapped (empty map, another marker): ask
@@ -730,7 +738,7 @@ onMounted(() => {
     if (mapTapClosesSpot(choosing, () => void settleAdjust())) return;
     const feats = m.queryRenderedFeatures(e.point, { layers: ['parcel-fill', 'public-hit'] });
     const hit = feats.find((f) => f.properties?.kind === 'parcel') ?? feats[0];
-    mapBus.select((hit?.properties?.key as string) ?? null);
+    mapBus.select((hit?.properties?.key as string) ?? null, [e.lngLat.lng, e.lngLat.lat]);
   });
 
   // long-press (touch) or right-click (mouse): drop a waypoint.
@@ -1644,7 +1652,7 @@ function fly(t: typeof mapBus.flyTarget) {
             />
           </div>
           <div v-else-if="mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
-            <ParcelCard :feature-key="mapBus.selectedKey" @close="mapBus.select(null)" />
+            <ParcelCard :feature-key="mapBus.selectedKey" :at="mapBus.selectedAt" @close="mapBus.select(null)" @measure="measureFromLand" />
           </div>
           <div v-else-if="mapBus.searchPin && !mapBus.selectedKey && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SearchPinCard :pin="mapBus.searchPin" @land="pinLandKey = $event" @close="mapBus.setSearchPin(null)" />

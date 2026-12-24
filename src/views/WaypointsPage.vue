@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { onIonViewWillEnter } from '@ionic/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
-import { choose, confirmDialog } from '../composables/dialogs';
+import { choose } from '../composables/dialogs';
+import { deleteSpotWithUndo } from '../composables/deleteSpot';
 import { shareSpot } from '../composables/shareSpot';
 import { useNav } from '../composables/nav';
 import { bearingDeg, degToCardinal, distanceM, formatDistance } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
-import { deleteWaypoint, iconFor, listWaypoints, spotListLine, spotMatches, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
+import { iconFor, listWaypoints, spotListLine, spotMatches, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
 import { lastKnownFix } from '../lib/platform/location';
 import { settings } from '../lib/settings';
 import { cachedProperties, forecastServer, getProperties, loadPairing, type ServerProperty } from '../lib/forecastServer';
@@ -24,6 +25,11 @@ const properties = ref<ServerProperty[] | null>(null);
 /** Where distances are measured from: your last GPS fix (5 min or newer), else the map center. */
 const from = ref<{ coord: [number, number]; you: boolean }>({ coord: mapBus.center, you: false });
 const query = ref('');
+// a spot deleted (or put back with Undo) elsewhere, e.g. on its page just closed
+watch(
+  () => mapBus.markupsVersion,
+  async () => (items.value = await listWaypoints()),
+);
 onIonViewWillEnter(async () => {
   items.value = await listWaypoints();
   const fix = await lastKnownFix(5 * 60e3);
@@ -53,7 +59,10 @@ const info = (w: Waypoint) => {
   const d = distanceM(from.value.coord, [w.lon, w.lat]);
   return spotListLine(w, `${formatDistance(d, settings.units)} ${degToCardinal(bearingDeg(from.value.coord, [w.lon, w.lat]))}`);
 };
-/** The row's More menu: Share, Edit and Delete (Delete asks again). Show on map keeps its own button. */
+/**
+ * The row's More menu: Share, Edit and Delete (Delete asks again, then offers Undo, like the map's spot card). Show on
+ * map keeps its own button.
+ */
 async function rowMenu(w: Waypoint) {
   const pick = await choose<'share' | 'edit' | 'delete'>(w.name, [
     { text: 'Share', value: 'share' },
@@ -65,10 +74,12 @@ async function rowMenu(w: Waypoint) {
   else if (pick === 'delete') await remove(w);
 }
 async function remove(w: Waypoint) {
-  if (!(await confirmDialog('Delete spot?', w.name, 'Delete', true))) return;
-  await deleteWaypoint(w.id);
-  items.value = items.value.filter((x) => x.id !== w.id);
-  if (filter.value && !items.value.some((x) => x.icon === filter.value)) filter.value = null;
+  await deleteSpotWithUndo(w, {
+    onGone: () => {
+      items.value = items.value.filter((x) => x.id !== w.id);
+      if (filter.value && !items.value.some((x) => x.icon === filter.value)) filter.value = null;
+    },
+  }); // Undo: the list reloads (watch above)
 }
 /** New spot at your last GPS fix, or the map center; the editor lets you change the coordinates. */
 async function add() {

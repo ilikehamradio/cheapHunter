@@ -64,7 +64,7 @@ and [Move around the map](#move-around-the-map).
   - [Change or copy a spot's coordinates](#change-or-copy-a-spots-coordinates)
   - [Pick a spot on the map and use its card](#pick-a-spot-on-the-map-and-use-its-card)
   - [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together)
-  - [Quick edit a spot from the map (name, facing, field of view)](#quick-edit-a-spot-from-the-map-name-facing-field-of-view)
+  - [Edit a spot from the map (name, facing, field of view)](#edit-a-spot-from-the-map-name-facing-field-of-view)
   - [Move a spot on the map](#move-a-spot-on-the-map)
   - [See all your spots, search them and filter by type](#see-all-your-spots-search-them-and-filter-by-type)
   - [Delete a spot](#delete-a-spot)
@@ -535,11 +535,13 @@ wildlife management areas.
 
 1. Make sure **Public land** is on under **Layers**.
 2. Tap anywhere on shaded land. A card slides up with the kind of land, its name and acres, who manages it and
-   whether the public can get in.
+   whether the public can get in. Its buttons: **Navigate** (to where you tapped), **Mark spot** (a new spot where you
+   tapped), **Measure** (from where you tapped), **Save offline** (frames the whole area for an
+   [offline download](#download-a-map-for-no-signal-use)) and **Details**.
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
    **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 
-![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access](images/land-public-card.webp)
+![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access, and Navigate, Mark spot, Measure, Save offline and Details](images/land-public-card.webp)
 
 ![Public Land details: managed by State Fish and Wildlife, public access Restricted Access, local manager Tennessee Wildlife Resources Agency](images/land-public-details.webp)
 
@@ -595,14 +597,20 @@ wrong side of a road, fence or creek. Confirm on the ground.
 
 *Tap inside a parcel: a card shows the parcel ID, acres and county; tap Details for the full parcel screen.*
 
-1. With property lines on, tap inside a parcel. A card slides up with the parcel ID, acres and county.
+1. With property lines on, tap inside a parcel. A card slides up with the parcel ID, acres and county, and a row of
+   buttons:
+   - **Navigate**: start navigating to the place you tapped.
+   - **Mark spot**: a new spot where you tapped (nothing is saved until you tap Save).
+   - **Measure**: start measuring from where you tapped.
+   - **Save offline**: frames the whole parcel for an [offline download](#download-a-map-for-no-signal-use).
+   - **Details**: the parcel screen.
 2. Tap **Details** for the parcel screen.
 3. Under **Parcel**: the parcel ID (tap **Copy**, e.g. to give the county office), county, size, center point and
    which public source the lines came from.
 4. **Show on map** and **Share location** are at the bottom. To close the card, tap **✕** or press Android's back
    button.
 
-![Parcel card: Tax parcel, the acres, the parcel ID, the county, and the green Who owns this? button](images/land-parcel-card.webp)
+![Parcel card: Tax parcel, the acres, the parcel ID, the county, the green Who owns this? button, and Navigate, Mark spot, Measure, Save offline and Details](images/land-parcel-card.webp)
 
 ![The lower part of the parcel screen: parcel ID with Copy, county, size, center with Copy, source, and Show on map](images/land-parcel-location.webp)
 
@@ -911,6 +919,7 @@ Other ways to make a spot:
 - Tap the **Mark spot** button to mark where you stand (see [Mark where you're standing](#mark-where-youre-standing)).
 - Tap **Spots → Add spot**, then type or paste coordinates.
 - Tap **Save spot** on a search pin or on a location someone sent you.
+- Tap land on the map, then **Mark spot** on its card: the spot starts where you tapped.
 
 <details>
 <summary>More detail</summary>
@@ -1006,27 +1015,26 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 ### Pick a spot on the map and use its card
 
-*Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Navigate, Copy, Share, Measure, Quick edit or Edit; tap ✕ or empty map to close it.*
+*Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Edit, Move, Navigate, Share, Measure or Delete; tap ✕ or empty map to close it.*
 
 1. Tap a spot's icon on the map. You can also tap **Show on map** on a spot in **Spots**, or on a spot's own page.
 2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has
    the spot's buttons:
+   - **Edit**: change its name, facing and field of view right on the card. **All details** (next to Save) opens the
+     spot's page for the type, notes, photos and the rest. See [Edit a spot from the map](#edit-a-spot-from-the-map-name-facing-field-of-view).
+   - **Move**: drag it to a new place. See [Move a spot on the map](#move-a-spot-on-the-map).
    - **Navigate**: start navigating to it.
-   - **Copy**: copy its coordinates.
-   - **Share**: [send it to someone](#share-a-spot-with-a-hunting-buddy).
+   - **Share**: [send it to someone](#share-a-spot-with-a-hunting-buddy), or copy its coordinates.
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](#link-a-camera-spot-to-your-forecast-server), with the admin access key.
-   - **Quick edit**: change its name, facing and field of view right on the card. See
-     [Quick edit a spot from the map](#quick-edit-a-spot-from-the-map-name-facing-field-of-view).
-   - **Move**: drag it to a new place. See [Move a spot on the map](#move-a-spot-on-the-map).
-   - **Edit**: open the spot's page to change anything else.
+   - **Delete** (in red): asks first, then shows **Undo** for a few seconds. See [Delete a spot](#delete-a-spot).
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
 On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into
 **Map tools** (it shows the first hidden button's icon and a count, like +2), and a tall card scrolls inside so its buttons stay above the toolbar.
 
-![Creek camera picked on the map: its cone only, and a card with Navigate, Copy, Share, Measure, Edit and a close button](images/map-spot-selected.webp)
+![Creek camera picked on the map: its cone only, and a card with Edit, Move, Navigate, Share, Measure, Delete and a close button](images/map-spot-selected.webp)
 
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
   opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together).
@@ -1034,7 +1042,8 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 - A badge or spot right under the picked one moves just aside, so both read. It never moves under the card or the
   buttons.
 - The small cross on the map center fades while a spot is picked, and hides when it would sit on the spot's icon.
-- Tapping a spot's icon doesn't open its page anymore. Use **Edit** on the card.
+- Tapping a spot's icon doesn't open its page. Use **Edit** on the card, then **All details**.
+- The coordinates on the card can be selected and copied by pressing on them.
 - To pick another spot, just tap it.
 
 > **Good to know**
@@ -1066,12 +1075,12 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 
 [Back to contents](#contents)
 
-### Quick edit a spot from the map (name, facing, field of view)
+### Edit a spot from the map (name, facing, field of view)
 
-*Pick the spot on the map, tap Quick edit on its card, change the name or move the sliders while the yellow cone follows, then tap Save.*
+*Pick the spot on the map, tap Edit on its card, change the name or move the sliders while the yellow cone follows, then tap Save. All details opens the spot's page.*
 
 1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
-2. Tap **Quick edit** on its card.
+2. Tap **Edit** on its card.
 3. Change what you need:
    - **Name**: type a new name. A spot must have a name.
    - **Facing**: move the slider, or tap one of the eight directions.
@@ -1079,17 +1088,18 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 4. The spot's yellow cone and its name on the map follow as you go.
 5. Tap **Save**. **Cancel** puts it back the way it was.
 
-![The spot card open for Quick edit: the name, the Facing and Field of view sliders, the yellow cone on the map above, and Save and Cancel](images/map-spot-adjust.webp)
+![The spot card open for editing: the name, the Facing and Field of view sliders, All details, the yellow cone on the map above, and Save and Cancel](images/map-spot-adjust.webp)
 
+- For the type, notes, photos and the rest, tap **All details**, between Cancel and Save. It opens the spot's page. With
+  changes not saved, the app asks **Keep your changes?** first.
 - Tap the map with changes not saved and the app asks **Keep your changes?**: **Save**, **Discard**, or **Cancel** to
   keep editing.
 
-![Keep your changes? with Save, Discard and Cancel, after a map tap while adjusting](images/map-keep-changes.webp)
+![Keep your changes? with Save, Discard and Cancel, after a map tap while editing](images/map-keep-changes.webp)
 
-- Quick edit changes the spot on this phone. Renaming a spot never renames a camera on your forecast server. To send a
-  linked camera's facing to the server, use **Edit** (see [Copy a camera's location to or from the
+- Editing on the card changes the spot on this phone. Renaming a spot never renames a camera on your forecast server.
+  To send a linked camera's facing to the server, use **All details** (see [Copy a camera's location to or from the
   server](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
-- For the notes, photos, type and the rest, tap **Edit**.
 
 > **Good to know**
 >
@@ -1102,7 +1112,7 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 *Pick the spot, tap Move, drag the yellow knob until the crosshair sits on the right place, then tap Save.*
 
 1. Tap the spot on the map (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
-2. Tap **Move** on its card. It's also in **Quick edit**, and on the small map on the spot's page.
+2. Tap **Move** on its card. It's also in **Edit** on the card, and on the small map on the spot's page.
 3. Drag the **yellow knob**. The spot moves with it, and the **crosshair** marks its exact new place, so your finger
    never hides it. A chip shows how far you've moved it.
 4. Near an edge, the map slides along by itself.
@@ -1114,7 +1124,7 @@ On a small phone the card never covers the round buttons: if they don't all fit 
   [GPS pill](#check-how-accurate-your-gps-is-the-gps-pill) first.
 - To type exact coordinates instead, see [Change or copy a spot's coordinates](#change-or-copy-a-spots-coordinates).
 - A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use
-  **Edit** (see [Copy a camera's location to or from the server](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
+  **Edit**, then **All details** (see [Copy a camera's location to or from the server](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
 
 > **Good to know**
 >
@@ -1141,16 +1151,19 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 
 ### Delete a spot
 
-*On the Spots list tap More on the row and Delete, or open the spot and tap Delete spot, then confirm.*
+*Tap Delete on the spot's card on the map, or More then Delete on the Spots list, or Delete spot on its page; confirm, and Undo shows for a few seconds.*
 
-1. Tap **Spots** on the toolbar.
-2. Tap **More** on the spot's row, then **Delete** (or open the spot and tap **Delete spot**, at the bottom under
-   Location).
-3. Tap **Delete** (in red) to confirm.
+1. Pick the spot on the map and tap **Delete** (in red) on its card. Or:
+   - on the **Spots** list, tap **More** on the spot's row, then **Delete**;
+   - on the spot's page, tap **Delete spot**, at the bottom under Location.
+2. The app asks **Delete** and the spot's name. Tap **Delete** (in red) to confirm.
+3. The spot goes at once, and **Undo** shows at the bottom for a few seconds. Tap it to bring the spot back as it was,
+   with its photos, facing and notes.
 
-![The spots list with the search box, and the Map and More buttons on each row](images/spots-list.webp)
+![A spot's card on the map with Edit, Move, Navigate, Share, Measure and a red Delete](images/map-spot-selected.webp)
 
-A deleted spot can't be brought back, except from a [backup](#restore-a-backup-or-move-to-a-new-phone) made before you deleted it.
+Once Undo is gone, a deleted spot can't be brought back, except from a [backup](#restore-a-backup-or-move-to-a-new-phone) made before you
+deleted it.
 
 > **Good to know**
 >
@@ -1217,24 +1230,33 @@ Your sightings stay on your phone. Search finds them by game, e.g. "gobbler".
 
 ### Set which way a stand or camera faces
 
-*In the spot, under Facing, move the slider, type the degrees or tap N, NE, E…; a small map draws the view cone.*
+*In the spot, under Facing, tap one of the eight directions (North, Northeast…) or Point my phone that way; a small map draws the view cone.*
 
 Facing is optional and works for every spot type.
 
 1. Open the spot and scroll to **Facing (optional)**.
-2. Move the **slider**, type the degrees in the box (0 to 359), or tap **N**, **NE**, **E**… The slider and the box
-   follow each other.
-3. The small map above draws the cone as you go.
-4. Tap **Save**.
+2. Under **Which way does it face?**, tap a direction: **North**, **Northeast**, **East**… They sit like a compass.
+3. Or stand at the spot, tap **Point my phone that way**, hold the phone flat with its top edge pointing the way the
+   stand or camera faces, and tap **Use this**.
+4. The small map above draws the cone, and a line says which way it faces, like *Faces Northwest*.
+5. Tap **Save**.
 
-![The Facing section: a small map with the camera's cone, Facing 135 degrees SE with a slider and direction buttons, and Field of view 50 degrees](images/spot-facing.webp)
+![The Facing section: a small map with the cone, eight direction buttons round Which way does it face?, Faces Southeast, and Point my phone that way](images/spot-facing.webp)
 
-![Facing on a spot that has none yet: Not set, with the slider and direction buttons](images/spot-facing-unset.webp)
+![Facing on a spot that has none yet: Not set on the small map, the eight direction buttons and Point my phone that way](images/spot-facing-unset.webp)
 
-- Degrees are from true north (map north), clockwise. A compass shows magnetic north, which can be several degrees off
-  where you are.
-- **Clear** sets it back to **Not set**.
-- To set how wide it sees, see [Set a camera's field of view](#set-a-cameras-or-stands-field-of-view).
+- **Clear** sets it back to not set.
+- **Exact degrees and view width** opens the degrees box and slider (0 to 359), and the
+  [field of view](#set-a-cameras-or-stands-field-of-view).
+
+<details>
+<summary>More detail</summary>
+
+- Degrees are from true north (map north), clockwise.
+- A phone's compass reads magnetic north, which can be a few degrees off map north where you are. Near metal (a
+  ladder stand, a truck) it can be off by more. Check the cone on the small map.
+- No compass on the phone? **Point my phone that way** says so: tap a direction instead.
+</details>
 
 > **Good to know**
 >
@@ -1244,16 +1266,17 @@ Facing is optional and works for every spot type.
 
 ### Set a camera's or stand's field of view
 
-*Once a spot faces a way, set Field of view with its slider or box (1 to 360 degrees); Reset goes back to the type's default.*
+*Once a spot faces a way, open Exact degrees and view width and set Field of view with its slider or box (1 to 360 degrees); Reset goes back to the type's default.*
 
 1. Open the spot and [set its facing](#set-which-way-a-stand-or-camera-faces) first.
-2. Under **Field of view**, move the slider or type the degrees (1 to 360).
-3. Tap **Save**.
+2. Tap **Exact degrees and view width**.
+3. Under **Field of view**, move the slider or type the degrees (1 to 360).
+4. Tap **Save**.
 
-![Field of view 50 degrees with its slider from Narrow to All round, and a Reset button](images/spot-facing.webp)
+![Exact degrees and view width open: Facing in degrees with its slider, and Field of view 50 degrees with its slider and Reset](images/spot-facing-exact.webp)
 
 Until you change it, a trail camera uses 50° (a typical lens), a stand or blind 100°, anything else 60°. **Reset**
-goes back to that default.
+goes back to that default. On the map, the spot's card **Edit** has the same slider.
 
 [Back to contents](#contents)
 
@@ -1600,6 +1623,8 @@ app you pick gets the destination, under its own terms.
    **My location** or a spot from a list, nearest first.
 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you
    ("0.99 mi · Point → Truck parking").
+To start from a place on some land, tap the land, then **Measure** on its card: the first point is where you tapped.
+
 4. **Undo** removes the last point. Tap **Done** (or press Android's back button) to finish.
 
 ![Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking](images/measure-distance.webp)
@@ -1874,6 +1899,9 @@ elevation.
 6. Pick the **Basemaps** to save: Topo, Satellite, Shaded Relief. Satellite is the biggest.
 7. Check the estimate (the area in acres or square miles, and about how many MB) and tap **Download**. (**Cancel**, or
    Android's back button, goes back without downloading.)
+
+To save one piece of land, tap it on the map and tap **Save offline** on its card: the frame opens around the whole
+piece. Then go on from step 4.
 
 ![Framing the area: name Catoosa ridge, map detail Standard, basemap Topo, the size estimate and Download](images/offline-frame.webp)
 

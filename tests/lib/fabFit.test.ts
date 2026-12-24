@@ -164,8 +164,8 @@ test('the overlays are the pills one by one, not their row (which spans the widt
   expect(page).toContain("...(wrap?.querySelectorAll('.top > :not(.coord-row), .coord-row > *') ?? []),");
 });
 
-test('Quick edit and Move fit side by side on a 360 px phone (a shorter card)', () => {
+test('Edit and Move fit side by side on a 320 px phone (a shorter card)', () => {
   const card = readFileSync('src/components/SpotCard.vue', 'utf8');
   expect(card).toMatch(/\.pills \{\n {2}display: flex;\n {2}gap: 6px;/);
-  expect(card).toContain('padding: 0 10px; /* Quick edit and Move side by side on a 360 px phone */');
+  expect(card).toContain('padding: 0 14px; /* Edit and Move side by side on a 320 px phone */');
 });

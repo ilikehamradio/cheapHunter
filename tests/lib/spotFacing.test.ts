@@ -2,7 +2,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { createBackup, restoreBackup } from '../../src/lib/backup';
 import * as db from '../../src/lib/db';
-import { angleFrom, FACING_HELP, facingLabel, normalizeFacing } from '../../src/lib/facing';
+import { angleFrom, COMPASS_NOTE, FACING_HELP, FACING_ROSE, facingLabel, facingWords, normalizeFacing } from '../../src/lib/facing';
 import { draftWaypoint, getWaypoint, insertWaypoint, linkFields, updateWaypoint } from '../../src/lib/markups';
 import { resetFakeFiles } from '../helpers/fakeFiles';
 import { resetNodeDbs } from '../helpers/nodeSql';
@@ -26,6 +26,16 @@ describe('facing values', () => {
     expect(angleFrom(0, 0, 10, 0)).toBe(90);
     expect(angleFrom(0, 0, 0, 10)).toBe(180);
     expect(angleFrom(0, 0, -10, 0)).toBe(270);
+  });
+
+  test('compass words: the eight buttons in compass order, and any facing to the nearest of 16 points', () => {
+    expect(FACING_ROSE.map((d) => d?.label ?? null)).toEqual(['Northwest', 'North', 'Northeast', 'West', null, 'East', 'Southwest', 'South', 'Southeast']);
+    for (const d of FACING_ROSE) if (d) expect(facingWords(d.deg)).toBe(d.label);
+    expect(facingWords(300)).toBe('West-northwest');
+    expect(facingWords(22)).toBe('North-northeast');
+    expect(facingWords(170)).toBe('South');
+    expect(facingWords(null)).toBe('');
+    expect(COMPASS_NOTE).toMatch(/magnetic north/);
   });
 
   test('the wording is about true (map) north, not a compass reading', () => {

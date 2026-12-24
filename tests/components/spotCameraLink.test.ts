@@ -133,10 +133,50 @@ describe('the facing control', () => {
   };
   const val = (w: any, t: string) => (w.find(`[data-test=${t}]`).element as HTMLInputElement).value;
 
-  test('the slider sets the number box, typing moves the slider, Clear goes back to "not set"', async () => {
+  test('compass words: eight buttons round "Which way does it face?"; the pick is said in words; Clear', async () => {
     const w = editor();
-    expect(w.find('[data-test=facing-unset]').text()).toContain('Not set');
+    expect(w.get('[data-test=facing-rose]').text()).toContain('Which way does it face?');
+    expect(w.findAll('button.dir').map((b: any) => b.text())).toEqual(['Northwest', 'North', 'Northeast', 'West', 'East', 'Southwest', 'South', 'Southeast']);
+    expect(w.text()).not.toContain('Not set'); // said once, by the mini map (none here without a place)
+    expect(w.text()).not.toContain('true north'); // the degrees and the note are folded away
+    expect(w.find('[data-test=facing-slider]').exists()).toBe(false);
+    expect(w.find('[data-test=facing-picked]').exists()).toBe(false);
+    await w.get('[data-test=facing-dir-NW]').trigger('click');
+    expect(w.props('modelValue')).toBe(315);
+    expect(w.get('[data-test=facing-dir-NW]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('[data-test=facing-picked]').text()).toContain('Faces Northwest · 315° · 50° view');
+    await w.setProps({ modelValue: 300 });
+    expect(w.get('[data-test=facing-picked]').text()).toContain('West-northwest');
+    expect(w.findAll('button.dir.on')).toHaveLength(0);
+    await w.get('[data-test=facing-clear]').trigger('click');
+    expect(w.props('modelValue')).toBeNull();
+    w.unmount();
+  });
+
+  test('Point my phone that way: the live compass reading, Use this takes it, Cancel keeps the old one', async () => {
+    const w = editor({ modelValue: 90 });
+    await w.get('[data-test=facing-point]').trigger('click');
+    expect(w.get('[data-test=facing-reading]').text()).toBe('Waiting for the compass…');
+    expect(w.get('[data-test=facing-point-use]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-test=facing-pointing]').text()).toMatch(/magnetic north/);
+    const evt = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    window.dispatchEvent(Object.assign(new Event(evt), { absolute: true, alpha: 360 - 312, beta: 0, gamma: 0 }));
+    await flushPromises();
+    expect(w.get('[data-test=facing-reading]').text()).toBe('Northwest · 312°');
+    await w.get('[data-test=facing-point-use]').trigger('click');
+    expect(w.props('modelValue')).toBe(312);
+    expect(w.find('[data-test=facing-pointing]').exists()).toBe(false);
+    await w.get('[data-test=facing-point]').trigger('click');
+    await w.get('[data-test=facing-point-cancel]').trigger('click');
+    expect(w.props('modelValue')).toBe(312);
+    w.unmount();
+  });
+
+  test('the quick edit (compact): the slider sets the number box, typing moves the slider, Clear goes back to "not set"', async () => {
+    const w = editor({ compact: true });
+    expect(w.find('[data-test=facing-unset]').text()).toContain('Optional');
     expect(w.find('[data-test=facing-label]').text()).toBe('Not set');
+    expect(w.find('[data-test=facing-rose]').exists()).toBe(false);
     expect(w.find('[data-test=fov-slider]').exists()).toBe(false); // no cone until a facing is set
     await w.find('[data-test=facing-slider]').setValue('135');
     expect(val(w, 'facing-degrees')).toBe('135');
@@ -155,8 +195,14 @@ describe('the facing control', () => {
     w.unmount();
   });
 
-  test('field of view: starts at the type default, slider and box in step, Reset goes back to the default', async () => {
+  test('Exact degrees and view width: the degrees box, and the field of view at the type default with Reset', async () => {
     const w = editor({ modelValue: 90 });
+    expect(w.find('[data-test=fov-slider]').exists()).toBe(false);
+    await w.get('[data-test=facing-exact]').trigger('click');
+    expect(w.get('[data-test=facing-exact]').attributes('aria-expanded')).toBe('true');
+    expect(val(w, 'facing-degrees')).toBe('90');
+    expect(w.text()).toContain('true north (map north)');
+    expect(w.findAll('[data-test=facing-clear]')).toHaveLength(1); // one Clear, by the words
     expect(val(w, 'fov-degrees')).toBe('50');
     expect(val(w, 'fov-slider')).toBe('50');
     expect(w.find('[data-test=fov-note]').text()).toBe('Default for this type');
@@ -181,6 +227,8 @@ describe('with no forecast server paired', () => {
   test('a camera spot has the facing control, no forecast camera section, and nothing is sent anywhere', async () => {
     const w = await open('new', { lon: String(LON), lat: String(LAT) });
     await typeCell(w, 'Trail Camera').trigger('click');
+    expect(w.find('[data-test=facing-rose]').exists()).toBe(true);
+    await w.get('[data-test=facing-exact]').trigger('click');
     expect(w.find('[data-test=facing-slider]').exists()).toBe(true);
     expect(w.find('[data-test=camlink-section]').exists()).toBe(false);
     await w.find('[data-test=facing-slider]').setValue('200');
@@ -194,8 +242,8 @@ describe('with no forecast server paired', () => {
     for (const type of ['Pin', 'Ground Blind', 'Water']) {
       const w = await open('new', { lon: String(LON), lat: String(LAT) });
       await typeCell(w, type).trigger('click');
-      expect(w.find('[data-test=facing-slider]').exists()).toBe(true);
-      expect(w.find('[data-test=facing-unset]').exists()).toBe(true);
+      expect(w.find('[data-test=facing-rose]').exists()).toBe(true);
+      expect(w.find('[data-test=facing-picked]').exists()).toBe(false); // unset
       w.unmount();
     }
     const w = await open('new', { lon: String(LON), lat: String(LAT) });

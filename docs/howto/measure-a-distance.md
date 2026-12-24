@@ -13,6 +13,8 @@ disclaimers: gps-accuracy, not-survey
    **My location** or a spot from a list, nearest first.
 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you
    ("0.99 mi · Point → Truck parking").
+To start from a place on some land, tap the land, then **Measure** on its card: the first point is where you tapped.
+
 4. **Undo** removes the last point. Tap **Done** (or press Android's back button) to finish.
 
 ![Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking](../images/measure-distance.webp)

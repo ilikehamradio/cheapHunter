@@ -18,6 +18,34 @@ export const FACING_PRESETS: { label: string; deg: number }[] = [
   { label: 'NW', deg: 315 },
 ];
 
+/** The spot page's eight direction buttons, in compass order round a 3 × 3 grid (row by row; the middle is the question). */
+export const FACING_ROSE: ({ label: string; short: string; deg: number } | null)[] = [
+  { label: 'Northwest', short: 'NW', deg: 315 },
+  { label: 'North', short: 'N', deg: 0 },
+  { label: 'Northeast', short: 'NE', deg: 45 },
+  { label: 'West', short: 'W', deg: 270 },
+  null,
+  { label: 'East', short: 'E', deg: 90 },
+  { label: 'Southwest', short: 'SW', deg: 225 },
+  { label: 'South', short: 'S', deg: 180 },
+  { label: 'Southeast', short: 'SE', deg: 135 },
+];
+
+const WORDS: Record<string, string> = { N: 'north', E: 'east', S: 'south', W: 'west' };
+/** A facing in compass words, to the nearest of 16 points: "Northwest", "West-northwest"; "" when not set. */
+export function facingWords(deg: number | null | undefined): string {
+  const d = normalizeFacing(deg);
+  if (d === null) return '';
+  const c = degToCardinal(d);
+  // N, NE, NNE: a three-letter point is the main wind, a hyphen, then the two-letter one
+  const two = (s: string) => s.split('').map((x) => WORDS[x]).join('');
+  const w = c.length === 3 ? `${WORDS[c[0]]}-${two(c.slice(1))}` : two(c);
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+/** Under "Point my phone that way": the phone's compass reads magnetic north, not map north. */
+export const COMPASS_NOTE = 'A phone compass reads magnetic north, a few degrees off map north in much of the US.';
+
 /** The wording under the dial (true north, not a compass reading). */
 export const FACING_HELP =
   'Degrees from true north (map north), clockwise. A compass shows magnetic north, which can be several degrees off from map north where you are.';

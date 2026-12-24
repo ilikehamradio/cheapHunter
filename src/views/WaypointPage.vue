@@ -15,6 +15,7 @@ import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { choose, confirmDialog, showAlert, toast } from '../composables/dialogs';
+import { deleteSpotWithUndo } from '../composables/deleteSpot';
 import { openInMapApp } from '../composables/mapApp';
 import { useNav } from '../composables/nav';
 import { shareSpot } from '../composables/shareSpot';
@@ -25,7 +26,7 @@ import { withDefaultTakenAt } from '../lib/game';
 import { bearingDeg, degToCardinal, distanceM, formatCoord, formatDistance, formatYards } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
 import {
-  deleteWaypoint, draftWaypoint, getWaypoint, insertWaypoint, listWaypoints, spotNameOk, updateWaypoint, WAYPOINT_ICONS, type Waypoint,
+  draftWaypoint, getWaypoint, insertWaypoint, listWaypoints, spotNameOk, updateWaypoint, WAYPOINT_ICONS, type Waypoint,
 } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyIn, deleteFile, displayUrl } from '../lib/platform/files';
@@ -325,11 +326,17 @@ async function copyCoords() {
   await copyText(line);
   await toast(`Copied ${line}`);
 }
+/** Delete: asks first, goes back, and offers Undo there (like the map's spot card and the Spots list). */
 async function remove() {
-  if (!(await confirmDialog('Delete spot?', w.value!.name, 'Delete', true))) return;
-  await deleteWaypoint(w.value!.id);
-  saved = true; // gone: nothing left to ask about
-  back();
+  await deleteSpotWithUndo(w.value!, {
+    onGone: () => {
+      // gone: nothing left to ask about; photos added on this visit were never saved with it
+      for (const p of added) void deleteFile(p);
+      added.clear();
+      saved = true;
+      back();
+    },
+  });
 }
 function showOnMap() {
   // a new, unsaved spot is not on the map yet: nothing to select

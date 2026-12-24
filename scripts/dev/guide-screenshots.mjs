@@ -523,7 +523,7 @@ async function main() {
       await tapMap(...LAND_TAP);
       await page.locator('.map-card').waitFor();
       await shot('land-public-card', { wait: 1200 });
-      await page.locator('.map-card .card-act').first().click();
+      await page.locator('[data-test="land-details"]').click();
       await page.waitForURL(/\/parcel\//);
       await shot('land-public-details', { wait: 1500 });
 
@@ -534,7 +534,7 @@ async function main() {
       await tapMap(...LAND_TAP);
       await page.locator('.map-card').waitFor();
       await shot('land-parcel-card', { wait: 1200 });
-      await page.locator('.map-card .card-act').first().click();
+      await page.locator('[data-test="land-details"]').click();
       await page.waitForURL(/\/parcel\//);
       await shot('land-parcel-details', { wait: 1500 });
       await scrollTo(visible('ion-content').getByText('Permission tracker'));
@@ -1017,6 +1017,10 @@ async function main() {
       await page.waitForTimeout(1500);
       await scrollTo(visible('[data-test="facing-section"]'));
       await shot('spot-facing', { wait: 1500 });
+      // Exact degrees and view width: the degrees and the field of view, folded away under the words
+      await visible('[data-test="facing-exact"]').click();
+      await scrollTo(visible('[data-test="facing-exact"]'));
+      await shot('spot-facing-exact', { wait: 800 });
       await page.goBack();
       await page.waitForTimeout(800);
       await spotRow('Saddle blind').click();
@@ -1051,8 +1055,8 @@ async function main() {
       await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
       await settle(2500);
       await shot('map-spot-selected');
-      // Adjust: the quick edit on the card (name, facing, field of view), then a map tap with a change asks first
-      await visible('[data-test="spot-adjust"]').click();
+      // Edit: the quick edit on the card (name, facing, field of view, All details), then a map tap with a change asks first
+      await visible('[data-test="spot-edit"]').click();
       await visible('[data-test="spot-adjust-panel"]').waitFor();
       await settle(1500, 10000);
       await shot('map-spot-adjust');

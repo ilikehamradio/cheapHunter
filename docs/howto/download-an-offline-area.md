@@ -20,6 +20,9 @@ elevation.
 7. Check the estimate (the area in acres or square miles, and about how many MB) and tap **Download**. (**Cancel**, or
    Android's back button, goes back without downloading.)
 
+To save one piece of land, tap it on the map and tap **Save offline** on its card: the frame opens around the whole
+piece. Then go on from step 4.
+
 ![Framing the area: name Catoosa ridge, map detail Standard, basemap Topo, the size estimate and Download](../images/offline-frame.webp)
 
 <details>

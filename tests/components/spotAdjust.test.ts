@@ -164,9 +164,9 @@ describe('<SpotCard> quick edit', () => {
   test('Direction opens the panel in the card; the slider moves the preview; Cancel closes with nothing saved', async () => {
     const s = spot();
     const w = mount(SpotCard, { props: { spot: s } });
-    expect(w.get('[data-test="spot-adjust"]').text()).toBe('Quick edit');
+    expect(w.get('[data-test="spot-edit"]').text()).toBe('Edit');
     expect(w.text()).toContain('WNW · 300°');
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     expect(w.emitted('adjust')).toHaveLength(1);
     expect(w.find('[data-test="spot-adjust-panel"]').exists()).toBe(true);
     expect(w.find('[data-test="spot-nav"]').exists()).toBe(false); // the actions make room
@@ -185,7 +185,7 @@ describe('<SpotCard> quick edit', () => {
   test('type the field of view in its box; Save writes it and emits saved', async () => {
     db.rows.set('wp1', spot());
     const w = mount(SpotCard, { props: { spot: spot() } });
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     const box = w.get('[data-test="fov-degrees"]');
     await box.setValue('140');
     expect(spotAdjust.editing?.fov).toBe(140);
@@ -202,7 +202,7 @@ describe('<SpotCard> quick edit', () => {
     props.list = [{ property_id: 1, name: 'Demo tract', cameras: [{ camera: 'cam-a', name: 'Creek camera', lat: 33.3, lon: -108.45, facing: 60, fov: null }] }];
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const w = mount(SpotCard, { props: { spot: cam } });
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     await w.get('[data-test="facing-degrees"]').setValue('300');
     await w.get('[data-test="quick-save"]').trigger('click');
     await flushPromises();
@@ -213,14 +213,14 @@ describe('<SpotCard> quick edit', () => {
   test('rename: the name box replaces the title; Save writes the trimmed name, Cancel keeps the old one', async () => {
     db.rows.set('wp1', spot());
     const w = mount(SpotCard, { props: { spot: spot() } });
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     const name = w.get('[data-test="quick-name"]');
     expect((name.element as HTMLInputElement).value).toBe('Ridge stand');
     await name.setValue('  Oak ridge stand ');
     expect(spotAdjust.editing?.name).toBe('  Oak ridge stand ');
     await w.get('[data-test="quick-cancel"]').trigger('click');
     expect(db.updated).toHaveLength(0);
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     await w.get('[data-test="quick-name"]').setValue('  Oak ridge stand ');
     await w.get('[data-test="quick-save"]').trigger('click');
     await flushPromises();
@@ -229,7 +229,7 @@ describe('<SpotCard> quick edit', () => {
   test('a blank or spaces-only name is refused: Save stays off, a hint says why', async () => {
     db.rows.set('wp1', spot());
     const w = mount(SpotCard, { props: { spot: spot() } });
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     for (const v of ['', '   ']) {
       await w.get('[data-test="quick-name"]').setValue(v);
       expect(w.get('[data-test="quick-save"]').attributes('disabled')).toBeDefined();
@@ -243,7 +243,7 @@ describe('<SpotCard> quick edit', () => {
     const cam = spot({ icon: 'camera', name: 'Creek camera', serverCamera: 'cam-a', serverId: serverIdOf({ url: URL_ }) });
     forecastServer.pairing = { url: URL_, token: 'k', role: 'admin', pairedAt: 0, checkedAt: 0 } as never;
     const w = mount(SpotCard, { props: { spot: cam } });
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     await w.get('[data-test="quick-name"]').setValue('Creek camera 2');
     expect(w.get('[data-test="quick-name-hint"]').text()).toMatch(/server's camera keeps its name/);
   });
@@ -305,7 +305,7 @@ describe('move', () => {
   test('Move in the Adjust panel: Done keeps the new place pending (Save writes it); Cancel there only undoes the move', async () => {
     db.rows.set('wp1', spot());
     const w = mount(SpotCard, { props: { spot: spot() } });
-    await w.get('[data-test="spot-adjust"]').trigger('click');
+    await w.get('[data-test="spot-edit"]').trigger('click');
     await w.get('[data-test="quick-name"]').setValue('Oak stand');
     await w.get('[data-test="panel-move"]').trigger('click');
     spotAdjust.setPos([-108.4, 33.4]);
