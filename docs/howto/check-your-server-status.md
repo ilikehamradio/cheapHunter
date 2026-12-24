@@ -1,6 +1,6 @@
 ---
 title: Check your server's status and cameras
-summary: With the admin key, the forecast's Server section shows photos up to, forecast built, the photo queue and each camera's photo count.
+summary: With the admin access key, the forecast's Server section shows photos up to, forecast built, the photo queue and each camera's photo count.
 keywords: server status, photo queue, cameras, photos up to, forecast built, admin
 synonyms: is my server working, how many photos, last photo, server status, is the forecast up to date
 section: Your forecast server
@@ -8,7 +8,7 @@ order: 10
 image: forecast-server.webp
 disclaimers: none
 ---
-Admin key only.
+Admin access key only.
 
 1. Tap **Forecast** and scroll to **Server**.
 2. **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).

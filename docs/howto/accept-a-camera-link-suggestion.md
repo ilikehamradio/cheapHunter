@@ -8,7 +8,7 @@ order: 20
 image: camlink-suggest.webp
 disclaimers: privacy
 ---
-With your server's admin key, a Trail Camera spot within about 50 m (165 ft) of one of the server's cameras offers to
+With your server's admin access key, a Trail Camera spot within about 50 m (165 ft) of one of the server's cameras offers to
 link to it.
 
 1. Open the Trail Camera spot and scroll to **Forecast camera**.

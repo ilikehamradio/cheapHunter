@@ -228,7 +228,7 @@ describe('share keys never see or call any of it', () => {
   test('the screen itself says admin only and asks nothing', async () => {
     await pair(manualPairing(URL_, 'chs_share'));
     const w = await show(ForecastStoragePage);
-    expect(w.text()).toContain("Only the server's admin key can see its storage.");
+    expect(w.text()).toContain("Only the server's admin access key can see its storage.");
     expect(admin()).toEqual([]);
   });
 

@@ -14,5 +14,5 @@ disclaimers: photos-sharing, live-locations
 
 ![Recent activity: the state-law notice, sighting counts for the last 14 days, and visits with times and cameras](../images/forecast-activity.webp)
 
-It's fetched only when you open it or pull to refresh, and isn't saved on the phone. Admin keys always see it; a share
+It's fetched only when you open it or pull to refresh, and isn't saved on the phone. The admin access key always sees it; a share
 key only if the server's owner allowed it.

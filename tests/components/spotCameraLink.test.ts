@@ -204,7 +204,7 @@ describe('with no forecast server paired', () => {
   });
 });
 
-describe('admin key', () => {
+describe('admin access key', () => {
   beforeEach(async () => {
     await pair(manualPairing(URL_, 'admin'));
     calls = [];

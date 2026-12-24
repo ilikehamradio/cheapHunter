@@ -75,7 +75,7 @@ describe('<SpotCard>', () => {
     await btn(w, 'spot-share').trigger('click');
     expect(shareSpot).toHaveBeenCalledWith(s);
   });
-  test('Forecast: only for a linked camera spot with the admin key', async () => {
+  test('Forecast: only for a linked camera spot with the admin access key', async () => {
     const cam = spot({ icon: 'camera', name: 'Creek camera', serverCamera: 'cam-a', serverId: serverIdOf({ url: URL_ }) });
     expect(mount(SpotCard, { props: { spot: cam } }).find('[data-test="spot-forecast"]').exists()).toBe(false);
     forecastServer.pairing = { url: URL_, token: 't', role: 'share' } as any;

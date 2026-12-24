@@ -1,5 +1,5 @@
 /**
- * Upload photos to the paired forecast server (admin key only): pick photos on the phone, pick the camera, and the
+ * Upload photos to the paired forecast server (admin access key only): pick photos on the phone, pick the camera, and the
  * server saves them into its photo storage and checks them like every other photo (CheapHunterForecast docs/api.md,
  * "Upload photos").
  *
@@ -247,7 +247,7 @@ export const HAVE_CHUNK = 1000;
  * Which of these photos the batch's camera has already (the same file name and size): their indexes. Only each
  * photo's name and size are sent, as the server's web page does: never a path or the photo. Null when the server
  * can't say (an older one without /have, or no signal): then every photo is sent, and the server skips the ones it
- * has. Admin key only, like the rest of uploading (adminRequest refuses a share key before anything is sent).
+ * has. Admin access key only, like the rest of uploading (adminRequest refuses a share key before anything is sent).
  */
 export async function photosThere(id: string, files: Pick<PickedPhoto, 'name' | 'size'>[]): Promise<Set<number> | null> {
   const there = new Set<number>();

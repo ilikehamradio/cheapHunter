@@ -8,7 +8,7 @@ order: 40
 image: forecast-share.webp
 disclaimers: photos-sharing
 ---
-Admin key only.
+Admin access key only.
 
 1. On the forecast tap the **gear**, then **Share with someone**. Your keys are listed.
 2. Tap a key:

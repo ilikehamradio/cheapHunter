@@ -8,7 +8,7 @@ order: 30
 image: spots-cameras-without-spot.webp
 disclaimers: privacy
 ---
-With your server's admin key, cameras the server has a location for, and no spot yet, are listed on the Spots screen.
+With your server's admin access key, cameras the server has a location for, and no spot yet, are listed on the Spots screen.
 
 1. Tap **Spots** on the toolbar and scroll to the bottom.
 2. Under **Forecast cameras without a spot**, tap the camera.

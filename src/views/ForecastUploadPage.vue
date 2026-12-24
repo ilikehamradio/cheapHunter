@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Upload photos to the paired forecast server (admin key only): pick photos on the phone, pick the camera, and the
+// Upload photos to the paired forecast server (admin access key only): pick photos on the phone, pick the camera, and the
 // server saves them with the other photos and checks them for animals. Before the first upload to a storage the
 // server's own write warning is shown word for word and must be ticked. A share key sees a note and nothing is
 // asked of the server. Nothing is kept on the phone but a note of the run in progress, so a run cut off by the app
@@ -251,7 +251,7 @@ function again() {
 <template>
   <AppPage title="Upload photos">
     <div v-if="!pairing" class="pad muted">No forecast server paired.</div>
-    <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's admin key can upload photos. Ask the server's owner.</div>
+    <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's admin access key can upload photos. Ask the server's owner.</div>
     <template v-else>
       <div v-if="loadError" class="banner bad" data-test="load-error">
         {{ loadError }}

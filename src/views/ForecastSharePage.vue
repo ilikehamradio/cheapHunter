@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Share with someone (admin key only): make a read-only share key for another person, show it once (QR code,
+ * Share with someone (admin access key only): make a read-only share key for another person, show it once (QR code,
  * Copy, the phone's Share sheet), and list, edit, remake (a lost key), revoke, restore and delete keys. The key itself is never saved on this phone and
  * can't be shown again: the server keeps only a hash of it. Nothing is sent to anyone automatically.
  */
@@ -234,7 +234,7 @@ const keySub = (k: ShareKey) =>
   <AppPage title="Share with someone">
     <template v-if="!pairing || !admin">
       <p class="pad t">
-        Only the server's admin can share it. Pair this phone with the admin key (in the server's web control panel: Settings, "Pair CheapHunter (admin)") to make
+        Only the server's admin can share it. Pair this phone with the admin access key (in the server's web control panel: Settings, "Pair CheapHunter (admin)") to make
         share keys here. Someone sent you a key? Go back and pair with it.
       </p>
     </template>

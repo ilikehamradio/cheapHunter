@@ -998,7 +998,7 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
    - **Share**: [send it to someone](#share-a-spot-with-a-hunting-buddy).
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
-     server](#link-a-camera-spot-to-your-forecast-server), with the admin key.
+     server](#link-a-camera-spot-to-your-forecast-server), with the admin access key.
    - **Quick edit**: change its name, facing and field of view right on the card. See
      [Quick edit a spot from the map](#quick-edit-a-spot-from-the-map-name-facing-field-of-view).
    - **Move**: drag it to a new place. See [Move a spot on the map](#move-a-spot-on-the-map).
@@ -1265,7 +1265,7 @@ Optional, for **Trail Camera** spots, once you've [paired a forecast server](#pa
 
 1. Open the Trail Camera spot and scroll to **Forecast camera**.
 2. Tap **Link to forecast camera**.
-3. Pick the camera from the list. With the admin key it shows how far each camera is from this spot and which way it
+3. Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it
    faces, nearest first.
 4. The spot now shows [that camera's forecast and sightings](#see-a-cameras-forecast-and-sightings-on-its-spot). Tap **Save**
    to keep the link.
@@ -1288,7 +1288,7 @@ Optional, for **Trail Camera** spots, once you've [paired a forecast server](#pa
 
 *A camera spot near one of your server's cameras offers "This spot is 70 ft from Creek crossing. Link?": tap Link or Not now.*
 
-With your server's admin key, a Trail Camera spot within about 50 m (165 ft) of one of the server's cameras offers to
+With your server's admin access key, a Trail Camera spot within about 50 m (165 ft) of one of the server's cameras offers to
 link to it.
 
 1. Open the Trail Camera spot and scroll to **Forecast camera**.
@@ -1311,7 +1311,7 @@ linked to another spot.
 
 *On the Spots list, Forecast cameras without a spot lists your server's cameras with a location and no spot; tap one to add it.*
 
-With your server's admin key, cameras the server has a location for, and no spot yet, are listed on the Spots screen.
+With your server's admin access key, cameras the server has a location for, and no spot yet, are listed on the Spots screen.
 
 1. Tap **Spots** on the toolbar and scroll to the bottom.
 2. Under **Forecast cameras without a spot**, tap the camera.
@@ -1356,9 +1356,9 @@ A camera with a Trail Camera spot within about 50 m isn't listed: that spot is o
 
 ### Copy a camera's location and facing to or from your server
 
-*On a linked spot (admin key), tap Save location and facing to the server, or Use the server's copy on this spot, and confirm.*
+*On a linked spot (admin access key), tap Save location and facing to the server, or Use the server's copy on this spot, and confirm.*
 
-With the admin key, a linked spot shows where the server has the camera (**On the server**) and lets you copy one way.
+With the admin access key, a linked spot shows where the server has the camera (**On the server**) and lets you copy one way.
 
 1. Open the linked Trail Camera spot and scroll to **On the server**.
 2. Tap **Save location and facing to the server** to send the spot's location, facing and field of view to the
@@ -1915,7 +1915,7 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
    - **Scan QR code**: in your server's web control panel open **Settings**, "Pair CheapHunter (admin)", and scan the
      QR code. Or tap **Read QR code from a photo** for a picture or screenshot of it.
    - **Paste**: copy the server's pairing text, tap **Paste** under "Or paste the key someone sent you", then **Pair**.
-   - **Enter by hand**: type the server address and its **access key** (the admin key the server shows), then tap
+   - **Enter by hand**: type the server address and its **access key** (the admin access key the server shows), then tap
      **Pair**.
 3. If the server only answers over plain http, the app asks first: see
    [The "unencrypted connection" question](#the-unencrypted-connection-question-http).
@@ -2023,7 +2023,7 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ![Recent activity: the state-law notice, sighting counts for the last 14 days, and visits with times and cameras](images/forecast-activity.webp)
 
-It's fetched only when you open it or pull to refresh, and isn't saved on the phone. Admin keys always see it; a share
+It's fetched only when you open it or pull to refresh, and isn't saved on the phone. The admin access key always sees it; a share
 key only if the server's owner allowed it.
 
 > **Good to know**
@@ -2096,7 +2096,7 @@ key only if the server's owner allowed it.
 4. **Stop using http** switches to https if the server has it, or unpairs.
 5. **Unpair** forgets the server and deletes the saved forecast.
 
-![Paired: the server address, Admin key, a not-encrypted home-network connection, Re-check connection and key, Stop using http and Unpair](images/forecast-paired.webp)
+![Paired: the server address, the key (Admin), a not-encrypted home-network connection, Re-check connection and key, Stop using http and Unpair](images/forecast-paired.webp)
 
 The key and the saved forecast stay on the phone and aren't in backups. To pair another server, use the pairing
 options lower on the same screen.
@@ -2112,9 +2112,9 @@ options lower on the same screen.
 
 ### Check your server's status and cameras
 
-*With the admin key, the forecast's Server section shows photos up to, forecast built, the photo queue and each camera's photo count.*
+*With the admin access key, the forecast's Server section shows photos up to, forecast built, the photo queue and each camera's photo count.*
 
-Admin key only.
+Admin access key only.
 
 1. Tap **Forecast** and scroll to **Server**.
 2. **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
@@ -2131,9 +2131,9 @@ Admin key only.
 
 ### Log a visit (feed refill or camera check)
 
-*With the admin key, tap Log a visit in the forecast's Server section when you refill a feeder or check a camera.*
+*With the admin access key, tap Log a visit in the forecast's Server section when you refill a feeder or check a camera.*
 
-People at the spot change the odds, and the forecast takes that into account. Admin key only.
+People at the spot change the odds, and the forecast takes that into account. Admin access key only.
 
 1. Tap **Forecast** and scroll to **Server**.
 2. Tap **Log a visit** when you refill a feeder or check a camera.
@@ -2150,9 +2150,9 @@ Baiting and feeding rules differ by state and season. Check your state's regulat
 
 ### Share your forecast with a hunting buddy
 
-*With the admin key, tap Share with someone, say who it's for, tick what they can see and which cameras, then Make share key.*
+*With the admin access key, tap Share with someone, say who it's for, tick what they can see and which cameras, then Make share key.*
 
-Admin key only. A share key is read-only: they see only what you tick.
+Admin access key only. A share key is read-only: they see only what you tick.
 
 1. On the forecast tap the **gear** at the top right, then **Share with someone** (also in the Server section).
 2. Type who it's for.
@@ -2186,7 +2186,7 @@ The full step-by-step, from the app and from the server's web page, is in
 
 *On Share with someone, tap a key to change what it can see, Make a new key if it was lost, or Revoke key to stop it working.*
 
-Admin key only.
+Admin access key only.
 
 1. On the forecast tap the **gear**, then **Share with someone**. Your keys are listed.
 2. Tap a key:
@@ -2206,9 +2206,9 @@ Revoking stops new access. It can't take back what the person already saw.
 
 ### Upload trail-camera photos to your forecast server
 
-*With the admin key, tap Upload photos, pick the camera, tap Choose photos, then Upload; they go only to your own server.*
+*With the admin access key, tap Upload photos, pick the camera, tap Choose photos, then Upload; they go only to your own server.*
 
-Admin key only. Photos go to your own forecast server and nowhere else.
+Admin access key only. Photos go to your own forecast server and nowhere else.
 
 1. On the forecast, scroll to **Server** and tap **Upload photos** (also under the gear).
 2. **Where they go** says where the server saves them.
@@ -2255,9 +2255,9 @@ Admin key only. Photos go to your own forecast server and nowhere else.
 
 ### Check your server's photo drive and copies
 
-*With the admin key, tap Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.*
+*With the admin access key, tap Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.*
 
-Admin key only.
+Admin access key only.
 
 1. On the forecast, scroll to **Server** and tap **Photos & storage** (also under the gear).
 2. **Copying now** shows a copy live while the screen is open: what it's doing (*Copying photos from card CAM1…*,
@@ -2290,7 +2290,7 @@ numbers only, never photos, and isn't saved on the phone.
 
 *Photos & storage shows the SFTP inbox's Address, Port, User and Server fingerprint, each with a copy button, for an SFTP app.*
 
-Admin key only.
+Admin access key only.
 
 1. Tap **Forecast**, then **Photos & storage**, and scroll to **SFTP inbox**.
 2. Copy the **Address**, **Port**, **User** and **Server fingerprint** with the copy button next to each.
@@ -2329,9 +2329,9 @@ Photos not yet copied stay on the card, so you can copy them later.
 
 ### Change your server's settings from the app
 
-*With the admin key, tap Server settings: the server's own Settings page opens, already signed in as admin.*
+*With the admin access key, tap Server settings: the server's own Settings page opens, already signed in as admin.*
 
-Admin key only.
+Admin access key only.
 
 1. On the forecast, scroll to **Server** and tap **Server settings** (also under the gear).
 2. The server's own **Settings** page opens, already signed in as admin. Change anything the web page can: cameras,
@@ -2355,7 +2355,7 @@ Admin key only.
 
 ### Open your server's web control panel
 
-*With the admin key, tap Open web control panel in the forecast's Server section; your server's web page opens in your browser.*
+*With the admin access key, tap Open web control panel in the forecast's Server section; your server's web page opens in your browser.*
 
 1. On the forecast, scroll to **Server**.
 2. Tap **Open web control panel**. Your server's web page opens in your browser.
@@ -2364,7 +2364,7 @@ Admin key only.
 ![The Server section's tools with Open web control panel at the bottom](images/forecast-server-tools.webp)
 
 Use the browser for anything the in-app [Server settings](#change-your-servers-settings-from-the-app) can't do, such as downloads or
-seeing your admin key.
+seeing your admin access key.
 
 > **Good to know**
 >

@@ -14,7 +14,7 @@ disclaimers: http, privacy
 4. **Stop using http** switches to https if the server has it, or unpairs.
 5. **Unpair** forgets the server and deletes the saved forecast.
 
-![Paired: the server address, Admin key, a not-encrypted home-network connection, Re-check connection and key, Stop using http and Unpair](../images/forecast-paired.webp)
+![Paired: the server address, the key (Admin), a not-encrypted home-network connection, Re-check connection and key, Stop using http and Unpair](../images/forecast-paired.webp)
 
 The key and the saved forecast stay on the phone and aren't in backups. To pair another server, use the pairing
 options lower on the same screen.

@@ -8,7 +8,7 @@ order: 70
 image: storage-drive.webp
 disclaimers: server-storage, privacy
 ---
-Admin key only.
+Admin access key only.
 
 1. Tap **Forecast**, then **Photos & storage**, and scroll to **SFTP inbox**.
 2. Copy the **Address**, **Port**, **User** and **Server fingerprint** with the copy button next to each.

@@ -1,5 +1,5 @@
 /**
- * Photos & storage on the paired forecast server (admin key only): its drive, its SFTP inbox, SD-card auto-import,
+ * Photos & storage on the paired forecast server (admin access key only): its drive, its SFTP inbox, SD-card auto-import,
  * and copies in progress, live while the screen is open.
  *
  *   GET  /api/v1/admin/storage               drive, SFTP inbox, SD import

@@ -125,7 +125,7 @@ export function previewName(id: string, saved: string, e: Editing | null = spotA
 }
 
 /**
- * After a quick save on a spot linked to a forecast camera (admin key: the only key that can send it): the note to
+ * After a quick save on a spot linked to a forecast camera (admin access key: the only key that can send it): the note to
  * show, or null. Shown when the server's copy (the last list it sent, kept on the phone) now differs, or, with no
  * copy to compare, when the values changed. Nothing is sent: that's "Save to the server" on the spot page.
  */

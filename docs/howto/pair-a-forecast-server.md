@@ -1,7 +1,7 @@
 ---
 title: Pair the app with your forecast server
 summary: Tap Forecast, Pair a server, then scan the server's QR code, paste its pairing text, or type the address and access key.
-keywords: pair, qr code, scan, admin key, access key, token, forecast server, connect, address
+keywords: pair, qr code, scan, admin access key, admin key, access key, token, forecast server, connect, address
 synonyms: connect to my server, scan the qr code, link the app to my server, pairing code, how do i connect the forecast
 section: Forecast
 order: 20
@@ -13,7 +13,7 @@ disclaimers: http, privacy, forecast-limits
    - **Scan QR code**: in your server's web control panel open **Settings**, "Pair CheapHunter (admin)", and scan the
      QR code. Or tap **Read QR code from a photo** for a picture or screenshot of it.
    - **Paste**: copy the server's pairing text, tap **Paste** under "Or paste the key someone sent you", then **Pair**.
-   - **Enter by hand**: type the server address and its **access key** (the admin key the server shows), then tap
+   - **Enter by hand**: type the server address and its **access key** (the admin access key the server shows), then tap
      **Pair**.
 3. If the server only answers over plain http, the app asks first: see
    [The "unencrypted connection" question](use-an-http-server.md).

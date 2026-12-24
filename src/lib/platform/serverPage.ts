@@ -2,7 +2,7 @@
  * Show a page of your own forecast server inside the app, signed in with a one-time code (Server settings).
  *
  * The code goes in the body of a POST, never in a web address, so it isn't kept in any history or server log; the
- * server swaps it for a short session cookie and moves on to a clean address. The admin key itself never goes to
+ * server swaps it for a short session cookie and moves on to a clean address. The admin access key itself never goes to
  * the page.
  *
  * Android: a screen of its own (native ServerPagePlugin, the system WebView: no new library). It resolves when that

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * "Link to forecast camera": the cameras on your server by name, only those this key can see (the server's own
- * camera list for the key). With the admin key, each camera's distance from the spot when the server has its
+ * camera list for the key). With the admin access key, each camera's distance from the spot when the server has its
  * location, nearest first. A camera already linked to another spot says so (it can still be picked).
  */
 import { computed } from 'vue';

@@ -137,7 +137,7 @@ describe('server note (linked cameras)', () => {
   const at = { lat: 33.3, lon: -108.45 };
   const was = { facing: 60, fov: null, ...at };
   const P = (facing: number, fov: number | null, more = {}) => ({ facing, fov, ...at, ...more });
-  test('only for a linked camera with the admin key', () => {
+  test('only for a linked camera with the admin access key', () => {
     expect(serverNote(false, P(300, null), was)).toBeNull();
     expect(serverNote(true, P(300, null), was)).toMatch(/Send to your server from Edit/);
   });

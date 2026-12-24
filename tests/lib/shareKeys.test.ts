@@ -43,7 +43,7 @@ beforeEach(() => {
 
 const draft = (o: Partial<ShareKeyDraft> = {}): ShareKeyDraft => ({ label: ' Hunting buddy ', scopes: ['forecast'], properties: null, cameras: null, ...o });
 
-test('list, make, edit and revoke call the admin share-key API with the admin key', async () => {
+test('list, make, edit and revoke call the admin share-key API with the admin access key', async () => {
   const list = await listShareKeys();
   expect(list.keys).toHaveLength(1);
   expect(list.keys[0]).not.toHaveProperty('token');

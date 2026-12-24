@@ -12,7 +12,7 @@ Optional, for **Trail Camera** spots, once you've [paired a forecast server](pai
 
 1. Open the Trail Camera spot and scroll to **Forecast camera**.
 2. Tap **Link to forecast camera**.
-3. Pick the camera from the list. With the admin key it shows how far each camera is from this spot and which way it
+3. Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it
    faces, nearest first.
 4. The spot now shows [that camera's forecast and sightings](see-a-cameras-forecast-on-its-spot.md). Tap **Save**
    to keep the link.

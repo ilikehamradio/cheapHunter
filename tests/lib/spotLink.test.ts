@@ -206,7 +206,7 @@ describe('server calls (fake server)', () => {
 
   test('a share key never sends it', async () => {
     await pair(manualPairing(URL_, 'share'));
-    await expect(saveCameraPlace('cam-a', { lat: LAT, lon: LON })).rejects.toThrow(/admin key/);
+    await expect(saveCameraPlace('cam-a', { lat: LAT, lon: LON })).rejects.toThrow(/admin access key/);
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 });

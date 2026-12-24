@@ -28,7 +28,7 @@ onIonViewWillEnter(async () => {
   items.value = await listWaypoints();
   const fix = await lastKnownFix(5 * 60e3);
   from.value = fix ? { coord: [fix.lon, fix.lat], you: true } : { coord: mapBus.center, you: false };
-  // admin key only (only its camera list has locations): cameras on the forecast server with no spot yet
+  // admin access key only (only its camera list has locations): cameras on the forecast server with no spot yet
   if (!forecastServer.loaded) await loadPairing();
   if (forecastServer.pairing?.role !== 'admin') return void (properties.value = null);
   properties.value = await cachedProperties();

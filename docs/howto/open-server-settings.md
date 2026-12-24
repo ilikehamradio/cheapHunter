@@ -1,6 +1,6 @@
 ---
 title: Change your server's settings from the app
-summary: With the admin key, tap Server settings: the server's own Settings page opens, already signed in as admin.
+summary: With the admin access key, tap Server settings: the server's own Settings page opens, already signed in as admin.
 keywords: server settings, admin, web page, cameras, location, photo source, models, backup
 synonyms: change server settings, set the server location, rename a camera, server control panel, signed in as admin
 section: Your forecast server
@@ -8,7 +8,7 @@ order: 90
 image: forecast-server-settings.webp
 disclaimers: privacy, http
 ---
-Admin key only.
+Admin access key only.
 
 1. On the forecast, scroll to **Server** and tap **Server settings** (also under the gear).
 2. The server's own **Settings** page opens, already signed in as admin. Change anything the web page can: cameras,

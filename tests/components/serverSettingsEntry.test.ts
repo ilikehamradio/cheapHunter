@@ -1,4 +1,4 @@
-// The "Server settings" entry on the forecast server screen: admin keys only, never a share key.
+// The "Server settings" entry on the forecast server screen: the admin access key only, never a share key.
 import { Preferences } from '@capacitor/preferences';
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
@@ -49,7 +49,7 @@ async function show() {
   return w;
 }
 
-test('shown for the admin key, and opens the server page with a code', async () => {
+test('shown for the admin access key, and opens the server page with a code', async () => {
   forecastServer.pairing = { url: URL_, token: ADMIN, role: 'admin', pairedAt: 1 };
   const w = await show();
   const row = w.find('[data-test="server-settings"]');

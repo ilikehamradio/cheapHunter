@@ -333,10 +333,10 @@ describe('HTTP calls', () => {
   test('a share key: refused before anything is sent', async () => {
     await pair(manualPairing(URL_, 'chs_share'));
     const n = calls.length;
-    await expect(getStorage()).rejects.toThrow(/admin key/);
-    await expect(getImports()).rejects.toThrow(/admin key/);
-    await expect(cancelImport('imp-1')).rejects.toThrow(/admin key/);
-    await expect(openImportStream(new AbortController().signal, () => {}, () => {})).rejects.toThrow(/admin key/);
+    await expect(getStorage()).rejects.toThrow(/admin access key/);
+    await expect(getImports()).rejects.toThrow(/admin access key/);
+    await expect(cancelImport('imp-1')).rejects.toThrow(/admin access key/);
+    await expect(openImportStream(new AbortController().signal, () => {}, () => {})).rejects.toThrow(/admin access key/);
     expect(calls.length).toBe(n);
   });
 

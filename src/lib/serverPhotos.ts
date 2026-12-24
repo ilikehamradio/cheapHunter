@@ -3,7 +3,7 @@
  * the keys allowed them. Mirrors the day panel of the server's web page (GET /web/api/season).
  *
  * Who sees photos is the server's decision, and the server enforces it:
- * - the admin key sees every photo;
+ * - the admin access key sees every photo;
  * - a share key sees photos only when the owner turned on the opt-in "photos" scope for it (after accepting the
  *   server's warning). Even then the server sends a photo id only for photos that key may open (its cameras, no
  *   person or vehicle spotted), re-encoded with no hidden details, and refuses any other id;

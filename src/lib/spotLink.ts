@@ -6,7 +6,7 @@
  * spot on this phone only. It is never in the spot's share sheet (spotShare.ts), and nothing from the server (odds,
  * sightings, photos) is saved with the spot: the panel fetches it when the spot is open.
  *
- * Only the admin key gets a camera's location and facing (forecastServer.normalizeProperties), so the GPS
+ * Only the admin access key gets a camera's location and facing (forecastServer.normalizeProperties), so the GPS
  * suggestions and "Save to the server" are admin-only. Nothing is ever written to the server without a confirm.
  */
 import { distanceM } from './geo';

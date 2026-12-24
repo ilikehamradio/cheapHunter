@@ -2,7 +2,7 @@
 /**
  * The selected spot's card on the map (see composables/spotSelection.ts): its icon, name and type, and quick actions:
  * Navigate, Copy coordinates, Share (the usual share sheet, which never includes the forecast-camera link or server
- * data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin key) and Edit. The close
+ * data), Measure from here, Forecast (a Trail Camera spot linked to the paired server, admin access key) and Edit. The close
  * button (or a tap on empty map) unselects the spot. Taps stay on the card: none reach the map below.
  *
  * Adjust opens a quick edit inside the card (lib/spotAdjust.ts): the name, and the facing and field of view sliders and
@@ -38,7 +38,7 @@ const router = useIonRouter();
 const ic = computed(() => iconFor(props.spot.icon));
 const sub = computed(() => [spotSummary(props.spot), facingSummary(props.spot.icon, props.spot.facing, props.spot.fov)].filter(Boolean).join(' · '));
 const coords = computed(() => formatCoord(props.spot.lon, props.spot.lat, settings.coordFormat));
-/** Admin key only, a Trail Camera spot linked to a camera on the paired server. */
+/** Admin access key only, a Trail Camera spot linked to a camera on the paired server. */
 const forecastCamera = computed(() =>
   forecastServer.pairing?.role === 'admin' && linkState(props.spot, forecastServer.pairing) === 'linked' ? props.spot.serverCamera : null,
 );
@@ -120,7 +120,7 @@ async function saveQuick() {
   note.value = serverNote(true, r.saved, r.was, cam);
 }
 /**
- * After a quick move of an unlinked camera spot (admin key): a camera on the server now within reach (the spot
+ * After a quick move of an unlinked camera spot (admin access key): a camera on the server now within reach (the spot
  * page's suggestion rule) is pointed out; linking stays on the spot page. From the copy kept on the phone only.
  */
 async function linkHint(saved: Waypoint): Promise<string | null> {

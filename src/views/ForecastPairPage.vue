@@ -111,7 +111,7 @@ async function check() {
   busy.value = 'check';
   try {
     const p = await recheckConnection({ confirmInsecure });
-    await toast(p.role === 'admin' ? 'Admin key: OK' : 'Read-only share key: OK');
+    await toast(p.role === 'admin' ? 'Admin access key: OK' : 'Read-only share key: OK');
   } catch (e) {
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
     else if (e instanceof PairingCanceled) await toast('Nothing changed');
@@ -270,8 +270,8 @@ const cameras = computed(() => {
       <details>
         <summary>More about privacy</summary>
         <p>
-          Cheap Hunter reads the server's forecast and, when you open them, recent activity and the season log, with photos only for the admin
-          key or a share key its owner allowed photos. With the admin key you can also log a visit, make, change or revoke share keys, send it
+          Cheap Hunter reads the server's forecast and, when you open them, recent activity and the season log, with photos only for the admin access
+          key or a share key its owner allowed photos. With the admin access key you can also log a visit, make, change or revoke share keys, send it
           photos you pick with Upload photos, see the server's photo drive and copies in progress, or open its own Settings page, which can show
           your photos.
         </p>

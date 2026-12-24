@@ -16,7 +16,7 @@ disclaimers: gps-accuracy, share-location
    - **Share**: [send it to someone](share-a-spot.md).
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
-     server](link-a-spot-to-a-forecast-camera.md), with the admin key.
+     server](link-a-spot-to-a-forecast-camera.md), with the admin access key.
    - **Quick edit**: change its name, facing and field of view right on the card. See
      [Quick edit a spot from the map](adjust-a-spot-from-the-map.md).
    - **Move**: drag it to a new place. See [Move a spot on the map](move-a-spot.md).

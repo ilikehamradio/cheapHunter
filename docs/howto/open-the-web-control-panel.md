@@ -1,6 +1,6 @@
 ---
 title: Open your server's web control panel
-summary: With the admin key, tap Open web control panel in the forecast's Server section; your server's web page opens in your browser.
+summary: With the admin access key, tap Open web control panel in the forecast's Server section; your server's web page opens in your browser.
 keywords: web control panel, browser, server page, admin, settings
 synonyms: open the server in my browser, server web page, forecast website, control panel
 section: Your forecast server
@@ -15,4 +15,4 @@ disclaimers: http, privacy
 ![The Server section's tools with Open web control panel at the bottom](../images/forecast-server-tools.webp)
 
 Use the browser for anything the in-app [Server settings](open-server-settings.md) can't do, such as downloads or
-seeing your admin key.
+seeing your admin access key.

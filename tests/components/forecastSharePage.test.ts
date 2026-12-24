@@ -230,7 +230,7 @@ test('a share-key pairing sees no share tools and calls nothing', async () => {
   expect(w.text()).toContain("check your state's regulations");
 });
 
-test('the screen kept open while another key is paired: an admin key now loads the keys; a guest key sees none', async () => {
+test('the screen kept open while another key is paired: an admin access key now loads the keys; a guest key sees none', async () => {
   forecastServer.pairing = { url: URL_, token: 'chs_guest', role: 'share', pairedAt: 1 };
   const w = await show();
   expect(w.text()).toContain("Only the server's admin can share it");

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Photos & storage on the paired forecast server (admin key only): its drive, its SFTP inbox, SD-card auto-import,
+// Photos & storage on the paired forecast server (admin access key only): its drive, its SFTP inbox, SD-card auto-import,
 // and photo copies in progress, live while this screen is open. Text and numbers only, never photos, and none of it
 // is saved on the phone. A share key gets a note and nothing is asked of the server.
 import { computed, onMounted, ref } from 'vue';
@@ -88,7 +88,7 @@ async function cancel() {
 <template>
   <AppPage title="Photos & storage">
     <div v-if="!pairing" class="pad muted">No forecast server paired.</div>
-    <div v-else-if="!admin" class="pad muted">Only the server's admin key can see its storage. Ask the server's owner.</div>
+    <div v-else-if="!admin" class="pad muted">Only the server's admin access key can see its storage. Ask the server's owner.</div>
     <template v-else>
       <div v-if="state.phase === 'unsupported'" class="banner warn" data-test="unsupported">{{ state.error }}</div>
       <div v-else-if="state.phase === 'refused'" class="banner bad">

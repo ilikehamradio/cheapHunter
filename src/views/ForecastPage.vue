@@ -297,7 +297,7 @@ async function openSettings() {
 
 async function openPanel() {
   if (!pairing.value) return;
-  if (await confirmDialog('Open the web control panel?', `Opens ${pairing.value.url} in your browser. Sign in there with the admin key.`, 'Open'))
+  if (await confirmDialog('Open the web control panel?', `Opens ${pairing.value.url} in your browser. Sign in there with the admin access key.`, 'Open'))
     await openExternal(`${pairing.value.url}/`);
 }
 

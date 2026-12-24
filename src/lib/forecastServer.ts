@@ -17,7 +17,7 @@
  * that. A server that has worked over https never falls back to http: if https breaks and plain http answers,
  * the server is blocked until https works again (or you pair again).
  *
- * Photos: only on the Season log screen (lib/serverPhotos.ts), and only for the admin key or a share key the server
+ * Photos: only on the Season log screen (lib/serverPhotos.ts), and only for the admin access key or a share key the server
  * gave the opt-in "photos" scope. The server decides which photos a key may open; the app keeps them in memory only.
  */
 import { Preferences } from '@capacitor/preferences';
@@ -133,8 +133,8 @@ export type ForecastResponse = {
 };
 
 /**
- * A camera in GET /api/v1/properties. The admin key also gets where it is and which way it faces (lat, lon, facing:
- * null when not set; servers older than the facing field leave `facing` out). The app keeps those for the admin key
+ * A camera in GET /api/v1/properties. The admin access key also gets where it is and which way it faces (lat, lon, facing:
+ * null when not set; servers older than the facing field leave `facing` out). The app keeps those for the admin access key
  * only: they're dropped for share keys whatever a server sends (normalizeProperties).
  */
 export type ServerCamera = { camera: string; name: string; lat?: number | null; lon?: number | null; facing?: number | null; fov?: number | null };
@@ -651,7 +651,7 @@ export async function pair(payload: PairingPayload, opts: { confirmInsecure?: Co
     throw e;
   }
   const pairing: ServerPairing = { ...base, ...fromWho(who, payload.role) };
-  if (payload.role && payload.role !== pairing.role) warnings.push(`The code said ${payload.role}, but the server says this is ${pairing.role === 'admin' ? 'the admin key' : 'a read-only share key'}.`);
+  if (payload.role && payload.role !== pairing.role) warnings.push(`The code said ${payload.role}, but the server says this is ${pairing.role === 'admin' ? 'the admin access key' : 'a read-only share key'}.`);
   await savePairing(pairing);
   await clearHttpAgreements(agreement?.origin);
   await clearForecastCache();
@@ -822,7 +822,7 @@ export async function getForecast(sel?: Selection, p?: ServerPairing): Promise<F
 
 /**
  * The property list as kept and shown: ids, names, the default flag and the cameras' ids and names. The cameras'
- * location and facing are kept for the admin key only (and facing only when the server sends the field, so an older
+ * location and facing are kept for the admin access key only (and facing only when the server sends the field, so an older
  * server's list says it has none, see supportsFacing); for a share key they're dropped whatever a server sends.
  */
 export function normalizeProperties(raw: unknown, role: Role): ServerProperty[] | null {
@@ -889,7 +889,7 @@ export function getStatus(): Promise<ServerStatus> {
  */
 export async function adminRequest(path: string): Promise<{ url: string; headers: Record<string, string> }> {
   const p = await current();
-  if (p.role !== 'admin') throw new PairingError('This needs the admin key.');
+  if (p.role !== 'admin') throw new PairingError('This needs the admin access key.');
   await unlessBlocked(p);
   return { url: apiBase(p.url) + path, headers: authHeaders(p.token) };
 }

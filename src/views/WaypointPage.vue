@@ -61,7 +61,7 @@ watch(
       const lat = Number(route.query.lat);
       if (!Number.isFinite(lon) || !Number.isFinite(lat)) return back();
       const name = typeof route.query.name === 'string' ? route.query.name : undefined;
-      // "Add a spot for this camera" (Spots list, admin key): a Trail Camera spot at the camera, linked to it
+      // "Add a spot for this camera" (Spots list, admin access key): a Trail Camera spot at the camera, linked to it
       const type = route.query.type === 'camera' ? 'camera' : 'pin';
       const d = draftWaypoint(lon, lat, type, name);
       d.facing = normalizeFacing(route.query.facing);

@@ -1,4 +1,4 @@
-// Server settings: the server's own web Settings inside the app, signed in with a one-time code. The admin key goes
+// Server settings: the server's own web Settings inside the app, signed in with a one-time code. The admin access key goes
 // only in the Authorization header of the code request, never in a web address or to the page. Made-up server and keys.
 import { Preferences } from '@capacitor/preferences';
 

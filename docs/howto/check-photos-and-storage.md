@@ -1,6 +1,6 @@
 ---
 title: Check your server's photo drive and copies
-summary: With the admin key, tap Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.
+summary: With the admin access key, tap Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.
 keywords: photos and storage, drive, usb, free space, copying, import, progress, stop copying
 synonyms: is my drive full, how much space left, copy progress, is the sd card done, safe to remove card, stop copying
 section: Your forecast server
@@ -8,7 +8,7 @@ order: 60
 image: storage.webp
 disclaimers: server-storage
 ---
-Admin key only.
+Admin access key only.
 
 1. On the forecast, scroll to **Server** and tap **Photos & storage** (also under the gear).
 2. **Copying now** shows a copy live while the screen is open: what it's doing (*Copying photos from card CAM1…*,

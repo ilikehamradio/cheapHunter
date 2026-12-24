@@ -1,6 +1,6 @@
 ---
 title: Share your forecast with a hunting buddy
-summary: With the admin key, tap Share with someone, say who it's for, tick what they can see and which cameras, then Make share key.
+summary: With the admin access key, tap Share with someone, say who it's for, tick what they can see and which cameras, then Make share key.
 keywords: share key, share forecast, buddy, read-only, qr code, activity, cameras
 synonyms: let my buddy see the forecast, share with a friend, give someone access, make a key, share my cameras
 section: Your forecast server
@@ -8,7 +8,7 @@ order: 30
 image: forecast-share.webp
 disclaimers: photos-sharing, live-locations, forecast-limits
 ---
-Admin key only. A share key is read-only: they see only what you tick.
+Admin access key only. A share key is read-only: they see only what you tick.
 
 1. On the forecast tap the **gear** at the top right, then **Share with someone** (also in the Server section).
 2. Type who it's for.
