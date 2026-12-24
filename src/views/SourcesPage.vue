@@ -2,6 +2,7 @@
 import { onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
+import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
@@ -20,6 +21,13 @@ const load = async () => (sources.value = await allSources());
 onIonViewWillEnter(load);
 
 const builtin = computed(() => sources.value.filter((x) => !x.custom));
+/** The built-in list opens only to change one: it's all on unless turned off. */
+const showBuiltin = ref(false);
+const builtinSummary = computed(() => {
+  const off = builtin.value.filter((x) => settings.enabledSources[x.id] === false).length;
+  const n = builtin.value.length;
+  return `${n} built-in sources · ${off ? `${n - off} on, ${off} off` : 'all on'} · tap to see or change`;
+});
 const custom = computed(() => sources.value.filter((x) => x.custom));
 const setEnabled = (id: string, v: boolean) => setSettings({ enabledSources: { ...settings.enabledSources, [id]: v } });
 
@@ -81,23 +89,9 @@ async function remove(src: DataSource) {
   <AppPage title="Data Sources">
     <p class="muted" style="margin: 0; padding: 16px 16px 0">
       Property lines come straight from public government GIS services, with no subscription. Cheap Hunter keeps the lines, acreage and parcel ID
-      only; to see who owns a parcel, its “official record” button opens the county’s or state’s own site. Statewide data is built in for the states
-      below; for anywhere else, add your county’s public parcel layer.
+      only; to see who owns a parcel, its “official record” button opens the county’s or state’s own site. Statewide data is built in for many
+      states (All states, below); for anywhere else, add your county’s public parcel layer.
     </p>
-    <UiSection title="Built-in sources">
-      <UiRow
-        v-for="src in builtin"
-        :key="src.id"
-        :label="`${src.coverage} · ${src.name}`"
-        :sub="sourceSummary(src)"
-        @click="remove(src)"
-      >
-        <template #right><UiSwitch :model-value="settings.enabledSources[src.id] !== false" :label="src.name" @update:model-value="setEnabled(src.id, $event)" /></template>
-      </UiRow>
-      <p v-for="src in builtin.filter((x) => x.withheld)" :key="`w-${src.id}`" class="muted pad" style="margin: 0; font-size: 13px">
-        <b>{{ src.coverage }}:</b> {{ src.withheld }}
-      </p>
-    </UiSection>
     <UiSection title="Your county sources">
       <UiRow v-for="src in custom" :key="src.id" :label="src.name" :sub="src.url" @click="remove(src)">
         <template #right><UiSwitch :model-value="settings.enabledSources[src.id] !== false" :label="src.name" @update:model-value="setEnabled(src.id, $event)" /></template>
@@ -115,7 +109,34 @@ async function remove(src: DataSource) {
         <div class="muted">Tip: search “[your county] GIS parcels FeatureServer”. Many counties and states publish free public parcel layers. Only the lines, acreage and parcel ID are used.</div>
       </div>
     </UiSection>
-    <p class="muted" style="margin: 16px; font-size: 11px">
+    <UiSection title="Built-in sources">
+      <!-- every state's source is on unless turned off: one row, opened only to change one -->
+      <UiRow
+        icon="map-outline"
+        label="All states"
+        :sub="builtinSummary"
+        :aria-expanded="showBuiltin"
+        data-test="all-states"
+        @click="showBuiltin = !showBuiltin"
+      >
+        <template #right><MdiIcon :name="showBuiltin ? 'chevron-up' : 'chevron-down'" :size="22" color="var(--ch-sub)" /></template>
+      </UiRow>
+      <template v-if="showBuiltin">
+        <UiRow
+          v-for="src in builtin"
+          :key="src.id"
+          :label="`${src.coverage} · ${src.name}`"
+          :sub="sourceSummary(src)"
+          @click="remove(src)"
+        >
+          <template #right><UiSwitch :model-value="settings.enabledSources[src.id] !== false" :label="src.name" @update:model-value="setEnabled(src.id, $event)" /></template>
+        </UiRow>
+        <p v-for="src in builtin.filter((x) => x.withheld)" :key="`w-${src.id}`" class="muted pad" style="margin: 0; font-size: 13px">
+          <b>{{ src.coverage }}:</b> {{ src.withheld }}
+        </p>
+      </template>
+    </UiSection>
+    <p class="muted" style="margin: 16px; font-size: 13px">
       Tap a source to delete its downloaded data. Turning a source off hides it from new downloads and browsing.
     </p>
   </AppPage>
