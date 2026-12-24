@@ -35,7 +35,8 @@
  *
  * Needs Node.js, npm and ImageMagick 7 (`magick`). Playwright and its headless Chromium are installed on first
  * run into ~/.cache/cheaphunter-screenshots (override with SHOTS_TOOLS=/some/dir), never into this repo.
- * Other settings: SHOTS_PORT (default 4175), SHOTS_FORECAST_PORT (8775), SHOTS_WIDTH (720), SHOTS_QUALITY (70).
+ * Other settings: SHOTS_PORT (default 4175), SHOTS_FORECAST_PORT (8775), SHOTS_WIDTH (720), SHOTS_QUALITY (70),
+ * SHOTS_VIEW (the phone's size in CSS px, default 360x800; e.g. 320x640 to check a small phone, not for the guide).
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -62,7 +63,7 @@ const ONLY = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(','))
 const ZONE = 'America/Chicago'; // the map location's time zone
 
 /** Phone viewport (CSS px) and the status bar / gesture bar insets. */
-const VIEW = { width: 360, height: 800 };
+const VIEW = (([w, h]) => ({ width: w || 360, height: h || 800 }))((process.env.SHOTS_VIEW ?? '').split('x').map(Number));
 const INSETS = { top: 26, bottom: 16 };
 
 // ---------------------------------------------------------------------------------------------- demo data
@@ -499,6 +500,12 @@ async function main() {
       await page.locator('.pill.coord').click();
       await page.locator('ion-action-sheet').waitFor();
       await shot('map-coordinates-menu', { wait: 900 });
+      await closeOverlays();
+
+      // Mark spot with the map not on you: where should the spot go?
+      await page.locator('[data-test="fab-mark"]').click();
+      await page.locator('ion-action-sheet').waitFor();
+      await shot('map-mark-where', { wait: 900 });
       await closeOverlays();
 
       await page.locator('.fabs [aria-label="Map layers"]').click();

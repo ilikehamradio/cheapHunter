@@ -6,7 +6,7 @@ test('the pill shows you only while following with a fix; otherwise the map cent
   expect(coordSource(true, true)).toBe('me');
   expect(coordSource(false, true)).toBe('center');
   expect(coordSource(true, false)).toBe('center');
-  expect(SOURCE_CAPTION).toEqual({ me: 'You', center: 'Map center' });
+  expect(SOURCE_CAPTION).toEqual({ me: 'You', center: 'Map center (+)' });
 });
 
 test('with a fix, the photo and share options use YOUR position; the map center is offered separately and named', () => {

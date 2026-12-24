@@ -17,8 +17,8 @@ export function coordSource(following: boolean, haveFix: boolean): CoordSource {
   return following && haveFix ? 'me' : 'center';
 }
 
-/** The pill's caption, above the numbers. */
-export const SOURCE_CAPTION: Record<CoordSource, string> = { me: 'You', center: 'Map center' };
+/** The pill's caption, above the numbers: "(+)" ties the map center to the + drawn on it. */
+export const SOURCE_CAPTION: Record<CoordSource, string> = { me: 'You', center: 'Map center (+)' };
 
 /** The share menu: header and options, your position first when there is a fix. */
 export function coordMenu(o: { source: CoordSource; haveFix: boolean; meText: string | null; centerText: string; nextFormat: string }) {

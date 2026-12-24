@@ -69,6 +69,21 @@ export function gpsQuality(r: GpsReading, now: number, staleMs = STALE_MS): GpsQ
   return { level, label: LABELS[level], accuracyM: fresh ? acc : null, ageMs, tip: TIPS[level] };
 }
 
+/** The pill's word for each rating: it says "GPS" so nobody reads it as phone signal ("weak", not "poor"). */
+const PILL_WORDS: Record<GpsLevel, string> = { good: 'GPS good', fair: 'GPS fair', poor: 'GPS weak', none: 'No GPS fix', off: 'GPS off' };
+
+/**
+ * The map's GPS pill, in plain words: "GPS good · within 16 ft", "GPS weak · within 90 ft, wait a moment",
+ * "No GPS fix", "GPS off". `distance` formats meters in the user's units (lib/geo formatDistance).
+ */
+export function gpsPillText(q: Pick<GpsQuality, 'level' | 'accuracyM'>, distance: (m: number) => string): string {
+  const word = PILL_WORDS[q.level];
+  if (q.level === 'none' || q.level === 'off') return word;
+  const within = q.accuracyM === null ? '' : ` · within ${distance(q.accuracyM)}`;
+  if (q.level !== 'poor') return `${word}${within}`;
+  return within ? `${word}${within}, wait a moment` : `${word} · wait a moment`;
+}
+
 /** "2 s ago", "3 min ago". */
 export function formatAge(ms: number): string {
   const s = Math.round(ms / 1000);

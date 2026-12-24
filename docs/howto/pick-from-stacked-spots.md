@@ -18,4 +18,6 @@ disclaimers: gps-accuracy
 ![The Which spot? list with the two spots in the badge, and Cancel](../images/map-which-spot.webp)
 
 - Zoom in and the badge splits into the separate spots.
-- Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs. A name with no room on any side, or that would be cut off at the screen's edge or covered by the buttons, hides until you zoom in or move the map.
+- Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs.
+  A long name with no room shows a short form in smaller type ("Feeder came…"). Only a name with no room even for
+  that hides until you zoom in or move the map. Tap a spot to see its full name.

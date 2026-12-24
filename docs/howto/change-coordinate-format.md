@@ -13,4 +13,4 @@ disclaimers: none
 
 ![Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length](../images/settings-units.webp)
 
-Or tap the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands all three.
+Or tap **Share** on the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands all three.

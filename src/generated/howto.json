@@ -202,8 +202,8 @@
     "gps-accuracy",
     "not-survey"
    ],
-   "text": "1. Drag with one finger to move the map. 2. Pinch with two fingers to zoom in and out. Twist two fingers to turn the map. 3. Tap empty map to see the land there (see See who manages public land). 4. Press and hold the map to make a new spot there (see Add a spot). What's on the screen: - Search bar (top): places, coordinates, parcel IDs and your spots. - Coordinate pill : where you are ( You ) while the map follows you, otherwise the Map center , marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them. - GPS pill : how much to trust your position. See Check how accurate your GPS is. - Round buttons (right): Layers , My location , Mark spot , Scent cone and the compass , each labeled under it. The compass's label says how the map points: North up or Turns with me (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into Map tools (it shows the first hidden button's icon and a count, like +2): tap it, then pick one from the list (each has its button's icon). While the map is north up, the compass steps aside first. - Toolbar (bottom): Spots , Record , Measure , Forecast , Weather and More (your tracks, offline maps, areas, help and settings). - Blue dot : you. Shaded color : public land. More detail - The map is blank or gray. You have no signal and haven't downloaded this area. See Download a map for no-signal use. - The map keeps jumping back to you. Following is on. Drag the map once, or see Follow your location. - The map is turned. Tap the compass ( Set north up or Turns with me ) to put north back up. - A spot looks faded at the edge of the search bar or a button. It's behind them. Drag the map to bring it out. A faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.",
-   "html": "<ol><li>Drag with one finger to move the map.</li><li>Pinch with two fingers to zoom in and out. Twist two fingers to turn the map.</li><li>Tap empty map to see the land there (see <a href=\"#howto/see-public-land\" data-howto=\"see-public-land\">See who manages public land</a>).</li><li><strong>Press and hold</strong> the map to make a new spot there (see <a href=\"#howto/add-a-spot\" data-howto=\"add-a-spot\">Add a spot</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-overview.webp\" alt=\"The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom\" loading=\"lazy\"></p>\n<p>What's on the screen:</p>\n<ul><li><strong>Search bar</strong> (top): places, coordinates, parcel IDs and your spots.</li><li><strong>Coordinate pill</strong>: where you are (<strong>You</strong>) while the map follows you, otherwise the <strong>Map center</strong>, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.</li><li><strong>GPS pill</strong>: how much to trust your position. See <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">Check how accurate your GPS is</a>.</li><li><strong>Round buttons</strong> (right): <strong>Layers</strong>, <strong>My location</strong>, <strong>Mark spot</strong>, <strong>Scent cone</strong> and the <strong>compass</strong>, each\nlabeled under it. The compass's label says how the map points: <strong>North up</strong> or <strong>Turns with me</strong> (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into\n<strong>Map tools</strong> (it shows the first hidden button's icon and a count, like +2): tap it, then pick one from the list (each has its button's icon). While the map is north up, the compass steps aside first.</li><li><strong>Toolbar</strong> (bottom): <strong>Spots</strong>, <strong>Record</strong>, <strong>Measure</strong>, <strong>Forecast</strong>, <strong>Weather</strong> and <strong>More</strong> (your tracks, offline maps, areas, help and settings).</li><li><strong>Blue dot</strong>: you. <strong>Shaded color</strong>: public land.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>The map is blank or gray.</em> You have no signal and haven't downloaded this area. See\n<a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">Download a map for no-signal use</a>.</li><li><em>The map keeps jumping back to you.</em> Following is on. Drag the map once, or see\n<a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">Follow your location</a>.</li><li><em>The map is turned.</em> Tap the compass (<strong>Set north up</strong> or <strong>Turns with me</strong>) to put north back up.</li><li><em>A spot looks faded at the edge of the search bar or a button.</em> It's behind them. Drag the map to bring it out. A\nfaded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.</li></ul>\n</details>"
+   "text": "1. Drag with one finger to move the map. 2. Pinch with two fingers to zoom in and out. Twist two fingers to turn the map. 3. Tap empty map to see the land there (see See who manages public land). 4. Press and hold the map to make a new spot there (see Add a spot). What's on the screen: - Search bar (top): places, coordinates, parcel IDs and your spots. - Coordinate pill : where you are ( You ) while the map follows you, otherwise the Map center (+) , marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap its white Share button to share or copy them. - GPS pill : how much to trust your position. See Check how accurate your GPS is. - Round buttons (right): Layers , My location , Mark spot , Scent cone and the compass , each labeled under it. The compass's label says how the map points: North up or Turns with me (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into Map tools (it shows the first hidden button's icon and a count, like +2): tap it, then pick one from the list (each has its button's icon). While the map is north up, the compass steps aside first. - Toolbar (bottom): Spots , Record , Measure , Forecast , Weather and More (your tracks, offline maps, areas, help and settings). - Blue dot : you. Shaded color : public land. More detail - The map is blank or gray. You have no signal and haven't downloaded this area. See Download a map for no-signal use. - The map keeps jumping back to you. Following is on. Drag the map once, or see Follow your location. - The map is turned. Tap the compass ( Set north up or Turns with me ) to put north back up. - A spot looks faded at the edge of the search bar or a button. It's behind them. Drag the map to bring it out. A faded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.",
+   "html": "<ol><li>Drag with one finger to move the map.</li><li>Pinch with two fingers to zoom in and out. Twist two fingers to turn the map.</li><li>Tap empty map to see the land there (see <a href=\"#howto/see-public-land\" data-howto=\"see-public-land\">See who manages public land</a>).</li><li><strong>Press and hold</strong> the map to make a new spot there (see <a href=\"#howto/add-a-spot\" data-howto=\"add-a-spot\">Add a spot</a>).</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-overview.webp\" alt=\"The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom\" loading=\"lazy\"></p>\n<p>What's on the screen:</p>\n<ul><li><strong>Search bar</strong> (top): places, coordinates, parcel IDs and your spots.</li><li><strong>Coordinate pill</strong>: where you are (<strong>You</strong>) while the map follows you, otherwise the <strong>Map center (+)</strong>, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap its white <strong>Share</strong> button to share or copy them.</li><li><strong>GPS pill</strong>: how much to trust your position. See <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">Check how accurate your GPS is</a>.</li><li><strong>Round buttons</strong> (right): <strong>Layers</strong>, <strong>My location</strong>, <strong>Mark spot</strong>, <strong>Scent cone</strong> and the <strong>compass</strong>, each\nlabeled under it. The compass's label says how the map points: <strong>North up</strong> or <strong>Turns with me</strong> (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into\n<strong>Map tools</strong> (it shows the first hidden button's icon and a count, like +2): tap it, then pick one from the list (each has its button's icon). While the map is north up, the compass steps aside first.</li><li><strong>Toolbar</strong> (bottom): <strong>Spots</strong>, <strong>Record</strong>, <strong>Measure</strong>, <strong>Forecast</strong>, <strong>Weather</strong> and <strong>More</strong> (your tracks, offline maps, areas, help and settings).</li><li><strong>Blue dot</strong>: you. <strong>Shaded color</strong>: public land.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>The map is blank or gray.</em> You have no signal and haven't downloaded this area. See\n<a href=\"#howto/download-an-offline-area\" data-howto=\"download-an-offline-area\">Download a map for no-signal use</a>.</li><li><em>The map keeps jumping back to you.</em> Following is on. Drag the map once, or see\n<a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">Follow your location</a>.</li><li><em>The map is turned.</em> Tap the compass (<strong>Set north up</strong> or <strong>Turns with me</strong>) to put north back up.</li><li><em>A spot looks faded at the edge of the search bar or a button.</em> It's behind them. Drag the map to bring it out. A\nfaded spot can't be tapped, so a tap next to the search bar never picks a spot you can't see.</li></ul>\n</details>"
   },
   {
    "slug": "follow-your-location",
@@ -238,14 +238,16 @@
   {
    "slug": "check-gps-accuracy",
    "title": "Check how accurate your GPS is (the GPS pill)",
-   "summary": "The pill beside the coordinates says how far off your blue dot may be, from Good (within 33 ft) to Poor or No fix.",
+   "summary": "The pill beside the coordinates says how far off your blue dot may be, from GPS good (within 33 ft) to GPS weak or No GPS fix.",
    "keywords": [
     "gps pill",
     "accuracy",
     "good",
     "fair",
+    "weak",
     "poor",
     "no fix",
+    "within",
     "signal",
     "blue circle",
     "satellites"
@@ -255,6 +257,8 @@
     "gps is off",
     "how accurate is my location",
     "gps says poor",
+    "gps weak",
+    "wait a moment",
     "no fix",
     "location jumping around",
     "bad gps under trees"
@@ -264,8 +268,8 @@
    "disclaimers": [
     "gps-accuracy"
    ],
-   "text": "Beside the coordinates at the top of the map (and on Tracks while recording) a pill shows how far off your blue dot may be, for example ±16 ft · Good . 1. Look at the GPS pill next to the coordinate pill. 2. Read the rating: - Good : within 33 ft (10 m). A good time to mark a spot. - Fair : within 100 ft (30 m). Usual under heavy leaves or in a hollow. - Poor : further off. The phone is guessing. - No fix : no new position for 15 seconds (2 minutes in the web app, where the browser may only update when you move). 3. Tap the pill for the live GPS page. - The light-blue circle around the blue dot is the same distance. - Under heavy cover, stand still for half a minute or step into an opening before you mark a spot. - The pill shows only while the app is already using your location, and uses no extra battery.",
-   "html": "<p>Beside the coordinates at the top of the map (and on Tracks while recording) a pill shows how far off your blue dot\nmay be, for example <strong>±16 ft · Good</strong>.</p>\n<ol><li>Look at the GPS pill next to the coordinate pill.</li><li>Read the rating:\n<ul><li><strong>Good</strong>: within 33 ft (10 m). A good time to mark a spot.</li><li><strong>Fair</strong>: within 100 ft (30 m). Usual under heavy leaves or in a hollow.</li><li><strong>Poor</strong>: further off. The phone is guessing.</li><li><strong>No fix</strong>: no new position for 15 seconds (2 minutes in the web app, where the browser may only update when\nyou move).</li></ul></li><li>Tap the pill for the live <a href=\"#howto/see-live-gps-details\" data-howto=\"see-live-gps-details\">GPS page</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-gps-pill.webp\" alt=\"The top of the map: the coordinate pill and the GPS pill reading plus or minus 16 ft, Good\" loading=\"lazy\"></p>\n<ul><li>The light-blue circle around the blue dot is the same distance.</li><li>Under heavy cover, stand still for half a minute or step into an opening before you mark a spot.</li><li>The pill shows only while the app is already using your location, and uses no extra battery.</li></ul>"
+   "text": "Beside the coordinates at the top of the map (and on Tracks while recording) a pill shows how far off your blue dot may be, for example GPS good · within 16 ft . 1. Look at the GPS pill next to the coordinate pill. 2. Read the rating: - GPS good : within 33 ft (10 m). A good time to mark a spot. - GPS fair : within 100 ft (30 m). Usual under heavy leaves or in a hollow. - GPS weak · within 90 ft, wait a moment : further off. The phone is guessing (the GPS page calls this Poor ). - No GPS fix : no new position for 15 seconds (2 minutes in the web app, where the browser may only update when you move). 3. Tap the pill for the live GPS page. - The light-blue circle around the blue dot is the same distance. - Under heavy cover, stand still for half a minute or step into an opening before you mark a spot. - The pill shows only while the app is already using your location, and uses no extra battery.",
+   "html": "<p>Beside the coordinates at the top of the map (and on Tracks while recording) a pill shows how far off your blue dot\nmay be, for example <strong>GPS good · within 16 ft</strong>.</p>\n<ol><li>Look at the GPS pill next to the coordinate pill.</li><li>Read the rating:\n<ul><li><strong>GPS good</strong>: within 33 ft (10 m). A good time to mark a spot.</li><li><strong>GPS fair</strong>: within 100 ft (30 m). Usual under heavy leaves or in a hollow.</li><li><strong>GPS weak · within 90 ft, wait a moment</strong>: further off. The phone is guessing (the GPS page calls this\n<strong>Poor</strong>).</li><li><strong>No GPS fix</strong>: no new position for 15 seconds (2 minutes in the web app, where the browser may only update\nwhen you move).</li></ul></li><li>Tap the pill for the live <a href=\"#howto/see-live-gps-details\" data-howto=\"see-live-gps-details\">GPS page</a>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-gps-pill.webp\" alt=\"The top of the map: the coordinate pill with its Share button, and the GPS pill reading GPS good, within 16 ft\" loading=\"lazy\"></p>\n<ul><li>The light-blue circle around the blue dot is the same distance.</li><li>Under heavy cover, stand still for half a minute or step into an opening before you mark a spot.</li><li>The pill shows only while the app is already using your location, and uses no extra battery.</li></ul>"
   },
   {
    "slug": "see-live-gps-details",
@@ -836,35 +840,41 @@
    "disclaimers": [
     "gps-accuracy"
    ],
-   "text": "1. Press and hold the map where you want the spot, for about a second. 2. Type a name at the top, e.g. \"Creek bottom camera\". 3. Pick a Type from the grid (see Choose a spot's type). 4. Add Notes and Photos if you like. 5. Tap Save in the bar at the bottom of the screen. (Tap Cancel to throw it away. Nothing is saved until you tap Save. If you tap Back after changing something, the app asks Keep your changes? : Save, Discard or keep editing.) Other ways to make a spot: - Tap the Mark spot button to mark where you stand (see Mark where you're standing). - Tap Spots → Add spot , then type or paste coordinates. - Tap Save spot on a search pin or on a location someone sent you. - Tap land on the map, then Mark spot on its card: the spot starts where you tapped. More detail - Long-press does nothing. Hold still for about a second; moving your finger cancels it. If you're measuring, tap Done first. - Save is gray. The coordinates aren't valid. Check the red note under the latitude or longitude box.",
-   "html": "<ol><li><strong>Press and hold</strong> the map where you want the spot, for about a second.</li><li>Type a <strong>name</strong> at the top, e.g. &quot;Creek bottom camera&quot;.</li><li>Pick a <strong>Type</strong> from the grid (see <a href=\"#howto/choose-a-spot-type\" data-howto=\"choose-a-spot-type\">Choose a spot's type</a>).</li><li>Add <strong>Notes</strong> and <strong>Photos</strong> if you like.</li><li>Tap <strong>Save</strong> in the bar at the bottom of the screen. (Tap <strong>Cancel</strong> to throw it away. Nothing is saved until you tap\nSave. If you tap Back after changing something, the app asks <strong>Keep your changes?</strong>: Save, Discard or keep editing.)</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spot-new.webp\" alt=\"A new spot named Creek bottom camera with its Type grid, and Cancel and Save at the bottom\" loading=\"lazy\"></p>\n<p>Other ways to make a spot:</p>\n<ul><li>Tap the <strong>Mark spot</strong> button to mark where you stand (see <a href=\"#howto/mark-your-location\" data-howto=\"mark-your-location\">Mark where you're standing</a>).</li><li>Tap <strong>Spots → Add spot</strong>, then type or paste coordinates.</li><li>Tap <strong>Save spot</strong> on a search pin or on a location someone sent you.</li><li>Tap land on the map, then <strong>Mark spot</strong> on its card: the spot starts where you tapped.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>Long-press does nothing.</em> Hold still for about a second; moving your finger cancels it. If you're measuring, tap\n<strong>Done</strong> first.</li><li><em>Save is gray.</em> The coordinates aren't valid. Check the red note under the latitude or longitude box.</li></ul>\n</details>"
+   "text": "1. Press and hold the map where you want the spot, for about a second. 2. Type a name at the top, e.g. \"Creek bottom camera\". 3. Pick a Type from the grid (see Choose a spot's type). 4. Add Notes and Photos if you like. 5. Tap Save in the bar at the bottom of the screen. (Tap Cancel to throw it away. Nothing is saved until you tap Save. If you tap Back after changing something, the app asks Keep your changes? : Save, Discard or keep editing.) Other ways to make a spot: - Tap the Mark spot button: where you stand, or at the + in the middle of the map (see Mark where you're standing). - Tap Spots → Add spot , then type or paste coordinates. - Tap Save spot on a search pin or on a location someone sent you. - Tap land on the map, then Mark spot on its card: the spot starts where you tapped. More detail - Long-press does nothing. Hold still for about a second; moving your finger cancels it. If you're measuring, tap Done first. - Save is gray. The coordinates aren't valid. Check the red note under the latitude or longitude box.",
+   "html": "<ol><li><strong>Press and hold</strong> the map where you want the spot, for about a second.</li><li>Type a <strong>name</strong> at the top, e.g. &quot;Creek bottom camera&quot;.</li><li>Pick a <strong>Type</strong> from the grid (see <a href=\"#howto/choose-a-spot-type\" data-howto=\"choose-a-spot-type\">Choose a spot's type</a>).</li><li>Add <strong>Notes</strong> and <strong>Photos</strong> if you like.</li><li>Tap <strong>Save</strong> in the bar at the bottom of the screen. (Tap <strong>Cancel</strong> to throw it away. Nothing is saved until you tap\nSave. If you tap Back after changing something, the app asks <strong>Keep your changes?</strong>: Save, Discard or keep editing.)</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}spot-new.webp\" alt=\"A new spot named Creek bottom camera with its Type grid, and Cancel and Save at the bottom\" loading=\"lazy\"></p>\n<p>Other ways to make a spot:</p>\n<ul><li>Tap the <strong>Mark spot</strong> button: where you stand, or at the <strong>+</strong> in the middle of the map (see\n<a href=\"#howto/mark-your-location\" data-howto=\"mark-your-location\">Mark where you're standing</a>).</li><li>Tap <strong>Spots → Add spot</strong>, then type or paste coordinates.</li><li>Tap <strong>Save spot</strong> on a search pin or on a location someone sent you.</li><li>Tap land on the map, then <strong>Mark spot</strong> on its card: the spot starts where you tapped.</li></ul>\n<details>\n<summary>More detail</summary>\n<ul><li><em>Long-press does nothing.</em> Hold still for about a second; moving your finger cancels it. If you're measuring, tap\n<strong>Done</strong> first.</li><li><em>Save is gray.</em> The coordinates aren't valid. Check the red note under the latitude or longitude box.</li></ul>\n</details>"
   },
   {
    "slug": "mark-your-location",
-   "title": "Mark where you're standing",
-   "summary": "Tap the Mark spot button (pin with a plus) on the map to make a spot at your GPS position.",
+   "title": "Mark where you're standing (or the place at the +)",
+   "summary": "Tap Mark spot (pin with a plus). Following you, the spot goes where you stand; otherwise pick Where I'm standing or At the + on the map.",
    "keywords": [
     "mark my location",
     "current location",
     "here",
     "pin",
     "spot",
-    "gps"
+    "gps",
+    "mark spot",
+    "map center",
+    "plus"
    ],
    "synonyms": [
     "save where i am",
     "mark this spot",
     "drop a pin here",
     "mark my stand from the tree",
-    "save my position"
+    "save my position",
+    "mark the ridge",
+    "mark a place on the map",
+    "where should the spot go"
    ],
    "section": "Spots",
-   "image": "map-overview.webp",
+   "image": "map-mark-where.webp",
    "disclaimers": [
     "gps-accuracy"
    ],
-   "text": "1. Wait until the GPS pill says Good if you can. 2. Tap the Mark spot button (the pin with a plus, third round button on the right). 3. A new spot opens at your position. Name it, pick a type and tap Save . Under heavy cover GPS drifts: stand still for half a minute or step into an opening before you mark a spot you need to find again.",
-   "html": "<ol><li>Wait until the <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">GPS pill</a> says <strong>Good</strong> if you can.</li><li>Tap the <strong>Mark spot</strong> button (the pin with a plus, third round button on the right).</li><li>A new spot opens at your position. Name it, pick a type and tap <strong>Save</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-overview.webp\" alt=\"The main map with the Mark spot button among the round buttons on the right\" loading=\"lazy\"></p>\n<p>Under heavy cover GPS drifts: stand still for half a minute or step into an opening before you mark a spot you need\nto find again.</p>"
+   "text": "1. Wait until the GPS pill says GPS good if you can. 2. Tap the Mark spot button (the pin with a plus, among the round buttons on the right). 3. If the map is following you ( My location is green), the new spot opens at your position right away. 4. Otherwise the app asks Where should the spot go? : - Where I'm standing : your blue dot, with how close the GPS is (\"within 16 ft\"). - At the + on the map : the small + in the middle of the map. Move the map first so the + sits on the ridge, tree or crossing you want. 5. Name the new spot, pick a type and tap Save . - Pressing and holding anywhere on the map also makes a spot right there (see Add a spot). - Cancel closes the question without making a spot. Under heavy cover GPS drifts: stand still for half a minute or step into an opening before you mark a spot you need to find again.",
+   "html": "<ol><li>Wait until the <a href=\"#howto/check-gps-accuracy\" data-howto=\"check-gps-accuracy\">GPS pill</a> says <strong>GPS good</strong> if you can.</li><li>Tap the <strong>Mark spot</strong> button (the pin with a plus, among the round buttons on the right).</li><li>If the map is following you (<strong>My location</strong> is green), the new spot opens at your position right away.</li><li>Otherwise the app asks <strong>Where should the spot go?</strong>:\n<ul><li><strong>Where I'm standing</strong>: your blue dot, with how close the GPS is (&quot;within 16 ft&quot;).</li><li><strong>At the + on the map</strong>: the small <strong>+</strong> in the middle of the map. Move the map first so the <strong>+</strong> sits on the\nridge, tree or crossing you want.</li></ul></li><li>Name the new spot, pick a type and tap <strong>Save</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-mark-where.webp\" alt=\"Where should the spot go? with Where I'm standing (the blue dot, within 16 ft) and At the + on the map\" loading=\"lazy\"></p>\n<ul><li>Pressing and holding anywhere on the map also makes a spot right there (see <a href=\"#howto/add-a-spot\" data-howto=\"add-a-spot\">Add a spot</a>).</li><li><strong>Cancel</strong> closes the question without making a spot.</li></ul>\n<p>Under heavy cover GPS drifts: stand still for half a minute or step into an opening before you mark a spot you need\nto find again.</p>"
   },
   {
    "slug": "choose-a-spot-type",
@@ -1020,8 +1030,8 @@
    "disclaimers": [
     "gps-accuracy"
    ],
-   "text": "1. Spots whose icons would cover each other show as one round badge with a number, and a label like 2 spots . 2. Tap the badge. A Which spot? list shows the spots in it. 3. Tap the one you want. It's picked, with its card (see Pick a spot on the map). Cancel closes the list. - Zoom in and the badge splits into the separate spots. - Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs. A name with no room on any side, or that would be cut off at the screen's edge or covered by the buttons, hides until you zoom in or move the map.",
-   "html": "<ol><li>Spots whose icons would cover each other show as one round badge with a number, and a label like <strong>2 spots</strong>.</li><li>Tap the badge. A <strong>Which spot?</strong> list shows the spots in it.</li><li>Tap the one you want. It's picked, with its card (see <a href=\"#howto/select-a-spot-on-the-map\" data-howto=\"select-a-spot-on-the-map\">Pick a spot on the map</a>).\n<strong>Cancel</strong> closes the list.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spots-stacked.webp\" alt=\"Two spots a few steps apart shown as one &quot;2 spots&quot; badge on the map\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}map-which-spot.webp\" alt=\"The Which spot? list with the two spots in the badge, and Cancel\" loading=\"lazy\"></p>\n<ul><li>Zoom in and the badge splits into the separate spots.</li><li>Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs. A name with no room on any side, or that would be cut off at the screen's edge or covered by the buttons, hides until you zoom in or move the map.</li></ul>"
+   "text": "1. Spots whose icons would cover each other show as one round badge with a number, and a label like 2 spots . 2. Tap the badge. A Which spot? list shows the spots in it. 3. Tap the one you want. It's picked, with its card (see Pick a spot on the map). Cancel closes the list. - Zoom in and the badge splits into the separate spots. - Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs. A long name with no room shows a short form in smaller type (\"Feeder came…\"). Only a name with no room even for that hides until you zoom in or move the map. Tap a spot to see its full name.",
+   "html": "<ol><li>Spots whose icons would cover each other show as one round badge with a number, and a label like <strong>2 spots</strong>.</li><li>Tap the badge. A <strong>Which spot?</strong> list shows the spots in it.</li><li>Tap the one you want. It's picked, with its card (see <a href=\"#howto/select-a-spot-on-the-map\" data-howto=\"select-a-spot-on-the-map\">Pick a spot on the map</a>).\n<strong>Cancel</strong> closes the list.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-spots-stacked.webp\" alt=\"Two spots a few steps apart shown as one &quot;2 spots&quot; badge on the map\" loading=\"lazy\"></p>\n<p class=\"shot\"><img src=\"{{IMG}}map-which-spot.webp\" alt=\"The Which spot? list with the two spots in the badge, and Cancel\" loading=\"lazy\"></p>\n<ul><li>Zoom in and the badge splits into the separate spots.</li><li>Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs.\nA long name with no room shows a short form in smaller type (&quot;Feeder came…&quot;). Only a name with no room even for\nthat hides until you zoom in or move the map. Tap a spot to see its full name.</li></ul>"
   },
   {
    "slug": "adjust-a-spot-from-the-map",
@@ -1472,7 +1482,7 @@
   {
    "slug": "share-your-location",
    "title": "Share or copy where you are",
-   "summary": "Tap the coordinate pill, then Share my position or Copy my position (or the map center, marked + on the map).",
+   "summary": "Tap Share on the coordinate pill, then Share my position or Copy my position (or the map center, marked + on the map).",
    "keywords": [
     "coordinates",
     "share location",
@@ -1497,13 +1507,13 @@
     "live-locations",
     "gps-accuracy"
    ],
-   "text": "The coordinate pill under the search bar says whose coordinates it shows: - You (blue): while the map follows you, it shows your GPS position. - Map center : otherwise it shows the center of the map, marked with a small + on the map. 1. Tap the coordinate pill . The menu's title shows your position and, when it differs, the map center. 2. Tap Share my position to send it as text with a Google Maps link, or Copy my position to put it on the clipboard. 3. To send another place instead, move the map so the + sits on it and tap Share the map center or Copy the map center . With no GPS fix yet, the menu only offers the map center and says so. Nothing is sent until you pick an app and send it yourself. \"Copied (this device has no share sheet)\" means your browser can't share: paste the text into your messaging app.",
-   "html": "<p>The coordinate pill under the search bar says whose coordinates it shows:</p>\n<ul><li><strong>You</strong> (blue): while the map <a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">follows you</a>, it shows your GPS position.</li><li><strong>Map center</strong>: otherwise it shows the center of the map, marked with a small <strong>+</strong> on the map.</li></ul>\n<ol><li>Tap the <strong>coordinate pill</strong>. The menu's title shows your position and, when it differs, the map center.</li><li>Tap <strong>Share my position</strong> to send it as text with a Google Maps link, or <strong>Copy my position</strong> to put it on the\nclipboard.</li><li>To send another place instead, move the map so the <strong>+</strong> sits on it and tap <strong>Share the map center</strong> or <strong>Copy the\nmap center</strong>. With no GPS fix yet, the menu only offers the map center and says so.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-coordinates-menu.webp\" alt=\"The coordinate menu: your position and the map center at the top, then Take a photo with my position, Share my position, Copy my position and the map center options\" loading=\"lazy\"></p>\n<p>Nothing is sent until you pick an app and send it yourself. &quot;Copied (this device has no share sheet)&quot; means your\nbrowser can't share: paste the text into your messaging app.</p>"
+   "text": "The coordinate pill under the search bar says whose coordinates it shows: - You (blue): while the map follows you, it shows your GPS position. - Map center (+) : otherwise it shows the center of the map, marked with a small + on the map. 1. Tap the coordinate pill (its white Share button, or anywhere on it). The menu's title shows your position and, when it differs, the map center. 2. Tap Share my position to send it as text with a Google Maps link, or Copy my position to put it on the clipboard. 3. To send another place instead, move the map so the + sits on it and tap Share the map center or Copy the map center . With no GPS fix yet, the menu only offers the map center and says so. Nothing is sent until you pick an app and send it yourself. \"Copied (this device has no share sheet)\" means your browser can't share: paste the text into your messaging app.",
+   "html": "<p>The coordinate pill under the search bar says whose coordinates it shows:</p>\n<ul><li><strong>You</strong> (blue): while the map <a href=\"#howto/follow-your-location\" data-howto=\"follow-your-location\">follows you</a>, it shows your GPS position.</li><li><strong>Map center (+)</strong>: otherwise it shows the center of the map, marked with a small <strong>+</strong> on the map.</li></ul>\n<ol><li>Tap the <strong>coordinate pill</strong> (its white <strong>Share</strong> button, or anywhere on it). The menu's title shows your position\nand, when it differs, the map center.</li><li>Tap <strong>Share my position</strong> to send it as text with a Google Maps link, or <strong>Copy my position</strong> to put it on the\nclipboard.</li><li>To send another place instead, move the map so the <strong>+</strong> sits on it and tap <strong>Share the map center</strong> or <strong>Copy the\nmap center</strong>. With no GPS fix yet, the menu only offers the map center and says so.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-coordinates-menu.webp\" alt=\"The coordinate menu: your position and the map center at the top, then Take a photo with my position, Share my position, Copy my position and the map center options\" loading=\"lazy\"></p>\n<p>Nothing is sent until you pick an app and send it yourself. &quot;Copied (this device has no share sheet)&quot; means your\nbrowser can't share: paste the text into your messaging app.</p>"
   },
   {
    "slug": "share-a-photo-with-coordinates",
    "title": "Send a photo stamped with the coordinates",
-   "summary": "Tap the coordinate pill, then Take a photo with my position or Add my position to a saved photo: the coordinates and time are stamped onto the picture.",
+   "summary": "Tap Share on the coordinate pill, then Take a photo with my position or Add my position to a saved photo: the coordinates and time are stamped onto the picture.",
    "keywords": [
     "photo",
     "stamp",
@@ -1526,8 +1536,8 @@
     "share-location",
     "live-locations"
    ],
-   "text": "Useful when the coordinates must arrive even through apps that drop the message text. 1. Tap the coordinate pill . 2. Tap Take a photo with my position to take a new picture, or Add my position to a saved photo to use one you have. With no GPS fix yet, these use the map center (the + on the map) and say so. 3. Pick an app and send it. The coordinates and time are drawn onto the picture. Think before sharing photos of private land or people.",
-   "html": "<p>Useful when the coordinates must arrive even through apps that drop the message text.</p>\n<ol><li>Tap the <strong>coordinate pill</strong>.</li><li>Tap <strong>Take a photo with my position</strong> to take a new picture, or <strong>Add my position to a saved photo</strong> to use one you\nhave. With no GPS fix yet, these use the <strong>map center</strong> (the <strong>+</strong> on the map) and say so.</li><li>Pick an app and send it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-coordinates-menu.webp\" alt=\"The coordinate menu with Take a photo with my position and Add my position to a saved photo\" loading=\"lazy\"></p>\n<p>The coordinates and time are drawn onto the picture. Think before sharing photos of private land or people.</p>"
+   "text": "Useful when the coordinates must arrive even through apps that drop the message text. 1. Tap Share on the coordinate pill (under the search bar). 2. Tap Take a photo with my position to take a new picture, or Add my position to a saved photo to use one you have. With no GPS fix yet, these use the map center (the + on the map) and say so. 3. Pick an app and send it. The coordinates and time are drawn onto the picture. Think before sharing photos of private land or people.",
+   "html": "<p>Useful when the coordinates must arrive even through apps that drop the message text.</p>\n<ol><li>Tap <strong>Share</strong> on the <strong>coordinate pill</strong> (under the search bar).</li><li>Tap <strong>Take a photo with my position</strong> to take a new picture, or <strong>Add my position to a saved photo</strong> to use one you\nhave. With no GPS fix yet, these use the <strong>map center</strong> (the <strong>+</strong> on the map) and say so.</li><li>Pick an app and send it.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}map-coordinates-menu.webp\" alt=\"The coordinate menu with Take a photo with my position and Add my position to a saved photo\" loading=\"lazy\"></p>\n<p>The coordinates and time are drawn onto the picture. Think before sharing photos of private land or people.</p>"
   },
   {
    "slug": "change-coordinate-format",
@@ -1551,8 +1561,8 @@
    "section": "Sharing",
    "image": "settings-units.webp",
    "disclaimers": [],
-   "text": "1. Tap More and scroll to Units & display . 2. Under Coordinates , tap Decimal (36.08000, -84.86400), Deg Min Sec or MGRS . Or tap the coordinate pill on the map and tap Show as … to switch on the spot. Search understands all three.",
-   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Units &amp; display</strong>.</li><li>Under <strong>Coordinates</strong>, tap <strong>Decimal</strong> (36.08000, -84.86400), <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p>Or tap the coordinate pill on the map and tap <strong>Show as …</strong> to switch on the spot. Search understands all three.</p>"
+   "text": "1. Tap More and scroll to Units & display . 2. Under Coordinates , tap Decimal (36.08000, -84.86400), Deg Min Sec or MGRS . Or tap Share on the coordinate pill on the map and tap Show as … to switch on the spot. Search understands all three.",
+   "html": "<ol><li>Tap <strong>More</strong> and scroll to <strong>Units &amp; display</strong>.</li><li>Under <strong>Coordinates</strong>, tap <strong>Decimal</strong> (36.08000, -84.86400), <strong>Deg Min Sec</strong> or <strong>MGRS</strong>.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}settings-units.webp\" alt=\"Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length\" loading=\"lazy\"></p>\n<p>Or tap <strong>Share</strong> on the coordinate pill on the map and tap <strong>Show as …</strong> to switch on the spot. Search understands all three.</p>"
   },
   {
    "slug": "open-a-location-someone-sent",
@@ -1696,8 +1706,8 @@
     "gps-accuracy",
     "not-survey"
    ],
-   "text": "1. Tap Measure on the toolbar. Line is on in the Line / Area switch. 2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap Spot to pick My location or a spot from a list, nearest first. 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you (\"0.99 mi · Point → Truck parking\"). To start from a place on some land, tap the land, then Measure on its card: the first point is where you tapped. 4. Undo removes the last point. Tap Done (or press Android's back button) to finish. Want to keep it? See Save a measured area or line.",
-   "html": "<ol><li>Tap <strong>Measure</strong> on the toolbar. <strong>Line</strong> is on in the <strong>Line / Area</strong> switch.</li><li>Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap <strong>Spot</strong> to pick\n<strong>My location</strong> or a spot from a list, nearest first.</li><li>The bar at the bottom shows the total distance, and names the ends when they're spots or you\n(&quot;0.99 mi · Point → Truck parking&quot;).\nTo start from a place on some land, tap the land, then <strong>Measure</strong> on its card: the first point is where you tapped.</li></ol>\n<ol start=\"4\"><li><strong>Undo</strong> removes the last point. Tap <strong>Done</strong> (or press Android's back button) to finish.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}measure-distance.webp\" alt=\"Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking\" loading=\"lazy\"></p>\n<p>Want to keep it? See <a href=\"#howto/save-a-measured-area\" data-howto=\"save-a-measured-area\">Save a measured area or line</a>.</p>"
+   "text": "1. Tap Measure on the toolbar. Line is on in the Line / Area switch. 2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap From a spot to pick My location or one of your spots from a list, nearest first. 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you (\"0.99 mi · Point → Truck parking\"). 4. Undo removes the last point. Tap Done (or press Android's back button) to finish. To start from a place on some land, tap the land, then Measure on its card: the first point is where you tapped. Want to keep it? See Save a measured area or line.",
+   "html": "<ol><li>Tap <strong>Measure</strong> on the toolbar. <strong>Line</strong> is on in the <strong>Line / Area</strong> switch.</li><li>Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap <strong>From a spot</strong> to pick\n<strong>My location</strong> or one of your spots from a list, nearest first.</li><li>The bar at the bottom shows the total distance, and names the ends when they're spots or you\n(&quot;0.99 mi · Point → Truck parking&quot;).</li><li><strong>Undo</strong> removes the last point. Tap <strong>Done</strong> (or press Android's back button) to finish.</li></ol>\n<p>To start from a place on some land, tap the land, then <strong>Measure</strong> on its card: the first point is where you tapped.</p>\n<p class=\"shot\"><img src=\"{{IMG}}measure-distance.webp\" alt=\"Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking\" loading=\"lazy\"></p>\n<p>Want to keep it? See <a href=\"#howto/save-a-measured-area\" data-howto=\"save-a-measured-area\">Save a measured area or line</a>.</p>"
   },
   {
    "slug": "measure-acres",
@@ -3031,6 +3041,8 @@
     "location jumping",
     "blue dot in the wrong place",
     "gps says poor",
+    "gps weak",
+    "wait a moment",
     "no fix"
    ],
    "section": "Quick fixes",
@@ -3038,8 +3050,8 @@
    "disclaimers": [
     "gps-accuracy"
    ],
-   "text": "1. Stand still for half a minute. 2. Hold the phone up, screen to the sky, away from your body and pack. 3. Step into an opening or onto a ridge, away from bluffs. 4. Check that location is allowed: see Turn on location for the app. 5. Tap the GPS pill to watch the GPS page improve. Web app: \"No fix\" waits 2 minutes, because browsers may only send a new position when you move.",
-   "html": "<ol><li>Stand still for half a minute.</li><li>Hold the phone up, screen to the sky, away from your body and pack.</li><li>Step into an opening or onto a ridge, away from bluffs.</li><li>Check that location is allowed: see <a href=\"#howto/turn-on-location\" data-howto=\"turn-on-location\">Turn on location for the app</a>.</li><li>Tap the GPS pill to watch the <a href=\"#howto/see-live-gps-details\" data-howto=\"see-live-gps-details\">GPS page</a> improve.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}gps-page.webp\" alt=\"The GPS page with the rating, accuracy and the last 5 minutes\" loading=\"lazy\"></p>\n<p>Web app: &quot;No fix&quot; waits 2 minutes, because browsers may only send a new position when you move.</p>"
+   "text": "1. Stand still for half a minute. 2. Hold the phone up, screen to the sky, away from your body and pack. 3. Step into an opening or onto a ridge, away from bluffs. 4. Check that location is allowed: see Turn on location for the app. 5. Tap the GPS pill to watch the GPS page improve. The GPS pill on the map says GPS weak or No GPS fix for these. Web app: \"No fix\" waits 2 minutes, because browsers may only send a new position when you move.",
+   "html": "<ol><li>Stand still for half a minute.</li><li>Hold the phone up, screen to the sky, away from your body and pack.</li><li>Step into an opening or onto a ridge, away from bluffs.</li><li>Check that location is allowed: see <a href=\"#howto/turn-on-location\" data-howto=\"turn-on-location\">Turn on location for the app</a>.</li><li>Tap the GPS pill to watch the <a href=\"#howto/see-live-gps-details\" data-howto=\"see-live-gps-details\">GPS page</a> improve.</li></ol>\n<p class=\"shot\"><img src=\"{{IMG}}gps-page.webp\" alt=\"The GPS page with the rating, accuracy and the last 5 minutes\" loading=\"lazy\"></p>\n<p>The GPS pill on the map says <strong>GPS weak</strong> or <strong>No GPS fix</strong> for these.</p>\n<p>Web app: &quot;No fix&quot; waits 2 minutes, because browsers may only send a new position when you move.</p>"
   },
   {
    "slug": "fix-compass-not-turning",
@@ -3314,7 +3326,7 @@
   "land-data-sources.webp": "ee295656ab90",
   "land-parcel-card.webp": "13bd960734f1",
   "land-parcel-details.webp": "72ba35143c85",
-  "land-parcel-lines.webp": "99b12627bbcc",
+  "land-parcel-lines.webp": "1b249e081c5d",
   "land-parcel-location.webp": "8addb9fdf40d",
   "land-permission-tracker.webp": "8d96084dc79f",
   "land-public-card.webp": "3f177dfdf457",
@@ -3322,21 +3334,22 @@
   "layers-legend.webp": "d16ab57f1ff3",
   "layers.webp": "8c3e44f78c1d",
   "licenses.webp": "4b7ae57603e3",
-  "map-coordinates-menu.webp": "9cf590bedc0c",
-  "map-dark-relief.webp": "90ac9f11174c",
-  "map-facing-cones.webp": "e8dadb79487a",
-  "map-gps-pill.webp": "84b5df8f7102",
+  "map-coordinates-menu.webp": "90736505ad05",
+  "map-dark-relief.webp": "d1a8fc5dedbb",
+  "map-facing-cones.webp": "da3b8423be40",
+  "map-gps-pill.webp": "2fe392a4e590",
   "map-keep-changes.webp": "c50e912c912b",
-  "map-overview.webp": "71a57cb98e20",
-  "map-satellite.webp": "7f30a164edf8",
+  "map-mark-where.webp": "32416d8572e3",
+  "map-overview.webp": "055cff5409d3",
+  "map-satellite.webp": "fae6484c05f5",
   "map-spot-adjust.webp": "c14bc20de5b9",
   "map-spot-move.webp": "5ebc6b786613",
   "map-spot-selected.webp": "d19cef98d0a9",
-  "map-spots-stacked.webp": "7fc1bb863ac2",
-  "map-which-spot.webp": "64d4bc8e42cb",
-  "measure-area.webp": "1e8553b5a65b",
-  "measure-distance.webp": "cd86a75cfb75",
-  "measure-save.webp": "bbcc93f8b7e5",
+  "map-spots-stacked.webp": "83e108d28f57",
+  "map-which-spot.webp": "9959d7517567",
+  "measure-area.webp": "57b3089a9d9a",
+  "measure-distance.webp": "7daa1700f8ac",
+  "measure-save.webp": "8cd0f6d14ee2",
   "navigate.webp": "86d1b191b90f",
   "offline-done.webp": "cdf2623e55dd",
   "offline-empty.webp": "6bbc36cabb73",
@@ -3344,7 +3357,7 @@
   "privacy.webp": "7971437bbc78",
   "search-coordinates.webp": "b872d2b2d60a",
   "search-parcel-id.webp": "f3a6fa090bad",
-  "search-pin.webp": "dd936e435946",
+  "search-pin.webp": "610debcc450e",
   "search-places.webp": "d369e9bc2f39",
   "search-spots.webp": "379fc89767ab",
   "settings-data-legal.webp": "f6cff8ab9f79",
@@ -3372,11 +3385,11 @@
   "start-welcome.webp": "acac8441235f",
   "storage-drive.webp": "80e39fd1a470",
   "storage.webp": "282292debabb",
-  "track-record-ask.webp": "8e36b7ceb06f",
-  "track-recording.webp": "84cef5a36188",
+  "track-record-ask.webp": "e05ee753e148",
+  "track-recording.webp": "38931552cfb3",
   "tracks.webp": "c58c3e24f17c",
-  "wind-scent-cone-spot.webp": "5e29875117b2",
-  "wind-scent-cone.webp": "b98a65b45dce"
+  "wind-scent-cone-spot.webp": "a246a1abda43",
+  "wind-scent-cone.webp": "9e4a3d957233"
  },
  "site": "https://ilikehamradio.github.io/cheapHunter/guide/",
  "guide": "https://github.com/ilikehamradio/cheapHunter/blob/master/docs/user-guide.md"

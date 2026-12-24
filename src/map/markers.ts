@@ -70,11 +70,13 @@ export function setMarkerStacked(el: HTMLElement, on: boolean) {
 
 /**
  * Show a marker's label on a side of its pin (see placeLabels: under it, or beside or above it where that's taken),
- * or hide it where it collides on every side (`false`; the pin stays). `true` is under the pin.
+ * or hide it where it collides on every side (`false`; the pin stays). `true` is under the pin. `short`: in its short
+ * form, smaller and cut with "…" (the full name stays in the marker's screen-reader name and shows on tap).
  */
-export function setLabelShown(el: HTMLElement, on: boolean | LabelSide) {
+export function setLabelShown(el: HTMLElement, on: boolean | LabelSide, short = false) {
   const side = on === true ? 'below' : on;
   el.classList.toggle('label-off', !side);
+  el.classList.toggle('lbl-short', !!side && short);
   for (const s of ['right', 'left', 'above'] as const) el.classList.toggle(`lbl-${s}`, side === s);
 }
 

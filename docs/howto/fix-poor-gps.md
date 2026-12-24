@@ -2,7 +2,7 @@
 title: Fix a GPS that says Poor or No fix
 summary: Stand still for half a minute, hold the phone up, or step into an opening; heavy timber and hollows block GPS.
 keywords: poor, no fix, gps, accuracy, drifting, under trees
-synonyms: gps is wrong, location jumping, blue dot in the wrong place, gps says poor, no fix
+synonyms: gps is wrong, location jumping, blue dot in the wrong place, gps says poor, gps weak, wait a moment, no fix
 section: Quick fixes
 order: 30
 image: gps-page.webp
@@ -15,5 +15,7 @@ disclaimers: gps-accuracy
 5. Tap the GPS pill to watch the [GPS page](see-live-gps-details.md) improve.
 
 ![The GPS page with the rating, accuracy and the last 5 minutes](../images/gps-page.webp)
+
+The GPS pill on the map says **GPS weak** or **No GPS fix** for these.
 
 Web app: "No fix" waits 2 minutes, because browsers may only send a new position when you move.

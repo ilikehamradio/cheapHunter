@@ -31,6 +31,7 @@ import { coordLines, stampImage } from '../lib/coordPhoto';
 import { startTrackAsked, stopTrackAsked } from '../composables/trackStop';
 import { swallowGhostTap } from '../lib/ghostTap';
 import { coordMenu as buildCoordMenu, coordSource, SOURCE_CAPTION } from '../lib/coordShare';
+import { markSpotSheet } from '../lib/markSpot';
 import { chooseFromGallery } from '../lib/platform/gallery';
 import { copyText, shareImage, shareText } from '../lib/platform/share';
 import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
@@ -52,7 +53,7 @@ import {
 import {
   groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
-import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
+import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
 import { areaLabelPoint, guessAreaLabel, lineLabelPoint, type Pt } from '../map/labelAnchors';
 import { controlsBottom } from '../map/mapControls';
 import { cardCap, cardComfort, FAB_CLEAR_PX, fabsBeside, fitFabs, toolsBadge } from '../map/fabFit';
@@ -249,7 +250,7 @@ async function onFabTools() {
   const pick = await choose<FabId>('Map tools', (fabFit.value?.more ?? []).map((id) => ({ text: fabWords(id), value: id, icon: fabIcon(id) })));
   if (pick === 'layers') router.push('/layers');
   else if (pick === 'locate') void onLocatePress();
-  else if (pick === 'mark') void markMyLocation();
+  else if (pick === 'mark') void markSpot();
   else if (pick === 'scent') mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' });
   else if (pick === 'compass') void onCompassPress();
 }
@@ -338,7 +339,7 @@ async function measureFromList() {
   const near = [...waypoints.value].sort((x, y) => distanceM(c, [x.lon, x.lat]) - distanceM(c, [y.lon, y.lat]));
   for (const w of near.slice(0, 30)) opts.push({ text: `${w.name} · ${formatDistance(distanceM(c, [w.lon, w.lat]), settings.units)}`, value: w.id });
   if (!opts.length) return toast('No spots yet. Tap the map to add points.');
-  const pick = await choose('Add a point', opts);
+  const pick = await choose('Next point: one of your spots, or you', opts);
   if (!pick) return;
   if (pick === 'me' && me.value) return addMeasurePt({ c: me.value.coord, name: 'You' });
   const w = waypoints.value.find((x) => x.id === pick);
@@ -542,6 +543,25 @@ async function welcomeLocate() {
     stop();
     go(v.coord);
   });
+}
+/**
+ * Mark spot: following you, the spot goes where you stand; otherwise a sheet asks "Where I'm standing" or "At the + on
+ * the map" (lib/markSpot.ts), with press-and-hold named as a shortcut.
+ */
+async function markSpot() {
+  const acc = me.value?.accuracy;
+  const sheet = markSpotSheet({
+    following: follow.value,
+    haveFix: !!me.value,
+    within: acc != null && Number.isFinite(acc) ? formatDistance(Math.round(acc), settings.units) : null,
+    denied: meStatus.value === 'denied',
+  });
+  if (!sheet) return markMyLocation();
+  // fixed at the tap: the map may move while the sheet is open
+  const [lon, lat] = mapBus.center;
+  const pick = await choose(sheet.header, sheet.options, { subHeader: sheet.subHeader });
+  if (pick === 'me') return markMyLocation();
+  if (pick === 'center') return openNewWaypoint(lon, lat);
 }
 /** Open a new (unsaved) waypoint where you're standing: pick the type / name, then Save. */
 async function markMyLocation() {
@@ -877,7 +897,8 @@ function highlightSelected(m: MlMap) {
 }
 watch([ready, selectedSpot], whenReady(highlightSelected));
 
-// stacked spots (see map/stacking.ts): markers overlapping on screen become one group badge; colliding labels hide
+// stacked spots (see map/stacking.ts): markers overlapping on screen become one group badge; colliding labels move,
+// then shorten, and hide only with no room left
 /** Group badges, by their members' ids joined: kept while the same spots stay grouped. */
 let groupMarkers = new Map<string, { marker: maplibregl.Marker; el: HTMLElement }>();
 /** Measured label widths (a label's width doesn't change; measuring forces a layout, so once each). */
@@ -895,7 +916,11 @@ function labelWidth(el: HTMLElement, text: string, selected: boolean) {
   if (selected) return label?.offsetWidth || guessLabelWidth(text, 160) + 12;
   let w = labelWidths.get(el);
   if (!w) {
+    // the full label's width, not its short form's (a renamed spot is measured again while it may be cut short)
+    const short = el.classList.contains('lbl-short');
+    if (short) el.classList.remove('lbl-short');
     w = label?.offsetWidth || 0;
+    if (short) el.classList.add('lbl-short');
     if (w) labelWidths.set(el, w);
   }
   return w || guessLabelWidth(text);
@@ -1112,12 +1137,12 @@ function layoutStacks(m: MlMap) {
     marker?.setOffset([dx, dy - 15]);
   }
   const shown = placeLabels(placed, { avoid: overlayBoxes(m), view: { w: wd, h: ht } });
-  for (const id of singles) setLabelShown(wpEls.get(id)!, shown.get(id) ?? false);
-  for (const [key, g] of groupMarkers) setLabelShown(g.el, shown.get(key) ?? false);
+  for (const id of singles) setLabelShown(wpEls.get(id)!, shown.get(id) ?? false, shown.short.has(id));
+  for (const [key, g] of groupMarkers) setLabelShown(g.el, shown.get(key) ?? false, shown.short.has(key));
   // the area labels keep off the spots' pins and labels
   markerBoxes = placed.flatMap((p) => {
     const side = shown.get(p.id);
-    return [pinBox(p.x, p.y, p.selected), ...(side ? [labelBox(p.x, p.y, p.w, p.selected, side)] : [])];
+    return [pinBox(p.x, p.y, p.selected), ...(side ? [labelBox(p.x, p.y, placedLabelW(p.w, shown.short.has(p.id)), p.selected, side)] : [])];
   });
   queueAreaLabels();
   queueFadeCovered();
@@ -1243,7 +1268,8 @@ onMounted(() => {
   if (typeof ResizeObserver === 'undefined') return;
   overlayWatch = new ResizeObserver(overlaysChanged);
   const wrap = bottomEl.value?.parentElement;
-  for (const el of [bottomEl.value, wrap?.querySelector('.top')]) if (el) overlayWatch.observe(el);
+  // the top bar as a whole, and the pills in it whose width changes without changing its height
+  for (const el of [bottomEl.value, wrap?.querySelector('.top'), wrap?.querySelector('.coord'), wrap?.querySelector('.gps-slot')]) if (el) overlayWatch.observe(el);
 });
 onBeforeUnmount(() => {
   overlayWatch?.disconnect();
@@ -1544,18 +1570,24 @@ function fly(t: typeof mapBus.flyTarget) {
               <button
                 class="pill coord"
                 :class="coordSrc"
-                :aria-label="`${SOURCE_CAPTION[coordSrc]}: ${pillText}. Share or copy`"
+                :aria-label="`${SOURCE_CAPTION[coordSrc]}: ${pillText}. Share, copy or put on a photo`"
                 data-test="coord-pill"
                 @click="coordMenu"
               >
-                <MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'plus'" :size="18" color="#fff" />
+                <!-- a place (pin), not "add" (+); the white Share chip says what a tap does (the whole pill is the button) -->
+                <MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'map-marker'" :size="18" color="#fff" />
                 <span class="coord-text">
                   <span class="coord-cap">{{ SOURCE_CAPTION[coordSrc] }}</span>
                   <span>{{ pillText }}</span>
                 </span>
                 <span v-if="status.fetching" class="spin" />
+                <span class="coord-share" aria-hidden="true" data-test="coord-share">
+                  <MdiIcon name="share-variant" :size="16" color="#1b1b1b" />Share
+                </span>
               </button>
-              <GpsMeter />
+              <!-- in a slot that's always there, so a change in the GPS pill's size ("No GPS fix" → "GPS good · within
+                   16 ft") lays the map labels out again (overlayWatch) -->
+              <div class="gps-slot"><GpsMeter /></div>
             </div>
             <button v-if="netState" class="pill offline" data-test="offline-pill" @click="router.push('/downloads')">
               <MdiIcon name="wifi-off" :size="16" color="#fff" />
@@ -1604,7 +1636,7 @@ function fly(t: typeof mapBus.flyTarget) {
             </span>
             <span class="fab-label">My location</span>
           </button>
-          <button v-show="fabOn('mark')" class="fab-item" aria-label="Mark spot: a spot at your location" data-test="fab-mark" @click="markMyLocation">
+          <button v-show="fabOn('mark')" class="fab-item" aria-label="Mark spot: where you stand or at the + on the map" data-test="fab-mark" @click="markSpot">
             <span class="fab"><MdiIcon name="map-marker-plus" /></span><span class="fab-label">Mark spot</span>
           </button>
           <button
@@ -1677,7 +1709,7 @@ function fly(t: typeof mapBus.flyTarget) {
               </button>
             </div>
             <div v-if="saveName === null" class="measure-btns">
-              <button class="mini" @click="measureFromList"><MdiIcon name="map-marker-outline" :size="16" color="#fff" />Spot</button>
+              <button class="mini" aria-label="From a spot: add one of your spots, or where you stand, as the next point" data-test="measure-from-spot" @click="measureFromList"><MdiIcon name="map-marker-outline" :size="16" color="#fff" />From a spot</button>
               <button class="mini" @click="measurePts = measurePts.slice(0, -1)"><MdiIcon name="undo" :size="16" color="#fff" />Undo</button>
               <button class="mini" @click="measurePts.length >= 2 && (saveName = '')">
                 <MdiIcon name="content-save-outline" :size="16" color="#fff" />Save
@@ -1793,8 +1825,39 @@ function fly(t: typeof mapBus.flyTarget) {
 .coord-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   line-height: 1.15;
   font-size: 14px;
+}
+/* a small phone (320 px): a little tighter, so degrees-minutes-seconds and Share still fit on one line above the
+   map buttons */
+@media (max-width: 359px) {
+  .coord {
+    padding: 7px 10px;
+  }
+  .coord-text {
+    font-size: 13px;
+  }
+  .coord-share {
+    gap: 3px;
+    margin-left: 4px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+}
+/* inside the pill, on its right: what a tap does */
+.coord-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: 6px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  background: #fff;
+  color: #1b1b1b;
+  font-size: 13px;
+  font-weight: 700;
 }
 .coord-cap {
   font-size: 11px;
@@ -1817,6 +1880,15 @@ function fly(t: typeof mapBus.flyTarget) {
 /* a spot is selected: the + steps back, so the selected pin and its card are what stands out */
 .center-mark.quiet {
   opacity: 0.4;
+}
+/* only the GPS pill's box: no gap or row of its own while it's hidden. On its own row it stays left of the map
+   buttons (the screen less the side margins, a round button and a gap): a long "GPS weak …" wraps instead */
+.gps-slot {
+  display: flex;
+  max-width: calc(100vw - 90px);
+}
+.gps-slot:empty {
+  display: none;
 }
 .coord-row {
   display: flex;

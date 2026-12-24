@@ -7,7 +7,7 @@ import { mapTapClosesSpot, spotBackHandler, STACK_PX, tapGroup } from '../../src
 import { mapBus } from '../../src/lib/mapBus';
 import { groupElement, setLabelShown, setMarkerStacked, waypointElement } from '../../src/map/markers';
 import { draftWaypoint } from '../../src/lib/markups';
-import { CENTER_MARK_R, centerMarkCovers, clearOfSelected, groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, selectedBox, type ScreenSpot } from '../../src/map/stacking';
+import { CENTER_MARK_R, centerMarkCovers, clearOfSelected, groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, selectedBox, SHORT_LABEL_W, type ScreenSpot } from '../../src/map/stacking';
 import { readFileSync } from 'node:fs';
 
 const at = (id: string, x: number, y: number, created = 0): ScreenSpot => ({ id, x, y, created });
@@ -159,6 +159,48 @@ describe('placeLabels', () => {
     expect(el.className).toBe('wp-marker wp-group');
     const css = readFileSync('src/map/markers.css', 'utf8');
     for (const s of ['right', 'left', 'above']) expect(css).toContain(`.wp-marker.lbl-${s} .wp-label`);
+  });
+  const hits = (a: ReturnType<typeof pinBox>, b: ReturnType<typeof pinBox>) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  test('a crowded long name tries its short form ("Feeder came…") on every side before it hides (A19)', () => {
+    const view = { w: 360, h: 700 };
+    // a long name boxed in: an older label under it, the map buttons right, an older spot's pin left, a pin above
+    const items = [
+      { id: 'old', x: 100, y: 300, w: 130, rank: 1 },
+      { id: 'feeder', x: 120, y: 260, w: 130, rank: 5 },
+      { id: 'west', x: 20, y: 260, w: 40, rank: 2 },
+      { id: 'north', x: 120, y: 225, w: 40, rank: 3 },
+    ];
+    const fabs = { x0: 236, y0: 100, x1: 360, y1: 500 };
+    const shown = placeLabels(items, { view, avoid: [fabs] });
+    expect(shown.get('old')).toBe('below');
+    expect(shown.has('feeder')).toBe(true);
+    expect(shown.short.has('feeder')).toBe(true);
+    expect(shown.short.has('old')).toBe(false);
+    // its short box keeps clear of everything, like a full one
+    const box = labelBox(120, 260, placedLabelW(130, true), false, shown.get('feeder')!);
+    expect(hits(box, fabs)).toBe(false);
+    expect(hits(box, labelBox(100, 300, 130))).toBe(false);
+    // a short name has no shorter form: it hides as before
+    const boxed = placeLabels([{ id: 'a', x: 100, y: 100, w: 70, rank: 1 }, { id: 'e', x: 200, y: 100, w: 70, rank: 2 }, { id: 'n', x: 140, y: 55, w: 70, rank: 3 }, { id: 'new', x: 140, y: 100, w: 70, rank: 4 }]);
+    expect(boxed.has('new')).toBe(false);
+    expect(boxed.short.size).toBe(0);
+    // no room even short: hidden, the pin stays
+    expect(placeLabels([{ id: 'c', x: 5, y: 695, w: 130, rank: 1 }], { view }).has('c')).toBe(false);
+    expect(placedLabelW(130, true)).toBe(SHORT_LABEL_W);
+    expect(placedLabelW(50, true)).toBe(50);
+  });
+  test('markers: a short label gets .lbl-short (smaller, cut with …); shown in full or hidden, it drops it', () => {
+    const el = waypointElement({ ...draftWaypoint(-108.45, 33.3, 'camera', 'Feeder camera by the food plot gate'), id: 'f' }, () => {});
+    setLabelShown(el, 'left', true);
+    expect([el.classList.contains('lbl-left'), el.classList.contains('lbl-short')]).toEqual([true, true]);
+    // the full name stays in the screen-reader name
+    expect(el.getAttribute('aria-label')).toContain('Feeder camera by the food plot gate');
+    setLabelShown(el, 'below');
+    expect(el.classList.contains('lbl-short')).toBe(false);
+    setLabelShown(el, false, true);
+    expect(el.classList.contains('lbl-short')).toBe(false);
+    const css = readFileSync('src/map/markers.css', 'utf8');
+    expect(css).toMatch(new RegExp(`\\.wp-marker\\.lbl-short \\.wp-label \\{\\s*max-width: ${SHORT_LABEL_W}px;\\s*font-size: 11px;`));
   });
 });
 

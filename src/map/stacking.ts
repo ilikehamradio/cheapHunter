@@ -6,7 +6,8 @@
  *    ("3 spots"); a tap on it opens the "Which spot?" chooser. Zoomed in far enough, they split apart again.
  *    The selected spot never joins a group: selected mode wins (its marker stays enlarged, on top, labeled).
  * 2. Label collision: a label that would overlap a higher-priority label, another marker's pin, the controls over the
- *    map or the screen's edge moves beside or above its pin; only with no side free is it hidden (the pin stays).
+ *    map or the screen's edge moves beside or above its pin, then tries a short form ("Feeder came…"); only with no
+ *    room for that either is it hidden (the pin stays).
  *    Priority: the selected spot, then the oldest spot first (a group counts as its oldest member), so which label
  *    wins doesn't change as you pan.
  * 3. Clear of the selected spot: a marker or badge that would sit under the selected pin or its label chip is pushed
@@ -113,19 +114,32 @@ export const labelBox = (x: number, y: number, w: number, selected = false, side
 export type Placed = { id: string; x: number; y: number; w: number; rank: number; selected?: boolean };
 
 /**
+ * The short form of a crowded label: smaller type, cut to this width with "…" ("Feeder came…"; .lbl-short in
+ * markers.css). The full name shows on tap (the selected spot's label is never cut short).
+ */
+export const SHORT_LABEL_W = 76;
+/** Where each shown label sits; `short`: the ones in their short form. Labels left out are hidden (pins stay). */
+export type LabelPlaces = Map<string, LabelSide> & { short: Set<string> };
+/** A label's width as placed: its short form's when cut short. */
+export const placedLabelW = (w: number, short: boolean) => (short ? Math.min(w, SHORT_LABEL_W) : w);
+
+/**
  * Which labels to show, and on which side of their pin: in rank order, a label takes the first side (under the pin,
  * then right, left, above) where it overlaps no label already shown, no other marker's pin and nothing in `avoid`
  * (the search bar and pills, the map buttons, the card and bottom panels), and fits whole inside `view` (the map's
- * size, so no label is cut off at the screen's edge). A label with no such side hides; its pin stays.
- * The selected spot's label (rank it first) always shows, under its pin.
+ * size, so no label is cut off at the screen's edge). A long label with no such side tries the four sides again in its
+ * short form (SHORT_LABEL_W). Only with no room for that either it hides; its pin stays.
+ * The selected spot's label (rank it first) always shows, in full, under its pin.
  */
-export function placeLabels(items: Placed[], opts: { avoid?: Box[]; view?: { w: number; h: number } } = {}): Map<string, LabelSide> {
+export function placeLabels(items: Placed[], opts: { avoid?: Box[]; view?: { w: number; h: number } } = {}): LabelPlaces {
   const { avoid = [], view } = opts;
   const order = [...items].sort((a, b) => a.rank - b.rank);
   const pins = order.map((p) => ({ id: p.id, box: pinBox(p.x, p.y, p.selected) }));
   const shown: Box[] = [];
-  const out = new Map<string, LabelSide>();
+  const out = Object.assign(new Map<string, LabelSide>(), { short: new Set<string>() });
   const inView = (b: Box) => !view || (b.x0 >= 0 && b.y0 >= 0 && b.x1 <= view.w && b.y1 <= view.h);
+  const free = (p: Placed, box: Box) =>
+    inView(box) && !shown.some((b) => hit(b, box)) && !pins.some((q) => q.id !== p.id && hit(q.box, box)) && !avoid.some((b) => hit(b, box));
   for (const p of order) {
     if (p.selected) {
       const box = labelBox(p.x, p.y, p.w, true);
@@ -133,14 +147,13 @@ export function placeLabels(items: Placed[], opts: { avoid?: Box[]; view?: { w: 
       out.set(p.id, 'below');
       continue;
     }
-    for (const side of LABEL_SIDES) {
-      const box = labelBox(p.x, p.y, p.w, false, side);
-      if (!inView(box)) continue;
-      if (shown.some((b) => hit(b, box))) continue;
-      if (pins.some((q) => q.id !== p.id && hit(q.box, box))) continue;
-      if (avoid.some((b) => hit(b, box))) continue;
-      shown.push(box);
+    // full width first; a long label then tries its short form before it hides
+    for (const short of p.w > SHORT_LABEL_W ? [false, true] : [false]) {
+      const side = LABEL_SIDES.find((sd) => free(p, labelBox(p.x, p.y, placedLabelW(p.w, short), false, sd)));
+      if (!side) continue;
+      shown.push(labelBox(p.x, p.y, placedLabelW(p.w, short), false, side));
       out.set(p.id, side);
+      if (short) out.short.add(p.id);
       break;
     }
   }

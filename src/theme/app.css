@@ -203,6 +203,16 @@ ion-action-sheet .action-sheet-destructive {
   font-weight: 600;
 }
 
+/* choice sheets with a second line under a row's words ("Where I'm standing" / "The blue dot · within 16 ft"):
+   the line break shows (composables/dialogs.ts choose) */
+ion-action-sheet.ch-sheet-2line .action-sheet-button {
+  white-space: pre-line;
+  line-height: 1.3;
+}
+ion-action-sheet.ch-sheet-2line .action-sheet-sub-title {
+  white-space: normal;
+}
+
 /* Toasts (composables/dialogs.ts presentToast): the same dark backing in light and dark appearance (Ionic's own
    turns light gray in dark mode, where the light green "View" all but vanished), white text, and the action in a
    light green that reads on it (8:1). With nothing to sit above, they keep clear of Android's navigation bar. */

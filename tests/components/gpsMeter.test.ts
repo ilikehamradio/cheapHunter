@@ -38,7 +38,7 @@ test('never starts the GPS on its own, and stays hidden while nothing else uses 
   w.unmount();
 });
 
-test('while the map watches the GPS: "±… · Good / Fair / Poor"; a tap opens the GPS page, with no toast', async () => {
+test('while the map watches the GPS: "GPS good / fair / weak · within …"; a tap opens the GPS page, with no toast', async () => {
   gps.allow = true;
   settings.units = 'metric';
   const scope = effectScope();
@@ -46,21 +46,21 @@ test('while the map watches the GPS: "±… · Good / Fair / Poor"; a tap opens 
   await vi.waitFor(() => expect(gps.watching).toBe(1));
   const w = mount(GpsMeter);
   await flushPromises();
-  expect(w.get('[data-test="gps-meter"]').text()).toBe('No fix');
+  expect(w.get('[data-test="gps-meter"]').text()).toBe('No GPS fix');
   gps.onFix!(fix(8));
   await flushPromises();
   const pill = w.get('[data-test="gps-meter"]');
-  expect(pill.text()).toBe('±8 m · Good');
+  expect(pill.text()).toBe('GPS good · within 8 m');
   expect(pill.classes()).toContain('good');
   gps.onFix!(fix(22));
   await flushPromises();
-  expect(pill.text()).toBe('±22 m · Fair');
+  expect(pill.text()).toBe('GPS fair · within 22 m');
   gps.onFix!(fix(75));
   await flushPromises();
-  expect(pill.text()).toBe('±75 m · Poor');
+  expect(pill.text()).toBe('GPS weak · within 75 m, wait a moment');
   settings.units = 'imperial';
   await flushPromises();
-  expect(pill.text()).toBe('±246 ft · Poor');
+  expect(pill.text()).toBe('GPS weak · within 246 ft, wait a moment');
   // the tap stays on the pill (nothing under it, such as a parcel on the map, gets it) and opens the page
   const outer = vi.fn();
   w.element.parentElement?.addEventListener('click', outer);
@@ -75,7 +75,7 @@ test('while the map watches the GPS: "±… · Good / Fair / Poor"; a tap opens 
   expect(gps.watching).toBe(0);
 });
 
-test('a fix that stops updating turns into "No fix"', async () => {
+test('a fix that stops updating turns into "No GPS fix"', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   try {
     const scope = effectScope();
@@ -85,14 +85,14 @@ test('a fix that stops updating turns into "No fix"', async () => {
     gps.onFix!(fix(5));
     const w = mount(GpsMeter);
     await flushPromises();
-    expect(w.get('[data-test="gps-meter"]').text()).toBe('±5 m · Good');
+    expect(w.get('[data-test="gps-meter"]').text()).toBe('GPS good · within 5 m');
     // the web app (a browser may send fixes only on a move) waits 2 minutes; the Android app 15 s (gpsQuality tests)
     vi.advanceTimersByTime(20_000);
     await flushPromises();
-    expect(w.get('[data-test="gps-meter"]').text()).toBe('±5 m · Good');
+    expect(w.get('[data-test="gps-meter"]').text()).toBe('GPS good · within 5 m');
     vi.advanceTimersByTime(105_000);
     await flushPromises();
-    expect(w.get('[data-test="gps-meter"]').text()).toBe('No fix');
+    expect(w.get('[data-test="gps-meter"]').text()).toBe('No GPS fix');
     w.unmount();
     scope.stop();
   } finally {

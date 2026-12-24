@@ -124,6 +124,11 @@
 .wp-marker.label-off .wp-label {
   visibility: hidden;
 }
+/* a crowded spot's short label: smaller type, cut with "…" to SHORT_LABEL_W (map/stacking.ts), rather than no name */
+.wp-marker.lbl-short .wp-label {
+  max-width: 76px;
+  font-size: 11px;
+}
 /* where the space under the pin is taken, the label sits beside or above it (see placeLabels); out of the flow, so
    the marker stays the pin's size and stays centered on the spot */
 .wp-marker.lbl-right .wp-label,

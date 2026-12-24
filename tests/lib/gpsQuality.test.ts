@@ -1,5 +1,5 @@
 // GPS confidence rating (src/lib/gpsQuality.ts): accuracy radius and fix age in, a plain word out.
-import { FAIR_M, formatAge, GOOD_M, gpsQuality, STALE_MS } from '../../src/lib/gpsQuality';
+import { FAIR_M, formatAge, GOOD_M, gpsPillText, gpsQuality, STALE_MS } from '../../src/lib/gpsQuality';
 
 const NOW = 1_800_000_000_000;
 const at = (accuracy: number | null, ageMs = 1000, denied = false) => gpsQuality({ accuracy, timestamp: NOW - ageMs, denied }, NOW);
@@ -53,4 +53,17 @@ test('formatAge', () => {
   expect(formatAge(2000)).toBe('2 s ago');
   expect(formatAge(90_000)).toBe('2 min ago');
   expect(formatAge(3 * 3600e3)).toBe('3 h ago');
+});
+
+test('the map pill says GPS and how close, in plain words (no "±", no bare "Good")', () => {
+  const ft = (m: number) => `${Math.round(m * 3.28084)} ft`;
+  expect(gpsPillText(at(5), ft)).toBe('GPS good · within 16 ft');
+  expect(gpsPillText(at(20), ft)).toBe('GPS fair · within 66 ft');
+  expect(gpsPillText(at(27.4), ft)).toBe('GPS fair · within 89 ft');
+  expect(gpsPillText(at(40), ft)).toBe('GPS weak · within 131 ft, wait a moment');
+  // a fix with no accuracy is weak, and the pill says nothing it doesn't know
+  expect(gpsPillText(at(null), ft)).toBe('GPS weak · wait a moment');
+  expect(gpsPillText(at(4, STALE_MS + 1), ft)).toBe('No GPS fix');
+  expect(gpsPillText(gpsQuality({ accuracy: null, timestamp: null, denied: true }, NOW), ft)).toBe('GPS off');
+  for (const q of [at(5), at(20), at(40), at(null)]) expect(gpsPillText(q, ft)).not.toMatch(/±|Good|Poor/);
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * GPS confidence pill: "±26 ft · Good", from the accuracy and age of the last fix (src/lib/gpsQuality.ts).
+ * GPS confidence pill: "GPS good · within 26 ft", from the accuracy and age of the last fix (src/lib/gpsQuality.ts).
  * Reads the shared location only; it never turns the GPS on, and shows only while something else has it on.
  * Tap to open the GPS page (src/views/GpsPage.vue), which shows the fix live; nothing pops up over the map.
  */
@@ -9,7 +9,7 @@ import { useIonRouter } from '@ionic/vue';
 import { computed, onScopeDispose, ref } from 'vue';
 import { peekMyLocation } from '../composables/useMyLocation';
 import { formatDistance } from '../lib/geo';
-import { gpsQuality, STALE_MS, STALE_WEB_MS } from '../lib/gpsQuality';
+import { gpsPillText, gpsQuality, STALE_MS, STALE_WEB_MS } from '../lib/gpsQuality';
 import { settings } from '../lib/settings';
 
 const router = useIonRouter();
@@ -27,7 +27,12 @@ const q = computed(() =>
   gpsQuality({ accuracy: location.value?.accuracy ?? null, timestamp: location.value?.timestamp ?? null, denied: status.value === 'denied' }, now.value, staleMs),
 );
 const shown = computed(() => watching.value || status.value === 'denied');
-const text = computed(() => (q.value.accuracyM === null ? q.value.label : `±${formatDistance(q.value.accuracyM, settings.units)} · ${q.value.label}`));
+const text = computed(() => gpsPillText(q.value, (m) => formatDistance(m, settings.units)));
+/** "GPS good" in bold, then " · within 16 ft" in lighter type. */
+const parts = computed(() => {
+  const i = text.value.indexOf(' · ');
+  return i < 0 ? [text.value, ''] : [text.value.slice(0, i), text.value.slice(i)];
+});
 
 // .stop: the tap is the pill's alone, so nothing under it (a parcel, a spot) is picked on the way
 const openGpsPage = () => router.push('/gps');
@@ -38,12 +43,12 @@ const openGpsPage = () => router.push('/gps');
     v-if="shown"
     class="gps"
     :class="q.level"
-    :aria-label="`GPS accuracy: ${text}. Open GPS details`"
+    :aria-label="`${text}. Open GPS details`"
     data-test="gps-meter"
     @click.stop="openGpsPage"
   >
     <span class="bars" aria-hidden="true"><i /><i /><i /></span>
-    <span>{{ text }}</span>
+    <span><b>{{ parts[0] }}</b><span v-if="parts[1]" class="within">{{ parts[1] }}</span></span>
   </button>
 </template>
 
@@ -62,10 +67,19 @@ const openGpsPage = () => router.push('/gps');
   font-weight: 600;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+/* "GPS weak" stays whole; a long "within …, wait a moment" breaks where the pill's room runs out */
+b {
+  font-weight: 700;
   white-space: nowrap;
+}
+.within {
+  font-weight: 500;
 }
 .bars {
   display: flex;
+  flex: none;
   align-items: flex-end;
   gap: 2px;
   height: 13px;

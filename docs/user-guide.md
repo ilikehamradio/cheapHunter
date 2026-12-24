@@ -58,7 +58,7 @@ and [Move around the map](#move-around-the-map).
   - [Search for a town or place](#search-for-a-town-or-place)
 - **[Spots](#spots)**
   - [Add a spot (stand, camera, scrape and more)](#add-a-spot-stand-camera-scrape-and-more)
-  - [Mark where you're standing](#mark-where-youre-standing)
+  - [Mark where you're standing (or the place at the +)](#mark-where-youre-standing-or-the-place-at-the-)
   - [Choose a spot's type and icon](#choose-a-spots-type-and-icon)
   - [Add notes and photos to a spot](#add-notes-and-photos-to-a-spot)
   - [Change or copy a spot's coordinates](#change-or-copy-a-spots-coordinates)
@@ -333,7 +333,7 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.
+- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center (+)**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap its white **Share** button to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** and the **compass**, each
   labeled under it. The compass's label says how the map points: **North up** or **Turns with me** (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into
@@ -388,21 +388,22 @@ What's on the screen:
 
 ### Check how accurate your GPS is (the GPS pill)
 
-*The pill beside the coordinates says how far off your blue dot may be, from Good (within 33 ft) to Poor or No fix.*
+*The pill beside the coordinates says how far off your blue dot may be, from GPS good (within 33 ft) to GPS weak or No GPS fix.*
 
 Beside the coordinates at the top of the map (and on Tracks while recording) a pill shows how far off your blue dot
-may be, for example **±16 ft · Good**.
+may be, for example **GPS good · within 16 ft**.
 
 1. Look at the GPS pill next to the coordinate pill.
 2. Read the rating:
-   - **Good**: within 33 ft (10 m). A good time to mark a spot.
-   - **Fair**: within 100 ft (30 m). Usual under heavy leaves or in a hollow.
-   - **Poor**: further off. The phone is guessing.
-   - **No fix**: no new position for 15 seconds (2 minutes in the web app, where the browser may only update when
-     you move).
+   - **GPS good**: within 33 ft (10 m). A good time to mark a spot.
+   - **GPS fair**: within 100 ft (30 m). Usual under heavy leaves or in a hollow.
+   - **GPS weak · within 90 ft, wait a moment**: further off. The phone is guessing (the GPS page calls this
+     **Poor**).
+   - **No GPS fix**: no new position for 15 seconds (2 minutes in the web app, where the browser may only update
+     when you move).
 3. Tap the pill for the live [GPS page](#see-live-gps-details-the-gps-page).
 
-![The top of the map: the coordinate pill and the GPS pill reading plus or minus 16 ft, Good](images/map-gps-pill.webp)
+![The top of the map: the coordinate pill with its Share button, and the GPS pill reading GPS good, within 16 ft](images/map-gps-pill.webp)
 
 - The light-blue circle around the blue dot is the same distance.
 - Under heavy cover, stand still for half a minute or step into an opening before you mark a spot.
@@ -916,7 +917,8 @@ IDs in the app.
 
 Other ways to make a spot:
 
-- Tap the **Mark spot** button to mark where you stand (see [Mark where you're standing](#mark-where-youre-standing)).
+- Tap the **Mark spot** button: where you stand, or at the **+** in the middle of the map (see
+  [Mark where you're standing](#mark-where-youre-standing-or-the-place-at-the-)).
 - Tap **Spots → Add spot**, then type or paste coordinates.
 - Tap **Save spot** on a search pin or on a location someone sent you.
 - Tap land on the map, then **Mark spot** on its card: the spot starts where you tapped.
@@ -935,15 +937,23 @@ Other ways to make a spot:
 
 [Back to contents](#contents)
 
-### Mark where you're standing
+### Mark where you're standing (or the place at the +)
 
-*Tap the Mark spot button (pin with a plus) on the map to make a spot at your GPS position.*
+*Tap Mark spot (pin with a plus). Following you, the spot goes where you stand; otherwise pick Where I'm standing or At the + on the map.*
 
-1. Wait until the [GPS pill](#check-how-accurate-your-gps-is-the-gps-pill) says **Good** if you can.
-2. Tap the **Mark spot** button (the pin with a plus, third round button on the right).
-3. A new spot opens at your position. Name it, pick a type and tap **Save**.
+1. Wait until the [GPS pill](#check-how-accurate-your-gps-is-the-gps-pill) says **GPS good** if you can.
+2. Tap the **Mark spot** button (the pin with a plus, among the round buttons on the right).
+3. If the map is following you (**My location** is green), the new spot opens at your position right away.
+4. Otherwise the app asks **Where should the spot go?**:
+   - **Where I'm standing**: your blue dot, with how close the GPS is ("within 16 ft").
+   - **At the + on the map**: the small **+** in the middle of the map. Move the map first so the **+** sits on the
+     ridge, tree or crossing you want.
+5. Name the new spot, pick a type and tap **Save**.
 
-![The main map with the Mark spot button among the round buttons on the right](images/map-overview.webp)
+![Where should the spot go? with Where I'm standing (the blue dot, within 16 ft) and At the + on the map](images/map-mark-where.webp)
+
+- Pressing and holding anywhere on the map also makes a spot right there (see [Add a spot](#add-a-spot-stand-camera-scrape-and-more)).
+- **Cancel** closes the question without making a spot.
 
 Under heavy cover GPS drifts: stand still for half a minute or step into an opening before you mark a spot you need
 to find again.
@@ -1067,7 +1077,9 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 ![The Which spot? list with the two spots in the badge, and Cancel](images/map-which-spot.webp)
 
 - Zoom in and the badge splits into the separate spots.
-- Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs. A name with no room on any side, or that would be cut off at the screen's edge or covered by the buttons, hides until you zoom in or move the map.
+- Where names would overlap, the oldest spot's name stays under its icon and the others move beside or above theirs.
+  A long name with no room shows a short form in smaller type ("Feeder came…"). Only a name with no room even for
+  that hides until you zoom in or move the map. Tap a spot to see its full name.
 
 > **Good to know**
 >
@@ -1455,14 +1467,15 @@ Nothing is copied on its own. The buttons only show when the two copies differ.
 
 ### Share or copy where you are
 
-*Tap the coordinate pill, then Share my position or Copy my position (or the map center, marked + on the map).*
+*Tap Share on the coordinate pill, then Share my position or Copy my position (or the map center, marked + on the map).*
 
 The coordinate pill under the search bar says whose coordinates it shows:
 
 - **You** (blue): while the map [follows you](#follow-your-location-on-the-map), it shows your GPS position.
-- **Map center**: otherwise it shows the center of the map, marked with a small **+** on the map.
+- **Map center (+)**: otherwise it shows the center of the map, marked with a small **+** on the map.
 
-1. Tap the **coordinate pill**. The menu's title shows your position and, when it differs, the map center.
+1. Tap the **coordinate pill** (its white **Share** button, or anywhere on it). The menu's title shows your position
+   and, when it differs, the map center.
 2. Tap **Share my position** to send it as text with a Google Maps link, or **Copy my position** to put it on the
    clipboard.
 3. To send another place instead, move the map so the **+** sits on it and tap **Share the map center** or **Copy the
@@ -1483,11 +1496,11 @@ browser can't share: paste the text into your messaging app.
 
 ### Send a photo stamped with the coordinates
 
-*Tap the coordinate pill, then Take a photo with my position or Add my position to a saved photo: the coordinates and time are stamped onto the picture.*
+*Tap Share on the coordinate pill, then Take a photo with my position or Add my position to a saved photo: the coordinates and time are stamped onto the picture.*
 
 Useful when the coordinates must arrive even through apps that drop the message text.
 
-1. Tap the **coordinate pill**.
+1. Tap **Share** on the **coordinate pill** (under the search bar).
 2. Tap **Take a photo with my position** to take a new picture, or **Add my position to a saved photo** to use one you
    have. With no GPS fix yet, these use the **map center** (the **+** on the map) and say so.
 3. Pick an app and send it.
@@ -1512,7 +1525,7 @@ The coordinates and time are drawn onto the picture. Think before sharing photos
 
 ![Units and display: appearance, units, coordinates Decimal, Deg Min Sec or MGRS, legal shooting light and scent cone length](images/settings-units.webp)
 
-Or tap the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands all three.
+Or tap **Share** on the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands all three.
 
 [Back to contents](#contents)
 
@@ -1619,13 +1632,13 @@ app you pick gets the destination, under its own terms.
 *Tap Measure on the toolbar, then tap the map (or a spot) to add points; the bar shows the total distance.*
 
 1. Tap **Measure** on the toolbar. **Line** is on in the **Line / Area** switch.
-2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap **Spot** to pick
-   **My location** or a spot from a list, nearest first.
+2. Tap the map to add points. Tap a spot's icon to measure from or to its exact spot, or tap **From a spot** to pick
+   **My location** or one of your spots from a list, nearest first.
 3. The bar at the bottom shows the total distance, and names the ends when they're spots or you
    ("0.99 mi · Point → Truck parking").
-To start from a place on some land, tap the land, then **Measure** on its card: the first point is where you tapped.
-
 4. **Undo** removes the last point. Tap **Done** (or press Android's back button) to finish.
+
+To start from a place on some land, tap the land, then **Measure** on its card: the first point is where you tapped.
 
 ![Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking](images/measure-distance.webp)
 
@@ -2769,6 +2782,8 @@ No signal and no download for the area? See [Fix a blank or gray map](#fix-a-bla
 5. Tap the GPS pill to watch the [GPS page](#see-live-gps-details-the-gps-page) improve.
 
 ![The GPS page with the rating, accuracy and the last 5 minutes](images/gps-page.webp)
+
+The GPS pill on the map says **GPS weak** or **No GPS fix** for these.
 
 Web app: "No fix" waits 2 minutes, because browsers may only send a new position when you move.
 

@@ -98,15 +98,28 @@ export async function confirmWithBox(header: string, message: string, okText: st
   return { checked: values.includes('checked') };
 }
 
-/** A list to pick one from (an action sheet). `icon`: an icon name (components/icons.ts) shown before the row's words. */
+/**
+ * A list to pick one from (an action sheet). `icon`: an icon name (components/icons.ts) shown before the row's words;
+ * `sub`: a second line under them. `subHeader`: a gray line under the header (a tip).
+ */
 export async function choose<T extends string>(
   header: string,
-  options: { text: string; value: T; destructive?: boolean; icon?: string }[],
+  options: { text: string; value: T; destructive?: boolean; icon?: string; sub?: string }[],
+  opts: { subHeader?: string } = {},
 ): Promise<T | null> {
+  const twoLine = options.some((o) => o.sub);
   const s = await actionSheetController.create({
     header,
+    subHeader: opts.subHeader,
+    // rows with a second line keep it (see .ch-sheet-2line in app.css)
+    cssClass: twoLine ? 'ch-sheet-2line' : undefined,
     buttons: [
-      ...options.map((o) => ({ text: o.text, role: o.destructive ? 'destructive' : undefined, data: o.value, ...(o.icon ? { icon: iconDataUrl(o.icon) } : {}) })),
+      ...options.map((o) => ({
+        text: o.sub ? `${o.text}\n${o.sub}` : o.text,
+        role: o.destructive ? 'destructive' : undefined,
+        data: o.value,
+        ...(o.icon ? { icon: iconDataUrl(o.icon) } : {}),
+      })),
       { text: 'Cancel', role: 'cancel' },
     ],
   });
