@@ -260,3 +260,11 @@ describe('circlePolygon (GPS accuracy circle)', () => {
     near(polygonAreaM2(g.coordinates[0] as [number, number][]), Math.PI * 100 * 100, 100);
   });
 });
+
+test('acres read like a hunter writes them: commas, no trailing decimals on big tracts', async () => {
+  const { formatAcres, formatArea } = await import('../../src/lib/geo');
+  expect(formatAcres(2659003.0, true)).toBe('2,659,003 acres');
+  expect(formatAcres(45.25)).toBe('45.3 ac');
+  expect(formatAcres(3.456)).toBe('3.46 ac');
+  expect(formatArea(4046.8564224 * 1234.4, 'imperial')).toBe('1,234 ac');
+});

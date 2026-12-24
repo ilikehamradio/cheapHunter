@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useIonRouter } from '@ionic/vue';
 import { featuresAtPoint, type FeatureRow } from '../lib/db';
-import { formatCoord } from '../lib/geo';
+import { formatAcres, formatCoord } from '../lib/geo';
 import { landAtPoint, PUBLIC_LAND_CHECK, type ParcelLand } from '../lib/parcelLand';
 import { mapBus, type SearchPin } from '../lib/mapBus';
 import { copyText } from '../lib/platform/share';
@@ -70,12 +70,12 @@ const open = (key: string) => router.push(`/parcel/${encodeURIComponent(key)}`);
       </div>
       <div v-else class="land">
         <template v-if="land.kind === 'public'">
-          <div class="lk">{{ LAND_LABELS[land.cls ?? 'other'] ?? 'Public land' }}{{ land.acres ? ` · ${land.acres.toFixed(0)} ac` : '' }}</div>
+          <div class="lk">{{ LAND_LABELS[land.cls ?? 'other'] ?? 'Public land' }}{{ land.acres ? ` · ${formatAcres(land.acres)}` : '' }}</div>
           <div class="lo">{{ land.unit_name || land.owner }}</div>
           <div v-if="land.access" class="ls">{{ ACCESS_LABELS[land.access] ?? land.access }}</div>
         </template>
         <template v-else>
-          <div class="lk">{{ parcelKind?.kicker ?? 'Tax parcel' }}{{ land.acres ? ` · ${land.acres.toFixed(1)} ac` : '' }}</div>
+          <div class="lk">{{ parcelKind?.kicker ?? 'Tax parcel' }}{{ land.acres ? ` · ${formatAcres(land.acres)}` : '' }}</div>
           <div class="lo selectable">{{ land.parcel_no ? `Parcel ${land.parcel_no}` : 'Property lines' }}</div>
           <div v-if="land.county" class="ls">{{ land.county }}</div>
           <div v-if="parcelKind?.public" class="ls" data-test="public-land">On public land: {{ parcelKind.name }}. {{ PUBLIC_LAND_CHECK }}</div>

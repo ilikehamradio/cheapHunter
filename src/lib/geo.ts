@@ -187,7 +187,16 @@ export function formatYards(m: number) {
 
 export function formatArea(m2: number, units: Units) {
   if (units === 'metric') return m2 < 1e6 ? `${(m2 / 10000).toFixed(2)} ha` : `${(m2 / 1e6).toFixed(2)} km²`;
-  return `${(m2 / 4046.8564224).toFixed(2)} ac`;
+  return formatAcres(m2 / 4046.8564224);
+}
+
+/**
+ * Acres as a hunter reads them: 2 decimals under 10, 1 under 100, then whole acres with thousands separators
+ * ("2,659,003 acres", not "2659003.00"). `long`: "acres" instead of "ac".
+ */
+export function formatAcres(acres: number, long = false): string {
+  const n = acres < 10 ? acres.toFixed(2) : acres < 100 ? acres.toFixed(1) : Math.round(acres).toLocaleString('en-US');
+  return `${n} ${long ? 'acres' : 'ac'}`;
 }
 
 /** Parse "lat, lon", "lat lon" or DMS-ish text. Returns [lon, lat] or null. */

@@ -8,7 +8,7 @@ import { useNav } from '../composables/nav';
 import { getDb, type FeatureRow } from '../lib/db';
 import { OSM_COPYRIGHT_URL, searchPlaces, type Place } from '../lib/geocode';
 import { openUrl } from '../lib/platform/share';
-import { formatCoord, parseCoordinates } from '../lib/geo';
+import { formatAcres, formatCoord, parseCoordinates } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
 import { listWaypoints, spotMatches, type Waypoint } from '../lib/markups';
 import { LAND_LABELS } from '../lib/publicLand';
@@ -89,7 +89,7 @@ async function geocode() {
 
 const featureTitle = (f: LandHit) => (f.kind === 'public' ? f.unit_name || f.owner || '' : `Parcel ${f.parcel_no}`);
 const featureSub = (f: LandHit) =>
-  f.kind === 'public' ? (LAND_LABELS[f.cls ?? ''] ?? 'Public land') : [f.acres ? `${f.acres.toFixed(1)} ac` : null, f.county].filter(Boolean).join(' · ');
+  f.kind === 'public' ? (LAND_LABELS[f.cls ?? ''] ?? 'Public land') : [f.acres ? formatAcres(f.acres) : null, f.county].filter(Boolean).join(' · ');
 </script>
 
 <template>

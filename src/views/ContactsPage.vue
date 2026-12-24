@@ -6,6 +6,7 @@ import UiChip from '../components/ui/UiChip.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
 import { useNav } from '../composables/nav';
 import { CONTACT_STATUSES, listContacts } from '../lib/markups';
+import { formatAcres } from '../lib/geo';
 
 type Item = Awaited<ReturnType<typeof listContacts>>[number];
 const { push } = useNav();
@@ -39,7 +40,7 @@ const statusOf = (i: Item) => CONTACT_STATUSES.find((c) => c.id === i.status) ??
       <span class="dot" :style="{ background: statusOf(item).color }" />
       <div class="body">
         <div class="name">{{ item.owner || 'No name entered' }}</div>
-        <div class="muted">{{ statusOf(item).label }}{{ item.acres ? ` · ${item.acres.toFixed(0)} ac` : '' }}{{ item.county ? ` · ${item.county}` : '' }}</div>
+        <div class="muted">{{ statusOf(item).label }}{{ item.acres ? ` · ${formatAcres(item.acres)}` : '' }}{{ item.county ? ` · ${item.county}` : '' }}</div>
         <div v-if="item.notes" class="muted one">{{ item.notes }}</div>
         <div v-if="item.docs" class="muted" style="color: var(--ch-brand-ink)">📎 {{ item.docs }} permission document{{ item.docs > 1 ? 's' : '' }}</div>
       </div>

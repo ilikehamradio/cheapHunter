@@ -8,6 +8,7 @@ import { ACCESS_LABELS, LAND_COLORS, LAND_LABELS } from '../lib/publicLand';
 import type { DataSource } from '../lib/sources';
 import OfficialRecordButton from './OfficialRecordButton.vue';
 import MdiIcon from './ui/MdiIcon.vue';
+import { formatAcres } from '../lib/geo';
 
 const props = defineProps<{ featureKey: string }>();
 defineEmits<{ close: [] }>();
@@ -39,7 +40,7 @@ const parcelTitle = (f: FeatureRow) => (f.parcel_no ? `Parcel ${f.parcel_no}` : 
     <div class="swatch" :style="{ background: LAND_COLORS[(land?.public ?? f).cls ?? 'other'] ?? LAND_COLORS.other }" />
     <div style="flex: 1; min-width: 0">
       <div class="kicker">
-        {{ f.kind === 'public' ? LAND_LABELS[f.cls ?? 'other'] : land?.kicker ?? 'Tax parcel' }}{{ f.acres ? ` · ${f.acres.toFixed(1)} ac` : '' }}
+        {{ f.kind === 'public' ? LAND_LABELS[f.cls ?? 'other'] : land?.kicker ?? 'Tax parcel' }}{{ f.acres ? ` · ${formatAcres(f.acres)}` : '' }}
       </div>
       <div class="title">{{ f.kind === 'public' ? f.unit_name || f.owner : parcelTitle(f) }}</div>
       <div v-if="f.kind === 'public'" class="sub">{{ f.owner }}{{ f.access ? ` · ${ACCESS_LABELS[f.access] ?? f.access}` : '' }}</div>

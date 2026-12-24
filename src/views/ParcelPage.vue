@@ -11,7 +11,7 @@ import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { getFeature, publicLandInBbox, type FeatureRow } from '../lib/db';
-import { formatCoord } from '../lib/geo';
+import { formatAcres, formatCoord } from '../lib/geo';
 import { allSources } from '../lib/landData';
 import { mapBus } from '../lib/mapBus';
 import { isNewJerseyParcel } from '../lib/newJersey';
@@ -112,7 +112,7 @@ function showOnMap(o: FeatureRow) {
 async function share() {
   const x = f.value!;
   const lines = [
-    [x.acres ? `${x.acres.toFixed(1)} ac` : null, county.value].filter(Boolean).join(' · '),
+    [x.acres ? formatAcres(x.acres) : null, county.value].filter(Boolean).join(' · '),
     parcelId.value ? `Parcel ${parcelId.value}` : null,
     formatCoord(center.value[0], center.value[1], 'dd'),
   ];
@@ -126,7 +126,7 @@ async function share() {
       <div class="header" :style="{ borderLeftColor: LAND_COLORS[(land?.public ?? f).cls ?? 'other'] ?? '#999' }">
         <div class="kicker">{{ isPublic ? LAND_LABELS[f.cls ?? 'other'] : land?.kicker ?? 'Tax parcel' }}</div>
         <div class="title selectable">{{ isPublic ? f.unit_name || f.owner : parcelId ? `Parcel ${parcelId}` : 'Property lines' }}</div>
-        <div class="sub">{{ [f.acres ? `${f.acres.toFixed(2)} acres` : null, county].filter(Boolean).join(' · ') }}</div>
+        <div class="sub">{{ [f.acres ? formatAcres(f.acres, true) : null, county].filter(Boolean).join(' · ') }}</div>
         <div v-if="!isPublic && land?.public" class="sub" data-test="public-land">On public land: {{ land.name }}</div>
         <div v-if="!isPublic && land?.public" class="sub check">{{ PUBLIC_LAND_CHECK }}</div>
       </div>
@@ -180,7 +180,7 @@ async function share() {
           <template #right><span class="link">Copy</span></template>
         </UiRow>
         <UiRow v-if="county && !isPublic" label="County" :value="county" />
-        <UiRow v-if="f.acres" label="Size" :value="`${f.acres.toFixed(2)} acres`" />
+        <UiRow v-if="f.acres" label="Size" :value="formatAcres(f.acres, true)" />
         <UiRow label="Center" :value="formatCoord(center[0], center[1], settings.coordFormat)" @click="copy(formatCoord(center[0], center[1], settings.coordFormat))">
           <template #right><span class="link">Copy</span></template>
         </UiRow>
