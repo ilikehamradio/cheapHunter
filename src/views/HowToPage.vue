@@ -198,7 +198,7 @@ h1 {
 }
 .body :deep(a),
 .notes :deep(a) {
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 .body :deep(blockquote) {
   margin: 10px 0;

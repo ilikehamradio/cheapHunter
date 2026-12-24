@@ -230,7 +230,7 @@ async function share() {
   user-select: text;
 }
 .link {
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font-weight: 600;
 }
 .form {

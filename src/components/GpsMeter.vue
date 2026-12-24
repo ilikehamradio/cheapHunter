@@ -54,6 +54,7 @@ const openGpsPage = () => router.push('/gps');
   align-items: center;
   border: 0;
   border-radius: 10px;
+  min-height: 44px;
   padding: 7px 10px;
   background: var(--ch-dark);
   color: #fff;

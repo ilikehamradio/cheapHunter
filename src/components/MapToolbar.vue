@@ -33,20 +33,23 @@ const router = useIonRouter();
   display: flex;
   justify-content: space-around;
   background: var(--ch-dark);
-  margin: 0 10px;
+  margin: 0 8px;
   border-radius: 16px;
-  padding: 8px 0;
+  padding: 4px 2px;
 }
 .tool {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  min-width: 52px;
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  justify-content: center;
   background: none;
   border: 0;
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   font-family: inherit;
 }

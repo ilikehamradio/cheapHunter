@@ -505,7 +505,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
   font-size: 14px;
   text-align: left;
   background: #e3efe5;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 .banner.import > span {
   display: inline-flex;
@@ -575,7 +575,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 .win-p {
   font-size: 17px;
   font-weight: 700;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 .small {
   font-size: 12px;

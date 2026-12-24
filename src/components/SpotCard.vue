@@ -260,7 +260,7 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   border: 1.5px solid var(--ch-brand);
   border-radius: 20px;
   background: none;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -381,7 +381,7 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
   border: 0;
   border-radius: 10px;
   background: none;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font-weight: 600;
   font-size: 12px;
   font-family: inherit;

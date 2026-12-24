@@ -103,7 +103,8 @@ const hint = computed(() => (s.value ? turnHint(s.value.relative) : null));
   display: flex;
   align-items: center;
   gap: 14px;
-  background: #ff6d00;
+  /* blaze orange, dark enough for white text (5.2:1) */
+  background: #c2410c;
   border-radius: 16px;
   padding: 14px 16px;
   align-self: stretch;

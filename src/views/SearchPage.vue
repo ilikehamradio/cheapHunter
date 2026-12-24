@@ -115,7 +115,7 @@ const featureSub = (f: LandHit) =>
     </ion-header>
     <ion-content>
       <button v-if="coords" class="result" @click="go(undefined, coords, undefined, formatCoord(coords[0], coords[1], 'dd'))">
-        <MdiIcon name="crosshairs-gps" color="var(--ch-brand)" />
+        <MdiIcon name="crosshairs-gps" color="var(--ch-brand-ink)" />
         <div class="rb"><div class="rt">Go to coordinates</div><div class="muted">{{ formatCoord(coords[0], coords[1], 'dd') }}</div></div>
       </button>
 
@@ -126,19 +126,19 @@ const featureSub = (f: LandHit) =>
         class="result"
         @click="go([f.minx, f.miny, f.maxx, f.maxy], undefined, f.key, featureTitle(f) || 'Search result')"
       >
-        <MdiIcon :name="f.kind === 'public' ? 'pine-tree' : 'home-city-outline'" color="var(--ch-brand)" />
+        <MdiIcon :name="f.kind === 'public' ? 'pine-tree' : 'home-city-outline'" color="var(--ch-brand-ink)" />
         <div class="rb"><div class="rt">{{ featureTitle(f) }}</div><div class="muted clamp">{{ featureSub(f) }}</div></div>
       </button>
 
       <div v-if="wps.length" class="head">Spots</div>
       <button v-for="w in wps" :key="w.id" class="result" @click="go(undefined, [w.lon, w.lat])">
-        <MdiIcon name="map-marker" color="var(--ch-brand)" />
+        <MdiIcon name="map-marker" color="var(--ch-brand-ink)" />
         <div class="rb"><div class="rt">{{ w.name }}</div><div v-if="w.notes" class="muted clamp">{{ w.notes }}</div></div>
       </button>
 
       <div v-if="places.length" class="head">Places</div>
       <button v-for="(p, i) in places" :key="i" class="result" @click="go(undefined, [p.lon, p.lat], undefined, q.trim())">
-        <MdiIcon name="city-variant-outline" color="var(--ch-brand)" />
+        <MdiIcon name="city-variant-outline" color="var(--ch-brand-ink)" />
         <div class="rb"><div class="rt">{{ p.label.split(',')[0] }}</div><div class="muted clamp">{{ p.label }}</div></div>
       </button>
       <p v-if="places.length" class="muted osm">

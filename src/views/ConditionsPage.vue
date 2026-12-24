@@ -126,7 +126,7 @@ function scentCone() {
       <div class="hours">
         <div v-for="h in huntHours" :key="h.start" class="hour" :class="{ past: hourPassed(h, nowMs) }">
           <span class="ht">{{ new Date(h.start).toLocaleTimeString([], { hour: 'numeric' }) }}</span>
-          <MdiIcon name="navigation" :size="20" color="var(--ch-brand)" :rotate="downwind(h.windFromDeg)" />
+          <MdiIcon name="navigation" :size="20" color="var(--ch-brand-ink)" :rotate="downwind(h.windFromDeg)" />
           <span>{{ h.windDir }}</span>
           <span>{{ h.windMph }} mph</span>
           <span class="hs">{{ h.temp }}°</span>

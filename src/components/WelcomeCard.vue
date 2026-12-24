@@ -18,9 +18,9 @@ const emit = defineEmits<{ locate: []; done: [] }>();
       <UiButton title="Use my location" icon="crosshairs-gps" data-test="welcome-locate" @click="emit('locate')" />
     </div>
     <ul class="tips">
-      <li><MdiIcon name="gesture-tap-hold" :size="22" color="var(--ch-brand)" /><span><b>Press and hold</b> the map to mark a spot: a stand, camera or sign.</span></li>
-      <li><MdiIcon name="gesture-tap" :size="22" color="var(--ch-brand)" /><span><b>Tap any land</b> to see if it's public and who manages it.</span></li>
-      <li><MdiIcon name="help-circle-outline" :size="22" color="var(--ch-brand)" /><span><b>Settings → How to…</b> answers questions, even with no signal.</span></li>
+      <li><MdiIcon name="gesture-tap-hold" :size="22" color="var(--ch-brand-ink)" /><span><b>Press and hold</b> the map to mark a spot: a stand, camera or sign.</span></li>
+      <li><MdiIcon name="gesture-tap" :size="22" color="var(--ch-brand-ink)" /><span><b>Tap any land</b> to see if it's public and who manages it.</span></li>
+      <li><MdiIcon name="help-circle-outline" :size="22" color="var(--ch-brand-ink)" /><span><b>Settings → How to…</b> answers questions, even with no signal.</span></li>
     </ul>
     <UiButton title="Got it" kind="secondary" data-test="welcome-done" @click="emit('done')" />
   </div>

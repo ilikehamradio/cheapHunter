@@ -41,7 +41,7 @@ const statusOf = (i: Item) => CONTACT_STATUSES.find((c) => c.id === i.status) ??
         <div class="name">{{ item.owner || 'No name entered' }}</div>
         <div class="muted">{{ statusOf(item).label }}{{ item.acres ? ` · ${item.acres.toFixed(0)} ac` : '' }}{{ item.county ? ` · ${item.county}` : '' }}</div>
         <div v-if="item.notes" class="muted one">{{ item.notes }}</div>
-        <div v-if="item.docs" class="muted" style="color: var(--ch-brand)">📎 {{ item.docs }} permission document{{ item.docs > 1 ? 's' : '' }}</div>
+        <div v-if="item.docs" class="muted" style="color: var(--ch-brand-ink)">📎 {{ item.docs }} permission document{{ item.docs > 1 ? 's' : '' }}</div>
       </div>
       <span class="muted">{{ new Date(item.updated).toLocaleDateString() }}</span>
     </div>

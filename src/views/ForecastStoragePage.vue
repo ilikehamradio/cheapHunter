@@ -249,7 +249,7 @@ async function cancel() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 .dot {
   width: 8px;

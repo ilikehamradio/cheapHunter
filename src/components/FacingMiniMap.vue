@@ -177,7 +177,7 @@ defineExpose({ startMove, endMove, moving });
   border: 0;
   border-radius: 22px;
   background: var(--ch-card, #fff);
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font: inherit;
   font-weight: 700;
   font-size: 14px;

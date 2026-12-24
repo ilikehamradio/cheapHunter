@@ -69,11 +69,11 @@ const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y
 /** Pin geometry (see markers.css): 30 px across, centred on the spot; the label hangs below, centred. */
 export const PIN_R = 15;
 const LABEL_GAP = 2;
-const LABEL_H = 14;
+const LABEL_H = 16;
 /** The selected pin is drawn 1.3x with two rings; its label sits lower, on a chip. */
 const SEL_PIN_R = 26;
 const SEL_LABEL_GAP = 8;
-const SEL_LABEL_H = 17;
+const SEL_LABEL_H = 19;
 /** Labels a hair closer than touching still read as two: a little air around each. */
 const PAD = 2;
 
@@ -110,8 +110,8 @@ export function placeLabels(items: Placed[]): Set<string> {
   return out;
 }
 
-/** A label's width before it's been measured (bold 10 px text, capped like .wp-label's max-width). */
-export const guessLabelWidth = (text: string, max = 110) => Math.min(max, Math.ceil(text.length * 6.2));
+/** A label's width before it's been measured (bold 12 px text, capped like .wp-label's max-width). */
+export const guessLabelWidth = (text: string, max = 130) => Math.min(max, Math.ceil(text.length * 7.4));
 
 /** Group badge text. */
 export const groupLabel = (n: number) => `${n} spots`;

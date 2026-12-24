@@ -405,7 +405,7 @@ function scentHere() {
       <UiSection v-if="link !== 'none'" title="Forecast camera" data-test="camlink-section">
         <template v-if="link === 'unlinked'">
           <div v-if="suggestion" class="suggest" data-test="camlink-suggest">
-            <MdiIcon name="map-marker-radius-outline" :size="22" color="var(--ch-brand)" />
+            <MdiIcon name="map-marker-radius-outline" :size="22" color="var(--ch-brand-ink)" />
             <div class="suggest-text">{{ suggestText }}</div>
             <div class="suggest-btns">
               <UiButton title="Link" icon="link-variant" data-test="camlink-suggest-yes" @click="linkTo(suggestion.camera.camera)" />

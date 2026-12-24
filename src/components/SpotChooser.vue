@@ -58,7 +58,7 @@ const emit = defineEmits<{ pick: [w: Waypoint]; cancel: [] }>();
 .cancel {
   background: none;
   border: 0;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font-weight: 600;
   font-size: 15px;
   padding: 6px 4px;

@@ -72,7 +72,7 @@ const statusText = (r: Region) =>
       <div class="btns">
         <button v-if="downloads.live[r.id]" aria-label="Pause" @click="downloads.cancel(r.id)"><MdiIcon name="pause-circle-outline" :size="26" color="var(--ch-sub)" /></button>
         <button v-else-if="r.status !== 'complete'" aria-label="Resume" @click="downloads.resume(r.id, { ...settings.enabledSources })">
-          <MdiIcon name="play-circle-outline" :size="26" color="var(--ch-brand)" />
+          <MdiIcon name="play-circle-outline" :size="26" color="var(--ch-brand-ink)" />
         </button>
         <button v-else aria-label="Refresh" @click="downloads.resume(r.id, { ...settings.enabledSources }, true)"><MdiIcon name="refresh" :size="24" color="var(--ch-sub)" /></button>
         <button aria-label="Delete" @click="confirmDelete(r)"><MdiIcon name="trash-can-outline" :size="24" color="var(--ch-danger)" /></button>

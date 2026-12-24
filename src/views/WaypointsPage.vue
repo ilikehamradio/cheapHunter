@@ -83,8 +83,8 @@ function show(w: Waypoint) {
         <div class="name">{{ w.name }}</div>
         <div class="muted">{{ info(w) }}<template v-if="w.photos.length"> · {{ w.photos.length === 1 ? "1 photo" : `${w.photos.length} photos` }}</template></div>
       </div>
-      <button class="go" :aria-label="`Share ${w.name}`" @click.stop="shareSpot(w)"><MdiIcon name="share-variant-outline" :size="22" color="var(--ch-brand)" /></button>
-      <button class="go" aria-label="Show on map" @click.stop="show(w)"><MdiIcon name="map-marker-radius-outline" :size="24" color="var(--ch-brand)" /></button>
+      <button class="go" :aria-label="`Share ${w.name}`" @click.stop="shareSpot(w)"><MdiIcon name="share-variant-outline" :size="22" color="var(--ch-brand-ink)" /></button>
+      <button class="go" aria-label="Show on map" @click.stop="show(w)"><MdiIcon name="map-marker-radius-outline" :size="24" color="var(--ch-brand-ink)" /></button>
       <button class="go" :aria-label="`Delete ${w.name}`" @click.stop="remove(w)"><MdiIcon name="trash-can-outline" :size="22" color="var(--ch-danger)" /></button>
     </div>
     <template v-if="unspotted.length">
@@ -95,7 +95,7 @@ function show(w: Waypoint) {
           <div class="name">{{ c.name }}</div>
           <div class="muted">On your forecast server · Add a spot for this camera</div>
         </div>
-        <MdiIcon name="map-marker-plus-outline" :size="22" color="var(--ch-brand)" />
+        <MdiIcon name="map-marker-plus-outline" :size="22" color="var(--ch-brand-ink)" />
       </div>
     </template>
   </AppPage>
@@ -137,6 +137,11 @@ function show(w: Waypoint) {
 .go {
   background: none;
   border: 0;
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

@@ -7,7 +7,7 @@ defineEmits<{ click: [] }>();
   <button
     class="chip"
     :class="{ active }"
-    :style="active ? { background: color ?? 'var(--ch-brand)', borderColor: color ?? 'var(--ch-brand)' } : undefined"
+    :style="active ? { background: color ?? 'var(--ch-brand-ink)', borderColor: color ?? 'var(--ch-brand-ink)' } : undefined"
     @click="$emit('click')"
   >
     {{ label }}
@@ -16,8 +16,9 @@ defineEmits<{ click: [] }>();
 
 <style scoped>
 .chip {
-  padding: 7px 12px;
-  border-radius: 16px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 22px;
   border: 1px solid var(--ch-line);
   background: var(--ch-card);
   font-size: 13px;

@@ -19,8 +19,8 @@
 }
 .wp-label {
   margin-top: 2px;
-  max-width: 110px;
-  font-size: 10px;
+  max-width: 130px;
+  font-size: 12px;
   font-weight: 700;
   color: #fff;
   text-shadow: 0 0 3px #000, 0 0 3px #000;
@@ -91,7 +91,7 @@
   padding: 1px 6px;
   border-radius: 6px;
   background: #111;
-  font-size: 11px;
+  font-size: 13px;
   text-shadow: none;
 }
 @keyframes wp-pulse {

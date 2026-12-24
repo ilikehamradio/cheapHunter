@@ -1304,10 +1304,11 @@ function fly(t: typeof mapBus.flyTarget) {
   gap: 6px;
   align-items: center;
   border: 0;
-  border-radius: 8px;
-  padding: 5px 10px;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 5px 12px;
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   font-family: inherit;
 }

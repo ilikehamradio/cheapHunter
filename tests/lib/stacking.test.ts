@@ -78,11 +78,12 @@ describe('placeLabels', () => {
     expect(shown.has('b')).toBe(true);
   });
   test('a long name is capped and collides like any other', () => {
-    expect(guessLabelWidth('South fork water tank by the old windmill')).toBe(110);
-    expect(guessLabelWidth('Big oak')).toBeLessThan(50);
+    // bold 12 px labels (readable with old eyes, in a moving truck)
+    expect(guessLabelWidth('South fork water tank by the old windmill')).toBe(130);
+    expect(guessLabelWidth('Big oak')).toBeLessThan(60);
     const shown = placeLabels([
-      { id: 'long', x: 100, y: 100, w: 110, rank: 1 },
-      { id: 'oak', x: 175, y: 104, w: guessLabelWidth('Big oak'), rank: 2 },
+      { id: 'long', x: 100, y: 100, w: 130, rank: 1 },
+      { id: 'oak', x: 190, y: 104, w: guessLabelWidth('Big oak'), rank: 2 },
     ]);
     expect([...shown]).toEqual(['long']);
   });

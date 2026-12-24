@@ -5,6 +5,8 @@
   --ch-sub: #5d655b;
   --ch-line: #dedbd2;
   --ch-brand: #2f5d3a;
+  /* brand-coloured text and icons on cards (a lighter green in dark mode, for contrast) */
+  --ch-brand-ink: #2f5d3a;
   --ch-accent: #e4572e;
   --ch-blaze: #ff6f00;
   --ch-danger: #c62828;
@@ -45,7 +47,9 @@ html.ion-palette-dark.ios {
   --ch-ink: #e5e8e2;
   --ch-sub: #a5ada2;
   --ch-line: #353b34;
-  --ch-brand: #4f8a5c;
+  /* button fills: dark enough for white text (5.7:1); text on cards uses --ch-brand-ink (6.9:1 on the card) */
+  --ch-brand: #3d7149;
+  --ch-brand-ink: #8cc799;
   --ch-danger: #ef5350;
   --ch-soft: #262b26;
   --ch-soft-2: #2c322c;
@@ -158,7 +162,7 @@ textarea.ch-input {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font-weight: 600;
   font-size: 14px;
   background: none;
