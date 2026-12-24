@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What the app's FileProvider may hand to other apps (the Share sheet): only the app's own folders, never shared
+     storage. The camera plugin uses its own provider (${applicationId}.camera.provider) for photos it takes. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
     <cache-path name="my_cache_images" path="." />
-    <!-- app files (Directory.Data): GPX exports, permission docs, photos shared via the Share sheet -->
+    <!-- app files (Directory.Data): GPX exports, backups, permission docs, photos shared via the Share sheet -->
     <files-path name="app_files" path="." />
 </paths>

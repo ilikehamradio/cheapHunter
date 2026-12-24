@@ -92,10 +92,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- photos of permission slips, waypoint photos -->
+    <!-- photos of permission slips, waypoint photos. Picking photos uses Android's system photo picker, which needs no
+         photo-library permission on Android 13+ (no READ_MEDIA_IMAGES); Android 12 and older may still need this one -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- added by androidx.biometric (a dependency of the SQLite plugin); the app never uses biometrics -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
