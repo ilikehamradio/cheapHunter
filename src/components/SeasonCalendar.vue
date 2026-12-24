@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // One month of the Season log as a calendar, Monday first, like the server's web page: a square per day colored by
-// that day's animal visits (the number at the bottom right), a small camera on days with photos this key may open,
+// that day's animal visits (the number at the bottom right; no camera mark: the count already says there are photos),
 // today's date in a dark circle, the day shown outlined, striped where no photos came in for 3 days or more around it,
 // and days still to come faded (not tappable). A grid for screen readers: one Tab stop, the arrow keys move between
 // days, Enter or Space opens one, Page Up or Page Down change the month.
 import { computed, nextTick, ref } from 'vue';
-import MdiIcon from './ui/MdiIcon.vue';
 import { fmtDay, monthName, monthWeeks } from '../lib/serverPhotos';
 
 const props = defineProps<{
@@ -103,7 +102,6 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
           @keydown="key($event, d)"
         >
           <span class="dn">{{ Number(d.slice(8)) }}</span>
-          <span v-if="photos[d]" class="phm"><MdiIcon name="camera-outline" :size="13" /></span>
           <span v-if="visits[d]" class="cn">{{ visits[d] }}</span>
         </button>
       </template>
@@ -202,13 +200,6 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
   font-weight: 700;
   padding: 0 3px;
 }
-.phm {
-  position: absolute;
-  left: 4px;
-  bottom: 3px;
-  line-height: 1;
-  display: flex;
-}
 .cn {
   position: absolute;
   right: 5px;
@@ -226,9 +217,6 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
     gap: 1px;
   }
   .dn {
-    left: 2px;
-  }
-  .phm {
     left: 2px;
   }
   .cn {

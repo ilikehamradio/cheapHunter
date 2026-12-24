@@ -442,19 +442,23 @@ describe('one month at a time', () => {
     expect([...sel(w, 'pick-month').options].find((o) => o.value === String(NOV + 1))!.disabled).toBe(true);
   });
 
-  test('the calendar: a count, a camera on days with photos, striped gaps, and labels for screen readers', async () => {
+  test('the calendar: a count (no camera mark), striped gaps, a short key, and labels for screen readers', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
     const d14 = w.find('[data-d="2026-11-14"]');
     expect(d14.find('.cn').text()).toBe('3');
-    expect(d14.find('.phm').exists()).toBe(true);
+    expect(w.find('[data-test="calendar"] .phm').exists()).toBe(false); // F8: the count says there are photos
+    const key = w.find('[data-test="legend"]').text();
+    expect(key).toContain('Visits that day (red = busiest):');
+    expect(key).toContain('Gray = no photos those days');
+    for (const gone of ['has photos', 'today', 'day shown', 'blue = few']) expect(key).not.toContain(gone);
     expect(d14.attributes('aria-label')).toBe('Sat, Nov 14: 3 animal visits · 3 photos');
     // Nov 5: no camera hours and nothing seen: striped, and said so
     expect(w.find('[data-d="2026-11-05"]').classes()).toContain('gap');
     expect(w.find('[data-d="2026-11-05"]').attributes('aria-label')).toContain('no photos for 3 days or more around it');
     // Nov 12: covered, nothing seen: plain, not striped
     expect(w.find('[data-d="2026-11-12"]').classes()).toContain('q0');
-    expect(w.find('[data-test="month-line"]').text()).toBe(`${PAGE + 6 + 3} animal visits on 2 of 7 camera days in November 2026`);
+    expect(w.find('[data-test="month-line"]').text()).toBe(`${PAGE + 6 + 3} animal visits on 2 of 7 days the cameras were on in November 2026`);
     // November 2026 starts on a Sunday: six blank squares first (Monday first)
     expect(w.findAll('[data-test="calendar"] [role="row"]')[1].findAll('.out')).toHaveLength(6);
   });

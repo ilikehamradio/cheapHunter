@@ -2,8 +2,8 @@
 // The Season log from the paired forecast server, "photos by day" like the server's web page: one month at a time
 // (month and year pickers, ‹ ›, "Back to this month"; it opens on this month), a Cameras picker ("All cameras" first;
 // the same choice as the Forecast screen's pickers), a calendar of the month, and the day picked: that day's visits,
-// one card per visit (the best photo for keys allowed photos, its time and camera, "AI guess N%", or "Confirmed"
-// when checked by eye), with "All" or one animal. Fetched when the screen opens, on pull-to-refresh or when the
+// one card per visit (the best photo for keys allowed photos, its time and camera, and a badge in the web page's words:
+// "Very likely buck", "Probably buck", "Maybe buck", or "Checked by you"), with "All" or one animal. Fetched when the screen opens, on pull-to-refresh or when the
 // cameras change, never in the background, and nothing is saved on the phone (photos live in memory and are revoked
 // when not shown). The server decides which cameras, visits and photos a key gets; a key without photos sees the
 // visits as text only.
@@ -90,7 +90,7 @@ const monthOptions = computed(() =>
     return { k, label: nm + (out || withData.value.has(k) ? '' : ' (none)'), disabled: out };
   }),
 );
-/** The month's line: visits, and on how many of its camera days they came. */
+/** The month's line: visits, and on how many of the days the cameras were on they came. */
 const monthLine = computed(() => {
   if (calMonth.value === null || !season.value) return '';
   const m = calMonth.value;
@@ -100,7 +100,7 @@ const monthLine = computed(() => {
   for (const [d, n] of Object.entries(counts.value.visits)) if (monthOf(d) === m) (visits += n), seen++;
   for (const [d, h] of Object.entries(season.value.covered)) if (monthOf(d) === m && h > 0) camDays++;
   if (!visits && !camDays) return '';
-  return `${visits} animal visit${visits === 1 ? '' : 's'} on ${seen} of ${Math.max(seen, camDays)} camera day${Math.max(seen, camDays) === 1 ? '' : 's'} in ${monthName(m)}`;
+  return `${visits} animal visit${visits === 1 ? '' : 's'} on ${seen} of ${Math.max(seen, camDays)} day${Math.max(seen, camDays) === 1 ? '' : 's'} the cameras were on in ${monthName(m)}`;
 });
 /** The color key: the visits each color stands for, over the whole season. */
 const legend = computed(() => {
@@ -403,14 +403,11 @@ async function refresh(ev: CustomEvent) {
             @pick="pickDay"
             @month="(k) => goMonth(calMonth! + k)"
           />
-          <div class="legend" aria-label="Color key">
-            <span class="lrow"><span>Visits that day:</span><i v-for="l in legend" :key="l.q" :class="`q${l.q}`">{{ l.label }}</i></span>
-            <span class="lrow">
-              <span v-if="photos"><MdiIcon name="camera-outline" :size="13" /> has photos</span>
-              <span><i class="gapkey" /> no photos for 3+ days around it</span>
-              <span><b class="dnow">{{ Number(today.slice(8)) }}</b> today</span>
-              <span><i class="selkey" /> day shown</span>
-            </span>
+          <!-- the key: the color scale, and one line for the gray days (no camera, today or day-shown keys: the count
+               says there are photos, and the card below names the day it shows), like the server's web page (F8) -->
+          <div class="legend" aria-label="Color key" data-test="legend">
+            <span class="lrow"><span>Visits that day (red = busiest):</span><i v-for="l in legend" :key="l.q" :class="`q${l.q}`">{{ l.label }}</i></span>
+            <span class="lrow"><span><i class="gapkey" /> Gray = no photos those days</span></span>
           </div>
 
           <div ref="panel" class="panel" data-test="day-panel">
@@ -693,8 +690,7 @@ async function refresh(ev: CustomEvent) {
   background: #c9281c;
   color: #fff;
 }
-.gapkey,
-.selkey {
+.gapkey {
   display: inline-block;
   width: 18px;
   height: 14px;
@@ -704,18 +700,6 @@ async function refresh(ev: CustomEvent) {
 .gapkey {
   background: repeating-linear-gradient(45deg, var(--ch-soft-2), var(--ch-soft-2) 4px, transparent 4px, transparent 8px);
   box-shadow: inset 0 0 0 1px var(--ch-line);
-}
-.selkey {
-  box-shadow: inset 0 0 0 3px var(--ch-ink);
-}
-.dnow {
-  display: inline-block;
-  min-width: 18px;
-  padding: 0 3px;
-  border-radius: 999px;
-  background: var(--ch-ink);
-  color: var(--ch-card);
-  text-align: center;
 }
 .panel {
   margin: 18px 0 0;
