@@ -78,6 +78,26 @@ export const ACCESS_LABELS: Record<string, string> = {
   UK: 'Unknown Access',
 };
 
+/** PAD-US designation codes (Des_Tp) in plain words. Codes not listed are shown as the source wrote them. */
+export const DESIGNATION_NAMES: Record<string, string> = {
+  NF: 'National Forest',
+  NG: 'National Grassland',
+  NP: 'National Park',
+  NM: 'National Monument',
+  NWR: 'National Wildlife Refuge',
+  NRA: 'National Recreation Area',
+  NCA: 'National Conservation Area',
+  WA: 'Wilderness Area',
+  WSA: 'Wilderness Study Area',
+  ACEC: 'Area of Critical Environmental Concern',
+  MIL: 'Military land',
+  PUB: 'Public land (BLM)',
+  SP: 'State Park',
+};
+
+/** "National Forest" for "NF"; anything else as it came. */
+export const designationName = (code: string) => DESIGNATION_NAMES[code.trim().toUpperCase()] ?? code;
+
 export function publicLandClass(managerName?: string | null, managerType?: string | null): string {
   const m = (managerName ?? '').toUpperCase();
   const t = (managerType ?? '').toUpperCase();

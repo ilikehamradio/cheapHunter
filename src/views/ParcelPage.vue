@@ -18,7 +18,7 @@ import { isNewJerseyParcel } from '../lib/newJersey';
 import { loadParcelLand, PUBLIC_LAND_CHECK, type ParcelLand } from '../lib/parcelLand';
 import { CONTACT_STATUSES, deleteContact, getContact, saveContact } from '../lib/markups';
 import { copyText, openExternal, shareText } from '../lib/platform/share';
-import { ACCESS_LABELS, LAND_COLORS, LAND_LABELS } from '../lib/publicLand';
+import { ACCESS_LABELS, designationName, LAND_COLORS, LAND_LABELS } from '../lib/publicLand';
 import { settings } from '../lib/settings';
 import { NJ_WITHHELD, type Bbox, type DataSource } from '../lib/sources';
 
@@ -135,10 +135,10 @@ async function share() {
         <UiRow label="Managed by" :value="f.owner" />
         <UiRow v-if="f.owner2 && f.owner2 !== f.owner" label="Owned by" :value="f.owner2" />
         <UiRow label="Public access" :value="ACCESS_LABELS[f.access ?? ''] ?? f.access ?? 'Unknown'" />
-        <UiRow v-if="f.legal" label="Designation" :value="f.legal" />
+        <UiRow v-if="f.legal" label="Type of land" :value="designationName(f.legal)" data-test="designation" />
         <UiRow v-if="attrs.Loc_Mang" label="Local manager" :value="attrs.Loc_Mang" />
         <p class="muted pad" style="margin: 0">
-          PAD-US shows ownership, not hunting rules. Check the managing agency’s regulations, seasons and any closures before you hunt.
+          Public land data (PAD-US, from the USGS) shows ownership, not hunting rules. Check the managing agency’s regulations, seasons and any closures before you hunt.
         </p>
       </UiSection>
       <template v-else>

@@ -31,3 +31,28 @@ describe('Search screen', () => {
     expect(page).toContain('a parcel ID, one of your spots, or coordinates');
   });
 });
+
+describe('Plain words for jargon', () => {
+  it('names PAD-US designation codes (NF is National Forest) and keeps unknown codes as they came', async () => {
+    const { designationName } = await import('../../src/lib/publicLand');
+    expect(designationName('NF')).toBe('National Forest');
+    expect(designationName('nwr')).toBe('National Wildlife Refuge');
+    expect(designationName('XYZ')).toBe('XYZ');
+    const page = src('src/views/ParcelPage.vue');
+    expect(page).toContain('label="Type of land" :value="designationName(f.legal)"');
+    expect(src('src/views/LayersPage.vue')).toContain("'Public land', 'Federal, state, local & conservation land (USGS PAD-US data)'");
+  });
+  it('explains solunar majors and minors and the day stars on the Weather screen', () => {
+    const page = src('src/views/ConditionsPage.vue');
+    expect(page).toMatch(/data-test="solunar-explain"[\s\S]*major, about 2 hours[\s\S]*minor, about 1 hour/);
+    expect(page).toMatch(/data-test="stars-explain">Stars \(1 to 5\)/);
+  });
+});
+
+describe('Layers: parcel fill', () => {
+  it('names the fill choices in words', () => {
+    const page = src('src/views/LayersPage.vue');
+    expect(page).toContain("{ 0: 'Lines only', 0.1: 'Light', 0.2: 'Medium', 0.35: 'Dark' }");
+    expect(page).toContain('Fill inside property lines');
+  });
+});

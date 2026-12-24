@@ -468,9 +468,9 @@ It's live only while the page is open, and keeps GPS on only while it's on scree
 2. Under **Land ownership**, switch on or off:
    - **Property lines**: tax parcel boundaries from county or state records.
    - **Acreage labels**: each parcel's acres, written on the map.
-   - **Public land (PAD-US)**: federal, state, local and conservation land, colored by who manages it.
+   - **Public land**: federal, state, local and conservation land, colored by who manages it (from the USGS PAD-US data).
    - **Color parcels by permission status**: colors the parcels in your landowner list.
-3. **Parcel shading** sets how dark parcels are filled, from **Lines only** to 35%.
+3. **Fill inside property lines** sets how dark parcels are filled: **Lines only**, **Light**, **Medium** or **Dark**.
 4. Under **Your data**, show or hide your spots, tracks and saved areas.
 5. Tap the back arrow.
 
@@ -522,11 +522,11 @@ sources screen.
 Public land comes from the USGS PAD-US database, which covers the whole country. In Tennessee the app also shows TWRA
 wildlife management areas.
 
-1. Make sure **Public land (PAD-US)** is on under **Layers**.
+1. Make sure **Public land** is on under **Layers**.
 2. Tap anywhere on shaded land. A card slides up with the kind of land, its name and acres, who manages it and
    whether the public can get in.
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
-   **Designation**, **Local manager**, the size and center point (**Copy**), and **Show on map**.
+   **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 
 ![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access](images/land-public-card.webp)
 
@@ -1762,7 +1762,10 @@ These times are worked out on the phone, so they work offline. They're a guide o
 
 1. Tap **Weather** on the toolbar.
 2. Scroll to **Moon & solunar**: the moon phase and how much is lit, moonrise and moonset, and the **Major** and
-   **Minor** periods.
+   **Minor** periods. A major (about 2 hours) is when the moon is overhead or underfoot; a minor (about 1 hour) is
+   when it rises or sets.
+3. Under **Next 7 days**, the stars (1 to 5) rate each day: more when a major or minor time falls near sunrise or
+   sunset, or near a new or full moon.
 
 ![Moon and solunar periods, and the hourly wind below](images/conditions-solunar.webp)
 

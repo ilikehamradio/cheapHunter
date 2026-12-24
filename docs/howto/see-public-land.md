@@ -11,11 +11,11 @@ disclaimers: regs, not-survey
 Public land comes from the USGS PAD-US database, which covers the whole country. In Tennessee the app also shows TWRA
 wildlife management areas.
 
-1. Make sure **Public land (PAD-US)** is on under **Layers**.
+1. Make sure **Public land** is on under **Layers**.
 2. Tap anywhere on shaded land. A card slides up with the kind of land, its name and acres, who manages it and
    whether the public can get in.
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
-   **Designation**, **Local manager**, the size and center point (**Copy**), and **Show on map**.
+   **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 
 ![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access](../images/land-public-card.webp)
 

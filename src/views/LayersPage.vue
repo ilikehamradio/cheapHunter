@@ -14,7 +14,7 @@ const { push } = useNav();
 const land: [BoolKey, string, string?][] = [
   ['showParcels', 'Property lines', 'Tax parcel boundaries from county/state records'],
   ['showOwnerLabels', 'Acreage labels'],
-  ['showPublicLand', 'Public land (PAD-US)', 'Federal, state, local & conservation land'],
+  ['showPublicLand', 'Public land', 'Federal, state, local & conservation land (USGS PAD-US data)'],
   ['showContacts', 'Color parcels by permission status', 'From your landowner contact log'],
 ];
 const yours: [BoolKey, string][] = [
@@ -22,6 +22,8 @@ const yours: [BoolKey, string][] = [
   ['showTracks', 'Tracks'],
   ['showShapes', 'Saved areas & lines'],
 ];
+/** The fill choices in words, not percentages (the stored value is unchanged). */
+const SHADE_NAMES: Record<number, string> = { 0: 'Lines only', 0.1: 'Light', 0.2: 'Medium', 0.35: 'Dark' };
 </script>
 
 <template>
@@ -38,12 +40,12 @@ const yours: [BoolKey, string][] = [
         <template #right><UiSwitch :model-value="settings[k]" :label="label" @update:model-value="setSettings({ [k]: $event })" /></template>
       </UiRow>
       <div class="pad">
-        <div class="muted">Parcel shading</div>
+        <div class="muted">Fill inside property lines</div>
         <div class="chips" style="margin-top: 8px">
           <UiChip
             v-for="o in [0, 0.1, 0.2, 0.35]"
             :key="o"
-            :label="o === 0 ? 'Lines only' : `${Math.round(o * 100)}%`"
+            :label="SHADE_NAMES[o] ?? `${Math.round(o * 100)}%`"
             :active="settings.parcelOpacity === o"
             @click="setSettings({ parcelOpacity: o })"
           />

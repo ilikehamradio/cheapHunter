@@ -1,7 +1,7 @@
 ---
 title: Turn map layers on or off
 summary: Tap Layers to switch property lines, acreage labels, public land, permission colors, your spots, tracks and areas on or off.
-keywords: layers, property lines, acreage labels, public land, pad-us, parcel shading, spots, tracks, areas, show, hide
+keywords: layers, property lines, acreage labels, public land, pad-us, parcel shading, spots, tracks, areas, show, hide, fill
 synonyms: hide my spots, show property lines, turn off public land, too cluttered, acres on the map, parcel lines too dark
 section: The map
 order: 60
@@ -12,9 +12,9 @@ disclaimers: not-survey, regs
 2. Under **Land ownership**, switch on or off:
    - **Property lines**: tax parcel boundaries from county or state records.
    - **Acreage labels**: each parcel's acres, written on the map.
-   - **Public land (PAD-US)**: federal, state, local and conservation land, colored by who manages it.
+   - **Public land**: federal, state, local and conservation land, colored by who manages it (from the USGS PAD-US data).
    - **Color parcels by permission status**: colors the parcels in your landowner list.
-3. **Parcel shading** sets how dark parcels are filled, from **Lines only** to 35%.
+3. **Fill inside property lines** sets how dark parcels are filled: **Lines only**, **Light**, **Medium** or **Dark**.
 4. Under **Your data**, show or hide your spots, tracks and saved areas.
 5. Tap the back arrow.
 

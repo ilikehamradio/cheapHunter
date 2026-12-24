@@ -120,6 +120,10 @@ function scentCone() {
       <UiRow label="Moonrise / moonset" :value="`${fmtTime(today.moonrise)} / ${fmtTime(today.moonset)}`" />
       <UiRow v-for="(p, i) in today.majors" :key="`M${i}`" :label="`Major · ${p.label}`" :value="`${fmtTime(p.start)} – ${fmtTime(p.end)}`" />
       <UiRow v-for="(p, i) in today.minors" :key="`m${i}`" :label="`Minor · ${p.label}`" :value="`${fmtTime(p.start)} – ${fmtTime(p.end)}`" />
+      <p class="muted explain" data-test="solunar-explain">
+        Solunar times are when the moon is overhead or underfoot (major, about 2 hours) or rising or setting (minor, about 1 hour). Many hunters
+        expect game to move more then. It's a tradition, not a promise.
+      </p>
     </UiSection>
 
     <UiSection v-if="huntHours.length" title="Hourly wind">
@@ -136,13 +140,14 @@ function scentCone() {
     </UiSection>
 
     <UiSection title="Next 7 days">
+      <p class="muted explain" data-test="stars-explain">Stars (1 to 5) rate each day's solunar outlook: more when a major or minor time falls near dawn or dusk, or near a new or full moon.</p>
       <div v-for="(d, i) in days" :key="i" class="day">
         <div style="flex: 1; min-width: 0">
           <div class="day-name">{{ i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) }}</div>
           <div class="muted">Majors {{ d.majors.map((p) => fmtTime(p.start)).join(', ') }} · {{ d.moonPhaseName }}</div>
           <div v-if="dailyFor(d.date)" class="muted">{{ dailyFor(d.date)!.temp }}° · {{ dailyFor(d.date)!.short }} · {{ dailyFor(d.date)!.wind }}</div>
         </div>
-        <span class="stars">{{ '★'.repeat(d.rating) }}{{ '☆'.repeat(5 - d.rating) }}</span>
+        <span class="stars" :aria-label="`Solunar outlook ${d.rating} of 5`">{{ '★'.repeat(d.rating) }}{{ '☆'.repeat(5 - d.rating) }}</span>
       </div>
     </UiSection>
     <p class="muted" style="margin: 16px; font-size: 11px">
@@ -222,6 +227,12 @@ function scentCone() {
 .day-name {
   font-size: 15px;
   font-weight: 600;
+}
+.explain {
+  margin: 0;
+  padding: 8px 16px 10px;
+  font-size: 13px;
+  line-height: 1.4;
 }
 .stars {
   color: #f9a825;
