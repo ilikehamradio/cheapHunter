@@ -1,6 +1,7 @@
 import { reactive } from 'vue';
 import type { NavTarget } from './navigation';
 import type { Bbox } from './sources';
+import type { ScentRequest } from './scentCone';
 
 export type MapMode = 'browse' | 'measure' | 'selectArea';
 
@@ -24,7 +25,7 @@ type MapBusState = {
   zoom: number;
   /** Bumped whenever stored data changes so the map re-reads SQLite. */
   dataVersion: number;
-  scentCone: { origin: 'user' | [number, number] } | null;
+  scentCone: ScentRequest | null;
   /** Waypoint being navigated to (live line + distance banner on the map). */
   navTarget: NavTarget | null;
   /** Marker dropped where a search result is, so you can see exactly where it landed. */

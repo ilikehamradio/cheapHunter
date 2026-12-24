@@ -331,7 +331,7 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross. Tap it to share or copy them.
+- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap it to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** (each labeled under it) and, when the map is turned,
   the **Compass**.
@@ -1011,6 +1011,9 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
   opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots that sit together](#pick-one-of-several-spots-that-sit-together).
 - Where names would overlap, some hide until you zoom in. The icons and cones stay.
+- A badge or spot right under the picked one moves just aside, so both read. It never moves under the card or the
+  buttons.
+- The small cross on the map center fades while a spot is picked, and hides when it would sit on the spot's icon.
 - Tapping a spot's icon doesn't open its page anymore. Use **Edit** on the card.
 - To pick another spot, just tap it.
 
@@ -1678,16 +1681,22 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 
 ### See where your scent goes (scent cone)
 
-*Tap the Scent cone button on the map: a cone is drawn downwind from you, or from the spot you picked, with the wind and which way your scent drifts.*
+*Tap the Scent cone button on the map: a cone is drawn downwind from you, or from the spot you picked, with the wind, which way your scent drifts and where the cone starts.*
 
 1. Tap the **Scent cone** button on the map (the wavy lines).
 2. A cone is drawn **downwind** from you: where your scent goes. The label says the wind and which way your scent
-   drifts ("Wind SW 6 mph · scent → NE").
-   With a spot picked on the map (its card open), the cone is drawn from that spot instead. Pick another spot and
-   the cone moves to it; close the card and it comes back to you.
-3. Tap the label's **X**, or the Scent cone button again, to hide it.
+   drifts ("Wind SW 6 mph · scent → NE"). Under that it says where the cone starts: **From: you**.
+   With a spot picked on the map (its card open), the cone is drawn from that spot instead (**From:** and the spot's
+   name). Pick another spot and the cone moves to it; close the card and it comes back to you.
+   With no GPS fix yet, it starts at the map center (**From: map center**).
+3. The map moves (and zooms out a little if it must) so the whole cone shows, clear of the buttons on the right and
+   the card at the bottom.
+4. Tap the label's **X**, or the Scent cone button again, to hide it.
 
-![A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE](images/wind-scent-cone.webp)
+![A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE, From: you](images/wind-scent-cone.webp)
+
+- Moved the map away? The label says **tap to show** when the cone's start is out of sight. Tap the label and the
+  map brings the cone back into view.
 
 - The cone gets wider as the wind gets lighter, because light wind swirls more.
 - Set how far it reaches under **Settings → Units & display → Scent cone length**.
@@ -1712,9 +1721,12 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 ![The Location section with Show scent cone from here at the bottom](images/spot-location.webp)
 
 Or on the map: tap the spot (its card opens), then tap the **Scent cone** button. The cone starts at the picked spot,
-and moves along when you pick another one.
+and moves along when you pick another one. The wind label names it (**From: Ridge stand**), and the map moves so the
+cone shows clear of the buttons on the right.
 
-Tap the wind label's **X** on the map to hide the cone.
+![Ridge stand picked on the map with its scent cone drawn northeast, and the label Wind SW 6 mph, scent to NE, From: Ridge stand](images/wind-scent-cone-spot.webp)
+
+Tap the wind label to bring the cone back into view after moving the map. Tap its **X** to hide the cone.
 
 > **Good to know**
 >

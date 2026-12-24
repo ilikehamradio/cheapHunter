@@ -7,7 +7,7 @@ import { mapTapClosesSpot, spotBackHandler, STACK_PX, tapGroup } from '../../src
 import { mapBus } from '../../src/lib/mapBus';
 import { groupElement, setLabelShown, setMarkerStacked, waypointElement } from '../../src/map/markers';
 import { draftWaypoint } from '../../src/lib/markups';
-import { clearOfSelected, groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, selectedBox, type ScreenSpot } from '../../src/map/stacking';
+import { CENTER_MARK_R, centerMarkCovers, clearOfSelected, groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placeLabels, selectedBox, type ScreenSpot } from '../../src/map/stacking';
 import { readFileSync } from 'node:fs';
 
 const at = (id: string, x: number, y: number, created = 0): ScreenSpot => ({ id, x, y, created });
@@ -194,9 +194,75 @@ describe('clearOfSelected (a stack beside the selected spot)', () => {
   });
   test('MapPage pushes the badges and spots it finds (markers keep their -15 px pin offset) before placing labels', () => {
     const src = readFileSync('src/views/MapPage.vue', 'utf8');
-    const i = src.indexOf('clearOfSelected(placed.filter((p) => !p.selected), selItem)');
+    const i = src.indexOf('clearOfSelected(placed.filter((p) => !p.selected), selItem, keepClearBoxes(m))');
     expect(i).toBeGreaterThan(0);
     expect(src.indexOf('marker?.setOffset([dx, dy - 15]);', i)).toBeGreaterThan(i);
     expect(src.indexOf('const shown = placeLabels(placed);', i)).toBeGreaterThan(i);
+  });
+});
+
+describe('clearOfSelected keeps pushed badges clear of the card and the map buttons', () => {
+  // a selected spot low on the screen: its label chip ends just above the card (top at y 520)
+  const sel = { x: 150, y: 470, w: 70 };
+  const CARD = { x0: 0, y0: 520, x1: 360, y1: 800 };
+  const FABS = { x0: 290, y0: 110, x1: 350, y1: 400 };
+  const hits = (a: ReturnType<typeof pinBox>, b: ReturnType<typeof pinBox>) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const footprint = (x: number, y: number, w: number) => [pinBox(x, y), labelBox(x, y, w)];
+  test('a "2 spots" badge just under the label would go down under the card: pushed sideways instead', () => {
+    const badge = { id: 'g', x: 152, y: 505, w: guessLabelWidth(groupLabel(2)) };
+    // without the card: the shortest push is down, under the card
+    const [, dyFree] = clearOfSelected([badge], sel).get('g')!;
+    expect(dyFree).toBeGreaterThan(0);
+    expect(footprint(badge.x, badge.y + dyFree, badge.w).some((b) => hits(b, CARD))).toBe(true);
+    // with it: clear of the card and of the selected spot
+    const [dx, dy] = clearOfSelected([badge], sel, [CARD]).get('g')!;
+    const fp = footprint(badge.x + dx, badge.y + dy, badge.w);
+    expect(fp.some((b) => hits(b, CARD))).toBe(false);
+    expect(hits(pinBox(badge.x + dx, badge.y + dy), selectedBox(sel.x, sel.y, sel.w))).toBe(false);
+  });
+  test('never pushed under the map buttons either', () => {
+    const right = { x: 280, y: 300, w: 60 };
+    const badge = { id: 'r', x: 300, y: 300, w: 40 };
+    const [dx, dy] = clearOfSelected([badge], right, [FABS]).get('r')!;
+    expect(footprint(badge.x + dx, badge.y + dy, badge.w).some((b) => hits(b, FABS))).toBe(false);
+  });
+  test('boxed in on every side: the shortest push still clears the selected pin', () => {
+    const badge = { id: 'g', x: 150, y: 470 };
+    const all = [{ x0: -1000, y0: -1000, x1: 1000, y1: 1000 }];
+    const [dx, dy] = clearOfSelected([badge], sel, all).get('g')!;
+    expect(hits(pinBox(badge.x + dx, badge.y + dy), selectedBox(sel.x, sel.y, sel.w))).toBe(false);
+  });
+  test('MapPage passes the card and the map buttons, and lays out again once the card is up', () => {
+    const src = readFileSync('src/views/MapPage.vue', 'utf8');
+    expect(src).toMatch(/function keepClearBoxes[\s\S]*?\.card-slot > \*[\s\S]*?\.fabs/);
+    expect(src).toContain('void nextTick(queueStackLayout); // again once the card is up');
+  });
+});
+
+describe('centerMarkCovers (the map-center + over the selected pin)', () => {
+  test('on the selected pin, or a few pixels off: covered; clear of its rings: not', () => {
+    expect(centerMarkCovers(180, 400, [{ x: 180, y: 400, selected: true }])).toBe(true);
+    expect(centerMarkCovers(180, 400, [{ x: 200, y: 420, selected: true }])).toBe(true); // inside the 26 px rings
+    expect(centerMarkCovers(180, 400, [{ x: 180, y: 400 - 26 - CENTER_MARK_R - 1, selected: true }])).toBe(false);
+    expect(centerMarkCovers(180, 400, [{ x: 180, y: 510, selected: true }])).toBe(false); // a selected spot lifted above its card
+    expect(centerMarkCovers(180, 400, [])).toBe(false);
+  });
+  test('an ordinary pin (the spot a cone was asked from) is smaller', () => {
+    expect(centerMarkCovers(180, 400, [{ x: 205, y: 400 }])).toBe(true);
+    expect(centerMarkCovers(180, 400, [{ x: 180 + 15 + CENTER_MARK_R + 1, y: 400 }])).toBe(false);
+  });
+  test('MapPage hides the + while it covers a pin and dims it while a spot is selected', () => {
+    const src = readFileSync('src/views/MapPage.vue', 'utf8');
+    expect(src).toMatch(/v-if="showCenterMark && !centerOnPin"/);
+    expect(src).toMatch(/:class="\{ quiet: !!selectedSpot \}"/);
+    expect(src).toContain("m.on('move', checkCenterMark);");
+    expect(src).toMatch(/\.center-mark\.quiet \{\s*opacity: 0\.4;/);
+  });
+  test('its watch comes after moveTarget (showCenterMark reads it: watching it any earlier stopped the map from starting)', () => {
+    const src = readFileSync('src/views/MapPage.vue', 'utf8');
+    const decl = src.indexOf('const moveTarget = computed');
+    const w = src.indexOf('watch([showCenterMark,');
+    expect(decl).toBeGreaterThan(0);
+    expect(w).toBeGreaterThan(decl);
   });
 });

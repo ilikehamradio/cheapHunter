@@ -298,7 +298,7 @@ async function main() {
     await page.locator('.measure .mini', { hasText: 'Done' }).click();
 
     await page.locator('[aria-label="Scent cone"]').click();
-    await page.locator('.pill.wind').waitFor({ timeout: 30000 });
+    await page.locator('.pill.wind').first().waitFor({ timeout: 30000 });
     await settle(1500);
     await shot('scent-cone');
     await page.locator('[aria-label="Scent cone"]').click();

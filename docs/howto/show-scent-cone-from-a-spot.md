@@ -15,6 +15,9 @@ disclaimers: weather-credit
 ![The Location section with Show scent cone from here at the bottom](../images/spot-location.webp)
 
 Or on the map: tap the spot (its card opens), then tap the **Scent cone** button. The cone starts at the picked spot,
-and moves along when you pick another one.
+and moves along when you pick another one. The wind label names it (**From: Ridge stand**), and the map moves so the
+cone shows clear of the buttons on the right.
 
-Tap the wind label's **X** on the map to hide the cone.
+![Ridge stand picked on the map with its scent cone drawn northeast, and the label Wind SW 6 mph, scent to NE, From: Ridge stand](../images/wind-scent-cone-spot.webp)
+
+Tap the wind label to bring the cone back into view after moving the map. Tap its **X** to hide the cone.

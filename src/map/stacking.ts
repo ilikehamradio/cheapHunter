@@ -9,7 +9,7 @@
  *    pins stay. Priority: the selected spot, then the oldest spot first (a group counts as its oldest member), so
  *    which label wins doesn't change as you pan.
  * 3. Clear of the selected spot: a marker or badge that would sit under the selected pin or its label chip is pushed
- *    just clear of it (see clearOfSelected).
+ *    just clear of it, never under the spot card or the map buttons (see clearOfSelected).
  *
  * Field-of-view cones are not touched: they're drawn on the map for every spot as before.
  */
@@ -130,16 +130,48 @@ export const selectedBox = (x: number, y: number, w: number): Box => {
  * one smudge ("3 spots" under "Blind"), each with the shortest push (pixels, up, down, left or right) that clears
  * them of it. The ones already clear are left out. Placement, not location: a tap on a pushed badge still lists its
  * spots.
+ *
+ * `avoid`: boxes a pushed marker must not land under, even partly (the spot card at the bottom, the map buttons on
+ * the right): of the four pushes, the shortest that keeps its pin and label out of them is used. Only if all four
+ * would, the shortest one is (a badge half under the card still beats one hidden under the selected pin).
  */
-export function clearOfSelected(items: { id: string; x: number; y: number }[], sel: { x: number; y: number; w: number }): Map<string, [number, number]> {
+export function clearOfSelected(
+  items: { id: string; x: number; y: number; w?: number }[],
+  sel: { x: number; y: number; w: number },
+  avoid: Box[] = [],
+): Map<string, [number, number]> {
   const box = selectedBox(sel.x, sel.y, sel.w);
   const r = PIN_R + PAD;
   const out = new Map<string, [number, number]>();
   for (const it of items) {
     if (!hit({ x0: it.x - r, y0: it.y - r, x1: it.x + r, y1: it.y + r }, box)) continue;
-    const dy = it.y >= sel.y ? box.y1 - (it.y - r) : box.y0 - (it.y + r);
-    const dx = it.x >= sel.x ? box.x1 - (it.x - r) : box.x0 - (it.x + r);
-    out.set(it.id, Math.abs(dy) <= Math.abs(dx) ? [0, Math.ceil(dy)] : [Math.ceil(dx), 0]);
+    const pushes: [number, number][] = [
+      [0, Math.ceil(box.y1 - (it.y - r))], // down
+      [0, Math.floor(box.y0 - (it.y + r))], // up
+      [Math.ceil(box.x1 - (it.x - r)), 0], // right
+      [Math.floor(box.x0 - (it.x + r)), 0], // left
+    ];
+    // shortest first; on a tie, the side the marker is already on (as before: below or right of the pin goes down/right)
+    const side = (p: [number, number]) => (p[1] ? (p[1] > 0) === (it.y >= sel.y) : (p[0] > 0) === (it.x >= sel.x)) ? 0 : 1;
+    pushes.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]) || side(a) - side(b));
+    const clear = (p: [number, number]) => {
+      const pin = pinBox(it.x + p[0], it.y + p[1]);
+      const label = it.w ? labelBox(it.x + p[0], it.y + p[1], it.w) : pin;
+      return !avoid.some((b) => hit(b, pin) || hit(b, label));
+    };
+    out.set(it.id, pushes.find(clear) ?? pushes[0]);
   }
   return out;
 }
+
+/** The map-center crosshair's half size (28 px icon, see .center-mark in MapPage). */
+export const CENTER_MARK_R = 14;
+
+/**
+ * Would the map-center crosshair sit on a pin (the selected spot's, or the spot a scent cone was asked from)?
+ * Then it's hidden, so the pin, its rings and the cone's start read clearly.
+ */
+export const centerMarkCovers = (cx: number, cy: number, pins: { x: number; y: number; selected?: boolean }[]) => {
+  const mark = { x0: cx - CENTER_MARK_R, y0: cy - CENTER_MARK_R, x1: cx + CENTER_MARK_R, y1: cy + CENTER_MARK_R };
+  return pins.some((p) => hit(mark, pinBox(p.x, p.y, p.selected)));
+};

@@ -675,10 +675,18 @@ async function main() {
       console.log('==> Wind and hunt conditions');
       await openMap();
       await page.locator('[aria-label="Scent cone"]').click();
-      await page.locator('.pill.wind').waitFor({ timeout: 30000 });
+      await page.locator('.pill.wind').first().waitFor({ timeout: 30000 });
       await settle(1500);
       await shot('wind-scent-cone');
-      await page.locator('[aria-label="Scent cone"]').click();
+      // with a spot picked: the cone starts there, the label says so, and the map brings it clear of the buttons
+      await toolbar('Spots');
+      await page.locator('.row', { has: page.locator('.name', { hasText: 'Ridge stand' }) }).locator('[aria-label="Show on map"]').click();
+      await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
+      await page.locator('[data-test="wind-from"]', { hasText: 'Ridge stand' }).waitFor({ timeout: 30000 });
+      await settle(2500);
+      await shot('wind-scent-cone-spot');
+      await visible('[data-test="spot-close"]').click();
+      await page.locator('[data-test="wind-close"]').click();
 
       await openMap();
       await toolbar('Weather');

@@ -339,7 +339,7 @@ function showOnMap() {
 function scentHere() {
   const c: [number, number] = [w.value!.lon, w.value!.lat];
   void leave(() => {
-    mapBus.setScentCone({ origin: c });
+    mapBus.setScentCone({ origin: c, name: w.value!.name });
     mapBus.flyTo({ center: c, zoom: 16 });
     toMap();
   });

@@ -1,6 +1,6 @@
 ---
 title: See where your scent goes (scent cone)
-summary: Tap the Scent cone button on the map: a cone is drawn downwind from you, or from the spot you picked, with the wind and which way your scent drifts.
+summary: Tap the Scent cone button on the map: a cone is drawn downwind from you, or from the spot you picked, with the wind, which way your scent drifts and where the cone starts.
 keywords: scent cone, wind, downwind, scent, wind direction, nws
 synonyms: which way is the wind blowing, where is my scent going, wind direction, am i downwind, scent control
 section: Wind and hunt weather
@@ -10,12 +10,18 @@ disclaimers: weather-credit, gps-accuracy
 ---
 1. Tap the **Scent cone** button on the map (the wavy lines).
 2. A cone is drawn **downwind** from you: where your scent goes. The label says the wind and which way your scent
-   drifts ("Wind SW 6 mph · scent → NE").
-   With a spot picked on the map (its card open), the cone is drawn from that spot instead. Pick another spot and
-   the cone moves to it; close the card and it comes back to you.
-3. Tap the label's **X**, or the Scent cone button again, to hide it.
+   drifts ("Wind SW 6 mph · scent → NE"). Under that it says where the cone starts: **From: you**.
+   With a spot picked on the map (its card open), the cone is drawn from that spot instead (**From:** and the spot's
+   name). Pick another spot and the cone moves to it; close the card and it comes back to you.
+   With no GPS fix yet, it starts at the map center (**From: map center**).
+3. The map moves (and zooms out a little if it must) so the whole cone shows, clear of the buttons on the right and
+   the card at the bottom.
+4. Tap the label's **X**, or the Scent cone button again, to hide it.
 
-![A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE](../images/wind-scent-cone.webp)
+![A red scent cone drawn northeast from the blue dot, with the label Wind SW 6 mph, scent to NE, From: you](../images/wind-scent-cone.webp)
+
+- Moved the map away? The label says **tap to show** when the cone's start is out of sight. Tap the label and the
+  map brings the cone back into view.
 
 - The cone gets wider as the wind gets lighter, because light wind swirls more.
 - Set how far it reaches under **Settings → Units & display → Scent cone length**.

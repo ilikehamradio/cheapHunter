@@ -45,14 +45,14 @@ import { kvGet, kvSet } from '../lib/db';
 import WelcomeCard from '../components/WelcomeCard.vue';
 import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
 import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
-import { scentOrigin, windCell } from '../lib/scentCone';
+import { coneView, onScreen, scentFrom, scentOrigin, windCell, type ScreenArea } from '../lib/scentCone';
 import {
   EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
 import {
   groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
-import { clearOfSelected, groupStacks, guessLabelWidth, placeLabels, type Placed, type ScreenSpot } from '../map/stacking';
+import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, placeLabels, type Box, type Placed, type ScreenSpot } from '../map/stacking';
 import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
 import { onAppResume } from '../lib/resumeRecovery';
 import '../map/markers.css';
@@ -233,6 +233,7 @@ onIonViewDidEnter(() => {
   // its drawing surface may have been taken away while another screen or app was in front
   glWatch?.check();
   if (pendingFly) fly(pendingFly);
+  if (coneShowPending) showConeSoon();
 });
 watch(() => tracking.version, async () => (tracksFc.value = await visibleTracksGeoJSON()));
 
@@ -333,6 +334,82 @@ watch(
   },
   { immediate: true },
 );
+/** The wind label's second line: where the cone starts ("From: Ridge stand", "From: you", "From: map center"). */
+const coneFrom = computed(() => scentFrom(mapBus.scentCone, selectedSpot.value ? previewName(selectedSpot.value.id, selectedSpot.value.name) : null, !!me.value));
+/** The cone's start is off screen, or under the buttons, the pills or the card: the label says "tap to show". */
+const coneHidden = ref(false);
+/**
+ * The map left clear for the cone (pixels in the map): below the search bar and the pills (the wind label too),
+ * left of the map buttons, above the card or the toolbar.
+ */
+function coneArea(m: MlMap): ScreenArea {
+  const box = m.getContainer().getBoundingClientRect();
+  const wrap = m.getContainer().parentElement;
+  const top = wrap?.querySelector('.top')?.getBoundingClientRect();
+  const b = bottomEl.value?.getBoundingClientRect();
+  const r = clearMapArea(m, b && b.height ? b.top - box.top : box.height);
+  return { ...r, top: Math.max(r.top, top && top.height ? top.bottom - box.top + 6 : r.top) };
+}
+const conePixels = (m: MlMap) => {
+  const o = coneOrigin.value;
+  const f = coneFeature.value;
+  if (!o || !f || f.geometry.type !== 'Polygon') return null;
+  const px = (c: number[]): [number, number] => {
+    const p = m.project(c as [number, number]);
+    return [p.x, p.y];
+  };
+  return { origin: px(o), pts: f.geometry.coordinates[0].map(px) };
+};
+function checkConeShown() {
+  const m = map.value;
+  const c = m && ready.value ? conePixels(m) : null;
+  coneHidden.value = !!(m && c && !onScreen(c.origin, coneArea(m)));
+}
+/**
+ * Bring the cone into the clear map: not off screen, not under the map buttons, the pills or the card (zoomed out
+ * a little if it's long; see coneView). Not while following you (you're kept in the middle then), navigating or
+ * moving a spot.
+ */
+function showCone() {
+  const m = map.value;
+  const c = m && ready.value ? conePixels(m) : null;
+  if (!m || !c || follow.value || navigating.value || moveTarget.value || !m.getContainer().clientWidth) return;
+  const v = coneView(c.origin, c.pts, coneArea(m));
+  if (!v) return;
+  const box = m.getContainer();
+  m.easeTo({
+    center: coneOrigin.value!, zoom: m.getZoom() + v.zoomDelta,
+    offset: [v.originAt[0] - box.clientWidth / 2, v.originAt[1] - box.clientHeight / 2], duration: 600,
+  });
+}
+/** Where the cone starts, as a key: it's brought into view once for each start (a spot, you, a place), not as you walk. */
+const coneStart = computed(() => {
+  const cone = mapBus.scentCone;
+  if (!cone) return null;
+  if (selectedSpot.value) return `spot:${selectedSpot.value.id}`;
+  return cone.origin === 'user' ? (me.value ? 'me' : 'center') : `at:${cone.origin.join(',')}`;
+});
+let coneShownFor: string | null = null;
+/** Asked while the map was hidden behind another screen (Spots, a spot's page): done once it shows again. */
+let coneShowPending = false;
+/** showCone after the card opens and any glide (to the picked spot, from a list) ends. */
+function showConeSoon() {
+  coneShowPending = false;
+  void nextTick(() => {
+    const m = map.value;
+    if (!m) return;
+    if (!mapShowing.value || !m.getContainer().clientWidth || pendingFly) return void (coneShowPending = true);
+    if (m.isMoving()) m.once('moveend', () => requestAnimationFrame(showCone));
+    else requestAnimationFrame(showCone);
+  });
+}
+watch([() => !!coneFeature.value, coneStart], ([drawn, key]) => {
+  if (!key) coneShownFor = null;
+  if (!drawn || !key || key === coneShownFor) return;
+  coneShownFor = key;
+  showConeSoon();
+});
+watch(coneFeature, () => void nextTick(checkConeShown));
 
 // ---------- location ----------
 function locationUnavailable() {
@@ -419,6 +496,19 @@ const meText = computed(() => (me.value ? formatCoord(me.value.coord[0], me.valu
 const pillText = computed(() => (coordSrc.value === 'me' && meText.value ? meText.value : centerText.value));
 /** The + on the map center: shown whenever the pill (or the menu) talks about the map center. */
 const showCenterMark = computed(() => coordSrc.value === 'center' && mapBus.mode === 'browse' && !navigating.value && !moveTarget.value);
+/** The + would sit on the selected pin (or the spot a scent cone was asked from): hidden then, so the pin reads. */
+const centerOnPin = ref(false);
+function checkCenterMark() {
+  const m = map.value;
+  if (!m || !ready.value || !showCenterMark.value) return void (centerOnPin.value = false);
+  const pins: { x: number; y: number; selected?: boolean }[] = [];
+  const sel = selectedSpot.value ? previewSpots([selectedSpot.value])[0] : null;
+  if (sel && settings.showWaypoints) pins.push({ ...m.project([sel.lon, sel.lat]), selected: true });
+  const asked = mapBus.scentCone?.origin;
+  if (asked && asked !== 'user') pins.push(m.project(asked));
+  const box = m.getContainer();
+  centerOnPin.value = centerMarkCovers(box.clientWidth / 2, box.clientHeight / 2, pins);
+}
 
 /** Tap the coordinates: share your position (or, named as such, the map center) on a photo, as text, or copy it. */
 async function coordMenu() {
@@ -537,6 +627,9 @@ onMounted(() => {
   // stacked spots: group badges and label collisions, once the map stops (see layoutStacks)
   m.on('moveend', queueStackLayout);
   m.on('resize', queueStackLayout);
+  // the + on the map center hides while it's on the selected pin; the wind label says when the cone is off screen
+  m.on('move', checkCenterMark);
+  m.on('moveend', checkConeShown);
   m.on('resize', measureCardRoom);
   m.on('dragstart', (e) => {
     userMovedMap = true;
@@ -689,6 +782,7 @@ function highlightSelected(m: MlMap) {
   for (const [id, el] of wpEls) setMarkerSelected(el, id === sel);
   m.getContainer().classList.toggle('spot-selected', !!sel);
   layoutStacks(m);
+  void nextTick(queueStackLayout); // again once the card is up: pushed badges keep clear of it
 }
 watch([ready, selectedSpot], whenReady(highlightSelected));
 
@@ -731,6 +825,8 @@ const moveTarget = computed<[number, number] | null>(() => {
   const e = spotAdjust.editing;
   return e?.moving && selectedSpot.value?.id === e.id ? [e.lon, e.lat] : null;
 });
+// (after moveTarget, which showCenterMark reads)
+watch([showCenterMark, selectedSpot, () => mapBus.scentCone, () => spotAdjust.editing?.lat, () => spotAdjust.editing?.lon], () => void nextTick(checkCenterMark));
 const moveChip = computed(() => (moved() ? `moved ${formatDistance(movedM(), settings.units)}` : null));
 const moveRoom = computed(() => {
   void moveTarget.value; // re-measured as the card changes with each move
@@ -759,6 +855,17 @@ async function onGroupTap(members: Waypoint[]) {
   if (!(await settleAdjust())) return;
   if (mapBus.mode === 'measure') addMeasurePt({ c: [members[0].lon, members[0].lat], name: members[0].name });
   else tapGroup(members, choosing);
+}
+/** Where a pushed badge mustn't land (pixels in the map): under the spot card, or under the map buttons. */
+function keepClearBoxes(m: MlMap): Box[] {
+  const box = m.getContainer().getBoundingClientRect();
+  const wrap = m.getContainer().parentElement;
+  const out: Box[] = [];
+  for (const el of [bottomEl.value?.querySelector('.card-slot > *'), wrap?.querySelector('.fabs')]) {
+    const r = el?.getBoundingClientRect();
+    if (r && r.width && r.height) out.push({ x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top });
+  }
+  return out;
 }
 function layoutStacks(m: MlMap) {
   const sel = settings.showWaypoints ? (selectedSpot.value?.id ?? null) : null;
@@ -814,7 +921,7 @@ function layoutStacks(m: MlMap) {
   }
   // a badge or spot under the selected pin or its label chip: pushed just clear of it (its label is placed where it lands)
   const selItem = placed.find((p) => p.selected);
-  const push = selItem ? clearOfSelected(placed.filter((p) => !p.selected), selItem) : new Map<string, [number, number]>();
+  const push = selItem ? clearOfSelected(placed.filter((p) => !p.selected), selItem, keepClearBoxes(m)) : new Map<string, [number, number]>();
   const index = new Map(waypoints.value.map((w, i) => [w.id, i]));
   for (const p of placed) {
     const [dx, dy] = push.get(p.id) ?? [0, 0];
@@ -1151,7 +1258,13 @@ function fly(t: typeof mapBus.flyTarget) {
 
         <div v-if="mapBus.mode === 'selectArea'" class="frame" />
         <!-- the map center, which the coordinate pill shows when it isn't following you -->
-        <div v-if="showCenterMark" class="center-mark" data-test="center-mark" aria-hidden="true"><MdiIcon name="plus" :size="28" color="#1b1b1b" /></div>
+        <div
+          v-if="showCenterMark && !centerOnPin"
+          class="center-mark"
+          :class="{ quiet: !!selectedSpot }"
+          data-test="center-mark"
+          aria-hidden="true"
+        ><MdiIcon name="plus" :size="28" color="#1b1b1b" /></div>
 
         <!-- top bar -->
         <div class="top">
@@ -1196,11 +1309,24 @@ function fly(t: typeof mapBus.flyTarget) {
             </button>
             <div v-if="status.message && mapBus.mode === 'browse'" class="hint">{{ status.message }}</div>
             <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
-            <button v-if="coneFeature && wind" class="pill wind" @click="mapBus.setScentCone(null)">
-              <MdiIcon name="weather-windy" :size="16" color="#fff" />
-              Wind {{ wind.windDir }} {{ wind.windMph }} mph · scent → {{ degToCardinal((wind.windFromDeg! + 180) % 360) }}
-              <MdiIcon name="close" :size="14" color="#fff" />
-            </button>
+            <!-- tap the label: the cone is brought into view; its X hides it -->
+            <div v-if="coneFeature && wind" class="wind-row" data-test="wind-pill">
+              <button
+                class="pill wind wind-main"
+                data-test="wind-show"
+                :aria-label="`Wind ${wind.windDir} ${wind.windMph} mph, scent drifts ${degToCardinal((wind.windFromDeg! + 180) % 360)}. ${coneFrom}. Show the scent cone`"
+                @click="showCone"
+              >
+                <MdiIcon name="weather-windy" :size="16" color="#fff" />
+                <span class="wind-text">
+                  <span>Wind {{ wind.windDir }} {{ wind.windMph }} mph · scent → {{ degToCardinal((wind.windFromDeg! + 180) % 360) }}</span>
+                  <span class="wind-from" data-test="wind-from">{{ coneFrom }}<template v-if="coneHidden"> · tap to show</template></span>
+                </span>
+              </button>
+              <button class="pill wind wind-close" aria-label="Hide the scent cone" data-test="wind-close" @click="mapBus.setScentCone(null)">
+                <MdiIcon name="close" :size="18" color="#fff" />
+              </button>
+            </div>
           </template>
         </div>
 
@@ -1319,6 +1445,8 @@ function fly(t: typeof mapBus.flyTarget) {
 .map {
   position: absolute;
   inset: 0;
+  /* the map and everything on it (the selected pin is raised inside it) stay under the buttons, pills and card */
+  z-index: 0;
 }
 .frame {
   position: absolute;
@@ -1332,6 +1460,7 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 .top {
   position: absolute;
+  z-index: 3;
   left: 12px;
   right: 12px;
   top: calc(env(safe-area-inset-top, 0px) + 8px);
@@ -1412,6 +1541,10 @@ function fly(t: typeof mapBus.flyTarget) {
   z-index: 2;
   filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff);
 }
+/* a spot is selected: the + steps back, so the selected pin and its card are what stands out */
+.center-mark.quiet {
+  opacity: 0.4;
+}
 .coord-row {
   display: flex;
   gap: 8px;
@@ -1435,6 +1568,42 @@ function fly(t: typeof mapBus.flyTarget) {
 .wind {
   background: #b71c1c;
 }
+/* the wind label and its X: two buttons side by side, joined */
+.wind-row {
+  display: flex;
+  max-width: calc(100% - 52px); /* clear of the map buttons on the right */
+  gap: 2px;
+}
+.wind-main {
+  min-width: 0;
+  padding: 5px 10px;
+  border-radius: 10px 0 0 10px;
+  text-align: left;
+}
+.wind-close {
+  flex: none;
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 0 10px 10px 0;
+}
+.wind-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+/* the wind and the scent's way always show whole (they wrap if they must); a long spot name is cut short */
+.wind-from {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wind-from {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.9;
+}
 .hint {
   background: var(--ch-float);
   font-size: 12px;
@@ -1456,6 +1625,7 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 .fabs {
   position: absolute;
+  z-index: 3; /* above the map, its markers and cones, and the + on the map center */
   right: 12px;
   top: calc(env(safe-area-inset-top, 0px) + 110px);
   display: flex;
