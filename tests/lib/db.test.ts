@@ -280,3 +280,47 @@ describe('waypoint game columns (migration)', () => {
     expect(await (await db.getDb()).all('PRAGMA table_info(waypoints)')).toEqual(before);
   });
 });
+
+describe('start-up database calls', () => {
+  /** Opens the database through a wrapper that counts calls (on a phone each one is a trip to the native side). */
+  async function countedStart() {
+    const { openNodeDb } = await import('../helpers/nodeSql');
+    const { setSqlOpener } = await import('../../src/lib/platform/sql');
+    const calls: string[] = [];
+    setSqlOpener(async (name) => {
+      const d = await openNodeDb(name);
+      const wrap = <K extends keyof typeof d>(k: K) => ((...a: any[]) => (calls.push(`${k} ${String(a[0]).slice(0, 40)}`), (d[k] as any)(...a))) as any;
+      return { all: wrap('all'), first: wrap('first'), run: wrap('run'), exec: wrap('exec'), batch: wrap('batch') };
+    });
+    db.resetDbForTests();
+    try {
+      await db.getDb();
+    } finally {
+      setSqlOpener(openNodeDb);
+    }
+    return calls;
+  }
+
+  test('a normal start reads the columns once per table and makes no trigger again', async () => {
+    await countedStart(); // first start: makes everything
+    const calls = await countedStart(); // the next start, same database
+    expect(calls.filter((c) => c.startsWith('all PRAGMA table_info(waypoints)'))).toHaveLength(1);
+    expect(calls.filter((c) => c.includes('CREATE TRIGGER'))).toEqual([]);
+    expect(calls.filter((c) => c.includes('ALTER TABLE'))).toEqual([]);
+    expect(calls.length).toBeLessThan(12);
+  });
+
+  test('a database missing a trigger and columns gets them back at the next start', async () => {
+    const conn = await db.getDb();
+    await conn.exec('DROP TRIGGER rev_waypoints_upd');
+    await conn.exec('DROP TRIGGER rev_tracks_del');
+    const calls = await countedStart();
+    expect(calls.filter((c) => c.includes('CREATE TRIGGER'))).toHaveLength(2);
+    const names = (await (await db.getDb()).all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'trigger'")).map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(['rev_waypoints_upd', 'rev_tracks_del', 'rev_waypoints_ins']));
+    const rev = await db.userDataRev();
+    await (await db.getDb()).run("INSERT INTO waypoints (id, name, icon, color, lat, lon, created) VALUES ('t', 'T', 'stand', '#000', 33.3, -108.45, 1)");
+    await (await db.getDb()).run("UPDATE waypoints SET name = 'U' WHERE id = 't'");
+    expect(await db.userDataRev()).toBe(rev + 2);
+  });
+});

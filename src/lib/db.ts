@@ -181,9 +181,15 @@ async function addMissingColumns(db: SqlDb) {
     ['waypoints', 'server_camera', 'TEXT'],
     ['waypoints', 'server_id', 'TEXT'],
   ];
+  // one look per table, not per column (on a phone each query is a trip to the native side, at every start)
+  const have = new Map<string, Set<string>>();
   for (const [table, col, type] of add) {
-    const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
-    if (!cols.some((c) => c.name === col)) await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+    let cols = have.get(table);
+    if (!cols) {
+      cols = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
+      have.set(table, cols);
+    }
+    if (!cols.has(col)) await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
   }
 }
 
@@ -203,7 +209,11 @@ async function installChangeCounter(db: SqlDb) {
     on.push([`${t}_ins`, `INSERT ON ${t}`], [`${t}_upd`, `UPDATE ON ${t}`], [`${t}_del`, `DELETE ON ${t}`]);
   }
   on.push(['tracks_ins', 'INSERT ON tracks'], ['tracks_upd', 'UPDATE OF name, color, ended, visible ON tracks'], ['tracks_del', 'DELETE ON tracks']);
-  for (const [name, when] of on) await db.exec(`CREATE TRIGGER IF NOT EXISTS rev_${name} AFTER ${when} BEGIN ${bump} END;`);
+  // only the missing ones (one query at a normal start instead of one per trigger)
+  const made = new Set((await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'trigger'")).map((t) => t.name));
+  for (const [name, when] of on) {
+    if (!made.has(`rev_${name}`)) await db.exec(`CREATE TRIGGER IF NOT EXISTS rev_${name} AFTER ${when} BEGIN ${bump} END;`);
+  }
 }
 
 /** The change count of your own data (see installChangeCounter). */
