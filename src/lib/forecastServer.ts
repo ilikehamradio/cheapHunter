@@ -512,6 +512,19 @@ export function apiBase(url: string): string {
   return url + API;
 }
 
+/**
+ * The server's 422 in plain words: it answers one line per problem, "field: what's wrong" (e.g. "label: can't be
+ * empty" for a blank name). A name field reads as "The name ...", other fields keep the server's words.
+ */
+function plainInvalid(detail: string): string {
+  const parts = detail.split(/;\s*/).map((p) => {
+    const m = /^(?:[\w.]*\.)?(label|name):\s*(.+)$/.exec(p.trim());
+    return m ? `The name ${m[2]}` : p.trim();
+  });
+  const s = [...new Set(parts)].join('. ');
+  return /[.!?]$/.test(s) ? s : `${s}.`;
+}
+
 /** Turn an HTTP failure into something a person can act on. */
 export function explainError(e: unknown): string {
   if (isSetupRequired(e)) return SETUP_REQUIRED_MESSAGE;
@@ -520,6 +533,7 @@ export function explainError(e: unknown): string {
     if (e.status === 403) return e.detail ? `Not allowed: ${e.detail}.` : "This key isn't allowed to do that.";
     if (e.status === 404) return e.detail ?? 'The server has no such page. Is this a CheapHunter Forecast server?';
     if (e.status >= 500) return `The server had a problem (HTTP ${e.status}).`;
+    if (e.status === 422 && e.detail) return plainInvalid(e.detail);
     return e.detail ? `${e.detail} (HTTP ${e.status})` : `The server said HTTP ${e.status}.`;
   }
   const m = String((e as any)?.message ?? e);

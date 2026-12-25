@@ -391,6 +391,21 @@ describe('API client', () => {
     expect(explainError(e)).toMatch(/read-only share key/);
   });
 
+  test('share key names are trimmed and a blank or spaces-only name is stopped before sending (the server refuses it too)', async () => {
+    const { shareKeyBody, PairingError: PE } = await import('../../src/lib/forecastServer');
+    expect(shareKeyBody({ label: '  Hunting buddy  ', scopes: ['forecast'], properties: null, cameras: null }).label).toBe('Hunting buddy');
+    for (const label of ['', '   ', '\t\n'])
+      expect(() => shareKeyBody({ label, scopes: ['forecast'], properties: null, cameras: null })).toThrow(PE);
+  });
+
+  test('a 422 reads plainly: a blank name is "The name can\'t be empty.", with no HTTP code', () => {
+    expect(explainError(new HttpError(422, "label: can't be empty"))).toBe("The name can't be empty.");
+    expect(explainError(new HttpError(422, "name: can't be empty"))).toBe("The name can't be empty.");
+    expect(explainError(new HttpError(422, "label: is too long; scopes: is missing"))).toBe('The name is too long. scopes: is missing.');
+    expect(explainError(new HttpError(422, 'photos are turned on only after you accept the note.'))).toBe('photos are turned on only after you accept the note.');
+    expect(explainError(new HttpError(422))).toBe('The server said HTTP 422.');
+  });
+
   test('explainError', () => {
     // a self-signed server (Android's own words), never shown raw
     for (const m of [
