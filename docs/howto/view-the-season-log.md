@@ -27,8 +27,10 @@ disclaimers: photos-sharing, live-locations
    the **Buck** and **Doe** pills still count it under each.
 7. Each visit is a card with its time and camera, and "7 raccoons at once" when several came together. Its badge
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
-   **Checked by you** when you confirmed it. A screen reader also reads the percent. Android app: tap a photo to see
+   **Checked by you** when you checked or [fixed](fix-a-wrong-animal.md) it. A screen reader also reads the percent. Android app: tap a photo to see
    it full size; pinch to zoom, swipe for that day's others.
+8. Wrong animal? Tap **Wrong animal?** under the card (or under the photo, full size) and tap what it really is
+   ([fix a wrong animal](fix-a-wrong-animal.md)). It counts at once, with Undo.
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](../images/forecast-season.webp)
 

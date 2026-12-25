@@ -6,8 +6,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { badge, cardTime, PhotoUnavailable, sureNote, type DayCard, type PhotoUrls } from '../lib/serverPhotos';
 import { isConnectionFailure } from '../lib/forecastServer';
 
-const props = defineProps<{ card: DayCard; urls: PhotoUrls; named: boolean; cameras: string; guest: boolean }>();
-const emit = defineEmits<{ open: [] }>();
+// fixable: the owner's "Wrong animal?" under the card (the page opens the picker under it); fixing: that picker is open
+const props = defineProps<{ card: DayCard; urls: PhotoUrls; named: boolean; cameras: string; guest: boolean; fixable?: boolean; fixing?: boolean }>();
+const emit = defineEmits<{ open: []; fix: [] }>();
 
 const el = ref<HTMLElement | null>(null);
 const src = ref<string | null>(null);
@@ -54,6 +55,7 @@ defineExpose({ retry: load });
 </script>
 
 <template>
+  <div class="cardbox" :class="{ fixing }">
   <button
     v-if="card.photo != null"
     ref="el"
@@ -80,9 +82,44 @@ defineExpose({ retry: load });
     >
     <span class="cap"><b v-if="named">{{ card.name }} · </b>{{ cardTime(card) }}<br /><small>{{ cameras }}</small></span>
   </div>
+  <button
+    v-if="fixable"
+    type="button"
+    class="fixbtn"
+    data-test="fix-open"
+    :aria-expanded="!!fixing"
+    :aria-label="`Wrong animal? ${card.name}, ${cardTime(card)}`"
+    @click="emit('fix')"
+  >
+    Wrong animal?
+  </button>
+  </div>
 </template>
 
 <style scoped>
+.cardbox {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cardbox > .shot {
+  flex: 1 1 auto;
+}
+.cardbox.fixing > .shot {
+  outline: 3px solid var(--ch-brand);
+  outline-offset: 2px;
+}
+.fixbtn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--ch-ink);
+  text-decoration: underline;
+  font: inherit;
+  font-size: 14px;
+}
 .shot {
   position: relative;
   display: block;

@@ -114,6 +114,7 @@ and [Move around the map](#move-around-the-map).
   - [Read the trail-cam forecast](#read-the-trail-cam-forecast)
   - [See recent visits and sightings](#see-recent-visits-and-sightings)
   - [Look back through the season log](#look-back-through-the-season-log)
+  - [Fix a wrong animal](#fix-a-wrong-animal)
   - [See the forecast with no signal or when the server is down](#see-the-forecast-with-no-signal-or-when-the-server-is-down)
   - [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)
 - **[Your forecast server](#your-forecast-server)**
@@ -2166,6 +2167,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 1. On the forecast, scroll to **Activity** and tap **Recent activity**.
 2. You see the last two weeks: sightings counted by animal, and the visits with their time and camera. It's text and
    counts only, never photos.
+3. A visit labeled wrong? Tap **Wrong animal?** under it ([fix a wrong animal](#fix-a-wrong-animal)); with the
+   admin access key only.
 
 ![Recent activity: the state-law notice, sighting counts for the last 14 days, and visits with times and cameras](images/forecast-activity.webp)
 
@@ -2202,8 +2205,10 @@ key only if the server's owner allowed it.
    the **Buck** and **Doe** pills still count it under each.
 7. Each visit is a card with its time and camera, and "7 raccoons at once" when several came together. Its badge
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
-   **Checked by you** when you confirmed it. A screen reader also reads the percent. Android app: tap a photo to see
+   **Checked by you** when you checked or [fixed](#fix-a-wrong-animal) it. A screen reader also reads the percent. Android app: tap a photo to see
    it full size; pinch to zoom, swipe for that day's others.
+8. Wrong animal? Tap **Wrong animal?** under the card (or under the photo, full size) and tap what it really is
+   ([fix a wrong animal](#fix-a-wrong-animal)). It counts at once, with Undo.
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
@@ -2225,6 +2230,44 @@ key only if the server's owner allowed it.
 >
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
 > - **Game locations:** Some states restrict sharing game locations or sightings during the season; the app never shares them by itself. [More](#game-locations)
+
+[Back to contents](#contents)
+
+### Fix a wrong animal
+
+*In the Season log or Recent activity, tap Wrong animal? under a visit or photo, then tap what it really is; it counts at once, your server learns from it, and Undo puts it back.*
+
+You need your server's admin access key; a share key can't fix animals.
+
+1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, on a photo opened full size, or in
+   [Recent activity](#see-recent-visits-and-sightings).
+2. Tap **Wrong animal?** under it. A picker opens right there on the screen, not as a pop-up.
+3. Tap what it really is: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Raccoon**, **Turkey**,
+   **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or
+   **Vehicle**. The one it says now is grayed out.
+4. More than one at once? Set **How many at once?** first (two does, not one).
+5. It says **Fixed**: the visit counts as that right away, in the season log, the visits and the forecast. **Undo**
+   puts back the computer's guess. **✕ Close** leaves it as it is (on a photo opened full size, the phone's Back button too).
+
+![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Buck, Doe, Deer, Fawn, Raccoon, Turkey, Coyote and other buttons, No animal, Something else, Person, Vehicle, How many at once? and Close](images/forecast-fix-animal.webp)
+
+![After a tap: Fixed, with the note that the server learns from it, and an Undo button](images/forecast-fix-animal-saved.webp)
+
+- A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
+  **The whole visit**. Picking Buck changes only the buck in that visit. A Recent activity visit with more than one
+  animal asks which one first too.
+- **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server
+  checks your photos again in the background, and after every few fixes it trains itself again. Training or new
+  models never change a visit you fixed; only **Undo** or a new fix does.
+- **Person** and **Vehicle** photos are never shown to a share key, and they count as people at the camera.
+- *No **Wrong animal?** button?* You're paired with a share key: only the admin access key can fix animals.
+- *"Fixing a wrong animal needs a newer CheapHunter Forecast server"*: update the server
+  ([check for new versions](#find-out-when-your-forecast-server-has-a-new-version)), then try again.
+- Fixes are stored on your own server only. The phone keeps nothing.
+
+> **Good to know**
+>
+> - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
 
 [Back to contents](#contents)
 

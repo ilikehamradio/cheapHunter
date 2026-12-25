@@ -8,6 +8,7 @@ import { useRoute } from 'vue-router';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
+import UiChip from '../components/ui/UiChip.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { useNav } from '../composables/nav';
@@ -16,6 +17,8 @@ import {
   visitSummary, type Activity, type ServerProperty, type Visit,
 } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
+import FixAnimalSheet from '../components/FixAnimalSheet.vue';
+import { canFixAnimals, type Correction } from '../lib/fixAnimal';
 
 const { push } = useNav();
 const route = useRoute();
@@ -44,6 +47,19 @@ const scopeLabel = computed(() => {
   if (propertyId.value !== undefined) return propertyName(propertyId.value) ?? 'This property';
   return pairing.value?.role === 'admin' ? 'All cameras' : 'Every camera this key can see';
 });
+
+// "Wrong animal?" under a visit (owner only): which of its animals is wrong first, when it saw more than one kind
+const fixable = computed(() => canFixAnimals(pairing.value));
+const fixing = ref<{ id: number; from: string | null; result: Correction | null } | null>(null);
+const kinds = (v: Visit) => Object.keys(v.animals);
+function toggleFix(v: Visit) {
+  const k = kinds(v);
+  fixing.value = fixing.value?.id === v.visit_id ? null : { id: v.visit_id, from: k.length === 1 ? k[0] : null, result: null };
+}
+function fixed(r: Correction) {
+  if (fixing.value) fixing.value.result = r;
+  void load();
+}
 
 function when(v: Visit): string {
   const a = parseLocal(v.start_ts),
@@ -116,7 +132,31 @@ async function refresh(ev: CustomEvent) {
           <div v-if="!activity.labels.length" class="pad muted">No sightings in this time.</div>
         </UiSection>
         <UiSection title="Visits">
-          <UiRow v-for="v in activity.visits" :key="v.visit_id" :label="visitSummary(v)" :sub="`${when(v)}${where(v) ? ' · ' + where(v) : ''}`" />
+          <template v-for="v in activity.visits" :key="v.visit_id">
+            <UiRow :label="visitSummary(v)" :sub="`${when(v)}${where(v) ? ' · ' + where(v) : ''}`" />
+            <div v-if="fixable" class="fixrow">
+              <button type="button" class="fixbtn" data-test="visit-fix" :aria-expanded="fixing?.id === v.visit_id" @click="toggleFix(v)">Wrong animal?</button>
+            </div>
+            <div v-if="fixing && fixing.id === v.visit_id" class="fixpad">
+              <div v-if="!fixing.from && !fixing.result" class="which" role="group" aria-label="Which animal is wrong?" data-test="visit-fix-which">
+                <span>Which one is wrong?</span>
+                <UiChip v-for="k in kinds(v)" :key="k" :label="cap(k)" @click="fixing.from = k" />
+                <UiChip label="Close" @click="fixing = null" />
+              </div>
+              <FixAnimalSheet
+                v-else
+                :target="{ visit_id: v.visit_id, from: fixing.from ?? undefined }"
+                :from="fixing.from"
+                :was="`${fixing.from ? cap(fixing.from) + ' · ' : ''}${when(v)}`"
+                :most="fixing.from ? v.animals[fixing.from] ?? 1 : 1"
+                what="This visit"
+                :result="fixing.result"
+                @close="fixing = null"
+                @saved="fixed"
+                @undone="fixed"
+              />
+            </div>
+          </template>
           <div v-if="!activity.visits.length" class="pad muted">No visits in this time.</div>
         </UiSection>
         <p class="muted foot">Text and counts from your CheapHunter Forecast server, newest first. Photos stay on the server.</p>
@@ -166,6 +206,30 @@ async function refresh(ev: CustomEvent) {
   to {
     transform: rotate(360deg);
   }
+}
+.fixrow {
+  padding: 0 16px;
+  margin-top: -6px;
+}
+.fixbtn {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ch-ink);
+  text-decoration: underline;
+  font: inherit;
+  font-size: 14px;
+}
+.fixpad {
+  padding: 0 12px 12px;
+}
+.which {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
 }
 .foot {
   margin: 16px;

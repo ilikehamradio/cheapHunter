@@ -2,16 +2,27 @@
 // Full-screen photo viewer for the Season log: pinch or double-tap to zoom, drag to look around, swipe (or the arrows)
 // for the day's other photos, Back or × to close. Photos are fetched with the key in a header into memory only, the
 // one on screen and its neighbors; every other object URL is revoked as you move on, and all of them on close.
-// No save or share button: a share key's photos are for viewing only (the server's rule).
+// No save or share button: a share key's photos are for viewing only (the server's rule). For the owner, a photo
+// from a Season log card has "Wrong animal?": the picker (FixAnimalSheet) opens in the lower part of the viewer,
+// with the photo still above it; Back, Esc, a swipe or its ✕ Close closes the picker first.
 import { useBackButton } from '@ionic/vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import MdiIcon from './ui/MdiIcon.vue';
 import { isConnectionFailure } from '../lib/forecastServer';
 import { PhotoUnavailable, PhotoUrls } from '../lib/serverPhotos';
+import FixAnimalSheet from './FixAnimalSheet.vue';
+import type { Correction, FixTarget } from '../lib/fixAnimal';
 
-export type ViewerItem = { id: number; caption: string };
+/** fix: for the owner, what "Wrong animal?" fixes (this photo, as the animal it was shown as). */
+export type ViewerItem = { id: number; caption: string; fix?: { target: FixTarget; from: string | null; was: string } };
 const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; changed: [c: Correction] }>();
+const fixing = ref(false);
+const fixResult = ref<Correction | null>(null);
+function closeFix() {
+  fixing.value = false;
+  fixResult.value = null;
+}
 
 const index = ref(Math.min(Math.max(0, props.start), Math.max(0, props.items.length - 1)));
 const item = computed(() => props.items[index.value]);
@@ -40,6 +51,7 @@ function show() {
 watch(index, () => {
   reset();
   show();
+  closeFix();
 });
 
 function go(d: number) {
@@ -119,13 +131,13 @@ const transform = computed(() => `translate(${z.x}px, ${z.y}px) scale(${z.s})`);
 function key(e: KeyboardEvent) {
   if (e.key === 'ArrowRight') go(1);
   else if (e.key === 'ArrowLeft') go(-1);
-  else if (e.key === 'Escape') emit('close');
+  else if (e.key === 'Escape') (fixing.value ? closeFix() : emit('close'));
 }
 let back: { unregister: () => void } | null = null;
 onMounted(() => {
   show();
   window.addEventListener('keydown', key);
-  const b = useBackButton?.(200, () => emit('close')) as unknown;
+  const b = useBackButton?.(200, () => (fixing.value ? closeFix() : emit('close'))) as unknown;
   back = b && typeof (b as any).unregister === 'function' ? (b as any) : null;
 });
 onBeforeUnmount(() => {
@@ -142,6 +154,7 @@ defineExpose({ urls });
     <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="viewer">
       <div
         class="stage"
+        :class="{ fixing }"
         @pointerdown="down"
         @pointermove="move"
         @pointerup="up"
@@ -168,11 +181,27 @@ defineExpose({ urls });
         <span class="count">{{ index + 1 }} / {{ items.length }}</span>
         <button type="button" class="x" aria-label="Close" data-test="viewer-close" @click="emit('close')"><MdiIcon name="close" :size="26" color="#fff" /></button>
       </div>
-      <button v-if="index > 0" type="button" class="nav prev" aria-label="Previous photo" @click="go(-1)"><MdiIcon name="chevron-left" :size="30" color="#fff" /></button>
-      <button v-if="index < items.length - 1" type="button" class="nav next" aria-label="Next photo" data-test="viewer-next" @click="go(1)">
+      <button v-if="index > 0 && !fixing" type="button" class="nav prev" aria-label="Previous photo" @click="go(-1)"><MdiIcon name="chevron-left" :size="30" color="#fff" /></button>
+      <button v-if="index < items.length - 1 && !fixing" type="button" class="nav next" aria-label="Next photo" data-test="viewer-next" @click="go(1)">
         <MdiIcon name="chevron-right" :size="30" color="#fff" />
       </button>
-      <div class="cap">{{ item?.caption }}<span class="hint"> · pinch to zoom, swipe for more</span></div>
+      <div v-if="!fixing" class="cap">
+        {{ item?.caption }}<span class="hint"> · pinch to zoom, swipe for more</span>
+        <button v-if="item?.fix && !guest" type="button" class="wrong" data-test="viewer-wrong" @click="fixing = true">Wrong animal?</button>
+      </div>
+      <div v-if="fixing && item?.fix" class="fixwrap" data-test="viewer-fix">
+        <FixAnimalSheet
+          :key="item.id"
+          :target="item.fix.target"
+          :from="item.fix.from"
+          :was="item.fix.was"
+          what="This photo"
+          :result="fixResult"
+          @close="closeFix"
+          @saved="(c) => ((fixResult = c), emit('changed', c))"
+          @undone="(c) => ((fixResult = c), emit('changed', c))"
+        />
+      </div>
     </div>
   </Teleport>
 </template>
@@ -282,5 +311,33 @@ defineExpose({ urls });
 }
 .hint {
   color: #aaa;
+}
+.stage.fixing {
+  bottom: 58%;
+}
+.wrong {
+  pointer-events: auto;
+  display: block;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.fixwrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 42%;
+  overflow-y: auto;
+  padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
+  background: #000;
+  user-select: text;
 }
 </style>

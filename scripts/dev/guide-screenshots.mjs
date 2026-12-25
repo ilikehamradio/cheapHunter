@@ -10,8 +10,8 @@
  * made-up storage answers and a made-up live copy (the demo server has no drive or copies to show). The camlink group
  * (link a spot to a forecast camera) gives two demo cameras made-up locations on the checked public land, in the
  * browser only (CAMERA_PLACES). The upload group sends three made-up plain-color photos to the throwaway demo server.
- * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, upload,
- * serversettings, camlink, facing, stack, select, howto, gps.
+ * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, fixanimal,
+ * upload, serversettings, camlink, facing, stack, select, howto, gps.
  *
  * Works like scripts/dev/screenshots.mjs (the README shots):
  * - Serves dist/ with `vite preview` on 127.0.0.1 and drives a headless Chromium with a fresh, throwaway profile at
@@ -955,6 +955,34 @@ async function main() {
       await scrollTo(visible('[data-test="day-panel"]'));
       await settle(1500, 15000);
       await shot('forecast-season-day');
+    }
+
+    // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)
+    // the picker under a day card, then a pick and its "Fixed" note with Undo; Undo is pressed after the shot, so the
+    // throwaway demo server ends as it was
+    if (want('fixanimal') && fcServer) {
+      console.log('==> Wrong animal?');
+      await ensurePaired();
+      await open('/forecast');
+      await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
+      await visible('[data-test="season-row"]').click();
+      await page.waitForURL(/\/forecast\/season/);
+      await visible('[data-test="calendar"]').waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      const fixOpen = visible('[data-test="fix-open"]').nth(1);
+      await fixOpen.click();
+      await visible('[data-test="fix-choices"]').waitFor({ timeout: 15000 });
+      await scrollTo(visible('[data-test="fix-sheet"]'));
+      await shot('forecast-fix-animal', { wait: 800 });
+      const pick = visible('[data-test="fix-sheet"] [data-label="doe"]:not([disabled])');
+      await ((await pick.count()) ? pick : visible('[data-test="fix-sheet"] [data-label="buck"]')).click();
+      await visible('[data-test="fix-done"]').waitFor({ timeout: 15000 });
+      await settle(1200, 15000);
+      await scrollTo(visible('[data-test="fix-sheet"]'));
+      await shot('forecast-fix-animal-saved', { wait: 800 });
+      await visible('[data-test="fix-undo"]').click();
+      await visible('[data-test="fix-done"]').getByText('Back to the computer').waitFor({ timeout: 15000 });
+      await settle(1500, 15000);   // the season log loads again after Undo: let it finish before the next group
     }
 
     // ------------------------------------------------------------------------ upload photos (admin key)

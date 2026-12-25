@@ -13,6 +13,8 @@ import { useRoute } from 'vue-router';
 import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonShot from '../components/SeasonShot.vue';
+import FixAnimalSheet from '../components/FixAnimalSheet.vue';
+import { canFixAnimals, type Correction } from '../lib/fixAnimal';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -22,7 +24,7 @@ import { useNav } from '../composables/nav';
 import { ACTIVITY_NOTICE, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, refreshRole, selectionFor } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
-  DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
+  badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
   dayTotals, photosNeedApp, serverToday, spottedOn, startDay, type DayCard, type Season,
 } from '../lib/serverPhotos';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
@@ -57,6 +59,13 @@ const shownCount = ref(PAGE);
 /** Bumped whenever the thumbnails start over (new URLs), so every card fetches its own again. */
 const gen = ref(0);
 const viewer = ref<{ items: ViewerItem[]; start: number } | null>(null);
+/**
+ * "Wrong animal?" (FixAnimalSheet): the card its picker is open under, and the correction made there. Saving loads the
+ * season log again; the picker, with its Undo, stays under that card, or comes to the top of the day's cards when
+ * the card isn't there any more (it's another animal now).
+ */
+const fixing = ref<{ key: string; card: DayCard; result: Correction | null } | null>(null);
+const fixable = computed(() => canFixAnimals(pairing.value));
 /** Thumbnails' object URLs for the day on screen; all revoked when the day, animal or screen changes. */
 let urls = new PhotoUrls(4);
 /** The ?camera= / ?property= this screen was opened with, once applied (a linked spot's "Season log"). */
@@ -194,6 +203,7 @@ function goMonth(k: number) {
   if (next === calMonth.value) return;
   calMonth.value = next;
   dayPicked.value = false;
+  fixing.value = null;
   settleDay();
   fresh();
 }
@@ -207,6 +217,7 @@ async function pickDay(d: string) {
   auto.value = '';
   if (!same) {
     group.value = 'all';
+    fixing.value = null;
     fresh();
   }
   // bring the day's photos into view when they start low on the screen (a short phone)
@@ -217,12 +228,24 @@ async function pickDay(d: string) {
 function pickGroup(g: 'all' | string) {
   if (g === group.value) return;
   group.value = g;
+  fixing.value = null;
   fresh();
+}
+const fixFrom = (c: DayCard) => (c.group === 'deer_all' ? null : c.group);
+const fixWas = (c: DayCard) => `${badge(c)} · ${cardTime(c)}`;
+const fixTop = computed(() => !!fixing.value && !visible.value.some((c) => c.key === fixing.value!.key));
+function toggleFix(c: DayCard) {
+  fixing.value = fixing.value?.key === c.key ? null : { key: c.key, card: c, result: null };
+}
+function fixed(r: Correction) {
+  if (fixing.value) fixing.value.result = r;
+  void load();
 }
 function open(c: DayCard) {
   const items = withPhotos.value.map((x) => ({
     id: x.photo as number,
     caption: `${x.name} · ${fmtDay(x.start.slice(0, 10))} · ${cardTime(x)} · ${camNames(x)}`,
+    fix: fixable.value ? { target: { photo_id: x.photo as number, from: fixFrom(x) ?? undefined }, from: fixFrom(x), was: fixWas(x) } : undefined,
   }));
   const start = withPhotos.value.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
@@ -290,6 +313,7 @@ useRetryWhenBack(
 /** Forget what was shown: each visit starts afresh on this month (another key may be paired by now), nothing kept in memory. */
 function forget() {
   viewer.value = null;
+  fixing.value = null;
   urls.clear();
   season.value = null;
   calMonth.value = null;
@@ -431,16 +455,45 @@ async function refresh(ev: CustomEvent) {
               </div>
 
               <div class="gallery" :key="gen">
-                <SeasonShot
-                  v-for="c in visible"
-                  :key="c.key"
-                  :card="photos ? c : { ...c, photo: null }"
-                  :urls="urls"
-                  :named="group === 'all'"
-                  :cameras="camNames(c)"
-                  :guest="guest"
-                  @open="open(c)"
+                <FixAnimalSheet
+                  v-if="fixing && fixTop"
+                  :target="{ card: { group: fixing.card.group, start: fixing.card.start, end: fixing.card.end, cameras: fixing.card.cameras } }"
+                  :from="fixFrom(fixing.card)"
+                  :was="fixWas(fixing.card)"
+                  :most="fixing.card.most"
+                  :kinds="fixing.card.kinds"
+                  what="This visit"
+                  :result="fixing.result"
+                  @close="fixing = null"
+                  @saved="fixed"
+                  @undone="fixed"
                 />
+                <template v-for="c in visible" :key="c.key">
+                  <SeasonShot
+                    :card="photos ? c : { ...c, photo: null }"
+                    :urls="urls"
+                    :named="group === 'all'"
+                    :cameras="camNames(c)"
+                    :guest="guest"
+                    :fixable="fixable"
+                    :fixing="fixing?.key === c.key"
+                    @open="open(c)"
+                    @fix="toggleFix(c)"
+                  />
+                  <FixAnimalSheet
+                    v-if="fixing && fixing.key === c.key"
+                    :target="{ card: { group: c.group, start: c.start, end: c.end, cameras: c.cameras } }"
+                    :from="fixFrom(c)"
+                    :was="fixWas(c)"
+                    :most="c.most"
+                    :kinds="c.kinds"
+                    what="This visit"
+                    :result="fixing.result"
+                    @close="fixing = null"
+                    @saved="fixed"
+                    @undone="fixed"
+                  />
+                </template>
               </div>
               <div v-if="cards.length > visible.length" class="more">
                 <UiButton :title="`Show ${Math.min(PAGE, cards.length - visible.length)} more (${cards.length - visible.length} left)`" kind="secondary" data-test="more" @click="shownCount += PAGE" />
@@ -465,7 +518,7 @@ async function refresh(ev: CustomEvent) {
       </template>
     </template>
 
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" @close="viewer = null" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" @close="viewer = null" @changed="load()" />
   </AppPage>
 </template>
 

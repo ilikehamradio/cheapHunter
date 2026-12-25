@@ -11,6 +11,8 @@ disclaimers: photos-sharing, live-locations
 1. On the forecast, scroll to **Activity** and tap **Recent activity**.
 2. You see the last two weeks: sightings counted by animal, and the visits with their time and camera. It's text and
    counts only, never photos.
+3. A visit labeled wrong? Tap **Wrong animal?** under it ([fix a wrong animal](fix-a-wrong-animal.md)); with the
+   admin access key only.
 
 ![Recent activity: the state-law notice, sighting counts for the last 14 days, and visits with times and cameras](../images/forecast-activity.webp)
 
