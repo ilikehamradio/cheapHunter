@@ -73,6 +73,8 @@ jobs:
       - name: Build web app and copy it into the Android project
         run: |
           npm run build
+          # source maps are for debugging on a computer: nothing on the phone reads them (about 2 MB of the APK)
+          find dist -name '*.map' -delete
           npx cap sync android
 
       - name: Build release APK (unsigned)
