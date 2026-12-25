@@ -70,8 +70,8 @@ const TRACK = [
   [33.27392, -108.44564], [33.27518, -108.44457], [33.27600, -108.44400], [33.27672, -108.44358],
 ];
 const AREA = [[-108.44564, 33.28038], [-108.44071, 33.28164], [-108.44049, 33.27751], [-108.44436, 33.27600]];
-/** Measure: points tapped on screen (CSS px), on empty map left of the spots. */
-const MEASURE_TAPS = [[50, 170], [95, 300], [60, 420], [85, 480]];
+/** Measure: points tapped on screen (CSS px), on empty map left of the spots and below the GPS pill. */
+const MEASURE_TAPS = [[50, 230], [95, 320], [60, 420], [85, 480]];
 /** Tap here (CSS px) for the public-land card: empty map, no marker. */
 const LAND_TAP = [80, 200];
 
@@ -280,13 +280,13 @@ async function main() {
     await page.waitForTimeout(1200);
     await shot('public-land');
     // its details page (public land only: property lines are off, and none exist here)
-    await page.locator('.map-card .card-act').first().click();
+    await page.locator('[data-test="land-details"]').click();
     await page.waitForURL(/\/parcel\//);
     await page.waitForTimeout(1500);
     await shot('public-land-details');
     await page.goBack();
     await page.waitForTimeout(800);
-    await page.locator('.map-card [aria-label="Close"]').click();
+    await page.locator('[data-test="land-close"]').click();
 
     await toolbar('Measure');
     for (const [x, y] of MEASURE_TAPS) {
