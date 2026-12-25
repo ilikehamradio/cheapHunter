@@ -49,14 +49,14 @@ import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
 import { createConeWind, windAsOfLabel, windAsOfTime } from '../lib/coneWind';
 import type { HourlyPeriod } from '../lib/weather';
 import { coneView, onScreen, scentFrom, scentOrigin, windCell, type ScreenArea } from '../lib/scentCone';
-import { returnLabel, returnZoom, spotOffCenter } from '../lib/spotReturn';
+import { coneStartMovesMap, openingEndsFollow, returnLabel, returnZoom, spotOffCenter } from '../lib/spotReturn';
 import {
   EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
 import {
   groupElement, myLocationElement, searchPinElement, setLabelShown, setMarkerName, setMarkerSelected, setMarkerStacked, waypointElement,
 } from '../map/markers';
-import { centerMarkCovers, clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
+import { clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
 import { areaLabelPoint, guessAreaLabel, lineLabelPoint, type Pt } from '../map/labelAnchors';
 import { CONTROLS_GAP, controlsBottom } from '../map/mapControls';
 import { cardCap, cardComfort, EDIT_FAB_SLOTS, FAB_CLEAR_PX, fabsBeside, fitFabs, overlayBottom, toolsBadge } from '../map/fabFit';
@@ -515,8 +515,10 @@ function showConeSoon() {
     else requestAnimationFrame(showCone);
   });
 }
-watch([() => !!coneFeature.value, coneStart], ([drawn, key]) => {
+watch([() => !!coneFeature.value, coneStart], ([drawn, key], old) => {
   if (!key) coneShownFor = null;
+  // a spot closed: the cone goes back to you (or the map center) and the map stays put (lib/spotReturn.ts)
+  if (key && !coneStartMovesMap(key, old?.[1])) coneShownFor = key;
   if (!drawn || !key || key === coneShownFor) return;
   coneShownFor = key;
   showConeSoon();
@@ -526,14 +528,19 @@ watch(coneFeature, () => void nextTick(checkConeShown));
 // ---------- "Back to <spot>" (see lib/spotReturn.ts) ----------
 /** The map was moved by you (or follows you) since the spot was picked or flown back to: not by the app's own glides. */
 let movedFromSpot = false;
+/** A spot was opened since launch: the launch's late GPS fix leaves the map alone then. */
+let spotOpened = false;
 /** The selected spot is off the middle of the clear map, or off screen, after you moved the map: the button shows. */
 const spotAway = ref(false);
 const spotReturnShown = computed(
   () => spotAway.value && !!selectedSpot.value && mapBus.mode === 'browse' && !navigating.value && !choosing.value && !spotAdjust.editing?.moving,
 );
-watch(() => mapBus.selectedSpot, () => {
+watch(() => mapBus.selectedSpot, (id, was) => {
   movedFromSpot = false;
   spotAway.value = false;
+  if (id) spotOpened = true;
+  // opening a spot ends following you; closing it leaves the map where it is (lib/spotReturn.ts)
+  if (openingEndsFollow(id, was, navigating.value)) setFollow(false);
 });
 watch(follow, (on) => {
   if (on && selectedSpot.value) movedFromSpot = true;
@@ -682,19 +689,6 @@ const meText = computed(() => (me.value ? formatCoord(me.value.coord[0], me.valu
 const pillText = computed(() => (coordSrc.value === 'me' && meText.value ? meText.value : centerText.value));
 /** The + on the map center: shown whenever the pill (or the menu) talks about the map center. */
 const showCenterMark = computed(() => coordSrc.value === 'center' && mapBus.mode === 'browse' && !navigating.value && !moveTarget.value);
-/** The + would sit on the selected pin (or the spot a scent cone was asked from): hidden then, so the pin reads. */
-const centerOnPin = ref(false);
-function checkCenterMark() {
-  const m = map.value;
-  if (!m || !ready.value || !showCenterMark.value) return void (centerOnPin.value = false);
-  const pins: { x: number; y: number; selected?: boolean }[] = [];
-  const sel = selectedSpot.value ? previewSpots([selectedSpot.value])[0] : null;
-  if (sel && settings.showWaypoints) pins.push({ ...m.project([sel.lon, sel.lat]), selected: true });
-  const asked = mapBus.scentCone?.origin;
-  if (asked && asked !== 'user') pins.push(m.project(asked));
-  const box = m.getContainer();
-  centerOnPin.value = centerMarkCovers(box.clientWidth / 2, box.clientHeight / 2, pins);
-}
 
 /** Tap the coordinates: share your position (or, named as such, the map center) on a photo, as text, or copy it. */
 async function coordMenu() {
@@ -825,8 +819,7 @@ onMounted(() => {
   // area labels (saved shapes, public land names) go where they fit on the clear map, once the map stops
   m.on('moveend', queueAreaLabels);
   m.on('resize', queueAreaLabels);
-  // the + on the map center hides while it's on the selected pin; the wind label says when the cone is off screen
-  m.on('move', checkCenterMark);
+  // the wind label says when the cone is off screen
   m.on('moveend', checkConeShown);
   // a drag, pinch or wheel starts a move by you (the app's own glides have no originalEvent; a drag's moveend may come
   // from its glide after you let go, so it's caught at the start)
@@ -919,8 +912,8 @@ onMounted(() => {
   // otherwise center on the user at launch (unless they start moving the map first)
   else void locateOnLaunch({
     // a late fix (the precise one can take seconds) must not yank the map once you're following,
-    // or away from a place something asked to show (a link another app opened Cheap Hunter with)
-    userMoved: () => userMovedMap || follow.value || !!mapBus.flyTarget,
+    // or away from a place something asked to show (a link another app opened Cheap Hunter with) or a spot you opened
+    userMoved: () => userMovedMap || follow.value || !!mapBus.flyTarget || spotOpened,
     onFix: (center, refine) => m.flyTo({ center, zoom: LAUNCH_ZOOM, duration: refine ? 800 : 0 }),
   });
   void reloadMarkups();
@@ -1048,8 +1041,6 @@ const moveTarget = computed<[number, number] | null>(() => {
   const e = spotAdjust.editing;
   return e?.moving && selectedSpot.value?.id === e.id ? [e.lon, e.lat] : null;
 });
-// (after moveTarget, which showCenterMark reads)
-watch([showCenterMark, selectedSpot, () => mapBus.scentCone, () => spotAdjust.editing?.lat, () => spotAdjust.editing?.lon], () => void nextTick(checkCenterMark));
 const moveChip = computed(() => (moved() ? `moved ${formatDistance(movedM(), settings.units)}` : null));
 const moveRoom = computed(() => {
   void moveTarget.value; // re-measured as the card changes with each move
@@ -1645,14 +1636,15 @@ function fly(t: typeof mapBus.flyTarget) {
         />
 
         <div v-if="mapBus.mode === 'selectArea'" class="frame" />
-        <!-- the map center, which the coordinate pill shows when it isn't following you -->
-        <div
-          v-if="showCenterMark && !centerOnPin"
-          class="center-mark"
-          :class="{ quiet: !!selectedSpot }"
-          data-test="center-mark"
-          aria-hidden="true"
-        ><MdiIcon name="plus" :size="28" color="#1b1b1b" /></div>
+        <!-- the map center, which the coordinate pill shows when it isn't following you: drawn over everything on the
+             map (markers, badges, labels, cones, tracks, land lines), under the app's own cards and buttons; a dark
+             + in a white outline reads over any marker; it takes no taps -->
+        <div v-if="showCenterMark" class="center-mark" data-test="center-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="28" height="28">
+            <path d="M14 3v22M3 14h22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" />
+            <path d="M14 3v22M3 14h22" fill="none" stroke="#1b1b1b" stroke-width="2.5" stroke-linecap="round" />
+          </svg>
+        </div>
 
         <!-- top bar -->
         <div class="top">
@@ -1993,12 +1985,13 @@ function fly(t: typeof mapBus.flyTarget) {
   height: 28px;
   margin: -14px 0 0 -14px;
   pointer-events: none;
+  /* over the map (z-index 0: its markers, labels and cones are inside it), under the top bar, the map buttons and
+     the card (3) */
   z-index: 2;
-  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff);
 }
-/* a spot is selected: the + steps back, so the selected pin and its card are what stands out */
-.center-mark.quiet {
-  opacity: 0.4;
+.center-mark svg {
+  display: block;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.45));
 }
 /* only the GPS pill's box: no gap or row of its own while it's hidden. On its own row it stays left of the map
    buttons (the screen less the side margins, a round button and a gap): a long "GPS weak …" wraps instead */

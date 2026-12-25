@@ -11,7 +11,8 @@ disclaimers: gps-accuracy
 1. Tap the **My location** button (the crosshair, second round button on the right). The map centers on you and
    follows you as you move. The button turns green while it follows you.
 2. Tapping it again while it follows you just centers on you again.
-3. Moving the map with your finger stops following. Tap **My location** to follow again.
+3. Moving the map with your finger, or picking a spot, stops following. Closing the spot leaves the map where it
+   is. Tap **My location** to follow again.
 4. The **compass** (last round button) says how the map points. Tap it to switch (the app remembers your choice):
    - **North up**: north stays at the top. This is how a new install starts.
    - **Turns with me**: while the map follows you, it turns so the way you face is at the top. Tapping it also

@@ -335,7 +335,7 @@ The blue dot, the GPS pill, navigation and track recording all need location.
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center (+)**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap its white **Share** button to share or copy them.
+- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center (+)**, marked by a small cross, drawn on top of the spots, labels and cones so it always shows. Tap its white **Share** button to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](#check-how-accurate-your-gps-is-the-gps-pill).
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** and the **compass**, each
   labeled under it. The compass's label says how the map points: **North up** or **Turns with me** (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into
@@ -371,7 +371,8 @@ What's on the screen:
 1. Tap the **My location** button (the crosshair, second round button on the right). The map centers on you and
    follows you as you move. The button turns green while it follows you.
 2. Tapping it again while it follows you just centers on you again.
-3. Moving the map with your finger stops following. Tap **My location** to follow again.
+3. Moving the map with your finger, or picking a spot, stops following. Closing the spot leaves the map where it
+   is. Tap **My location** to follow again.
 4. The **compass** (last round button) says how the map points. Tap it to switch (the app remembers your choice):
    - **North up**: north stays at the top. This is how a new install starts.
    - **Turns with me**: while the map follows you, it turns so the way you face is at the top. Tapping it also
@@ -1056,7 +1057,8 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 3. Moved the map away from the spot? A blue **Back to** button with the spot's name (like **Back to Creek camera**)
    shows just above the card. Tap it and the map flies back to the spot. It hides once the spot is back in the
    middle.
-4. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
+4. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again, and the
+   map stays right where it is. Picking a spot stops the map following you; tap **My location** to follow again.
 
 On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into
 **Map tools** (it shows the first hidden button's icon and a count, like +2), and a tall card scrolls inside so its buttons stay above the toolbar.

@@ -7,7 +7,7 @@ import { mapTapClosesSpot, spotBackHandler, STACK_PX, tapGroup } from '../../src
 import { mapBus } from '../../src/lib/mapBus';
 import { groupElement, setLabelShown, setMarkerStacked, waypointElement } from '../../src/map/markers';
 import { draftWaypoint } from '../../src/lib/markups';
-import { CENTER_MARK_R, centerMarkCovers, clearOfSelected, groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, selectedBox, SHORT_LABEL_W, type ScreenSpot } from '../../src/map/stacking';
+import { clearOfSelected, groupLabel, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, selectedBox, SHORT_LABEL_W, type ScreenSpot } from '../../src/map/stacking';
 import { readFileSync } from 'node:fs';
 
 const at = (id: string, x: number, y: number, created = 0): ScreenSpot => ({ id, x, y, created });
@@ -341,30 +341,34 @@ describe('clearOfSelected keeps pushed badges clear of the card and the map butt
   });
 });
 
-describe('centerMarkCovers (the map-center + over the selected pin)', () => {
-  test('on the selected pin, or a few pixels off: covered; clear of its rings: not', () => {
-    expect(centerMarkCovers(180, 400, [{ x: 180, y: 400, selected: true }])).toBe(true);
-    expect(centerMarkCovers(180, 400, [{ x: 200, y: 420, selected: true }])).toBe(true); // inside the 26 px rings
-    expect(centerMarkCovers(180, 400, [{ x: 180, y: 400 - 26 - CENTER_MARK_R - 1, selected: true }])).toBe(false);
-    expect(centerMarkCovers(180, 400, [{ x: 180, y: 510, selected: true }])).toBe(false); // a selected spot lifted above its card
-    expect(centerMarkCovers(180, 400, [])).toBe(false);
+describe('the map-center + (drawn over everything on the map)', () => {
+  const src = readFileSync('src/views/MapPage.vue', 'utf8');
+  const css = (sel: string) => {
+    const m = new RegExp(`\\n${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(src);
+    if (!m) throw new Error(`no CSS rule for ${sel}`);
+    return m[1];
+  };
+  const z = (sel: string) => Number(/z-index: (\d+)/.exec(css(sel))?.[1]);
+  test('above the map, which holds every marker, badge, label, cone, track and land line', () => {
+    expect(z('.center-mark')).toBeGreaterThan(z('.map'));
+    // a sibling after the map (an empty element MapLibre fills), not inside it: no marker can be stacked over it
+    const tpl = src.slice(src.indexOf('<template>'));
+    const mapEl = tpl.indexOf('<div ref="mapEl" class="map" />');
+    expect(mapEl).toBeGreaterThan(0);
+    expect(tpl.indexOf('class="center-mark"')).toBeGreaterThan(mapEl);
   });
-  test('an ordinary pin (the spot a cone was asked from) is smaller', () => {
-    expect(centerMarkCovers(180, 400, [{ x: 205, y: 400 }])).toBe(true);
-    expect(centerMarkCovers(180, 400, [{ x: 180 + 15 + CENTER_MARK_R + 1, y: 400 }])).toBe(false);
+  test('below the top bar, the map buttons and the card, and it takes no taps', () => {
+    for (const sel of ['.top', '.fabs', '.bottom']) expect(z('.center-mark')).toBeLessThan(z(sel));
+    expect(css('.center-mark')).toContain('pointer-events: none;');
   });
-  test('MapPage hides the + while it covers a pin and dims it while a spot is selected', () => {
-    const src = readFileSync('src/views/MapPage.vue', 'utf8');
-    expect(src).toMatch(/v-if="showCenterMark && !centerOnPin"/);
-    expect(src).toMatch(/:class="\{ quiet: !!selectedSpot \}"/);
-    expect(src).toContain("m.on('move', checkCenterMark);");
-    expect(src).toMatch(/\.center-mark\.quiet \{\s*opacity: 0\.4;/);
+  test('always shown with the map center (no hiding over a pin, no fading while a spot is picked)', () => {
+    expect(src).toMatch(/<div v-if="showCenterMark" class="center-mark"/);
+    expect(src).not.toContain('centerOnPin');
+    expect(src).not.toMatch(/\.center-mark\.quiet/);
   });
-  test('its watch comes after moveTarget (showCenterMark reads it: watching it any earlier stopped the map from starting)', () => {
-    const src = readFileSync('src/views/MapPage.vue', 'utf8');
-    const decl = src.indexOf('const moveTarget = computed');
-    const w = src.indexOf('watch([showCenterMark,');
-    expect(decl).toBeGreaterThan(0);
-    expect(w).toBeGreaterThan(decl);
+  test('a dark + in a white outline, so it reads over any marker', () => {
+    const svg = /class="center-mark"[\s\S]*?<\/svg>/.exec(src)![0];
+    const strokes = [...svg.matchAll(/stroke="([^"]+)" stroke-width="([\d.]+)"/g)].map((m) => [m[1], Number(m[2])] as const);
+    expect(strokes).toEqual([['#fff', 6], ['#1b1b1b', 2.5]]); // the wide white one first, under the dark one
   });
 });

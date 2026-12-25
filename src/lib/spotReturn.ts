@@ -34,3 +34,21 @@ export function returnZoom(current: number, focus: number | null, cap: (zoom: nu
 
 /** The button's words: "Back to Ridge stand" (a long name is cut short by the button's own width). */
 export const returnLabel = (name: string) => `Back to ${name.trim() || 'your spot'}`;
+
+// ---------- opening and closing a spot leave the map where it is ----------
+
+/**
+ * A spot was opened (picked on the map, in "Which spot?", from the Spots list or search, "Show on map", a linked
+ * camera): following you ends, so the next GPS fix doesn't pull the map back to you. Not while navigating (there the
+ * map keeps following you; the card doesn't show). Only My location turns following on again.
+ */
+export const openingEndsFollow = (id: string | null, was: string | null | undefined, navigating: boolean) =>
+  !!id && id !== was && !navigating;
+
+/**
+ * The scent cone's start changed (see MapPage coneStart: `spot:<id>`, `me`, `center`, `at:<lon,lat>`): whether the
+ * map glides to bring it into view. Not when a spot was closed (its ✕, Android back, a tap on the map, deleted): the
+ * cone goes back to you or the map center, and the map stays exactly where it is.
+ */
+export const coneStartMovesMap = (key: string | null, was: string | null | undefined) =>
+  !!key && !(was?.startsWith('spot:') && !key.startsWith('spot:'));

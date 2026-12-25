@@ -18,7 +18,7 @@ disclaimers: gps-accuracy, not-survey
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center (+)**, marked by a small cross (it fades while a spot is picked, and hides when it would cover the spot's icon). Tap its white **Share** button to share or copy them.
+- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center (+)**, marked by a small cross, drawn on top of the spots, labels and cones so it always shows. Tap its white **Share** button to share or copy them.
 - **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](check-gps-accuracy.md).
 - **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** and the **compass**, each
   labeled under it. The compass's label says how the map points: **North up** or **Turns with me** (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into

@@ -23,7 +23,8 @@ disclaimers: gps-accuracy, share-location
 3. Moved the map away from the spot? A blue **Back to** button with the spot's name (like **Back to Creek camera**)
    shows just above the card. Tap it and the map flies back to the spot. It hides once the spot is back in the
    middle.
-4. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
+4. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again, and the
+   map stays right where it is. Picking a spot stops the map following you; tap **My location** to follow again.
 
 On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into
 **Map tools** (it shows the first hidden button's icon and a count, like +2), and a tall card scrolls inside so its buttons stay above the toolbar.

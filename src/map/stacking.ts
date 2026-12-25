@@ -212,14 +212,3 @@ export function clearOfSelected(
   return out;
 }
 
-/** The map-center crosshair's half size (28 px icon, see .center-mark in MapPage). */
-export const CENTER_MARK_R = 14;
-
-/**
- * Would the map-center crosshair sit on a pin (the selected spot's, or the spot a scent cone was asked from)?
- * Then it's hidden, so the pin, its rings and the cone's start read clearly.
- */
-export const centerMarkCovers = (cx: number, cy: number, pins: { x: number; y: number; selected?: boolean }[]) => {
-  const mark = { x0: cx - CENTER_MARK_R, y0: cy - CENTER_MARK_R, x1: cx + CENTER_MARK_R, y1: cy + CENTER_MARK_R };
-  return pins.some((p) => hit(mark, pinBox(p.x, p.y, p.selected)));
-};
