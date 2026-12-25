@@ -975,8 +975,10 @@ async function main() {
     }
 
     // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)
-    // the picker under a day card, then a pick and its "Fixed" note with Undo; Undo is pressed after the shot, so the
-    // throwaway demo server ends as it was
+    // the picker under a day card, then a pick: the picker closes and the card shows the new animal at once (with its
+    // small spinner until the server has it). The day is one with at least two visits, whatever today is: the newest
+    // such day in the month shown (or the month before). The card is fixed back afterwards, so the throwaway demo
+    // server ends as it was.
     if (want('fixanimal') && fcServer) {
       console.log('==> Wrong animal?');
       await ensurePaired();
@@ -986,20 +988,46 @@ async function main() {
       await page.waitForURL(/\/forecast\/season/);
       await visible('[data-test="calendar"]').waitFor({ timeout: 30000 });
       await settle(1500, 15000);
+      /** The newest day on the calendar with at least two visits (a cell reads its day, then its visits). */
+      const busyDay = () => page.evaluate(() => {
+        const cells = [...document.querySelectorAll('[data-test="calendar"] [data-d]')].filter((c) => c.offsetParent);
+        const days = cells.map((c) => ({ d: c.dataset.d, v: Number((c.innerText.trim().split(/\s+/).slice(1).join('')) || 0) }));
+        return days.filter((x) => x.v >= 2).map((x) => x.d).sort().pop() ?? null;
+      });
+      let day = await busyDay();
+      if (!day) {
+        await visible('[data-test="month-prev"]').click().catch(() => {});
+        await settle(1200, 15000);
+        day = await busyDay();
+      }
+      if (day) {
+        await visible(`[data-test="calendar"] [data-d="${day}"]`).click();
+        await settle(1500, 15000);
+      }
       const fixOpen = visible('[data-test="fix-open"]').nth(1);
       await fixOpen.click();
       await visible('[data-test="fix-choices"]').waitFor({ timeout: 15000 });
       await scrollTo(visible('[data-test="fix-sheet"]'));
       await shot('forecast-fix-animal', { wait: 800 });
+      const was = await visible('[data-test="fix-sheet"] .pick[disabled]').first().getAttribute('data-label');
+      // the server takes a moment to answer here, so the card's spinner is in the picture
+      const slow = async (r) => { await new Promise((go) => setTimeout(go, 2500)); await r.fallback(); };
+      await page.route('**/api/v1/corrections', slow);
       const pick = visible('[data-test="fix-sheet"] [data-label="doe"]:not([disabled])');
       await ((await pick.count()) ? pick : visible('[data-test="fix-sheet"] [data-label="buck"]')).click();
-      await visible('[data-test="fix-done"]').waitFor({ timeout: 15000 });
-      await settle(1200, 15000);
-      await scrollTo(visible('[data-test="fix-sheet"]'));
-      await shot('forecast-fix-animal-saved', { wait: 800 });
-      await visible('[data-test="fix-undo"]').click();
-      await visible('[data-test="fix-done"]').getByText('Back to the computer').waitFor({ timeout: 15000 });
-      await settle(1500, 15000);   // the season log loads again after Undo: let it finish before the next group
+      // the picker has closed; the card says the new animal (its spinner shows until the server has it)
+      const card = visible('.gallery .cardbox').nth(1);
+      await scrollTo(card);
+      await shot('forecast-fix-animal-saved', { wait: 150 });
+      await visible('[data-test="fix-saving"]').waitFor({ state: 'detached', timeout: 15000 });
+      await page.unroute('**/api/v1/corrections', slow);
+      // fixed back as it was (tap Wrong animal? again and pick what it said)
+      if (was) {
+        await card.locator('[data-test="fix-open"]').click();
+        await visible(`[data-test="fix-sheet"] [data-label="${was}"]`).click();
+        await visible('[data-test="fix-saving"]').waitFor({ state: 'detached', timeout: 15000 });
+      }
+      await settle(1500, 15000);
     }
 
     // ------------------------------------------------------------------------ upload photos (admin key)

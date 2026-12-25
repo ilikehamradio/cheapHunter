@@ -4,24 +4,28 @@
 // one on screen and its neighbors; every other object URL is revoked as you move on, and all of them on close.
 // No save or share button: a share key's photos are for viewing only (the server's rule). For the owner, a photo
 // from a Season log card has "Wrong animal?": the picker (FixAnimalSheet) opens in the lower part of the viewer,
-// with the photo still above it; Back, Esc, a swipe or its ✕ Close closes the picker first.
+// with the photo still above it; picking closes it, and so do Back, Esc, a swipe or its ✕ Close.
 import { useBackButton } from '@ionic/vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import MdiIcon from './ui/MdiIcon.vue';
 import { isConnectionFailure } from '../lib/forecastServer';
 import { PhotoUnavailable, PhotoUrls } from '../lib/serverPhotos';
 import FixAnimalSheet from './FixAnimalSheet.vue';
-import type { Correction, FixTarget } from '../lib/fixAnimal';
+import type { FixPick, FixTarget } from '../lib/fixAnimal';
 
 /** fix: for the owner, what "Wrong animal?" fixes (this photo, as the animal it was shown as). */
 export type ViewerItem = { id: number; caption: string; fix?: { target: FixTarget; from: string | null; was: string } };
 const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean }>();
-const emit = defineEmits<{ close: []; changed: [c: Correction] }>();
+/** fix: picked in "Wrong animal?" for this photo (the screen shows it and saves it; the picker has closed). */
+const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick] }>();
 const fixing = ref(false);
-const fixResult = ref<Correction | null>(null);
 function closeFix() {
   fixing.value = false;
-  fixResult.value = null;
+}
+function picked(p: FixPick) {
+  const it = item.value;
+  closeFix();
+  if (it) emit('fix', it, p);
 }
 
 const index = ref(Math.min(Math.max(0, props.start), Math.max(0, props.items.length - 1)));
@@ -196,10 +200,8 @@ defineExpose({ urls });
           :from="item.fix.from"
           :was="item.fix.was"
           what="This photo"
-          :result="fixResult"
           @close="closeFix"
-          @saved="(c) => ((fixResult = c), emit('changed', c))"
-          @undone="(c) => ((fixResult = c), emit('changed', c))"
+          @pick="picked"
         />
       </div>
     </div>

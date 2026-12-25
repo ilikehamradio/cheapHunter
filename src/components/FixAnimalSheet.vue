@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // "Wrong animal?": a card in the page (under the Season log card, under the photo in the viewer, or under a recent
 // visit), never a pop-up over it: big buttons for what it really is, an optional "How many at once?", and ✕ Close.
-// Saving says plainly that the server learns from it, with Undo. The same words and order as the server's web page
+// Picking one is the whole task: the picker closes and says what was picked (pick), and the screen shows it on the
+// card at once while the fix is saved in the background (lib/fixAnimal.ts queueFix). No Undo step: tap "Wrong
+// animal?" again to change it, as often as you like. The same words and order as the server's web page
 // (webapp/fixanimal.js): the server sends the picker. Admin only (canFixAnimals); a server older than the feature
 // gets a note that it needs an update instead of the buttons.
 import { computed, onMounted, ref } from 'vue';
 import MdiIcon from './ui/MdiIcon.vue';
 import { explainError } from '../lib/forecastServer';
-import { FixNeedsUpdate, getFixChoices, saveFix, undoFix, type Correction, type FixChoice, type FixTarget } from '../lib/fixAnimal';
+import { FixNeedsUpdate, getFixChoices, type FixChoice, type FixPick, type FixTarget } from '../lib/fixAnimal';
 
 const props = withDefaults(
   defineProps<{
@@ -22,20 +24,16 @@ const props = withDefaults(
     what?: string;
     /** Dark style, inside the photo viewer. */
     dark?: boolean;
-    /** A correction already made here (the screen was drawn again): shown with Undo. */
-    result?: Correction | null;
     /** The kinds in a card of several ("Buck + Doe": ["buck", "doe"]): asks which one is wrong, or the whole visit. */
     kinds?: string[] | null;
   }>(),
-  { from: null, was: '', most: 1, what: 'This photo', dark: false, result: null, kinds: null },
+  { from: null, was: '', most: 1, what: 'This photo', dark: false, kinds: null },
 );
-const emit = defineEmits<{ close: []; saved: [c: Correction]; undone: [c: Correction] }>();
+const emit = defineEmits<{ close: []; pick: [p: FixPick] }>();
 
 const choices = ref<FixChoice[] | null>(null);
 const old = ref(false);
 const err = ref<string | null>(null);
-const busy = ref<string | null>(null);
-const done = ref<Correction | null>(props.result);
 const count = ref(Math.max(1, props.most || 1));
 /** Which kind of a several-kinds card is wrong (null: the whole visit). Picking Buck fixes only the buck in it. */
 const kind = ref<string | null>(null);
@@ -55,7 +53,6 @@ function pickKind(k: string | null) {
 }
 
 onMounted(async () => {
-  if (done.value) return;
   try {
     choices.value = await getFixChoices();
   } catch (e) {
@@ -64,32 +61,10 @@ onMounted(async () => {
   }
 });
 
-async function pick(c: FixChoice) {
-  if (busy.value) return;
-  busy.value = c.label;
-  err.value = null;
-  try {
-    const n = count.value !== nowMost.value && c.group !== 'none' && c.group !== 'people' ? count.value : undefined;
-    done.value = await saveFix(nowTarget.value, c.label, n);
-    emit('saved', done.value);
-  } catch (e) {
-    err.value = e instanceof FixNeedsUpdate ? e.message : explainError(e);
-  } finally {
-    busy.value = null;
-  }
-}
-async function undo() {
-  if (!done.value || busy.value) return;
-  busy.value = 'undo';
-  err.value = null;
-  try {
-    done.value = await undoFix(done.value.correction_id);
-    emit('undone', done.value);
-  } catch (e) {
-    err.value = explainError(e);
-  } finally {
-    busy.value = null;
-  }
+/** Picked: the picker's job is done (the page shows it on the card and saves it). */
+function pick(c: FixChoice) {
+  const n = count.value !== nowMost.value && c.group !== 'none' && c.group !== 'people' ? count.value : undefined;
+  emit('pick', { target: nowTarget.value, label: c.label, group: c.group, name: c.name, ...(n !== undefined ? { count: n } : {}) });
 }
 const counts = () => Array.from({ length: Math.max(6, nowMost.value) }, (_, i) => i + 1);
 </script>
@@ -97,18 +72,12 @@ const counts = () => Array.from({ length: Math.max(6, nowMost.value) }, (_, i) =
 <template>
   <section class="fix" :class="{ dark }" role="region" aria-label="Fix a wrong animal" data-test="fix-sheet" @click.stop>
     <div class="head">
-      <h3>{{ done ? (done.undone ? 'Undone' : 'Fixed') : 'What is it really?' }}</h3>
+      <h3>What is it really?</h3>
       <button type="button" class="x" data-test="fix-close" aria-label="Close, keep it as it is" @click="emit('close')">
         <MdiIcon name="close" :size="18" /> Close
       </button>
     </div>
-    <template v-if="done">
-      <p class="msg" role="status" data-test="fix-done">{{ done.message }}</p>
-      <button v-if="!done.undone" type="button" class="undo" data-test="fix-undo" :disabled="busy === 'undo'" @click="undo">
-        {{ busy === 'undo' ? 'Undoing…' : 'Undo' }}
-      </button>
-    </template>
-    <p v-else-if="old" class="msg" data-test="fix-old">
+    <p v-if="old" class="msg" data-test="fix-old">
       Fixing a wrong animal needs a newer CheapHunter Forecast server. Update the server (its Settings → Updates), then try again.
     </p>
     <template v-else>
@@ -129,8 +98,7 @@ const counts = () => Array.from({ length: Math.max(6, nowMost.value) }, (_, i) =
           class="pick"
           :class="{ deer: c.group === 'deer' }"
           :data-label="c.label"
-          :disabled="c.label === nowFrom || !!busy"
-          :aria-busy="busy === c.label"
+          :disabled="c.label === nowFrom"
           @click="pick(c)"
         >
           {{ c.name }}<small v-if="c.label === nowFrom"> (now)</small>
@@ -145,7 +113,7 @@ const counts = () => Array.from({ length: Math.max(6, nowMost.value) }, (_, i) =
       </label>
       <p class="muted note">
         Pick what it really is. {{ nowWhat }} will count as that right away, and the server learns from it: photos that look like it get checked
-        again. You can undo it.
+        again. Picked the wrong one? Tap "Wrong animal?" again.
       </p>
     </template>
     <p v-if="err" class="err" role="alert" data-test="fix-error">{{ err }}</p>
@@ -266,16 +234,6 @@ h3 {
 .msg {
   margin: 10px 0;
   font-size: 15px;
-}
-.undo {
-  min-height: 46px;
-  padding: 0 18px;
-  border-radius: 10px;
-  border: 0;
-  background: var(--ch-brand);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
 }
 .err {
   color: var(--ch-danger);

@@ -2210,7 +2210,7 @@ key only if the server's owner allowed it.
    **Checked by you** when you checked or [fixed](#fix-a-wrong-animal) it. A screen reader also reads the percent. Android app: tap a photo to see
    it full size; pinch to zoom, swipe for that day's others.
 8. Wrong animal? Tap **Wrong animal?** under the card (or under the photo, full size) and tap what it really is
-   ([fix a wrong animal](#fix-a-wrong-animal)). It counts at once, with Undo.
+   ([fix a wrong animal](#fix-a-wrong-animal)). The card changes at once; tap it again to change it again.
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
@@ -2237,7 +2237,7 @@ key only if the server's owner allowed it.
 
 ### Fix a wrong animal
 
-*In the Season log or Recent activity, tap Wrong animal? under a visit or photo, then tap what it really is; it counts at once, your server learns from it, and Undo puts it back.*
+*In the Season log or Recent activity, tap Wrong animal? under a visit or photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.*
 
 You need your server's admin access key; a share key can't fix animals.
 
@@ -2248,19 +2248,23 @@ You need your server's admin access key; a share key can't fix animals.
    **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or
    **Vehicle**. The one it says now is grayed out.
 4. More than one at once? Set **How many at once?** first (two does, not one).
-5. It says **Fixed**: the visit counts as that right away, in the season log, the visits and the forecast. **Undo**
-   puts back the computer's guess. **✕ Close** leaves it as it is (on a photo opened full size, the phone's Back button too).
+5. That's it: the picker closes and the card shows the new animal right away, with a small spinner on that card
+   until your server has it. It counts as that in the season log, the visits and the forecast. Picked the wrong one?
+   Tap **Wrong animal?** again and pick another, as often as you like. To leave it as it is, tap **✕ Close** instead
+   of an animal (on a photo opened full size, the phone's Back button too).
+6. If your server can't be reached, the card goes back to what it said and a short note at the bottom says the fix
+   wasn't saved. Try again when you have a connection.
 
 ![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Buck, Doe, Deer, Fawn, Raccoon, Turkey, Coyote and other buttons, No animal, Something else, Person, Vehicle, How many at once? and Close](images/forecast-fix-animal.webp)
 
-![After a tap: Fixed, with the note that the server learns from it, and an Undo button](images/forecast-fix-animal-saved.webp)
+![After a tap: the picker has closed and the card says Doe, Checked by you, with a small spinner while it saves](images/forecast-fix-animal-saved.webp)
 
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
   **The whole visit**. Picking Buck changes only the buck in that visit. A Recent activity visit with more than one
   animal asks which one first too.
 - **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server
   checks your photos again in the background, and after every few fixes it trains itself again. Training or new
-  models never change a visit you fixed; only **Undo** or a new fix does.
+  models never change a visit you fixed; only a new fix does.
 - **Person** and **Vehicle** photos are never shown to a share key, and they count as people at the camera.
 - *No **Wrong animal?** button?* You're paired with a share key: only the admin access key can fix animals.
 - *"Fixing a wrong animal needs a newer CheapHunter Forecast server"*: update the server

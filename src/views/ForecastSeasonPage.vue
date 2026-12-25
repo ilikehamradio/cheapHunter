@@ -14,7 +14,8 @@ import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonShot from '../components/SeasonShot.vue';
 import FixAnimalSheet from '../components/FixAnimalSheet.vue';
-import { canFixAnimals, type Correction } from '../lib/fixAnimal';
+import { canFixAnimals, type FixPick } from '../lib/fixAnimal';
+import { useSeasonFixes } from '../composables/seasonFixes';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -60,11 +61,10 @@ const shownCount = ref(PAGE);
 const gen = ref(0);
 const viewer = ref<{ items: ViewerItem[]; start: number } | null>(null);
 /**
- * "Wrong animal?" (FixAnimalSheet): the card its picker is open under, and the correction made there. Saving loads the
- * season log again; the picker, with its Undo, stays under that card, or comes to the top of the day's cards when
- * the card isn't there any more (it's another animal now).
+ * "Wrong animal?" (FixAnimalSheet): the card its picker is open under. Picking closes it; the card shows the new
+ * animal at once, with a small spinner until the server has it (useSeasonFixes): no reload, no redraw.
  */
-const fixing = ref<{ key: string; card: DayCard; result: Correction | null } | null>(null);
+const fixing = ref<{ key: string; card: DayCard } | null>(null);
 const fixable = computed(() => canFixAnimals(pairing.value));
 /** Thumbnails' object URLs for the day on screen; all revoked when the day, animal or screen changes. */
 let urls = new PhotoUrls(4);
@@ -145,6 +145,7 @@ const camPicked = computed(() => camValue.value !== 'all');
 function pickCameras(v: string) {
   if (v === camValue.value) return;
   Object.assign(forecastPick, parseCameraPick(v, (c) => season.value?.cameraProperty[c]));
+  fixes.reset();
   void load();
 }
 
@@ -235,11 +236,30 @@ const fixFrom = (c: DayCard) => (c.group === 'deer_all' ? null : c.group);
 const fixWas = (c: DayCard) => `${badge(c)} · ${cardTime(c)}`;
 const fixTop = computed(() => !!fixing.value && !visible.value.some((c) => c.key === fixing.value!.key));
 function toggleFix(c: DayCard) {
-  fixing.value = fixing.value?.key === c.key ? null : { key: c.key, card: c, result: null };
+  fixing.value = fixing.value?.key === c.key ? null : { key: c.key, card: c };
 }
-function fixed(r: Correction) {
-  if (fixing.value) fixing.value.result = r;
-  void load();
+/** The season log again, quietly, for the fixes (no loading state, the cards and their photos stay); null on failure. */
+async function quietSeason() {
+  if (!pairing.value || !allowed.value) return null;
+  return getSeason(selectionFor(forecastPick.propertyId, forecastPick.cameraId));
+}
+const fixes = useSeasonFixes(season, quietSeason);
+/** Picked in the picker under card c: shown on it at once, saved in the background. */
+function picked(c: DayCard, p: FixPick) {
+  fixing.value = null;
+  fixes.fix(c.key, { group: p.target && 'card' in p.target ? p.target.card.group : c.group, start: c.start, cameras: c.cameras }, p);
+  if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
+}
+/** Picked in the photo viewer: the same, on the card of that photo (the viewer's caption follows). */
+function pickedInViewer(item: ViewerItem, p: FixPick) {
+  const c = cards.value.find((x) => x.photo === item.id);
+  if (!c) return;
+  picked(c, p);
+  if (p.group !== 'none' && p.group !== 'people' && item.fix) {
+    item.fix.from = p.label;
+    item.fix.target = { photo_id: item.id, from: p.label };
+    item.caption = item.caption.replace(/^[^·]*·/, `${p.name} ·`);
+  }
 }
 function open(c: DayCard) {
   const items = withPhotos.value.map((x) => ({
@@ -314,6 +334,7 @@ useRetryWhenBack(
 function forget() {
   viewer.value = null;
   fixing.value = null;
+  fixes.reset();
   urls.clear();
   season.value = null;
   calMonth.value = null;
@@ -463,10 +484,8 @@ async function refresh(ev: CustomEvent) {
                   :most="fixing.card.most"
                   :kinds="fixing.card.kinds"
                   what="This visit"
-                  :result="fixing.result"
                   @close="fixing = null"
-                  @saved="fixed"
-                  @undone="fixed"
+                  @pick="(p) => picked(fixing!.card, p)"
                 />
                 <template v-for="c in visible" :key="c.key">
                   <SeasonShot
@@ -477,6 +496,7 @@ async function refresh(ev: CustomEvent) {
                     :guest="guest"
                     :fixable="fixable"
                     :fixing="fixing?.key === c.key"
+                    :saving="fixes.saving.has(c.key)"
                     @open="open(c)"
                     @fix="toggleFix(c)"
                   />
@@ -488,10 +508,8 @@ async function refresh(ev: CustomEvent) {
                     :most="c.most"
                     :kinds="c.kinds"
                     what="This visit"
-                    :result="fixing.result"
                     @close="fixing = null"
-                    @saved="fixed"
-                    @undone="fixed"
+                    @pick="(p) => picked(c, p)"
                   />
                 </template>
               </div>
@@ -518,7 +536,7 @@ async function refresh(ev: CustomEvent) {
       </template>
     </template>
 
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" @close="viewer = null" @changed="load()" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" @close="viewer = null" @fix="pickedInViewer" />
   </AppPage>
 </template>
 

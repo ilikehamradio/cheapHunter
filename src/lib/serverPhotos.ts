@@ -174,7 +174,7 @@ export function dayUnits(s: Season, day: string): DayCard[] {
   const name = (g: string) => s.names[g] ?? g;
   const out: DayCard[] = [];
   const add = (v: SeasonVisit, group: string, ks: string[] | null, nm = name(group), noun?: string) =>
-    out.push({ ...v, group, name: nm, kinds: ks, key: `${group}:${v.start}:${out.length}`, ...(noun ? { noun } : {}) });
+    out.push({ ...v, group, name: nm, kinds: ks, key: '', ...(noun ? { noun } : {}) });
   for (const v of deer ?? []) {
     const cams = new Set(v.cameras);
     const inside = (k: SeasonVisit) => k.start >= v.start && k.start <= v.end && k.cameras.some((c) => cams.has(c));
@@ -184,16 +184,35 @@ export function dayUnits(s: Season, day: string): DayCard[] {
   }
   for (const g of s.groups.filter((g) => g !== 'deer_all' && !(deer && DEER_KINDS.includes(g))))
     for (const v of on(g)) add(v, g, DEER_KINDS.includes(g) ? [g] : null);
-  return out.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  return stableKeys(out.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)));
+}
+
+/**
+ * Each card's key: its visit (start and cameras), not its animal or place in the list, so a card fixed to another animal
+ * (or one whose neighbor went) stays the same card on screen: no redraw, its photo kept. Two visits at the same
+ * minute at the same cameras (a deer and a turkey) are told apart by their animal.
+ */
+function stableKeys(cards: DayCard[]): DayCard[] {
+  const seen = new Set<string>();
+  for (const c of cards) {
+    let k = `${c.start}|${c.cameras.join(',')}`;
+    if (seen.has(k)) k += `|${c.group}`;
+    const b = k;
+    for (let n = 2; seen.has(k); n++) k = `${b}|${n}`;
+    seen.add(k);
+    c.key = k;
+  }
+  return cards;
 }
 
 /** The day's cards, oldest first: All (dayUnits, as the calendar counts), or one animal's own visits. */
 export function dayCards(s: Season, day: string, group: 'all' | string): DayCard[] {
   if (group === 'all') return dayUnits(s, day);
-  return (s.log[group] ?? [])
+  const cards: DayCard[] = (s.log[group] ?? [])
     .filter((v) => v.start.startsWith(day))
-    .map((v, i) => ({ ...v, group, name: s.names[group] ?? group, kinds: DEER_KINDS.includes(group) ? [group] : null, key: `${group}:${v.start}:${i}` }))
+    .map((v) => ({ ...v, group, name: s.names[group] ?? group, kinds: DEER_KINDS.includes(group) ? [group] : null, key: '' }))
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  return stableKeys(cards);
 }
 
 /**

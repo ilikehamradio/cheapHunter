@@ -2,12 +2,22 @@
 // One visit on the Season log's day: its best photo's thumbnail (when this key may open it), the badge, the time and
 // the camera. The thumbnail is fetched only when the card comes near the screen, through the screen's PhotoUrls
 // (a few at a time, with the key in a header), and its object URL is revoked when the card goes away.
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { badge, cardTime, PhotoUnavailable, sureNote, type DayCard, type PhotoUrls } from '../lib/serverPhotos';
 import { isConnectionFailure } from '../lib/forecastServer';
 
-// fixable: the owner's "Wrong animal?" under the card (the page opens the picker under it); fixing: that picker is open
-const props = defineProps<{ card: DayCard; urls: PhotoUrls; named: boolean; cameras: string; guest: boolean; fixable?: boolean; fixing?: boolean }>();
+// fixable: the owner's "Wrong animal?" under the card (the page opens the picker under it); fixing: that picker is open;
+// saving: a fix of this card is on its way to the server (a small spinner on the badge, nothing else changes)
+const props = defineProps<{
+  card: DayCard;
+  urls: PhotoUrls;
+  named: boolean;
+  cameras: string;
+  guest: boolean;
+  fixable?: boolean;
+  fixing?: boolean;
+  saving?: boolean;
+}>();
 const emit = defineEmits<{ open: []; fix: [] }>();
 
 const el = ref<HTMLElement | null>(null);
@@ -51,6 +61,17 @@ onBeforeUnmount(() => {
   src.value = null;
 });
 
+// a fixed visit stays the same card; if the server picks another best photo for it, that one is shown
+watch(
+  () => props.card.photo,
+  (id, was) => {
+    if (id === was || gone) return;
+    props.urls.drop(src.value);
+    src.value = null;
+    if (id != null) void load();
+  },
+);
+
 defineExpose({ retry: load });
 </script>
 
@@ -72,13 +93,13 @@ defineExpose({ retry: load });
         <span v-if="!failed" class="spinner" aria-hidden="true" />
         {{ failed ?? 'Loading…' }}
       </div>
-      <em class="badge" :class="{ ok: card.checked }" :title="sureNote(card) || undefined" data-test="badge">{{ badge(card) }}</em>
+      <em class="badge" :class="{ ok: card.checked }" :title="sureNote(card) || undefined" data-test="badge"><span v-if="saving" class="spinner mini" role="status" aria-label="Saving the fix" data-test="fix-saving" />{{ badge(card) }}</em>
     </div>
     <span class="cap"><b v-if="named">{{ card.name }} · </b>{{ cardTime(card) }}<br /><small>{{ cameras }}</small></span>
   </button>
   <div v-else class="shot nophoto" data-test="shot-text">
     <em class="badge" :class="{ ok: card.checked }" :title="sureNote(card) || undefined" data-test="badge"
-      >{{ badge(card) }}<span v-if="!card.checked" class="sr-only">. {{ sureNote(card) }}</span></em
+      ><span v-if="saving" class="spinner mini" role="status" aria-label="Saving the fix" data-test="fix-saving" />{{ badge(card) }}<span v-if="!card.checked" class="sr-only">. {{ sureNote(card) }}</span></em
     >
     <span class="cap"><b v-if="named">{{ card.name }} · </b>{{ cardTime(card) }}<br /><small>{{ cameras }}</small></span>
   </div>
@@ -166,6 +187,14 @@ defineExpose({ retry: load });
   border: 2px solid currentColor;
   border-right-color: transparent;
   animation: spin 0.8s linear infinite;
+}
+.spinner.mini {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+  margin-right: 4px;
+  vertical-align: -1px;
 }
 @keyframes spin {
   to {

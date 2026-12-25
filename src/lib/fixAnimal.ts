@@ -2,14 +2,15 @@
  * "Wrong animal?": the owner fixes what a Season log card, a photo or a recent visit shows, on their own CheapHunter
  * Forecast server (POST /api/v1/corrections). The server counts it at once (the season log, visits, the calendar
  * and the forecast follow) and learns from it: photos that look the same get checked again there, in the
- * background. Undo puts back what it replaced. Admin key only: the server refuses share keys (403), and the app
- * never offers it to them. Nothing is kept on the phone, and nothing goes anywhere but the owner's own server.
+ * background. Admin key only: the server refuses share keys (403), and the app never offers it to them. Nothing is
+ * kept on the phone, and nothing goes anywhere but the owner's own server.
  *
- * Servers older than this feature answer 404 on the choices: the action is then hidden behind a note that the server
- * needs an update (choicesOrOld).
+ * Picking is the whole task: no Undo step (pick again to change it, as often as you like). Servers older than this
+ * feature answer 404 on the choices: the action is then hidden behind a note that the server needs an update.
  */
 import { adminRequest, forecastServer, type ServerPairing } from './forecastServer';
-import { deleteJson, getJson, HttpError, postJson } from './platform/http';
+import { getJson, HttpError, postJson } from './platform/http';
+import { DEER_KINDS, type Season, type SeasonVisit } from './serverPhotos';
 
 const TIMEOUT = 20000;
 
@@ -94,12 +95,77 @@ export async function saveFix(target: FixTarget, label: string, count?: number):
   }
 }
 
-export async function undoFix(id: number): Promise<Correction> {
-  const r = await adminRequest(`/corrections/${encodeURIComponent(id)}`);
-  return normalizeCorrection(await deleteJson(r.url, { headers: r.headers, timeoutMs: TIMEOUT }));
-}
-
 /** For tests: forget the cached picker. */
 export const _forgetChoices = () => {
   cached = null;
 };
+
+/** What was picked in the picker (FixAnimalSheet): the screen shows it at once and queueFix saves it. */
+export type FixPick = {
+  target: FixTarget;
+  label: string;
+  /** The picked choice's group: "none" and "people" take the visit off the animals. */
+  group: FixChoice['group'];
+  name: string;
+  /** "How many at once?", when changed. */
+  count?: number;
+};
+/** The visit a fix is on, as the Season log has it (its animal, start and cameras). */
+export type FixPlace = { group: string; start: string; cameras: string[] };
+
+let line: Promise<unknown> = Promise.resolve();
+/**
+ * Save a fix in the background, after the ones picked before it (a fix right after a fix goes on top of it, as on the
+ * server). The screen has already shown it; it goes back if this fails.
+ */
+export function queueFix(p: FixPick): Promise<Correction> {
+  const next = line.then(() => saveFix(p.target, p.label, p.count));
+  line = next.catch(() => {});
+  return next;
+}
+
+const byStart = (a: SeasonVisit, b: SeasonVisit) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+const sameCams = (a: string[], b: string[]) => a.length === b.length && a.every((c) => b.includes(c));
+/** A kind's visit that starts inside an "All deer" visit, at one of its cameras (as dayUnits pairs them). */
+const inside = (outer: SeasonVisit, v: SeasonVisit) => v.start >= outer.start && v.start <= outer.end && v.cameras.some((c) => outer.cameras.includes(c));
+
+/**
+ * The season log as it will be once the server has the fix: only the one visit changes (moved to the picked animal,
+ * checked by you, with the new count; gone from the animals for "No animal" and people). A new object: the old one
+ * is kept to go back to. A visit that isn't there (already changed) leaves the log as it was.
+ */
+export function applyFixLocally(s: Season, at: FixPlace, f: FixPick): Season {
+  const log: Record<string, SeasonVisit[]> = {};
+  for (const [g, vs] of Object.entries(s.log)) log[g] = vs.slice();
+  const from = log[at.group];
+  const i = from ? from.findIndex((v) => v.start === at.start && sameCams(v.cameras, at.cameras)) : -1;
+  if (i < 0) return s;
+  const [base] = from.splice(i, 1);
+  const kind = (g: string) => DEER_KINDS.includes(g);
+  const animal = f.group !== 'none' && f.group !== 'people';
+  const groups = s.groups.slice();
+  const names = { ...s.names };
+  const add = (g: string, v: SeasonVisit) => {
+    if (!log[g]) {
+      log[g] = [];
+      if (!groups.includes(g)) groups.push(g);
+      names[g] ??= f.name;
+    }
+    log[g].push(v);
+    log[g].sort(byStart);
+  };
+  const fixedVisit: SeasonVisit = { ...base, most: f.count ?? base.most, checked: true, confidence: 1 };
+  if (at.group === 'deer_all') {
+    // the whole visit: every kind of deer in it goes
+    for (const k of DEER_KINDS) if (log[k]) log[k] = log[k].filter((v) => !inside(base, v));
+    if (animal && kind(f.label)) add('deer_all', { ...fixedVisit });
+  } else if (kind(at.group) && log.deer_all && !(animal && kind(f.label))) {
+    // a deer that wasn't one: its "All deer" visit goes too, unless another kind is still in it
+    const j = log.deer_all.findIndex((d) => inside(d, base));
+    if (j >= 0 && !DEER_KINDS.some((k) => log[k]?.some((v) => inside(log.deer_all[j], v)))) log.deer_all.splice(j, 1);
+  } else if (!kind(at.group) && animal && kind(f.label) && log.deer_all) {
+    add('deer_all', { ...fixedVisit });
+  }
+  if (animal) add(f.label, fixedVisit);
+  return { ...s, groups, names, log };
+}

@@ -3,7 +3,7 @@
 // opens or on pull-to-refresh, never in the background, and not saved on the phone. The server's state-law notice
 // shows every time, and the server enforces the key's scope and camera limits (403 otherwise).
 import { IonRefresher, IonRefresherContent, onIonViewWillEnter } from '@ionic/vue';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -18,7 +18,8 @@ import {
 } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import FixAnimalSheet from '../components/FixAnimalSheet.vue';
-import { canFixAnimals, type Correction } from '../lib/fixAnimal';
+import { canFixAnimals, FixNeedsUpdate, queueFix, type FixPick } from '../lib/fixAnimal';
+import { toast } from '../composables/dialogs';
 
 const { push } = useNav();
 const route = useRoute();
@@ -50,15 +51,31 @@ const scopeLabel = computed(() => {
 
 // "Wrong animal?" under a visit (owner only): which of its animals is wrong first, when it saw more than one kind
 const fixable = computed(() => canFixAnimals(pairing.value));
-const fixing = ref<{ id: number; from: string | null; result: Correction | null } | null>(null);
+const fixing = ref<{ id: number; from: string | null } | null>(null);
+/** Visits with a fix on its way to the server. */
+const saving = reactive(new Set<number>());
 const kinds = (v: Visit) => Object.keys(v.animals);
 function toggleFix(v: Visit) {
   const k = kinds(v);
-  fixing.value = fixing.value?.id === v.visit_id ? null : { id: v.visit_id, from: k.length === 1 ? k[0] : null, result: null };
+  fixing.value = fixing.value?.id === v.visit_id ? null : { id: v.visit_id, from: k.length === 1 ? k[0] : null };
 }
-function fixed(r: Correction) {
-  if (fixing.value) fixing.value.result = r;
-  void load();
+/** Picked: the picker closes, the visit shows it at once and it's saved in the background; back as it was if that fails. */
+function picked(v: Visit, from: string | null, p: FixPick) {
+  fixing.value = null;
+  const before = v.animals;
+  const next = { ...before };
+  const n = (from && before[from]) || 1;
+  if (from) delete next[from];
+  else for (const k of Object.keys(next)) delete next[k];
+  if (p.group !== 'none' && p.group !== 'people') next[p.label] = Math.max(next[p.label] ?? 0, p.count ?? n);
+  v.animals = next;
+  saving.add(v.visit_id);
+  queueFix(p)
+    .then(() => load(), (e) => {
+      v.animals = before;
+      void toast(`That fix wasn't saved, so the visit is back as it was. ${e instanceof FixNeedsUpdate ? e.message : explainError(e)}`, 4000);
+    })
+    .finally(() => saving.delete(v.visit_id));
 }
 
 function when(v: Visit): string {
@@ -133,12 +150,12 @@ async function refresh(ev: CustomEvent) {
         </UiSection>
         <UiSection title="Visits">
           <template v-for="v in activity.visits" :key="v.visit_id">
-            <UiRow :label="visitSummary(v)" :sub="`${when(v)}${where(v) ? ' · ' + where(v) : ''}`" />
+            <UiRow :label="`${visitSummary(v)}${saving.has(v.visit_id) ? ' · saving…' : ''}`" :sub="`${when(v)}${where(v) ? ' · ' + where(v) : ''}`" />
             <div v-if="fixable" class="fixrow">
               <button type="button" class="fixbtn" data-test="visit-fix" :aria-expanded="fixing?.id === v.visit_id" @click="toggleFix(v)">Wrong animal?</button>
             </div>
             <div v-if="fixing && fixing.id === v.visit_id" class="fixpad">
-              <div v-if="!fixing.from && !fixing.result" class="which" role="group" aria-label="Which animal is wrong?" data-test="visit-fix-which">
+              <div v-if="!fixing.from" class="which" role="group" aria-label="Which animal is wrong?" data-test="visit-fix-which">
                 <span>Which one is wrong?</span>
                 <UiChip v-for="k in kinds(v)" :key="k" :label="cap(k)" @click="fixing.from = k" />
                 <UiChip label="Close" @click="fixing = null" />
@@ -150,10 +167,8 @@ async function refresh(ev: CustomEvent) {
                 :was="`${fixing.from ? cap(fixing.from) + ' · ' : ''}${when(v)}`"
                 :most="fixing.from ? v.animals[fixing.from] ?? 1 : 1"
                 what="This visit"
-                :result="fixing.result"
                 @close="fixing = null"
-                @saved="fixed"
-                @undone="fixed"
+                @pick="(p) => picked(v, fixing!.from, p)"
               />
             </div>
           </template>

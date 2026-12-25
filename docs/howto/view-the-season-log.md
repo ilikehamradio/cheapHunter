@@ -30,7 +30,7 @@ disclaimers: photos-sharing, live-locations
    **Checked by you** when you checked or [fixed](fix-a-wrong-animal.md) it. A screen reader also reads the percent. Android app: tap a photo to see
    it full size; pinch to zoom, swipe for that day's others.
 8. Wrong animal? Tap **Wrong animal?** under the card (or under the photo, full size) and tap what it really is
-   ([fix a wrong animal](fix-a-wrong-animal.md)). It counts at once, with Undo.
+   ([fix a wrong animal](fix-a-wrong-animal.md)). The card changes at once; tap it again to change it again.
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](../images/forecast-season.webp)
 
