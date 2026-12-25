@@ -928,6 +928,8 @@ async function main() {
     // ------------------------------------------------------------------------ pairing (for the groups below)
     let paired = want('forecast');
     const pairWith = async (url) => {
+      // forget the pairing first (a fresh start, as "Disconnect" would leave it), then pair with url
+      await page.evaluate(() => localStorage.removeItem('CapacitorStorage.cheaphunter-forecast-server'));
       await open('/forecast/pair?way=paste');
       await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url, token: FC_TOKEN, role: 'admin' }));
       await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
