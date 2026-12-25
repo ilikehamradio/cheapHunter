@@ -272,10 +272,9 @@ describe('admin access key', () => {
     await settle();
     const panel = w.find('[data-test=camlink-panel]');
     expect(panel.text()).toContain('Creek cam');
-    expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/Next best sit: .*42%/);
-    // in plain words, as on the forecast and the web app (F4): never "×"
-    expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/42% · 4 times better than usual/);
-    expect(panel.find('[data-test=camlink-sits]').text()).toContain('A usual hour in shooting light: 5%');
+    // one number, in plain words, as on the forecast and the web app (F4, A7): never "×", no bare "42%"
+    expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/Next best sit: .* · 4 times better than usual/);
+    expect(panel.find('[data-test=camlink-sits]').text()).not.toMatch(/\d%/);
     expect(panel.find('[data-test=camlink-sits]').text()).not.toMatch(/×|hourly odds/);
     // the odds carry the forecast's own notes: a guess, not a promise; check your state's regulations; Open-Meteo credit
     const note = panel.find('[data-test=camlink-forecast-note]').text();
@@ -423,7 +422,7 @@ describe('share key', () => {
     expect(w.find('[data-test=camlink-panel]').exists()).toBe(true);
     expect(w.find('[data-test=camlink-save]').exists()).toBe(false);
     expect(w.find('[data-test=camlink-server-place]').exists()).toBe(false);
-    expect(w.find('[data-test=camlink-sits]').text()).toContain('42%');
+    expect(w.find('[data-test=camlink-sits]').text()).toContain('4 times better than usual');
   });
 
   test('a camera the key may no longer see (403) shows as gone', async () => {

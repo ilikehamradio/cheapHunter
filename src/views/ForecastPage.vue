@@ -17,7 +17,7 @@ import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
-  gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, pct, sitPct, recheckConnection, refreshRole,
+  gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, sitPct, recheckConnection, refreshRole,
   DowngradeBlocked, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
@@ -487,16 +487,18 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
               <span class="win-body">
                 <span class="win-day">{{ fmtWindow(w).day }}</span>
                 <span class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></span>
+                <!-- one number per sit (A7): how it compares with usual. Only an older server without "usual" gets the
+                     chance instead, said in words -->
                 <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
+                <span v-else class="win-odds" data-test="win-odds">{{ sitPct(w.p) }} chance of a visit</span>
                 <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
                 <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
               </span>
-              <span class="win-p" data-test="win-p"><b>{{ sitPct(w.p) }}</b><span class="win-p-label"> chance of a visit</span></span>
             </button>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <div v-if="current?.usual" class="pad muted small">
-              Chance of at least one visit in the 2 hours. A usual hour in shooting light: {{ pct(current.usual) }}.
+              Compared with a usual 2 hours in shooting light. A rough guide, not a promise.
               <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
             </div>
           </UiSection>
@@ -815,37 +817,6 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
 .win-day {
   font-size: 15px;
   font-weight: 600;
-}
-/* the chance stands out on the right, as on the web app: just a big N%, centered top to bottom (the label is
-   implied; screen readers still hear "48% chance of a visit") */
-.win-p {
-  flex: none;
-  align-self: center;
-  position: relative;
-  text-align: right;
-  max-width: 80px;
-}
-.win-p b {
-  display: block;
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--ch-brand-ink);
-}
-/* for screen readers only: nothing shows under the % */
-.win-p-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-@media (max-width: 360px) {
-  .win-p b {
-    font-size: 24px;
-  }
 }
 .small {
   font-size: 12px;

@@ -166,7 +166,7 @@ test('admin (A12): best sits, I was at a camera under Activity; the server tools
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   expect(w.text()).toContain('Best sits');
-  expect(w.text()).toContain('42%');
+  expect(w.text()).toContain('4 times better than usual');
   expect(w.get('[data-test="activity-section"]').text()).toContain('I was at a camera');
   expect(w.text()).not.toContain('Log a visit');
   // the server's raw average, rounded for people
@@ -208,7 +208,7 @@ test('best sits in plain words (F4): "N times better than usual" and the hour’
   }
 });
 
-test('best sits: the chance is just a big N% on the right (the words for screen readers only), never 100%', async () => {
+test('best sits: one number per sit, how it compares with usual; no bare "28%" beside it (A7)', async () => {
   const original = forecast.animals.deer_all;
   forecast.animals.deer_all = { ...original, windows: [
     { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: 0.997 },
@@ -217,28 +217,28 @@ test('best sits: the chance is just a big N% on the right (the words for screen 
   try {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
-    const ps = w.findAll('[data-test="win-p"]');
-    expect(ps.map((p) => p.text().replace(/\s+/g, ' '))).toEqual(['99% chance of a visit', '42% chance of a visit']);
-    expect(ps[0].get('b').text()).toBe('99%');                     // the big number: a rough guess, never "100%"
-    expect(ps[0].get('.win-p-label').text().trim()).toBe('chance of a visit');   // read aloud, not shown
-    expect(ps[0].find('i').exists()).toBe(false);                  // no visible two-line label under the %
-    expect(w.text()).not.toContain('100%');
-    // on the right of the card, after the day and time
-    expect(ps[1].element.previousElementSibling?.classList.contains('win-body')).toBe(true);
+    const cards = w.findAll('button[data-test="win"]');
+    expect(cards).toHaveLength(2);
+    expect(w.find('[data-test="win-p"]').exists()).toBe(false);
+    for (const c of cards) expect(c.text()).not.toMatch(/\d%/);
+    expect(cards[1].get('[data-test="win-odds"]').text()).toMatch(/better than usual/);
+    expect(w.text()).toContain('Compared with a usual 2 hours in shooting light. A rough guide, not a promise.');
+    expect(w.text()).not.toContain('Chance of at least one visit');
+    // an older server without the usual hour: the chance, said in words, never a bare number
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, usual: undefined } as any;
     w.unmount();
+    const w2 = await show();
+    expect(w2.findAll('[data-test="win-odds"]').map((x) => x.text())).toEqual(['99% chance of a visit', '42% chance of a visit']);
+    w2.unmount();
   } finally {
     forecast.animals.deer_all = original;
   }
 });
 
-test('best sits: long names wrap beside the chance, never under it; the chance keeps its width', () => {
+test('best sits: long names wrap in the card; no column kept for a % any more', () => {
   const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
-  expect(css).toMatch(/\.win-p \{\s*flex: none;[^}]*text-align: right;/);
-  expect(css).toMatch(/\.win-p \{\s*flex: none;\s*align-self: center;/);       // centered top to bottom in the card
-  expect(css).toMatch(/\.win-p b \{\s*display: block;\s*font-size: 28px;/);
-  // the words under the % are for screen readers only: visually hidden, never shown
-  expect(css).toMatch(/\.win-p-label \{\s*position: absolute;\s*width: 1px;\s*height: 1px;\s*overflow: hidden;\s*clip: rect\(0 0 0 0\);/);
+  expect(css).not.toContain('.win-p');
 });
 
 test('something on the Server screen needs a look: a dot on the Server button (admin only), the details stay there', async () => {
@@ -272,7 +272,7 @@ test('share key: forecast only, no edit controls or admin links', async () => {
   await pair(manualPairing(URL_, 'chs_test-share-token'));
   const w = await show();
   expect(w.text()).toContain('Best sits');
-  expect(w.text()).toContain('42%');
+  expect(w.text()).toContain('4 times better than usual');
   expect(w.text()).not.toContain('I was at a camera');
   expect(w.text()).not.toContain('Open web control panel');
   expect(w.text()).toContain('Read-only share key');
@@ -451,11 +451,11 @@ test('regression: after pairing another server, the old server\'s forecast is no
   await pair(manualPairing(URL_, 'test-token'));
   enterHooks.length = 0;
   const w = await show();
-  expect(w.text()).toContain('42%');
+  expect(w.text()).toContain('4 times better than usual');
   await pair(manualPairing('https://down.example.com', 'test-token')); // its forecast fails, nothing saved for it
   await enterHooks.at(-1)!();
   await flushPromises();
-  expect(w.text()).not.toContain('42%');
+  expect(w.text()).not.toContain('4 times better than usual');
   expect(w.text()).toContain('server had a problem');
 });
 
@@ -465,7 +465,7 @@ test('an agreed http server: no dialogs, even across visits and outages; the "No
   enterHooks.length = 0;
   const w = await show();
   expect(w.text()).not.toContain('Not encrypted');
-  expect(w.text()).toContain('42%');
+  expect(w.text()).toContain('4 times better than usual');
   down.add('http:'); // server off
   await enterHooks.at(-1)!();
   await flushPromises();
@@ -491,7 +491,7 @@ test('an https server that now only answers over http: a clear alert, a block ba
   expect(alerts.map((a) => a.header)).toEqual(['Something is wrong with the connection']);
   expect(w.text()).toContain('used to work over a secure (https) connection');
   expect(w.text()).not.toContain('Re-check connection');
-  expect(w.text()).toContain('42%'); // the saved forecast still shows
+  expect(w.text()).toContain('4 times better than usual'); // the saved forecast still shows
   // https back: clears by itself
   down.delete('https:');
   await enterHooks.at(-1)!();
@@ -576,13 +576,13 @@ test('a paired server reset to first-run setup: the explanation, Pair again, no 
   await pair(manualPairing(URL_, 'test-token'));
   enterHooks.length = 0;
   const w = await show();
-  expect(w.text()).toContain('42%');
+  expect(w.text()).toContain('4 times better than usual');
   unclaimed = true;
   await enterHooks.at(-1)!();
   await flushPromises();
   expect(w.text()).toContain(SETUP_REQUIRED_MESSAGE);
   expect(w.text()).toContain('Pair again');
-  expect(w.text()).not.toContain('42%');
+  expect(w.text()).not.toContain('4 times better than usual');
   expect(w.text()).toMatch(/check your state's regulations/);
 });
 
@@ -674,7 +674,7 @@ describe('offline', () => {
       ],
     } as any;
     const w = await savedThenOffline(30);
-    expect(w.text()).toContain('42%');
+    expect(w.text()).toContain('4 times better than usual');
     expect(w.text()).not.toContain('77%');
     const cells = w.findAll('.cell');
     expect(cells.some((c) => c.classes('past'))).toBe(true);
@@ -695,25 +695,25 @@ describe('offline', () => {
     await flushPromises();
     await flushPromises();
     expect(w.find('[data-test="saved-copy-banner"]').exists()).toBe(false);
-    expect(w.text()).toContain('42%');
+    expect(w.text()).toContain('4 times better than usual');
   });
 
   test('a key the server now refuses (403): Pair again, the saved copy deleted, nothing old offline', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     enterHooks.length = 0;
     const w = await show();
-    expect(w.text()).toContain('42%');
+    expect(w.text()).toContain('4 times better than usual');
     refuse = 403;
     await enterHooks.at(-1)!();
     await flushPromises();
     expect(w.text()).toContain('Pair again');
-    expect(w.text()).not.toContain('42%');
+    expect(w.text()).not.toContain('4 times better than usual');
     expect(await cachedForecast()).toBeNull();
     refuse = 0;
     down.add('https:');
     down.add('http:');
     const again = await show();
-    expect(again.text()).not.toContain('42%');
+    expect(again.text()).not.toContain('4 times better than usual');
     expect(again.find('[data-test="saved-copy-banner"]').exists()).toBe(false);
   });
 });

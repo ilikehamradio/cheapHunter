@@ -14,7 +14,7 @@ import { useNav } from '../composables/nav';
 import { effectiveFov, facingLabel } from '../lib/facing';
 import {
   ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer,
-  loadForecast, pct, saveCameraPlace, sitPct, sitWords, supportsFacing, supportsFov, upcomingWindows, type ForecastResponse, type ServerProperty,
+  loadForecast, saveCameraPlace, sitPct, sitWords, supportsFacing, supportsFov, upcomingWindows, type ForecastResponse, type ServerProperty,
 } from '../lib/forecastServer';
 import { formatDistance } from '../lib/geo';
 import { HttpError } from '../lib/platform/http';
@@ -239,11 +239,12 @@ async function useServers() {
           <div v-for="s in sits" :key="s.key" class="sit">
             <div class="animal">{{ s.name }}</div>
             <div v-if="s.next" class="when">
-              Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} <b>{{ sitPct(s.next.p) }}</b>
-              <template v-if="sitWords(s.next.p, s.usual).odds"> · {{ sitWords(s.next.p, s.usual).odds!.toLowerCase() }}</template>
+              <!-- one number (A7): how it compares with usual; an older server without "usual": the chance, in words -->
+              Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} ·
+              <b>{{ sitWords(s.next.p, s.usual).odds?.toLowerCase() ?? `${sitPct(s.next.p)} chance of a visit` }}</b>
             </div>
             <div v-else class="when muted">No good sit in the forecast</div>
-            <div v-if="typeof s.usual === 'number'" class="usual muted">A usual hour in shooting light: {{ pct(s.usual) }}</div>
+
           </div>
         </div>
         <div v-else-if="!loading" class="muted small">No forecast for this camera yet.</div>

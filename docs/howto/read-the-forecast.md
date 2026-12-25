@@ -15,9 +15,8 @@ disclaimers: forecast-limits, regs, weather-credit
    there's more than one to choose from.
 3. Tap a drop-down to change it.
 4. **Best sits**: the best 2-hour windows this week, best first. Under the time, how it compares in plain words
-   (such as **4 times better than usual**) and the weather then (such as *27°F · clear · calm*). On the right, just
-   a big number: the rough chance of at least one visit in those 2 hours (such as **42%**). It never shows more than
-   99%: nothing is certain.
+   (such as **4 times better than usual**) and the weather then (such as *27°F · clear · calm*). That's the one
+   number for a sit: how it compares with a usual 2 hours in shooting light. A rough guide, not a promise.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
    says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
    to see it on the grid: its two hours get a thick outline, the first one's words open
@@ -31,7 +30,7 @@ disclaimers: forecast-limits, regs, weather-credit
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](check-or-change-the-pairing.md)).
 
-![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather, its chance of a visit as a big percent on the right and a See this morning link](../images/forecast.webp)
+![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather and a See this morning link](../images/forecast.webp)
 
 ![Next 7 days after tapping the best sit: a button for each property with West Fork picked, a colored grid of hours for each day, the sit's two hours outlined, and the first hour in words in a bubble above the grid with a close button](../images/forecast-week.webp)
 

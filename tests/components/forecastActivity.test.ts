@@ -150,7 +150,7 @@ describe('activity entry on the forecast screen', () => {
   test('hidden for a forecast-only key, and nothing asked of /visits or /sightings', async () => {
     await pair(manualPairing(URL_, 'chs_forecast-only'));
     const w = await show(ForecastPage);
-    expect(w.text()).toContain('42%');
+    expect(w.text()).toContain('4 times better than usual');
     expect(w.text()).not.toContain('Season log');
     expect(w.find('[data-test="season-row"]').exists()).toBe(false);
     expect(calls.some((c) => /visits|sightings|season/.test(c))).toBe(false);
