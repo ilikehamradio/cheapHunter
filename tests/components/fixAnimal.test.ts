@@ -8,6 +8,8 @@ import { defineComponent, h, onMounted } from 'vue';
 
 const nav = vi.hoisted(() => ({ pushed: [] as string[], back: [] as (() => void)[], enter: [] as (() => unknown)[], toasts: [] as string[] }));
 const route = vi.hoisted(() => ({ query: {} as Record<string, string> }));
+/** The IntersectionObservers made; scroll(): each list's end comes into sight once. */
+const io = vi.hoisted(() => ({ all: [] as any[] }));
 vi.mock('@ionic/vue', () => {
   const pass = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', { class: name }, slots.default?.()) });
   return {
@@ -105,14 +107,22 @@ beforeEach(async () => {
   calls = [];
   offline = false;
   web.needsApp = false;
-  // every card is "near the screen" at once (happy-dom has no layout)
+  // every card is "near the screen" at once (happy-dom has no layout); the end of a list (its "Show more") isn't, so
+  // a list shows its first page until a test scrolls (io.scroll)
+  io.all.length = 0;
   (globalThis as any).IntersectionObserver = class {
-    constructor(private cb: (es: any[]) => void) {}
+    constructor(public cb: (es: any[]) => void) {
+      io.all.push(this as any);
+    }
+    els = new Set<Element>();
     observe(el: Element) {
+      if ((el as HTMLElement).classList?.contains('more')) return void this.els.add(el);
       queueMicrotask(() => this.cb([{ isIntersecting: true, target: el }]));
     }
     disconnect() {}
-    unobserve() {}
+    unobserve(el: Element) {
+      this.els.delete(el);
+    }
   };
   made.length = revoked.length = 0;
   fix.old = false;
@@ -124,7 +134,7 @@ beforeEach(async () => {
   _forgetChoices();
   nav.pushed.length = 0;
   nav.back.length = 0;
-  route.query = {};
+  route.query = { view: 'calendar' };
   let n = 0;
   (URL as any).createObjectURL = vi.fn(() => {
     const u = `blob:test/${++n}`;
@@ -447,7 +457,7 @@ describe('no photo, no Wrong animal?', () => {
     await tapDay(w, '2026-11-14');
     expect(w.findAll('[data-test="shot-text"]')).toHaveLength(3);
     expect(w.find('[data-test="fix-open"]').exists()).toBe(false);
-    await w.get('[data-test="view-recent"]').trigger('click');
+    await w.get('[data-test="range-14"]').trigger('click');
     await flushPromises();
     expect(w.findAll('[data-test="recent"] [data-test="shot-text"]').length).toBeGreaterThan(3);
     expect(w.find('[data-test="fix-open"]').exists()).toBe(false);
@@ -472,7 +482,7 @@ describe('Last 14 days', () => {
   test('the owner fixes a visit right there, under its photo: the picker closes, the card changes in place, no reload or redraw', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
-    await w.get('[data-test="view-recent"]').trigger('click');
+    await w.get('[data-test="range-14"]').trigger('click');
     await flushPromises();
     const opens = w.findAll('[data-test="recent"] [data-test="fix-open"]');
     expect(opens.length).toBe(w.findAll('[data-test="recent"] [data-test="shot"]').length);

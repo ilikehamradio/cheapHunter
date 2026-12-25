@@ -6,11 +6,15 @@
 // "Very likely buck", "Probably buck", "Maybe buck", or "Checked by you"), with "All" or one animal. Fetched when the screen opens, on pull-to-refresh or when the
 // cameras change, never in the background, and nothing is saved on the phone (photos live in memory and are revoked
 // when not shown). The server decides which cameras, visits and photos a key gets; a key without photos sees the
-// visits as text only. Next to the calendar, "Last 14 days" (?view=recent; it took over the old Recent activity screen):
-// the animals spotted over the last 14 days, counted in visits as the calendar counts, then those visits newest first as
-// the same cards, each day with a way to it on the calendar. "Wrong animal?" is only under a card with a photo to judge.
+// visits as text only. It always opens on "Last 14 days" (it took over the old Recent activity screen; ?view=recent is
+// it too): the animals spotted in the range, counted in visits as the calendar counts, then those visits newest first as
+// the same cards, grouped by day, each day with a way to it on the calendar. Every other range (Last 7 days, Last 30
+// days, the whole season, Custom from and to) and the calendar are one tap away; the range picked goes in the address
+// (?range=…), so a link opens it, but nothing is remembered: the next visit opens on Last 14 days again. A long range
+// shows a page of cards at a time and adds the next as the list nears its end. "Wrong animal?" is only under a card
+// with a photo to judge.
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
@@ -28,7 +32,8 @@ import { ACTIVITY_NOTICE, explainError, forecastPick, forecastServer, isConnecti
 import { HttpError } from '../lib/platform/http';
 import {
   badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
-  dayTotals, lastDays, photosNeedApp, RECENT_DAYS, recentCards, recentTotals, serverToday, spottedIn, spottedOn, startDay, WEB_PHOTOS_NOTE, type DayCard, type Season,
+  dayTotals, daysBetween, fmtSpan, parseSeasonView, photosNeedApp, RANGES, rangeSpan, rangeWords, recentCards, recentTotals, seasonViewQuery, serverToday, spottedIn, spottedOn,
+  startDay, WEB_PHOTOS_NOTE, type DayCard, type Season, type SeasonRange,
 } from '../lib/serverPhotos';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
 
@@ -44,7 +49,11 @@ const guest = computed(() => pairing.value?.role !== 'admin');
 const photos = computed(() => canSeePhotos(pairing.value) && !photosNeedApp());
 const what = computed<'photos' | 'visits'>(() => (photos.value ? 'photos' : 'visits'));
 
-const season = ref<Season | null>(null);
+/**
+ * The season log as the server sent it. Shallow: a whole season can hold thousands of visits, and nothing changes
+ * inside it (a fix makes a new one), so Vue needn't watch each visit.
+ */
+const season = shallowRef<Season | null>(null);
 const loading = ref(false);
 const err = ref<string | null>(null);
 const offline = ref(false);
@@ -62,9 +71,12 @@ const shownCount = ref(PAGE);
 /** Bumped whenever the thumbnails start over (new URLs), so every card fetches its own again. */
 const gen = ref(0);
 const viewer = ref<{ items: ViewerItem[]; start: number } | null>(null);
-/** Calendar (one month, one day at a time) or "Last 14 days"; ?view=recent opens on the second. */
-const view = ref<'calendar' | 'recent'>('calendar');
-/** The animal picked in the Last 14 days view (its own pick, so the calendar's day keeps its own). */
+/** A range of days as one list (it opens on Last 14 days), or the calendar (one month, one day at a time). */
+const view = ref<'calendar' | 'range'>('range');
+const rangeId = ref<SeasonRange>('14');
+/** Custom's from and to, as picked (rangeSpan keeps them inside the season and in order). */
+const custom = ref<{ from?: string; to?: string }>({});
+/** The animal picked in the range view (its own pick, so the calendar's day keeps its own). */
 const recentGroup = ref<'all' | string>('all');
 /**
  * "Wrong animal?" (FixAnimalSheet): the card its picker is open under. Picking closes it; the card shows the new
@@ -188,17 +200,15 @@ const caption = computed(() =>
 );
 const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id] ?? id).join(' + ');
 
-// ---- Last 14 days
-const recentDays = computed(() => lastDays(today.value, RECENT_DAYS));
+// ---- the range view (Last 14 days to start)
+const span = computed(() => rangeSpan(rangeId.value, today.value, season.value?.first ?? null, season.value?.last ?? null, custom.value));
+const seasonSpan = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null));
+const recentDays = computed(() => daysBetween(span.value.from, span.value.to));
 const recentSpotted = computed(() => (season.value ? spottedIn(season.value, recentDays.value) : []));
 const recentSum = computed(() => (season.value ? recentTotals(season.value, recentDays.value) : { all: 0, deer: null, others: 0 }));
 const recentList = computed<DayCard[]>(() => (season.value ? recentCards(season.value, recentDays.value, recentGroup.value) : []));
 /** The span, oldest to newest: "Nov 3 – Nov 16". */
-const recentSpan = computed(() => {
-  const ds = recentDays.value,
-    short = (d: string) => fmtDay(d).replace(/^\w+, /, '');
-  return `${short(ds[ds.length - 1])} – ${short(ds[0])}`;
-});
+const recentSpan = computed(() => fmtSpan(span.value.from, span.value.to, today.value));
 const recentHead = computed(() => {
   const n = recentList.value.length,
     t = recentSum.value,
@@ -227,15 +237,49 @@ function pickRecentGroup(g: 'all' | string) {
   fixing.value = null;
   fresh();
 }
-function pickView(v: 'calendar' | 'recent') {
+function pickView(v: 'calendar' | 'range') {
   if (v === view.value) return;
   view.value = v;
   fixing.value = null;
   fresh();
+  showInAddress();
 }
-/** A day of the Last 14 days on the calendar (its month, that day picked). */
+/** A range: one tap, its list at once (Custom starts on the days shown, then its From and To change it). */
+function pickRange(r: SeasonRange) {
+  if (r === rangeId.value && view.value === 'range') return;
+  if (r === 'custom') custom.value = { ...span.value };
+  rangeId.value = r;
+  view.value = 'range';
+  fixing.value = null;
+  fresh();
+  showInAddress();
+}
+function setCustom(which: 'from' | 'to', v: string) {
+  if (!v || v === span.value[which]) return;
+  custom.value = { ...span.value, [which]: v };
+  fixing.value = null;
+  fresh();
+  showInAddress();
+}
+/**
+ * The view in the address (?range=30, ?view=calendar), so a link or a reload opens it. Replaced in place: no new
+ * history entry, no navigation (the router isn't asked, so nothing on screen is drawn again).
+ */
+function showInAddress() {
+  if (typeof window === 'undefined' || !/\/forecast\/season\/?$/.test(window.location.pathname)) return;
+  const q = new URLSearchParams(window.location.search);
+  for (const k of ['view', 'range', 'from', 'to']) q.delete(k);
+  for (const [k, v] of Object.entries(seasonViewQuery(view.value, rangeId.value, span.value))) q.set(k, v);
+  try {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}${window.location.hash}`);
+  } catch {
+    /* an address the browser won't take: the view still shows */
+  }
+}
+/** A day of the range on the calendar (its month, that day picked). */
 async function showDay(d: string) {
   view.value = 'calendar';
+  showInAddress();
   fixing.value = null;
   const r = range.value;
   if (r) calMonth.value = Math.min(r.max, Math.max(r.min, monthOf(d)));
@@ -246,8 +290,28 @@ async function showDay(d: string) {
 }
 
 /** The cards of the view on screen: the day's, or the last 14 days'. */
-const listCards = computed(() => (view.value === 'recent' ? recentList.value : cards.value));
-const shownCards = computed(() => (view.value === 'recent' ? recentVisible.value : visible.value));
+const listCards = computed(() => (view.value === 'range' ? recentList.value : cards.value));
+const shownCards = computed(() => (view.value === 'range' ? recentVisible.value : visible.value));
+/**
+ * The next page of cards as the list nears its end (a long range or a busy day), with no tap; "Show more" stays for
+ * keyboards and screen readers. Watched again after each page, in case its end is still in sight.
+ */
+const moreAt = ref<HTMLElement | null>(null);
+let moreObs: IntersectionObserver | null = null;
+function showMore() {
+  if (shownCount.value >= listCards.value.length) return;
+  shownCount.value += PAGE;
+  void nextTick(() => {
+    const el = moreAt.value;
+    if (moreObs && el) (moreObs.unobserve(el), moreObs.observe(el));
+  });
+}
+watch(moreAt, (el, old) => {
+  if (typeof IntersectionObserver === 'undefined') return;
+  moreObs ??= new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && showMore(), { rootMargin: '800px 0px' });
+  if (old) moreObs.unobserve(old);
+  if (el) moreObs.observe(el);
+});
 const withPhotos = computed(() => (photos.value ? listCards.value.filter((c) => c.photo != null) : []));
 
 /** Another day, animal or view: its list starts at its first page. The cards and their photos stay as they are. */
@@ -428,7 +492,9 @@ function forget() {
   auto.value = '';
   group.value = 'all';
   recentGroup.value = 'all';
-  view.value = 'calendar';
+  view.value = 'range';
+  rangeId.value = '14';
+  custom.value = {};
   err.value = null;
   offline.value = false;
   refused.value = null;
@@ -438,13 +504,20 @@ onIonViewWillEnter(async () => {
   forget();
   if (!forecastServer.loaded) await loadPairing();
   applyRoute();
-  if (route?.query?.view === 'recent') view.value = 'recent';
+  // Last 14 days, unless the link names a range or the calendar (?range=30, ?view=calendar; the old ?view=recent: 14 days)
+  const v = parseSeasonView(route?.query ?? {});
+  view.value = v.view;
+  rangeId.value = v.range;
+  custom.value = v.range === 'custom' ? { from: v.from, to: v.to } : {};
   // the key's scopes may have changed on the server (photos turned on or off): ask again, quietly
   if (pairing.value) await refreshRole().catch(() => {});
   await load();
 });
 onIonViewDidLeave(forget);
-onBeforeUnmount(() => urls.clear());
+onBeforeUnmount(() => {
+  urls.clear();
+  moreObs?.disconnect();
+});
 
 async function refresh(ev: CustomEvent) {
   await load();
@@ -475,7 +548,7 @@ async function refresh(ev: CustomEvent) {
       <div v-if="loading && !season" class="loading"><span class="spinner" /> Loading the season log…</div>
 
       <template v-if="season">
-        <!-- no page heading on Last 14 days: the switch's picked chip and the span under it already say it -->
+        <!-- no page heading on a range: the switch's picked chip and the span under it already say it -->
         <h2 v-if="view === 'calendar'" class="title" data-test="season-title">{{ photos ? 'Photos' : 'Visits' }} by day</h2>
         <!-- the forecast's one Cameras picker (the Forecast screen shows the same choice), at the top as on the web app -->
         <label v-if="cams.length >= 2" class="pick cams" data-test="cams">
@@ -496,15 +569,34 @@ async function refresh(ev: CustomEvent) {
           <span>Showing {{ camTitle }} only.</span>
           <button type="button" class="link" data-test="all-cameras" @click="pickCameras('all')">Show all cameras</button>
         </div>
-        <!-- the two ways to look: a month's calendar, or the last 14 days as one list (what Recent activity was) -->
+        <!-- the ways to look, each one tap: a range of days as one list (Last 14 days to start), or a month's calendar -->
         <div class="viewsw" role="group" aria-label="Show" data-test="view-switch">
+          <UiChip
+            v-for="r in RANGES"
+            :key="r.id"
+            :label="r.label"
+            :active="view === 'range' && rangeId === r.id"
+            :aria-pressed="view === 'range' && rangeId === r.id"
+            :data-test="`range-${r.id}`"
+            @click="pickRange(r.id)"
+          />
           <UiChip label="Calendar" :active="view === 'calendar'" :aria-pressed="view === 'calendar'" data-test="view-calendar" @click="pickView('calendar')" />
-          <UiChip :label="`Last ${RECENT_DAYS} days`" :active="view === 'recent'" :aria-pressed="view === 'recent'" data-test="view-recent" @click="pickView('recent')" />
         </div>
-        <div v-if="view === 'recent'" class="panel recent" data-test="recent">
+        <div v-if="view === 'range'" class="panel recent" data-test="recent">
+          <!-- Custom: From and To, each change shows its days at once (no Apply step) -->
+          <div v-if="rangeId === 'custom'" class="customrange" data-test="custom-range">
+            <label class="pick">
+              <span class="cap">From</span>
+              <input type="date" :value="span.from" :min="seasonSpan.from" :max="span.to" aria-label="From" data-test="custom-from" @change="setCustom('from', ($event.target as HTMLInputElement).value)" />
+            </label>
+            <label class="pick">
+              <span class="cap">To</span>
+              <input type="date" :value="span.to" :min="span.from" :max="seasonSpan.to" aria-label="To" data-test="custom-to" @change="setCustom('to', ($event.target as HTMLInputElement).value)" />
+            </label>
+          </div>
           <h3 class="paneltitle" data-test="recent-title">{{ recentSpan }} · {{ camTitle }}</h3>
           <template v-if="recentList.length || recentGroup !== 'all'">
-            <div v-if="recentSpotted.length" class="daychips" role="group" :aria-label="`Animals spotted in the last ${RECENT_DAYS} days`" data-test="recent-pills">
+            <div v-if="recentSpotted.length" class="daychips" role="group" :aria-label="`Animals spotted in ${rangeWords(rangeId)}`" data-test="recent-pills">
               <span class="lbl">Animals spotted:</span>
               <UiChip :label="`All ${recentSum.all}`" :active="recentGroup === 'all'" data-test="recent-pill-all" @click="pickRecentGroup('all')" />
               <UiChip v-for="x in recentSpotted" :key="x.group" :label="`${x.name} ${x.visits}`" :active="recentGroup === x.group" @click="pickRecentGroup(x.group)" />
@@ -559,19 +651,20 @@ async function refresh(ev: CustomEvent) {
                 </div>
               </section>
             </div>
-            <div v-if="recentList.length > recentVisible.length" class="more">
+            <div v-if="recentList.length > recentVisible.length" ref="moreAt" class="more">
               <UiButton
                 :title="`Show ${Math.min(PAGE, recentList.length - recentVisible.length)} more (${recentList.length - recentVisible.length} left)`"
                 kind="secondary"
                 data-test="recent-more"
-                @click="shownCount += PAGE"
+                @click="showMore"
               />
             </div>
           </template>
           <template v-else>
-            <h4 class="daycap" data-test="recent-empty">No animal visits in the last {{ RECENT_DAYS }} days</h4>
+            <h4 class="daycap" data-test="recent-empty">No animal visits in {{ rangeWords(rangeId) }}</h4>
             <p class="note pad-x">The cameras may have been running but caught no animals, or the latest photos haven’t been added yet.</p>
             <div class="acts near">
+              <UiButton v-if="rangeId !== 'season'" title="Whole season" kind="secondary" data-test="recent-to-season" @click="pickRange('season')" />
               <UiButton title="Open the calendar" kind="secondary" icon="calendar-month-outline" data-test="recent-to-calendar" @click="pickView('calendar')" />
               <UiButton v-if="camPicked" title="Show all cameras" kind="secondary" @click="pickCameras('all')" />
             </div>
@@ -684,8 +777,8 @@ async function refresh(ev: CustomEvent) {
                   />
                 </template>
               </div>
-              <div v-if="cards.length > visible.length" class="more">
-                <UiButton :title="`Show ${Math.min(PAGE, cards.length - visible.length)} more (${cards.length - visible.length} left)`" kind="secondary" data-test="more" @click="shownCount += PAGE" />
+              <div v-if="cards.length > visible.length" ref="moreAt" class="more">
+                <UiButton :title="`Show ${Math.min(PAGE, cards.length - visible.length)} more (${cards.length - visible.length} left)`" kind="secondary" data-test="more" @click="showMore" />
               </div>
             </template>
             <template v-else>
@@ -1006,6 +1099,26 @@ async function refresh(ev: CustomEvent) {
 }
 .panel.recent {
   margin-top: 12px;
+}
+.customrange {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 16px 0;
+}
+.customrange .pick {
+  flex: 1 1 140px;
+}
+.customrange input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-card);
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 15px;
 }
 .rday {
   margin: 14px 0 0;

@@ -112,7 +112,7 @@ and [Move around the map](#move-around-the-map).
   - [Use a share key someone sent you](#use-a-share-key-someone-sent-you)
   - [The "unencrypted connection" question (http)](#the-unencrypted-connection-question-http)
   - [Read the trail-cam forecast](#read-the-trail-cam-forecast)
-  - [See the last 14 days](#see-the-last-14-days)
+  - [See the last 14 days, or any range of days](#see-the-last-14-days-or-any-range-of-days)
   - [Look back through the season log](#look-back-through-the-season-log)
   - [Fix a wrong animal](#fix-a-wrong-animal)
   - [See the forecast with no signal or when the server is down](#see-the-forecast-with-no-signal-or-when-the-server-is-down)
@@ -2162,24 +2162,33 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 [Back to contents](#contents)
 
-### See the last 14 days
+### See the last 14 days, or any range of days
 
-*On the forecast, tap Season log, then Last 14 days: the animals spotted in the last two weeks, counted in visits, then each visit newest first, with its photo in the Android app.*
+*On the forecast, tap Season log. It opens on Last 14 days. Tap Last 7 days, Last 30 days, Whole season or Custom for other days. You get the animals spotted, counted in visits, then each visit newest first, with its photo in the Android app.*
 
-1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot).
-2. Tap **Last 14 days** at the top, next to **Calendar**.
-3. Under **Animals spotted:**, **All** and each animal show how many visits came in the last 14 days, today
-   included. They count visits the same way as the calendar, so the numbers match. Tap an animal to see only its
-   visits.
-4. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
-   camera and how sure the computer is. In the Android app, tap a photo to see it full size.
-5. **See this day** next to a day's name opens that day on the calendar.
-6. A visit labeled wrong? Tap **Wrong animal?** under its photo ([fix a wrong animal](#fix-a-wrong-animal)); with
+1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
+   opens on **Last 14 days** every time.
+2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (from the first
+   photo to today) or **Custom**. The list changes at once.
+3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
+   on the days you were looking at, and dates before the first photo or after today can't be picked.
+4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the
+   same way as the calendar, so the numbers match. Tap an animal to see only its visits.
+5. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
+   camera and how sure the computer is. In the Android app, tap a photo to see it full size. A long range shows more
+   cards as you scroll.
+6. **See this day** next to a day's name opens that day on the calendar. **Calendar** at the top opens the month view.
+7. A visit labeled wrong? Tap **Wrong animal?** under its photo ([fix a wrong animal](#fix-a-wrong-animal)); with
    the admin access key only.
 
-![Last 14 days: the state-law notice, Cameras, the Calendar and Last 14 days buttons, the animals spotted in visits, and the newest visits with their photos under today's date](images/forecast-activity.webp)
+![Last 14 days: the state-law notice, Cameras, the Last 7, 14 and 30 days, Whole season, Custom and Calendar buttons, the animals spotted in visits, and the newest visits with their photos under today's date](images/forecast-activity.webp)
+
+![Custom: From and To under the buttons, the span they pick, then the animals spotted in those days and their visits, newest first](images/forecast-season-custom.webp)
 
 - **Cameras:** at the top works here too: pick one camera or property to see only its visits.
+- The app doesn't remember the range: the Season log always opens on **Last 14 days**. A link to the Season log can
+  name a range (for example `?range=30`, or `?range=custom&from=2026-10-01&to=2026-10-31`), and then it opens on that.
+- No visits in those days? It says so, with **Whole season** and **Open the calendar** right there.
 - A card with no photo (the web app, or a key without photos) has no **Wrong animal?**: there's nothing to judge
   the animal from. Open your server's web page, or the Android app, to fix it there.
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app."
@@ -2197,10 +2206,11 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ### Look back through the season log
 
-*On the forecast, tap Season log: pick a month (this month to start), then tap a day to see its photos, or tap Last 14 days for the newest visits; photos show in the Android app only.*
+*On the forecast, tap Season log, then Calendar. Pick a month (this month to start), then tap a day to see its photos. It opens on Last 14 days; photos show in the Android app only.*
 
 1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
-   reads **Photos by day** (**Visits by day** in the web app, or for a key without photos).
+   opens on **Last 14 days** ([see the last 14 days, or any range](#see-the-last-14-days-or-any-range-of-days)). Tap **Calendar** at the
+   top. It reads **Photos by day** (**Visits by day** in the web app, or for a key without photos).
 2. Pick the month. It opens on **this month**, marked **This month**. Tap **‹** or **›** for the month before or
    after, or pick a month and a year from the two lists. **Back to this month** brings you back. A month marked
    **(none)** has no photos. Months after this one can't be picked.
@@ -2223,8 +2233,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 8. Wrong animal? Tap **Wrong animal?** under the card's photo (or under the photo, full size) and tap what it really
    is ([fix a wrong animal](#fix-a-wrong-animal)). The card changes at once; tap it again to change it again. A
    card with no photo has no **Wrong animal?**: there's nothing to judge the animal from.
-9. For the newest visits across days, tap **Last 14 days** next to **Calendar** at the top
-   ([see the last 14 days](#see-the-last-14-days)).
+9. For visits across days, newest first, tap **Last 7 days**, **Last 14 days**, **Last 30 days**, **Whole season**
+   or **Custom** next to **Calendar** at the top ([see the last 14 days, or any range](#see-the-last-14-days-or-any-range-of-days)).
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
@@ -2251,12 +2261,12 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ### Fix a wrong animal
 
-*In the Season log (a day or Last 14 days), tap Wrong animal? under a visit's photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.*
+*In the Season log (a day, Last 14 days or another range), tap Wrong animal? under a visit's photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.*
 
 You need your server's admin access key; a share key can't fix animals.
 
 1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, in its
-   [Last 14 days](#see-the-last-14-days), or on a photo opened full size.
+   [Last 14 days or another range](#see-the-last-14-days-or-any-range-of-days), or on a photo opened full size.
 2. Tap **Wrong animal?** under its photo. A picker opens right there on the screen, not as a pop-up.
 3. Tap what it really is: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Raccoon**, **Turkey**,
    **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or

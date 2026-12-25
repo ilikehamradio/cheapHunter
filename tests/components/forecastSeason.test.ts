@@ -6,6 +6,9 @@ import { defineComponent, h, onMounted } from 'vue';
 
 const nav = vi.hoisted(() => ({ pushed: [] as string[], back: [] as (() => void)[], enter: [] as (() => unknown)[] }));
 const route = vi.hoisted(() => ({ query: {} as Record<string, string> }));
+/** The IntersectionObservers made; scroll(): each list's end comes into sight once. */
+const io = vi.hoisted(() => ({ all: [] as any[] }));
+const scrollToEnd = () => io.all.forEach((o) => o.els.size && o.cb([...o.els].map((target: Element) => ({ isIntersecting: true, target }))));
 vi.mock('@ionic/vue', () => {
   const pass = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', { class: name }, slots.default?.()) });
   return {
@@ -95,19 +98,27 @@ beforeEach(async () => {
   calls = [];
   offline = false;
   web.needsApp = false;
-  // every card is "near the screen" at once (happy-dom has no layout)
+  // every card is "near the screen" at once (happy-dom has no layout); the end of a list (its "Show more") isn't, so
+  // a list shows its first page until a test scrolls (io.scroll)
+  io.all.length = 0;
   (globalThis as any).IntersectionObserver = class {
-    constructor(private cb: (es: any[]) => void) {}
+    constructor(public cb: (es: any[]) => void) {
+      io.all.push(this as any);
+    }
+    els = new Set<Element>();
     observe(el: Element) {
+      if ((el as HTMLElement).classList?.contains('more')) return void this.els.add(el);
       queueMicrotask(() => this.cb([{ isIntersecting: true, target: el }]));
     }
     disconnect() {}
-    unobserve() {}
+    unobserve(el: Element) {
+      this.els.delete(el);
+    }
   };
   made.length = revoked.length = 0;
   nav.pushed.length = 0;
   nav.back.length = 0;
-  route.query = {};
+  route.query = { view: 'calendar' };
   let n = 0;
   (URL as any).createObjectURL = vi.fn(() => {
     const u = `blob:test/${++n}`;
@@ -623,7 +634,7 @@ describe('the Cameras picker', () => {
   });
 
   test("opened for one camera (a linked spot, or the Forecast screen's choice): that camera is picked", async () => {
-    route.query = { property: '1', camera: 'cam-a' };
+    route.query = { property: '1', camera: 'cam-a', view: 'calendar' };
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
     expect(lastSeason()).toContain('cameras=cam-a');
@@ -667,19 +678,19 @@ describe('the Cameras picker', () => {
   });
 });
 
-describe('Last 14 days (it took over Recent activity)', () => {
-  const recentChips = (w: any) => w.findAll('[data-test="recent-pills"] button.chip');
-  const open14 = async (w: any) => {
-    await w.get('[data-test="view-recent"]').trigger('click');
-    await flushPromises();
-  };
+const recentChips = (w: any) => w.findAll('[data-test="recent-pills"] button.chip');
+const open14 = async (w: any) => {
+  await w.get('[data-test="range-14"]').trigger('click');
+  await flushPromises();
+};
 
-  test('next to the calendar: a switch, the span, totals in visits (as the calendar counts) and the visits newest first', async () => {
+describe('Last 14 days (it took over Recent activity)', () => {
+  test('the screen opens on it: a switch, the span, totals in visits (as the calendar counts) and the visits newest first', async () => {
+    route.query = {};
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
-    expect(w.get('[data-test="view-calendar"]').attributes('aria-pressed')).toBe('true');
-    await open14(w);
-    expect(w.get('[data-test="view-recent"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('[data-test="range-14"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('[data-test="view-calendar"]').attributes('aria-pressed')).toBe('false');
     expect(w.find('[data-test="calendar"]').exists()).toBe(false);
     expect(w.find('[data-test="month-nav"]').exists()).toBe(false);
     // no page heading repeating the switch: the picked chip and the span say it
@@ -824,6 +835,8 @@ describe('Last 14 days (it took over Recent activity)', () => {
     const w = await show(ForecastSeasonPage);
     expect(w.get('[data-test="recent-empty"]').text()).toBe('No animal visits in the last 14 days');
     expect(w.find('[data-test="recent-pills"]').exists()).toBe(false);
+    // the whole season is one tap away, right there
+    expect(w.find('[data-test="recent-to-season"]').exists()).toBe(true);
     await w.get('[data-test="recent-to-calendar"]').trigger('click');
     await flushPromises();
     expect(w.find('[data-test="recent"]').exists()).toBe(false);
@@ -842,5 +855,139 @@ describe('Last 14 days (it took over Recent activity)', () => {
     for (let i = 0; i < 4; i++) await flushPromises();
     expect(w.find('[data-test="season-error"]').exists()).toBe(false);
     expect(w.find('[data-test="recent"]').exists()).toBe(true);
+  });
+});
+
+describe('ranges', () => {
+  const rangeTo = async (w: any, id: string) => {
+    await w.get(`[data-test="range-${id}"]`).trigger('click');
+    for (let i = 0; i < 3; i++) await flushPromises();
+  };
+  const shots = (w: any) => w.findAll('[data-test="recent"] [data-test="shot"]');
+
+  test('every range is one tap: 7, 14 and 30 days, the whole season and Custom, each lit when picked', async () => {
+    // today Nov 22: the last 7 days (Nov 16–22) had no visits, the last 14 had all of them
+    vi.setSystemTime(new Date('2026-11-22T15:00:00Z'));
+    route.query = {};
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.findAll('[data-test="view-switch"] button.chip').map((b: any) => b.text())).toEqual([
+      'Last 7 days',
+      'Last 14 days',
+      'Last 30 days',
+      'Whole season',
+      'Custom',
+      'Calendar',
+    ]);
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 9 – Nov 22 · All cameras');
+    await rangeTo(w, '7');
+    expect(w.get('[data-test="range-7"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('[data-test="range-14"]').attributes('aria-pressed')).toBe('false');
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 16 – Nov 22 · All cameras');
+    expect(w.get('[data-test="recent-empty"]').text()).toBe('No animal visits in the last 7 days');
+    await rangeTo(w, '30');
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Oct 24 – Nov 22 · All cameras');
+    expect(recentChips(w)[0].text()).toBe(`All ${PAGE + 9}`);
+    await rangeTo(w, 'season');
+    // the season: from its first day to today
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 10 – Nov 22 · All cameras');
+    expect(recentChips(w)[0].text()).toBe(`All ${PAGE + 9}`);
+    expect(w.find('[data-test="custom-range"]').exists()).toBe(false);
+  });
+
+  test('Custom: starts on the days shown; From and To change the list at once, no Apply step', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = {};
+    const w = await show(ForecastSeasonPage);
+    await rangeTo(w, 'custom');
+    const from = w.get('[data-test="custom-from"]'),
+      to = w.get('[data-test="custom-to"]');
+    // the 14 days shown, inside the season (it began Nov 10)
+    expect((from.element as HTMLInputElement).value).toBe('2026-11-10');
+    expect((to.element as HTMLInputElement).value).toBe('2026-11-16');
+    // kept inside the season: from its first day, to today
+    expect(from.attributes('min')).toBe('2026-11-10');
+    expect(to.attributes('max')).toBe('2026-11-16');
+    (to.element as HTMLInputElement).value = '2026-11-14';
+    await to.trigger('change');
+    await flushPromises();
+    (from.element as HTMLInputElement).value = '2026-11-14';
+    await from.trigger('change');
+    await flushPromises();
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 14 · All cameras');
+    expect(recentChips(w).map((b: any) => b.text())).toEqual(['All 3', 'Doe 1', 'Buck 1', 'Turkey 1']);
+    expect(shots(w)).toHaveLength(3);
+    expect(w.findAll('[data-test="recent-day"]').map((d: any) => d.find('h4').text())).toEqual(['Sat, Nov 14']);
+  });
+
+  test('a long range: a page of cards, the next as the list nears its end (no tap), photos only as cards come near', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = { range: 'season' };
+    const w = await show(ForecastSeasonPage);
+    expect(shots(w)).toHaveLength(PAGE);
+    const firstEl = shots(w)[0].element;
+    const n = photoCalls().length;
+    scrollToEnd();
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(shots(w)).toHaveLength(PAGE + 9);
+    // the cards already there stay (no redraw), and their photos aren't fetched again
+    expect(shots(w)[0].element).toBe(firstEl);
+    expect(photoCalls().length).toBe(n + 9);
+    expect(w.find('[data-test="recent-more"]').exists()).toBe(false);
+  });
+
+  test('switching ranges keeps the photos already fetched: nothing fetched again, nothing revoked', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = {};
+    const w = await show(ForecastSeasonPage);
+    const n = photoCalls().length;
+    const el = shots(w)[0].element;
+    await rangeTo(w, '30');
+    await rangeTo(w, '7');
+    await rangeTo(w, 'season');
+    expect(photoCalls().length).toBe(n);
+    expect(revoked).toEqual([]);
+    expect(shots(w)[0].element).toBe(el);
+  });
+
+  test('a link opens its range (?range=30, ?range=custom&from&to, ?view=calendar); a picked range goes in the address', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = { range: 'custom', from: '2026-11-15', to: '2026-11-15' };
+    let w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="range-custom"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 15 · All cameras');
+    w.unmount();
+    route.query = { view: 'calendar' };
+    w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="month-nav"]').exists()).toBe(true);
+    w.unmount();
+    window.history.replaceState(null, '', '/forecast/season?camera=cam-a&property=1');
+    route.query = { range: '30', camera: 'cam-a', property: '1' };
+    w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="range-30"]').attributes('aria-pressed')).toBe('true');
+    expect(window.location.search).toBe('?camera=cam-a&property=1');
+    await rangeTo(w, '7');
+    expect(new URLSearchParams(window.location.search).get('range')).toBe('7');
+    expect(new URLSearchParams(window.location.search).get('camera')).toBe('cam-a');
+    await rangeTo(w, 'custom');
+    expect(window.location.search).toContain('range=custom&from=2026-11-10&to=2026-11-16');
+    await w.get('[data-test="view-calendar"]').trigger('click');
+    expect(new URLSearchParams(window.location.search).get('view')).toBe('calendar');
+    expect(new URLSearchParams(window.location.search).get('range')).toBeNull();
+    window.history.replaceState(null, '', '/');
+  });
+
+  test('nothing remembered: opened again, it is Last 14 days, whatever was picked last time', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = {};
+    const w = await show(ForecastSeasonPage);
+    await rangeTo(w, 'season');
+    await w.get('[data-test="view-calendar"]').trigger('click');
+    await flushPromises();
+    // leave and come back (Ionic keeps the page: its enter hook runs again)
+    await nav.enter[nav.enter.length - 1]();
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(w.get('[data-test="range-14"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 3 – Nov 16 · All cameras');
   });
 });

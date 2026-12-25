@@ -569,7 +569,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
           <UiRow
             icon="calendar-month-outline"
             label="Season log"
-            :sub="canSeePhotos(pairing) ? 'The last 14 days and each day’s visits, with their photos' : 'The last 14 days and each day’s visits, text only (no photos)'"
+            :sub="canSeePhotos(pairing) ? 'The last 14 days, or any days you pick, with their photos' : 'The last 14 days, or any days you pick, text only (no photos)'"
             data-test="season-row"
             @click="openSeason()"
           />

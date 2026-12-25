@@ -1,6 +1,6 @@
 ---
 title: Fix a wrong animal
-summary: In the Season log (a day or Last 14 days), tap Wrong animal? under a visit's photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.
+summary: In the Season log (a day, Last 14 days or another range), tap Wrong animal? under a visit's photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.
 keywords: wrong animal, fix, correct, relabel, mislabeled, raccoon, doe, buck, no animal, person, undo, change again, learn, season log, last 14 days, recent activity
 synonyms: it says raccoon but it's a deer, those deer aren't raccoons, wrong label, change the animal, fix the ai, correct the model, teach it, nothing in the photo
 section: Forecast
@@ -11,7 +11,7 @@ disclaimers: photos-sharing
 You need your server's admin access key; a share key can't fix animals.
 
 1. Find the visit: on a [Season log](view-the-season-log.md) day card, in its
-   [Last 14 days](see-recent-activity.md), or on a photo opened full size.
+   [Last 14 days or another range](see-recent-activity.md), or on a photo opened full size.
 2. Tap **Wrong animal?** under its photo. A picker opens right there on the screen, not as a pop-up.
 3. Tap what it really is: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Raccoon**, **Turkey**,
    **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or

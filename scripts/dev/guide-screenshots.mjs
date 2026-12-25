@@ -28,7 +28,7 @@
  * - Forecast screens use the forecast server's own made-up demo (Gila Wilderness, New Mexico). The demo server
  *   is reached as the example home address http://192.168.1.50 (and, for the strong http warning only,
  *   http://forecast.example.com): the browser answers those addresses itself from the local demo server.
- *   For the shots that need the Android app's look with photos (the Season log's Last 14 days, Wrong animal?), the
+ *   For the shots that need the Android app's look with photos (the Season log's ranges, Wrong animal?), the
  *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
  *   answers that address's /api/ and /web/api/ from the local demo server too, so the cards show their photos as
  *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards).
@@ -984,6 +984,9 @@ async function main() {
       await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
       await visible('[data-test="season-row"]').click();
       await page.waitForURL(/\/forecast\/season/);
+      // it opens on Last 14 days; Calendar is a tap away
+      await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
+      await visible('[data-test="view-calendar"]').click();
       await visible('[data-test="calendar"]').waitFor({ timeout: 30000 });
       await settle(1500, 15000);
       // the Cameras picker at the top, the month pickers over this month's calendar, then the photos of the day picked
@@ -994,7 +997,7 @@ async function main() {
       await shot('forecast-season-day');
       if (process.env.SHOTS_EXTRA) {
         // the web build's Last 14 days: text cards, no Wrong animal? (no photo to judge from)
-        await visible('[data-test="view-recent"]').click();
+        await visible('[data-test="range-14"]').click();
         await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
         await scrollTo(visible('[data-test="cams"], [data-test="view-switch"]'));
         await settle(1200, 15000);
@@ -1003,12 +1006,27 @@ async function main() {
       // Last 14 days (it took over Recent activity) in the Android app's look: totals in visits, then the newest
       // visits with their photos and Wrong animal?
       await ensurePhoneLook();
-      await open('/forecast/season?view=recent');
+      await open('/forecast/season');
       await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
       await settle(2500, 20000);
-      // no page heading on Last 14 days: start at the Cameras picker (or the switch, with one camera)
+      // no page heading on a range: start at the Cameras picker (or the switch, with one camera)
       await scrollTo(visible('[data-test="cams"], [data-test="view-switch"]'));
       await shot('forecast-activity', { wait: 1000 });
+      // Custom: From and To under the switch (here the week before last), its days at once
+      await visible('[data-test="range-custom"]').click();
+      await visible('[data-test="custom-range"]').waitFor({ timeout: 15000 });
+      const dayBack = (n) => page.evaluate((k) => {
+        const t = document.querySelector('[data-test="custom-to"]').max.split('-').map(Number);
+        const d = new Date(Date.UTC(t[0], t[1] - 1, t[2] - k));
+        return d.toISOString().slice(0, 10);
+      }, n);
+      const [cf, ct] = [await dayBack(13), await dayBack(7)];
+      await visible('[data-test="custom-to"]').fill(ct);
+      await visible('[data-test="custom-from"]').fill(cf);
+      await page.evaluate(() => document.activeElement?.blur());
+      await settle(2500, 20000);
+      await scrollTo(visible('[data-test="cams"], [data-test="view-switch"]'));
+      await shot('forecast-season-custom', { wait: 1000 });
     }
 
     // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)
@@ -1023,6 +1041,8 @@ async function main() {
       await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
       await visible('[data-test="season-row"]').click();
       await page.waitForURL(/\/forecast\/season/);
+      await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
+      await visible('[data-test="view-calendar"]').click();
       await visible('[data-test="calendar"]').waitFor({ timeout: 30000 });
       await settle(1500, 15000);
       /** The newest day on the calendar with at least two visits (a cell reads its day, then its visits). */

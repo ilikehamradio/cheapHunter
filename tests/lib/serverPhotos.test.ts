@@ -17,7 +17,7 @@ import { forecastServer, manualPairing, pair, resetLaunchStateForTests, webBase 
 import { getImage } from '../../src/lib/platform/http';
 import {
   atOnce, badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, dayTotals, dayUnits, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, nounOf, nouns, PhotoUnavailable, PhotoUrls, sureNote,
-  lastDays, RECENT_DAYS, recentCards, recentTotals, serverToday, spottedIn, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
+  daysBetween, fmtSpan, lastDays, parseSeasonView, RANGES, rangeSpan, rangeWords, RECENT_DAYS, recentCards, seasonViewQuery, recentTotals, serverToday, spottedIn, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
 } from '../../src/lib/serverPhotos';
 import { kvKeys } from '../../src/lib/db';
 
@@ -322,6 +322,92 @@ describe('the Last 14 days view', () => {
     // only those days
     expect(recentCards(s, lastDays('2026-11-30'), 'all')).toEqual([]);
     expect(recentTotals(s, lastDays('2026-11-30'))).toEqual({ all: 0, deer: 0, others: 0 });
+  });
+});
+
+describe('the Season log ranges', () => {
+  test('the ranges, in order; their words', () => {
+    expect(RANGES.map((r) => r.label)).toEqual(['Last 7 days', 'Last 14 days', 'Last 30 days', 'Whole season', 'Custom']);
+    expect(rangeWords('7')).toBe('the last 7 days');
+    expect(rangeWords('season')).toBe('the whole season');
+    expect(rangeWords('custom')).toBe('these days');
+  });
+
+  test('days between two days, newest first; none when backwards or not days', () => {
+    expect(daysBetween('2026-12-30', '2027-01-02')).toEqual(['2027-01-02', '2027-01-01', '2026-12-31', '2026-12-30']);
+    expect(daysBetween('2026-11-16', '2026-11-16')).toEqual(['2026-11-16']);
+    expect(daysBetween('2026-11-17', '2026-11-16')).toEqual([]);
+    expect(daysBetween('x', '2026-11-16')).toEqual([]);
+    // a spring-forward day in the server's zone is still one day (the days are dates, not times)
+    expect(daysBetween('2026-03-07', '2026-03-09')).toHaveLength(3);
+  });
+
+  test('each range\'s span: N days to today; the season from its first day; Custom kept inside it and in order', () => {
+    const t = '2026-11-16';
+    expect(rangeSpan('7', t, '2026-09-01', t)).toEqual({ from: '2026-11-10', to: t });
+    expect(rangeSpan('14', t, null, null)).toEqual({ from: '2026-11-03', to: t });
+    expect(rangeSpan('30', t, '2026-09-01', t)).toEqual({ from: '2026-10-18', to: t });
+    expect(rangeSpan('season', t, '2025-09-01', t)).toEqual({ from: '2025-09-01', to: t });
+    expect(rangeSpan('season', t, null, null)).toEqual({ from: t, to: t });
+    // a photo stamped after today (a camera's clock ahead): the season runs to it
+    expect(rangeSpan('season', t, '2026-09-01', '2026-11-18').to).toBe('2026-11-18');
+    expect(rangeSpan('custom', t, '2026-09-01', t, { from: '2026-10-05', to: '2026-10-01' })).toEqual({ from: '2026-10-01', to: '2026-10-05' });
+    expect(rangeSpan('custom', t, '2026-09-01', t, { from: '2026-01-01', to: '2027-05-01' })).toEqual({ from: '2026-09-01', to: t });
+    expect(rangeSpan('custom', t, '2026-09-01', t, { from: 'nope' })).toEqual({ from: '2026-11-03', to: t });
+  });
+
+  test('the span in words: years only when it isn\'t all this year; one day once', () => {
+    expect(fmtSpan('2026-11-03', '2026-11-16', '2026-11-16')).toBe('Nov 3 – Nov 16');
+    expect(fmtSpan('2026-11-16', '2026-11-16', '2026-11-16')).toBe('Nov 16');
+    expect(fmtSpan('2025-12-20', '2026-01-02', '2026-01-02')).toBe('Dec 20, 2025 – Jan 2, 2026');
+    expect(fmtSpan('2025-10-01', '2025-10-31', '2026-01-02')).toBe('Oct 1, 2025 – Oct 31, 2025');
+  });
+
+  test('links: always Last 14 days unless one names a range or the calendar; the old ?view=recent is 14 days', () => {
+    expect(parseSeasonView({})).toEqual({ view: 'range', range: '14' });
+    expect(parseSeasonView({ view: 'recent' })).toEqual({ view: 'range', range: '14' });
+    expect(parseSeasonView({ view: 'calendar' })).toEqual({ view: 'calendar', range: '14' });
+    expect(parseSeasonView({ range: '30' })).toEqual({ view: 'range', range: '30' });
+    expect(parseSeasonView({ range: '9000' })).toEqual({ view: 'range', range: '14' });
+    expect(parseSeasonView({ range: 'custom', from: '2026-10-01', to: 'bad' })).toEqual({ view: 'range', range: 'custom', from: '2026-10-01' });
+    expect(seasonViewQuery('range', '7')).toEqual({ range: '7' });
+    expect(seasonViewQuery('calendar', '7')).toEqual({ view: 'calendar' });
+    expect(seasonViewQuery('range', 'custom', { from: '2026-10-01', to: '2026-10-05' })).toEqual({ range: 'custom', from: '2026-10-01', to: '2026-10-05' });
+  });
+
+  test('a deer visit past midnight still finds the kind of deer that came in it after midnight', () => {
+    const s = normalizeSeason({
+      groups: ['deer_all', 'buck'],
+      names: { deer_all: 'All deer', buck: 'Buck' },
+      log: { deer_all: [['2026-11-14T23:50:00', '2026-11-15T00:20:00', 1, 'a', 5, 0.9, 'model']], buck: [['2026-11-15T00:05:00', '2026-11-15T00:10:00', 1, 'a', 6, 0.9, 'model']] },
+    });
+    const u = dayUnits(s, '2026-11-14');
+    expect(u.map((c) => [c.group, c.name])).toEqual([['buck', 'Buck']]);
+  });
+
+  test('a whole season of busy cameras stays quick: totals and cards for 365 days in well under a second', () => {
+    const log: Record<string, unknown[]> = { deer_all: [], doe: [], turkey: [] };
+    for (let d = 0; d < 365; d++)
+      for (let i = 0; i < 15; i++) {
+        const day = lastDays('2026-11-16', 365)[d],
+          ts = `${day}T${String(5 + i).padStart(2, '0')}:00:00`;
+        log.deer_all.push([ts, ts, 1, 'a', d * 100 + i + 1, 0.9, 'model']);
+        log.doe.push([ts, ts, 1, 'a', d * 100 + i + 1, 0.9, 'model']);
+        log.turkey.push([`${day}T${String(5 + i).padStart(2, '0')}:30:00`, `${day}T${String(5 + i).padStart(2, '0')}:30:00`, 1, 'b', null, 0.5, 'model']);
+      }
+    for (const g of Object.keys(log)) (log[g] as string[][]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const s = normalizeSeason({ groups: ['deer_all', 'doe', 'turkey'], names: { deer_all: 'All deer', doe: 'Doe', turkey: 'Turkey' }, log });
+    const days = daysBetween(rangeSpan('season', '2026-11-16', lastDays('2026-11-16', 365)[364], '2026-11-16').from, '2026-11-16');
+    const t0 = performance.now();
+    const t = recentTotals(s, days);
+    const cards = recentCards(s, days, 'all');
+    spottedIn(s, days);
+    dayCounts(s);
+    const ms = performance.now() - t0;
+    expect(t.all).toBe(365 * 30);
+    expect(cards).toHaveLength(365 * 30);
+    expect(cards[0].start > cards[cards.length - 1].start).toBe(true);
+    expect(ms).toBeLessThan(1000);
   });
 });
 

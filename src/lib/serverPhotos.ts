@@ -144,10 +144,34 @@ export function visitDays(s: Season): { day: string; visits: number }[] {
     .sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
+/**
+ * Each group's visits by day (YYYY-MM-DD), built once per log: a whole season's range or calendar then looks a day up
+ * instead of reading every visit again for each day. A fix makes a new log (applyFixLocally), so a new index; a list
+ * changed in place (another list, or another length) is indexed again too.
+ */
+type DayIndex = { lists: [string, SeasonVisit[], number][]; days: Map<string, Record<string, SeasonVisit[]>> };
+const byDayCache = new WeakMap<object, DayIndex>();
+function byDay(s: Season): Map<string, Record<string, SeasonVisit[]>> {
+  const had = byDayCache.get(s.log);
+  if (had && had.lists.length === Object.keys(s.log).length && had.lists.every(([g, vs, n]) => s.log[g] === vs && vs.length === n)) return had.days;
+  const m = new Map<string, Record<string, SeasonVisit[]>>();
+  for (const [g, vs] of Object.entries(s.log))
+    for (const v of vs) {
+      const d = v.start.slice(0, 10);
+      let r = m.get(d);
+      if (!r) m.set(d, (r = {}));
+      (r[g] ??= []).push(v);
+    }
+  byDayCache.set(s.log, { lists: Object.entries(s.log).map(([g, vs]) => [g, vs, vs.length]), days: m });
+  return m;
+}
+/** A group's visits starting that day, oldest first (as the log has them). */
+const onDay = (s: Season, g: string, day: string): SeasonVisit[] => byDay(s).get(day)?.[g] ?? [];
+
 /** The animals spotted that day, most visits first (the pills after All). Each kind of deer counts its own visits. */
 export function spottedOn(s: Season, day: string): { group: string; name: string; visits: number }[] {
   return dayGroups(s)
-    .map((g) => ({ group: g, name: s.names[g] ?? g, visits: s.log[g].filter((v) => v.start.startsWith(day)).length }))
+    .map((g) => ({ group: g, name: s.names[g] ?? g, visits: onDay(s, g, day).length }))
     .filter((x) => x.visits > 0)
     .sort((a, b) => b.visits - a.visits);
 }
@@ -168,7 +192,7 @@ export type DayCard = SeasonVisit & { group: string; name: string; key: string; 
  * best photo, named "Buck + Doe". Other animals: their own visits. Without an "All deer" list, each kind on its own.
  */
 export function dayUnits(s: Season, day: string): DayCard[] {
-  const on = (g: string) => (s.log[g] ?? []).filter((v) => v.start.startsWith(day));
+  const on = (g: string) => onDay(s, g, day);
   const kinds = DEER_KINDS.filter((g) => s.log[g]);
   const deer = s.log.deer_all ? on('deer_all') : null;
   const name = (g: string) => s.names[g] ?? g;
@@ -178,8 +202,10 @@ export function dayUnits(s: Season, day: string): DayCard[] {
   for (const v of deer ?? []) {
     const cams = new Set(v.cameras);
     const inside = (k: SeasonVisit) => k.start >= v.start && k.start <= v.end && k.cameras.some((c) => cams.has(c));
-    const ks = kinds.filter((g) => s.log[g].some(inside));
-    if (ks.length === 1) add(s.log[ks[0]].find(inside)!, ks[0], ks);
+    // a kind's visit starts inside it: on its day, or a later one when it runs past midnight
+    const near = (g: string) => (v.end.slice(0, 10) === day ? on(g) : s.log[g]);
+    const ks = kinds.filter((g) => near(g).some(inside));
+    if (ks.length === 1) add(near(ks[0]).find(inside)!, ks[0], ks);
     else add(v, 'deer_all', ks, ks.length ? ks.map(name).join(' + ') : 'Deer', 'deer');
   }
   for (const g of s.groups.filter((g) => g !== 'deer_all' && !(deer && DEER_KINDS.includes(g))))
@@ -209,8 +235,7 @@ function stableKeys(cards: DayCard[]): DayCard[] {
 /** The day's cards, oldest first: All (dayUnits, as the calendar counts), or one animal's own visits. */
 export function dayCards(s: Season, day: string, group: 'all' | string): DayCard[] {
   if (group === 'all') return dayUnits(s, day);
-  const cards: DayCard[] = (s.log[group] ?? [])
-    .filter((v) => v.start.startsWith(day))
+  const cards: DayCard[] = onDay(s, group, day)
     .map((v) => ({ ...v, group, name: s.names[group] ?? group, kinds: DEER_KINDS.includes(group) ? [group] : null, key: '' }))
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
   return stableKeys(cards);
@@ -273,7 +298,78 @@ export function recentTotals(s: Season, days: string[]): { all: number; deer: nu
 
 /** The cards of those days (All, or one animal), newest first, as the day panel has them (dayCards). */
 export function recentCards(s: Season, days: string[], group: 'all' | string): DayCard[] {
-  return days.flatMap((d) => dayCards(s, d, group).reverse());
+  return days.flatMap((d) => (byDay(s).has(d) ? dayCards(s, d, group).reverse() : []));
+}
+
+// ------------------------------------------------------------------ the Season log's ranges (the web page's the same)
+/**
+ * The ranges next to the calendar. The Season log always opens on "14" (Last 14 days); every other one is a tap
+ * away, and a link can name one (?range=30, ?range=season, ?range=custom&from=…&to=…).
+ */
+export type SeasonRange = '7' | '14' | '30' | 'season' | 'custom';
+export const RANGES: { id: SeasonRange; label: string }[] = [
+  { id: '7', label: 'Last 7 days' },
+  { id: '14', label: 'Last 14 days' },
+  { id: '30', label: 'Last 30 days' },
+  { id: 'season', label: 'Whole season' },
+  { id: 'custom', label: 'Custom' },
+];
+const isDayStr = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v));
+
+/** The days from `from` to `to` (both included), newest first. */
+export function daysBetween(from: string, to: string): string[] {
+  const a = Date.parse(from),
+    b = Date.parse(to);
+  if (Number.isNaN(a) || Number.isNaN(b) || b < a) return [];
+  return lastDays(to, Math.round((b - a) / 86400000) + 1);
+}
+
+/**
+ * A range's first and last day. The whole season runs from the log's first day to today (or its last day, if later);
+ * a custom range is kept inside that, its days in order (swapped if the start is after the end).
+ */
+export function rangeSpan(r: SeasonRange, today: string, first: string | null, last: string | null, custom?: { from?: string; to?: string }): { from: string; to: string } {
+  const end = last && last > today ? last : today;
+  const start = first && first < end ? first : end;
+  if (r === 'season') return { from: start, to: end };
+  if (r === 'custom') {
+    let f = isDayStr(custom?.from) ? custom!.from! : lastDays(today, RECENT_DAYS)[RECENT_DAYS - 1];
+    let t = isDayStr(custom?.to) ? custom!.to! : today;
+    if (f > t) [f, t] = [t, f];
+    return { from: f < start ? start : f > end ? end : f, to: t > end ? end : t < start ? start : t };
+  }
+  const n = Number(r);
+  return { from: lastDays(today, n)[n - 1], to: today };
+}
+
+/** "Nov 3 – Nov 16"; the years too when the span isn't all in this year ("Dec 20, 2025 – Jan 2, 2026"). One day: "Nov 16". */
+export function fmtSpan(from: string, to: string, today: string): string {
+  const yrs = from.slice(0, 4) !== to.slice(0, 4) || to.slice(0, 4) !== today.slice(0, 4);
+  const one = (d: string) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    return new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(yrs ? { year: 'numeric' } : {}) });
+  };
+  return from === to ? one(to) : `${one(from)} – ${one(to)}`;
+}
+
+/** The words for a range in sentences: "the last 7 days", "the whole season", "these days". */
+export const rangeWords = (r: SeasonRange) => (r === 'season' ? 'the whole season' : r === 'custom' ? 'these days' : `the last ${r} days`);
+
+/**
+ * What a Season log link asks for: the calendar (?view=calendar), or a range (?range=…; the old ?view=recent of the
+ * Recent activity screen is Last 14 days). Anything else, or nothing: Last 14 days, as the screen always opens.
+ */
+export function parseSeasonView(q: Record<string, unknown>): { view: 'calendar' | 'range'; range: SeasonRange; from?: string; to?: string } {
+  if (q.view === 'calendar') return { view: 'calendar', range: '14' };
+  const r = RANGES.find((x) => x.id === q.range)?.id ?? '14';
+  if (r !== 'custom') return { view: 'range', range: r };
+  return { view: 'range', range: r, ...(isDayStr(q.from) ? { from: q.from } : {}), ...(isDayStr(q.to) ? { to: q.to } : {}) };
+}
+
+/** The link's query for a view (the camera and property the screen shows are kept by the caller). */
+export function seasonViewQuery(view: 'calendar' | 'range', range: SeasonRange, span?: { from: string; to: string }): Record<string, string> {
+  if (view === 'calendar') return { view: 'calendar' };
+  return range === 'custom' && span ? { range, from: span.from, to: span.to } : { range };
 }
 
 /** "Sat, Dec 19" for a YYYY-MM-DD day (local, as the server's log is). */
@@ -422,9 +518,7 @@ export function serverToday(tz: string | null | undefined, now = new Date()): st
 export function dayCounts(s: Season): { visits: Record<string, number>; photos: Record<string, number> } {
   const visits: Record<string, number> = {},
     photos: Record<string, number> = {};
-  const days = new Set<string>();
-  for (const g of s.groups) for (const v of s.log[g] ?? []) days.add(v.start.slice(0, 10));
-  for (const d of days) {
+  for (const d of byDay(s).keys()) {
     const u = dayUnits(s, d);
     if (!u.length) continue;
     visits[d] = u.length;

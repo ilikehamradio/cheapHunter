@@ -172,6 +172,6 @@ describe('activity entry on the forecast screen', () => {
     const rows = w.get('[data-test="activity-section"]').findAll('button.row').map((b: any) => b.text());
     expect(rows.some((t: string) => /Recent activity/.test(t))).toBe(false);
     expect(rows.filter((t: string) => /Season log/.test(t))).toHaveLength(1);
-    expect(w.get('[data-test="season-row"]').text()).toContain('The last 14 days and each day’s visits');
+    expect(w.get('[data-test="season-row"]').text()).toContain('The last 14 days, or any days you pick');
   });
 });
