@@ -1198,6 +1198,16 @@ async function main() {
       await shot('camlink-panel');
       await scrollTo(visible('[data-test="camlink-server-place"]'), 'center');
       await shot('camlink-server');
+      // which cameras watch the same spot (the demo's Creek crossing and Meadow, from the server's made-up map) and
+      // how far it sees: the rows, then the Same spot as choices (closed with Cancel: nothing is changed)
+      await visible('[data-test="camlink-view"]').waitFor({ timeout: 30000 });
+      await scrollTo(visible('[data-test="camlink-range"]'), 'center');
+      await shot('camlink-views');
+      await visible('[data-test="camlink-view"]').click();
+      await page.locator('ion-action-sheet').waitFor();
+      await shot('camlink-views-choices', { wait: 900 });
+      await page.locator('ion-action-sheet button', { hasText: 'Cancel' }).click();
+      await page.waitForTimeout(600);
       if (await visible('[data-test="camlink-save"]').count()) {
         await visible('[data-test="camlink-save"]').click();
         await page.locator('ion-alert', { hasText: 'Save to the server?' }).waitFor();

@@ -9,12 +9,13 @@
  * copy one way or the other, each after a confirm that says which copy wins. Never synced on its own.
  */
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { confirmDialog, showAlert, toast } from '../composables/dialogs';
+import { choose, confirmDialog, promptDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { effectiveFov, facingLabel } from '../lib/facing';
 import {
   ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer,
-  loadForecast, saveCameraPlace, sitWords, windowPct, supportsFacing, supportsFov, upcomingWindows, type ForecastResponse, type ServerProperty,
+  getCameraViews, loadForecast, RANGE_MAX_M, RANGE_MIN_M, saveCameraPlace, saveCameraRange, setCameraView, sitWords, windowPct, supportsFacing, supportsFov,
+  supportsViews, upcomingWindows, type CameraViews, type ForecastResponse, type ServerProperty,
 } from '../lib/forecastServer';
 import { formatDistance } from '../lib/geo';
 import { HttpError } from '../lib/platform/http';
@@ -194,12 +195,105 @@ async function saveToServer() {
     });
     await toast('Saved to the server');
     emit('saved');
+    void loadViews(); // a new location or facing may change which cameras watch the same spot
   } catch (e) {
     await showAlert("Couldn't save to the server", explainError(e));
   } finally {
     saving.value = false;
   }
 }
+// ---------- admin: which cameras watch the same spot, and how far this one sees ----------
+// The server works them out from each camera's location, facing, field of view and range; "Same spot as" set by hand
+// always wins. Sightings from cameras that watch the same spot count as one visit. One tap opens the choices, one
+// tap picks: the sheet closes itself and the row shows the new setting with a small spinner until the server has it.
+const viewsOk = computed(() => admin.value && supportsViews(props.properties));
+const views = ref<CameraViews | null>(null);
+const viewBusy = ref(false);
+async function loadViews() {
+  if (!viewsOk.value || gone.value) return;
+  try {
+    views.value = await getCameraViews();
+  } catch {
+    views.value = null; // offline or an older server: the rows just don't show
+  }
+}
+watch(() => [cam.value, viewsOk.value, pairing.value?.url], () => void loadViews(), { immediate: true });
+const myView = computed(() => views.value?.cameras[cam.value] ?? null);
+const myGroup = computed(() => (myView.value?.group == null ? null : views.value!.groups[myView.value.group] ?? null));
+const mates = computed(() => (myGroup.value ? myGroup.value.cameras.filter((c) => c !== cam.value).map((c) => cams.value.find((x) => x.camera === c)?.name ?? c) : []));
+const viewValue = computed(() => (mates.value.length ? mates.value.join(', ') : 'No other camera'));
+const viewSub = computed(() => {
+  const v = myView.value;
+  if (!v) return undefined;
+  if (v.view === 'own') return 'Set by hand: counted on its own';
+  if (v.view === 'hand') return 'Set by hand: their sightings count as one visit';
+  if (!v.placed) return 'From the map, once the server has its location and facing';
+  return mates.value.length ? 'From the map: their sightings count as one visit' : 'From the map: no other view overlaps';
+});
+async function pickView() {
+  if (viewBusy.value || !views.value) return;
+  const others = cams.value.filter((c) => c.camera !== cam.value);
+  const many = (props.properties?.length ?? 0) > 1;
+  const propName = (id: number) => props.properties?.find((p) => p.property_id === id)?.name;
+  // the setting now is marked with a check (and says "now"), so the sheet shows where things stand
+  const v = myView.value?.view ?? 'auto';
+  const handMates = v === 'hand' ? new Set(myGroup.value?.cameras ?? []) : new Set<string>();
+  const mark = (on: boolean, icon: string, sub?: string) => (on ? { icon: 'check', sub: sub ? `${sub} · now` : 'Now' } : { icon, sub });
+  const pick = await choose<string>(`Same spot as “${name.value}”`, [
+    { text: 'Work it out from the map', value: 'auto', ...mark(v === 'auto', 'map-outline', 'From where the cameras are and which way they face') },
+    { text: 'No other camera', value: 'own', ...mark(v === 'own', 'cctv', 'Count its sightings on their own') },
+    ...others.map((c) => ({ text: c.name, value: `same:${c.camera}`, ...mark(handMates.has(c.camera), 'binoculars', many ? propName(c.property_id) : undefined) })),
+  ], { subHeader: 'Sightings from cameras that watch the same spot count as one visit.' });
+  if (pick === (v === 'auto' ? 'auto' : v === 'own' ? 'own' : null)) return; // already set: nothing to send
+  if (!pick) return;
+  viewBusy.value = true;
+  try {
+    views.value = pick.startsWith('same:') ? await setCameraView(cam.value, 'same', pick.slice(5)) : await setCameraView(cam.value, pick as 'auto' | 'own');
+  } catch (e) {
+    await showAlert("Couldn't save to the server", explainError(e));
+  } finally {
+    viewBusy.value = false;
+  }
+}
+const rangeNow = computed(() => myView.value?.range_m ?? null);
+const rangeText = computed(() => {
+  const m = rangeNow.value ?? views.value?.default_range_m ?? 30;
+  return `${formatDistance(m, settings.units)}${rangeNow.value == null ? ' (usual)' : ''}`;
+});
+const rangeBusy = ref(false);
+async function pickRange() {
+  if (rangeBusy.value || !views.value) return;
+  const usual = views.value.default_range_m;
+  const presets = [15, 20, usual, 45, 60].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  const pick = await choose<string>(`How far “${name.value}” sees`, [
+    ...presets.map((m) => ({ text: formatDistance(m, settings.units) + (m === usual ? ' (usual for a trail camera)' : ''), value: m === usual ? 'usual' : String(m) })),
+    { text: 'Another distance…', value: 'type', icon: 'keyboard-outline' },
+  ], { subHeader: 'How far it notices animals (trigger and flash). Used to tell which cameras watch the same spot.' });
+  if (!pick) return;
+  let m: number | null = pick === 'usual' ? null : Number(pick);
+  if (pick === 'type') {
+    // typed in the app's units (feet or meters); the server keeps whole meters
+    const ft = settings.units !== 'metric', k = ft ? 3.28084 : 1, unit = ft ? 'feet' : 'meters';
+    const lo = Math.ceil(RANGE_MIN_M * k), hi = Math.floor(RANGE_MAX_M * k);
+    const typed = await promptDialog(`How far, in ${unit} (${lo} to ${hi})`, { value: String(Math.round((rangeNow.value ?? usual) * k)), okText: 'Save' });
+    if (typed === null) return;
+    m = Math.round(Number(typed) / k);
+    if (!typed.trim() || !Number.isFinite(m) || m < RANGE_MIN_M || m > RANGE_MAX_M) {
+      await showAlert('Not saved', `Use a number of ${unit} from ${lo} to ${hi}.`);
+      return;
+    }
+  }
+  rangeBusy.value = true;
+  try {
+    await saveCameraRange(cam.value, m);
+    await loadViews();
+  } catch (e) {
+    await showAlert("Couldn't save to the server", explainError(e));
+  } finally {
+    rangeBusy.value = false;
+  }
+}
+
 async function useServers() {
   const c = info.value!;
   const take: Partial<Pick<Waypoint, 'lat' | 'lon' | 'facing' | 'fov'>> = {};
@@ -293,6 +387,14 @@ async function useServers() {
 
       <template v-if="admin && info">
         <UiRow icon="server-network" label="On the server" :value="serverLine" data-test="camlink-server-place" />
+        <template v-if="viewsOk && views">
+          <UiRow icon="binoculars" label="Same spot as" :value="viewValue" :sub="viewSub" data-test="camlink-view" @click="pickView">
+            <template v-if="viewBusy" #right><span class="spinner" aria-label="Saving" /></template>
+          </UiRow>
+          <UiRow icon="ruler" label="Sees up to" :value="rangeText" data-test="camlink-range" @click="pickRange">
+            <template v-if="rangeBusy" #right><span class="spinner" aria-label="Saving" /></template>
+          </UiRow>
+        </template>
         <div v-if="canSave || canAdopt" class="actions col">
           <UiButton v-if="canSave" :title="saveTitle" kind="secondary" icon="upload" :loading="saving" data-test="camlink-save" @click="saveToServer" />
           <UiButton v-if="canAdopt" title="Use the server’s copy on this spot" kind="ghost" icon="download" data-test="camlink-adopt" @click="useServers" />

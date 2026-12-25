@@ -79,6 +79,7 @@ and [Move around the map](#move-around-the-map).
   - [Add a spot for a camera on your server](#add-a-spot-for-a-camera-on-your-server)
   - [See a camera's forecast and visits on its spot](#see-a-cameras-forecast-and-visits-on-its-spot)
   - [Copy a camera's location and facing to or from your server](#copy-a-cameras-location-and-facing-to-or-from-your-server)
+  - [Tell your server which cameras watch the same spot](#tell-your-server-which-cameras-watch-the-same-spot)
 - **[Sharing](#sharing)**
   - [Share a spot with a hunting buddy](#share-a-spot-with-a-hunting-buddy)
   - [Share or copy where you are](#share-or-copy-where-you-are)
@@ -1466,6 +1467,41 @@ With the admin access key, a linked spot shows where the server has the camera (
 ![Save to the server? This spot's copy wins, with Cancel and Save to server](images/camlink-save-confirm.webp)
 
 Nothing is copied on its own. The buttons only show when the two copies differ.
+
+> **Good to know**
+>
+> - **What leaves your phone:** Your data stays on your phone; the app only asks public map, land, weather and search services for what you use. [More](#what-leaves-your-phone)
+
+[Back to contents](#contents)
+
+### Tell your server which cameras watch the same spot
+
+*On a linked camera spot (admin access key), tap Same spot as and pick; tap Sees up to for how far the camera sees.*
+
+Two cameras on the same food plot see the same deer. Your forecast server counts cameras that watch the same spot as
+one: their photos a few minutes apart are one visit, even on different properties, so the spot doesn't look busier
+than it is. The server works it out from each camera's location and facing; you can set it by hand.
+
+1. Open a Trail Camera spot that's linked to a server camera, with the admin access key, and scroll to **On the
+   server**.
+2. **Same spot as** says which cameras the server counts with this one, and why (from the map, or set by hand).
+   Tap it and pick:
+   - **Work it out from the map** (the starting setting),
+   - **No other camera** (counted on its own), or
+   - another camera (they watch the same spot).
+3. **Sees up to** is how far the camera notices animals (about 98 ft, 30 m, unless you change it). Tap it and pick
+   a distance, or **Another distance…** to type one.
+
+![On the server, Same spot as: Meadow, from the map, and Sees up to: 98 ft (usual)](images/camlink-views.webp)
+
+![The Same spot as choices: Work it out from the map (checked: now), No other camera, and each camera on the server with its property](images/camlink-views-choices.webp)
+
+- The sheet closes as soon as you pick, and the row shows the new setting (a small spinner while the server saves it).
+  The setting now has a check.
+- A setting by hand always wins over the map. For the map to work it out, send each camera's location and facing to
+  the server ([copy a camera's location](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
+- The same settings are in your server's web app, under Settings → Cameras.
+- Only the admin access key sees or changes these. A share key never gets camera locations.
 
 > **Good to know**
 >

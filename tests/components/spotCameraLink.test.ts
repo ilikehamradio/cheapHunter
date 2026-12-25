@@ -21,7 +21,7 @@ const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('@capacitor/camera', () => ({ Camera: {}, MediaTypeSelection: { Photo: 'photo' } }));
 vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => null) }));
-const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async (..._a: unknown[]) => true), showAlert: vi.fn(), toast: vi.fn(), choose: vi.fn(async (..._a: unknown[]) => 'discard') }));
+const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async (..._a: unknown[]) => true), showAlert: vi.fn(), toast: vi.fn(), choose: vi.fn(async (..._a: unknown[]) => 'discard'), promptDialog: vi.fn(async (..._a: unknown[]) => null as string | null) }));
 vi.mock('../../src/composables/dialogs', () => dialogs);
 vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
 vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
@@ -61,6 +61,8 @@ const KEYS: Record<string, any> = {
 };
 let calls: { method: string; path: string; body?: any }[] = [];
 let missing = new Set<string>();
+/** The server's "which cameras watch the same spot" answer (null: an older server without it). */
+let VIEWS: any = null;
 
 beforeEach(async () => {
   router.push.mockClear();
@@ -71,6 +73,7 @@ beforeEach(async () => {
   resetLaunchStateForTests();
   calls = [];
   missing = new Set();
+  VIEWS = null;
   (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
     const u = new URL(url);
     const method = init.method ?? 'GET';
@@ -93,6 +96,8 @@ beforeEach(async () => {
         log: { doe: [[`${TODAY}T07:00:00`, `${TODAY}T07:10:00`, 1, cam, null, 0.9, 'model'], [`${TODAY}T18:00:00`, `${TODAY}T18:05:00`, 2, cam, null, 0.9, 'model']], raccoon: [[`${TODAY}T02:00:00`, `${TODAY}T02:00:00`, 1, cam, null, 0.8, 'model']] },
         first: TODAY, last: TODAY, days: {},
       });
+    if (u.pathname === '/api/v1/camera-views' && VIEWS) return who.role === 'admin' ? res(200, VIEWS) : res(403, {});
+    if (u.pathname.endsWith('/view') && method === 'PUT' && VIEWS) return res(200, VIEWS);
     if (u.pathname.startsWith('/api/v1/cameras/') && method === 'PATCH') return res(200, { camera: 'cam-a', name: 'Creek cam', ...JSON.parse(init.body) });
     return res(404, {});
   });
@@ -429,5 +434,90 @@ describe('share key', () => {
     await cameraSpot({ serverCamera: 'cam-b', serverId: 'forecast.example.com' });
     const w = await open('cam-spot');
     expect(w.find('[data-test=camlink-gone]').exists()).toBe(true);
+  });
+});
+
+describe('which cameras watch the same spot (admin)', () => {
+  const VIEWS_MAP = {
+    default_range_m: 30,
+    groups: [{ cameras: ['cam-a', 'cam-b'], names: ['Creek cam', 'Ridge cam'], how: 'map', text: 'Creek cam and Ridge cam watch the same spot' }],
+    cameras: { 'cam-a': { view: 'auto', group: 0, placed: true, range_m: null }, 'cam-b': { view: 'auto', group: 0, placed: true, range_m: null } },
+  };
+  const withRange = async (fn: () => Promise<void>) => {
+    PROPS[0].cameras.forEach((c: any) => (c.range_m = null));
+    try {
+      await fn();
+    } finally {
+      PROPS[0].cameras.forEach((c: any) => delete c.range_m);
+    }
+  };
+  const adminSpot = async () => {
+    await cameraSpot({ serverCamera: 'cam-a', serverId: 'forecast.example.com' });
+    return open('cam-spot');
+  };
+
+  test('shows the group from the map and how far it sees', () =>
+    withRange(async () => {
+      VIEWS = structuredClone(VIEWS_MAP);
+      await pair(manualPairing(URL_, 'admin'));
+      const w = await adminSpot();
+      expect(w.find('[data-test=camlink-view]').text()).toMatch(/Same spot as.*From the map: their sightings count as one visit.*Ridge cam/s);
+      expect(w.find('[data-test=camlink-range]').text()).toMatch(/Sees up to.*\(usual\)/s);
+    }));
+
+  test('one tap opens the choices, one tap saves: PUT with the other camera', () =>
+    withRange(async () => {
+      VIEWS = structuredClone(VIEWS_MAP);
+      await pair(manualPairing(URL_, 'admin'));
+      const w = await adminSpot();
+      dialogs.choose.mockResolvedValueOnce('own');
+      await w.find('[data-test=camlink-view]').trigger('click');
+      await settle();
+      const opts = dialogs.choose.mock.calls.at(-1)![1] as any[];
+      expect(opts.map((o) => o.value)).toEqual(['auto', 'own', 'same:cam-b']);
+      expect(opts.map((o) => o.icon)).toEqual(['check', 'cctv', 'binoculars']); // the setting now is marked
+      expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', path: '/api/v1/cameras/cam-a/view', body: { view: 'own' } });
+      dialogs.choose.mockResolvedValueOnce('same:cam-b');
+      await w.find('[data-test=camlink-view]').trigger('click');
+      await settle();
+      expect(calls.filter((c) => c.method === 'PUT').at(-1)!.body).toEqual({ view: 'same', with: 'cam-b' });
+      expect(dialogs.confirmDialog).not.toHaveBeenCalled(); // a simple, repeatable edit: no confirm step
+      const puts = calls.filter((c) => c.method === 'PUT').length;
+      dialogs.choose.mockResolvedValueOnce('auto'); // what's set already (the fake server still says auto): nothing sent
+      await w.find('[data-test=camlink-view]').trigger('click');
+      await settle();
+      expect(calls.filter((c) => c.method === 'PUT').length).toBe(puts);
+    }));
+
+  test('how far it sees: a preset, the usual one (null) and a typed distance in feet', () =>
+    withRange(async () => {
+      VIEWS = structuredClone(VIEWS_MAP);
+      await pair(manualPairing(URL_, 'admin'));
+      const w = await adminSpot();
+      const patches = () => calls.filter((c) => c.method === 'PATCH').map((c) => c.body);
+      dialogs.choose.mockResolvedValueOnce('45');
+      await w.find('[data-test=camlink-range]').trigger('click');
+      await settle();
+      dialogs.choose.mockResolvedValueOnce('usual');
+      await w.find('[data-test=camlink-range]').trigger('click');
+      await settle();
+      dialogs.choose.mockResolvedValueOnce('type');
+      dialogs.promptDialog.mockResolvedValueOnce('164');
+      await w.find('[data-test=camlink-range]').trigger('click');
+      await settle();
+      dialogs.choose.mockResolvedValueOnce('type');
+      dialogs.promptDialog.mockResolvedValueOnce('9999');
+      await w.find('[data-test=camlink-range]').trigger('click');
+      await settle();
+      expect(patches()).toEqual([{ range_m: 45 }, { range_m: null }, { range_m: 50 }]); // 9999 ft: refused, nothing sent
+      expect(dialogs.showAlert).toHaveBeenLastCalledWith('Not saved', expect.stringMatching(/feet/));
+    }));
+
+  test('an older server (no range_m) or a share key: no rows, no request', async () => {
+    VIEWS = structuredClone(VIEWS_MAP);
+    await pair(manualPairing(URL_, 'admin'));
+    const w = await adminSpot();
+    expect(w.find('[data-test=camlink-view]').exists()).toBe(false);
+    expect(calls.some((c) => c.path === '/api/v1/camera-views')).toBe(false);
   });
 });
