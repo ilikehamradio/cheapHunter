@@ -113,6 +113,8 @@ export type AnimalForecast = {
   /** Newer servers: false while its percentages aren't reliable yet (then p is null), with pct_note saying why. */
   show_pct?: boolean;
   pct_note?: string | null;
+  /** Newer servers: why there's no percentage in a word (checking, more_weeks, not_reliable); null when shown. */
+  pct_reason?: 'checking' | 'more_weeks' | 'not_reliable' | null;
   /** Newer servers: "how often it was right" from the self-check's replay; null without enough checked data. */
   accuracy_note?: string | null;
 };
@@ -1457,6 +1459,16 @@ export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct'> | undef
  */
 export function pctPending(fc: Pick<ForecastResponse, 'self_check'> | null | undefined, a: Pick<AnimalForecast, 'pct_note'> | undefined): boolean {
   return fc?.self_check?.pending === true || (typeof a?.pct_note === 'string' && a.pct_note.startsWith('Checking'));
+}
+
+/**
+ * Why a sit has no %, in a few words for the card: "Checking…", "Not reliable enough yet" (the server checked and
+ * found its percentages off) or "Needs more weeks of photos". From the server's pct_reason; older servers: its note.
+ */
+export function noPctLabel(fc: Pick<ForecastResponse, 'self_check'> | null | undefined,
+  a: Pick<AnimalForecast, 'pct_note' | 'pct_reason'> | undefined): string {
+  const r = fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
+  return r === 'checking' ? 'Checking…' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
 }
 
 /** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */

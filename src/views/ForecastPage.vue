@@ -19,7 +19,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, pctNote, pctPending, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, noPctLabel, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -561,11 +561,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 <span class="win-day">{{ fmtWindow(w).day }}</span>
                 <span class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></span>
                 <!-- the chance as the headline number (the server's own, calibrated pct), and right under it how it
-                     compares with usual (the server's ratio), as one block. No reliable % yet: "Not enough data yet"
+                     compares with usual (the server's ratio), as one block. No reliable % yet: the reason (noPctLabel)
                      in its place, never an uncalibrated number -->
                 <span class="win-chance" data-test="win-chance">
                   <b v-if="shownPct(w) !== null" class="win-pct" data-test="win-p">{{ shownPct(w) }}%</b>
-                  <b v-else class="win-nodata" data-test="win-nodata">{{ pctPending(fc, current) ? 'Checking…' : 'Not enough data yet' }}</b>
+                  <b v-else class="win-nodata" data-test="win-nodata">{{ noPctLabel(fc, current) }}</b>
                   <span class="sr-only">{{ shownPct(w) !== null ? ' chance of a visit' : ' for a percentage' }}</span>
                   <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
                   <span v-else-if="shownPct(w) !== null" class="win-odds" data-test="win-odds">chance of a visit</span>
@@ -577,7 +577,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <!-- no percentage yet: the server says why ("Checking the forecast against your photos… (about 1 min)" or
-                 "Not enough data yet…"); the sits and the grid still show, ranked by how they compare with usual -->
+                 "Needs more weeks of photos…"); the sits and the grid still show, ranked by how they compare with usual -->
             <div v-if="pctNote(current)" class="pad muted small" data-test="pct-note">{{ pctNote(current) }}</div>
             <div v-if="current?.usual" class="pad muted small">
               <template v-if="windows.some((w) => shownPct(w) !== null)">

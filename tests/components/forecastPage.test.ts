@@ -294,12 +294,18 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w3.find('[data-test="win-p"]').exists()).toBe(false);
     expect(w3.get('[data-test="win-nodata"]').text()).toBe('Checking…');
     w3.unmount();
-    // checked, and too little data for a %: "Not enough data yet"
+    // checked, and too little data for a %: "Needs more weeks of photos"
     forecast.animals.deer_all = { ...forecast.animals.deer_all, pct_note: 'Not enough data yet for a percentage: the forecast shows one once it has been checked against a few weeks of your own photos.', windows: [
       { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
     const w4 = await show();
-    expect(w4.get('[data-test="win-nodata"]').text()).toBe('Not enough data yet');
+    expect(w4.get('[data-test="win-nodata"]').text()).toBe('More weeks needed');
     w4.unmount();
+    // checked and found off (pct_reason): says so, never "not enough data"
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, pct_reason: 'not_reliable', pct_note: 'Not reliable enough yet on your photos: when the forecast was checked against them, its percentages for this animal were further off than it allows.' } as any;
+    const w4b = await show();
+    expect(w4b.get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
+    expect(w4b.text()).not.toContain('Not enough data');
+    w4b.unmount();
     // ... unless the server says its first check is still running (self_check.pending)
     (forecast as any).self_check = { pending: true, checked_at: null, eta_minutes: 1 };
     const w5 = await show();

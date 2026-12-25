@@ -2197,8 +2197,9 @@ http. See the server's
    had a deer visit 35% of the time, against 21% for a usual sit.* Your server checks its forecast against your own
    photos once a day; the note shows once there's enough checked data. The sits and their numbers are the server's,
    so they're the same as in the web app. No percentages yet? A note under the cards says why: **Checking the forecast against your photos…**
-   (for about a minute after the server is updated; pull down to refresh) or **Not enough data yet**. Until then each
-   card says **Checking…** or **Not enough data yet** where the percent goes; how it compares with usual still shows.
+   (for about a minute after the server is updated; pull down to refresh), **Needs more weeks of photos**, or **Not reliable
+   enough yet on your photos** (it checked and the percentages were off). Until then each card says **Checking…**,
+   **More weeks needed** or **Not reliable yet** where the percent goes; how it compares with usual still shows.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
    says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
