@@ -106,7 +106,7 @@ describe('the scale bar and map credits sit above the bottom panel', () => {
   });
   test('MapPage moves them (cards left out) and keeps the old place as the fallback', () => {
     const page = readFileSync('src/views/MapPage.vue', 'utf8');
-    expect(page).toContain("filter((el) => !el.classList.contains('card-slot'))");
+    expect(page).toContain("filter((el) => !el.classList.contains('card-slot') && !el.classList.contains('spot-return'))");
     expect(page).toContain('bottom: var(--ctrl-bottom, calc(env(safe-area-inset-bottom, 0px) + 84px));');
     expect(page).toContain("attributionControl: { compact: true }");
     // a card up: they step out of sight (instead of peeking out beside it) and come back when it closes

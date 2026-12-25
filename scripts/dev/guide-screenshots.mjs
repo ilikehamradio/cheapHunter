@@ -337,6 +337,8 @@ async function main() {
     /** update: a made-up newer server version in the status (the demo server's own check stays off; GitHub is never asked) */
     /** sameSite: the app is paired with its own address (the Android app's look with photos), answered from the demo */
     const fc = { up: true, importing: false, update: false, recheck: false, sameSite: false };
+    /** No signal for the weather service (false = it answers), for the scent cone's saved-copy shot */
+    const wx = { offline: false };
     await ctx.route('**/*', async (route) => {
       const u = new URL(route.request().url());
       if (fc.sameSite && u.origin === APP && /^\/(api|web\/api)\//.test(u.pathname)) {
@@ -378,6 +380,7 @@ async function main() {
         if (process.env.SHOTS_DEBUG) console.error('blocked', u.href);
         return route.abort();
       }
+      if (u.hostname === 'api.weather.gov' && wx.offline) return route.abort('internetdisconnected');
       if (u.hostname === 'api.weather.gov' && u.pathname.startsWith('/points/')) {
         const res = await route.fetch();
         const body = await res.json();
@@ -738,6 +741,24 @@ async function main() {
       await page.locator('.pill.wind').first().waitFor({ timeout: 30000 });
       await settle(1500);
       await shot('wind-scent-cone');
+      // no signal, with the saved forecast over an hour old (the page's clock run ahead): back online-or-not, the cone
+      // keeps its wind from the saved copy and the label says so, with the time it was saved ("Wind as of 11:40 AM")
+      wx.offline = true;
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.__realNow = Date.now;
+        Date.now = () => w.__realNow() + 90 * 60e3;
+        window.dispatchEvent(new Event('online'));
+      });
+      await page.locator('[data-test="wind-asof"]').waitFor({ state: 'attached', timeout: 30000 });
+      // the clock back at once (the label stays until the next refresh), so the GPS pill doesn't read the fix as old
+      await page.evaluate(() => (Date.now = /** @type {any} */ (window).__realNow));
+      await settle(2500);
+      await shot('wind-scent-cone-saved');
+      // signal back: the refresh finds the copy fresh again and the label goes
+      wx.offline = false;
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await page.locator('[data-test="wind-asof"]').waitFor({ state: 'detached', timeout: 30000 });
       // with a spot picked: the cone starts there, the label says so, and the map brings it clear of the buttons
       await toolbar('Spots');
       await page.locator('.row', { has: page.locator('.name', { hasText: 'Ridge stand' }) }).locator('[data-test^="row-map-"]').click();
@@ -1231,6 +1252,20 @@ async function main() {
       await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
       await settle(2500);
       await shot('map-spot-selected');
+      // the map dragged away from the picked spot: "Back to Creek camera" shows above the card; a tap flies back
+      await page.mouse.move(60, 450);
+      await page.mouse.down();
+      for (let i = 1; i <= 12; i++) {
+        await page.mouse.move(60 + i * 14, 450 - i * 12);
+        await page.waitForTimeout(30);
+      }
+      await page.mouse.up();
+      await page.locator('[data-test="spot-return"]').waitFor({ state: 'attached', timeout: 15000 });
+      await settle(1500, 10000);
+      await shot('map-spot-return');
+      await page.locator('[data-test="spot-return"]').click({ force: true });
+      await page.locator('[data-test="spot-return"]').waitFor({ state: 'detached', timeout: 15000 });
+      await settle(1500, 10000);
       // Edit: the quick edit on the card (name, facing, field of view, All details); a map tap saves it (A14), so the
       // shot leaves it with Cancel
       await visible('[data-test="spot-edit"]').click();

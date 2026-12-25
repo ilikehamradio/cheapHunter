@@ -46,8 +46,10 @@ import { getFeature, kvGet, kvSet, type FeatureRow } from '../lib/db';
 import { isLandChoice, landChoices } from '../lib/landCard';
 import WelcomeCard from '../components/WelcomeCard.vue';
 import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
-import { currentPeriod, getForecast, type HourlyPeriod } from '../lib/weather';
+import { createConeWind, windAsOfLabel } from '../lib/coneWind';
+import type { HourlyPeriod } from '../lib/weather';
 import { coneView, onScreen, scentFrom, scentOrigin, windCell, type ScreenArea } from '../lib/scentCone';
+import { returnLabel, returnZoom, spotOffCenter } from '../lib/spotReturn';
 import {
   EMPTY_FC, facingGeoJSON, GROUPS, installOverlays, measureGeoJSON, navGeoJSON, scentConePolygon, setData, setVisible, shapesGeoJSON, styleLand,
 } from '../map/layers';
@@ -217,7 +219,7 @@ function fitControls() {
   const slot = b.querySelector('.card-slot');
   const slotBottom = slot?.getBoundingClientRect().bottom ?? 0;
   const tops = () =>
-    [...b.querySelectorAll(':scope > :not(.card-slot), .card-slot > *')]
+    [...b.querySelectorAll(':scope > :not(.card-slot, .spot-return), .card-slot > *')] // (the Back to button is beside the card, not under the buttons)
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width && r.height)
       .map((r) => r.top);
@@ -388,6 +390,9 @@ function endMeasure() {
 
 // ---------- scent cone (see lib/scentCone.ts) ----------
 const wind = ref<HourlyPeriod | null>(null);
+/** When the saved copy the wind shown comes from was fetched, if it couldn't be refreshed (the label says so). */
+const windAsOf = ref<number | null>(null);
+const windAsOfText = computed(() => (windAsOf.value != null ? windAsOfLabel(windAsOf.value) : null));
 /** Where the map center was when the cone was turned on: its start with no spot selected and no GPS fix. */
 const coneCenter = ref<[number, number] | null>(null);
 /** The cone's start: the selected spot (where it is while being moved), else the asked-for spot, you, the map center. */
@@ -404,32 +409,41 @@ watch(
   () => mapBus.scentCone,
   (cone) => {
     wind.value = null;
+    windAsOf.value = null;
     coneCenter.value = cone ? [mapBus.center[0], mapBus.center[1]] : null;
   },
   { immediate: true },
 );
-// the wind where the cone starts: looked up when the cone is turned on, and again when it moves to another weather cell
+// the wind where the cone starts (lib/coneWind.ts): a saved copy at once, then kept fresh while the cone is on (each
+// hour, back in the app, signal back); looked up again when the cone moves to another weather cell, not as you walk
+const coneWind = createConeWind(
+  (w) => {
+    wind.value = w.period;
+    windAsOf.value = w.asOf;
+  },
+  () => {
+    if (!mapBus.scentCone) return;
+    mapBus.setScentCone(null);
+    void showAlert('No wind data', 'Wind comes from the National Weather Service. Open Conditions once while you have signal to cache it for this area.');
+  },
+);
 watch(
   [() => mapBus.scentCone, () => (coneOrigin.value ? windCell(coneOrigin.value) : null)],
-  async ([cone, cell]) => {
+  ([cone, cell], old) => {
     const origin = coneOrigin.value;
-    if (!cone || !cell || !origin) return;
-    const stillWanted = () => mapBus.scentCone === cone && coneOrigin.value != null && windCell(coneOrigin.value) === cell;
-    try {
-      const res = await getForecast(origin[1], origin[0], true);
-      const p = res ? currentPeriod(res.forecast) : undefined;
-      if (!stillWanted()) return;
-      if (!p || p.windFromDeg == null) throw new Error('No wind data');
-      wind.value = p;
-    } catch {
-      // moved to another cell with no wind saved: keep the wind already shown (it's a guide, a few miles off)
-      if (!stillWanted() || wind.value) return;
-      mapBus.setScentCone(null);
-      await showAlert('No wind data', 'Wind comes from the National Weather Service. Open Conditions once while you have signal to cache it for this area.');
-    }
+    if (!cone) return coneWind.stop();
+    if (!cell || !origin) return;
+    if (old && old[0] !== cone) coneWind.stop(); // turned on again (or from somewhere else): a new start
+    void coneWind.start(origin[1], origin[0]);
   },
   { immediate: true },
 );
+const refreshWind = () => void (mapBus.scentCone && coneWind.refresh());
+window.addEventListener('online', refreshWind);
+onBeforeUnmount(() => {
+  window.removeEventListener('online', refreshWind);
+  coneWind.stop();
+});
 /** The wind label's second line: where the cone starts ("From: Ridge stand", "From: you", "From: map center"). */
 const coneFrom = computed(() => scentFrom(mapBus.scentCone, selectedSpot.value ? previewName(selectedSpot.value.id, selectedSpot.value.name) : null, !!me.value));
 /** The cone's start is off screen, or under the buttons, the pills or the card: the label says "tap to show". */
@@ -506,6 +520,49 @@ watch([() => !!coneFeature.value, coneStart], ([drawn, key]) => {
   showConeSoon();
 });
 watch(coneFeature, () => void nextTick(checkConeShown));
+
+// ---------- "Back to <spot>" (see lib/spotReturn.ts) ----------
+/** The map was moved by you (or follows you) since the spot was picked or flown back to: not by the app's own glides. */
+let movedFromSpot = false;
+/** The selected spot is off the middle of the clear map, or off screen, after you moved the map: the button shows. */
+const spotAway = ref(false);
+const spotReturnShown = computed(
+  () => spotAway.value && !!selectedSpot.value && mapBus.mode === 'browse' && !navigating.value && !choosing.value && !spotAdjust.editing?.moving,
+);
+watch(() => mapBus.selectedSpot, () => {
+  movedFromSpot = false;
+  spotAway.value = false;
+});
+watch(follow, (on) => {
+  if (on && selectedSpot.value) movedFromSpot = true;
+});
+/** Checked once the map stops (and as the card changes size), not while it moves: the button doesn't flicker. */
+function checkSpotAway() {
+  const m = map.value;
+  const w = selectedSpot.value ? previewSpots([selectedSpot.value])[0] : null;
+  if (!m || !w || !movedFromSpot || !ready.value || !m.getContainer().clientWidth) return void (spotAway.value = false);
+  const p = m.project([w.lon, w.lat]);
+  spotAway.value = spotOffCenter([p.x, p.y], coneArea(m));
+}
+/** The button: fly back to the spot, into the middle of the clear map, close enough to see it (and its cone). */
+function returnToSpot() {
+  const m = map.value;
+  const sel = selectedSpot.value;
+  if (!m || !sel) return;
+  const w = previewSpots([sel])[0];
+  setFollow(false);
+  movedFromSpot = false;
+  spotAway.value = false;
+  const r = coneArea(m);
+  const box = m.getContainer();
+  const zoom = returnZoom(m.getZoom(), spotFocusZoom(sel), (z, cur) => capFocusZoom(z, settings.basemap, cur));
+  m.flyTo({
+    center: [w.lon, w.lat], zoom, duration: 800,
+    offset: [(r.left + r.right) / 2 - box.clientWidth / 2, (r.top + r.bottom) / 2 - box.clientHeight / 2],
+  });
+  // a scent cone from the spot: brought into view whole once there (it may run past the edge at the new zoom)
+  if (mapBus.scentCone) m.once('moveend', () => requestAnimationFrame(showCone));
+}
 
 // ---------- location ----------
 /** `markInstead`: Mark spot was pressed; the alert offers to mark the spot at the + on the map center, so nobody's stuck. */
@@ -727,7 +784,10 @@ onMounted(() => {
   map.value = m;
   // back in the app: redraw the map, or get its WebGL surface back (map/glRecovery.ts)
   glWatch = watchMapContext(m, { onScreen: () => mapShowing.value && document.visibilityState !== 'hidden', giveUp: () => reloadOnce() });
-  stopResume = onAppResume(() => glWatch?.check());
+  stopResume = onAppResume(() => {
+    glWatch?.check();
+    refreshWind(); // the scent cone's wind may be old by now
+  });
   if (import.meta.env.DEV) (window as unknown as { __map: MlMap }).__map = m; // for driving the map in tests
 
   // no signal: the map says so (the Offline pill), rather than just going blank
@@ -766,6 +826,12 @@ onMounted(() => {
   // the + on the map center hides while it's on the selected pin; the wind label says when the cone is off screen
   m.on('move', checkCenterMark);
   m.on('moveend', checkConeShown);
+  // a drag, pinch or wheel starts a move by you (the app's own glides have no originalEvent; a drag's moveend may come
+  // from its glide after you let go, so it's caught at the start)
+  m.on('movestart', (e) => {
+    if ((e as any).originalEvent && selectedSpot.value) movedFromSpot = true;
+  });
+  m.on('moveend', checkSpotAway);
   m.on('resize', fitControls);
   // the credits opened or closed (ⓘ): fit the buttons above them again
   const creditCorner = m.getContainer().querySelector('.maplibregl-ctrl-bottom-right');
@@ -1283,7 +1349,7 @@ function measureControls() {
   const wrap = b?.parentElement;
   if (!b || !wrap) return;
   const tops = [...b.children]
-    .filter((el) => !el.classList.contains('card-slot'))
+    .filter((el) => !el.classList.contains('card-slot') && !el.classList.contains('spot-return'))
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width && r.height)
     .map((r) => r.top);
@@ -1299,6 +1365,7 @@ const cardOpen = ref(false);
 /** The panels over the map changed size (the measure panel opened, a card, the wind label): lay everything out again. */
 function overlaysChanged() {
   measureControls();
+  checkSpotAway();
   queueStackLayout();
   queueAreaLabels();
 }
@@ -1639,13 +1706,18 @@ function fly(t: typeof mapBus.flyTarget) {
               <button
                 class="pill wind wind-main"
                 data-test="wind-show"
-                :aria-label="`Wind ${wind.windDir} ${wind.windMph} mph, scent drifts ${degToCardinal((wind.windFromDeg! + 180) % 360)}. ${coneFrom}. Show the scent cone`"
+                :aria-label="`Wind ${wind.windDir} ${wind.windMph} mph, scent drifts ${degToCardinal((wind.windFromDeg! + 180) % 360)}. ${coneFrom}.${windAsOfText ? ` ${windAsOfText}, from the forecast saved then.` : ''} Show the scent cone`"
                 @click="showCone"
               >
                 <MdiIcon name="weather-windy" :size="16" color="#fff" />
                 <span class="wind-text">
                   <span>Wind {{ wind.windDir }} {{ wind.windMph }} mph · scent → {{ degToCardinal((wind.windFromDeg! + 180) % 360) }}</span>
-                  <span class="wind-from" data-test="wind-from">{{ coneFrom }}<template v-if="coneHidden"> · tap to show</template></span>
+                  <!-- a long spot name is cut short; when the wind is from a saved copy, its time shows whole (on its own
+                       line if there's no room beside the name) -->
+                  <span class="wind-from" data-test="wind-from">
+                    <span class="wind-from-name">{{ coneFrom }}<template v-if="coneHidden && !windAsOfText"> · tap to show</template></span>
+                    <span v-if="windAsOfText" class="wind-asof" data-test="wind-asof">{{ windAsOfText }}<template v-if="coneHidden"> · tap to show</template></span>
+                  </span>
                 </span>
               </button>
               <button class="pill wind wind-close" aria-label="Hide the scent cone" data-test="wind-close" @click="mapBus.setScentCone(null)">
@@ -1709,6 +1781,12 @@ function fly(t: typeof mapBus.flyTarget) {
 
         <!-- bottom -->
         <div ref="bottomEl" class="bottom" data-toast-anchor :style="cardRoom ? { '--card-room': `${cardRoom}px` } : undefined">
+          <!-- the map moved away from the selected spot: one tap flies back to it (sits just above the card, at the
+               left, clear of the map buttons on the right; out of the layout, so nothing moves when it shows) -->
+          <button v-if="spotReturnShown" class="recenter spot-return" data-test="spot-return" data-toast-anchor :aria-label="`${returnLabel(previewName(selectedSpot!.id, selectedSpot!.name))}: center the map on it`" @click="returnToSpot">
+            <MdiIcon name="map-marker-radius-outline" :size="18" color="#fff" />
+            <span class="spot-return-name">{{ returnLabel(previewName(selectedSpot!.id, selectedSpot!.name)) }}</span>
+          </button>
           <!-- the spot chooser and the selected spot's card come first: a parcel or search pin card only without them -->
           <div v-if="choosing && mapBus.mode === 'browse' && !navigating" class="card-slot">
             <SpotChooser :rows="choosing" @pick="chooseSpot" @cancel="choosing = null" />
@@ -1986,9 +2064,23 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 /* the wind and the scent's way always show whole (they wrap if they must); a long spot name is cut short */
 .wind-from {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+.wind-from-name {
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.wind-asof {
+  white-space: nowrap;
+  font-weight: 700;
+}
+.wind-asof::before {
+  content: '· ';
 }
 .wind-from {
   font-size: 12px;
@@ -2087,6 +2179,25 @@ function fly(t: typeof mapBus.flyTarget) {
   font-weight: 700;
   font-family: inherit;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+/* "Back to Ridge stand": just above the card (or the toolbar), at the left, the width of the map clear of the
+   map buttons at most; out of the layout, so the card, the buttons and the labels don't move when it shows */
+.spot-return {
+  position: absolute;
+  left: 10px;
+  bottom: 100%;
+  max-width: calc(100% - 92px);
+  margin: 0 0 8px;
+  padding: 8px 14px;
+  gap: 6px;
+  font-size: 14px;
+  pointer-events: auto;
+}
+.spot-return-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bottom {
   position: absolute;

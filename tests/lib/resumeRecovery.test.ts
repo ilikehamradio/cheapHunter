@@ -242,7 +242,7 @@ describe('watchMapContext', () => {
   test('wired into the map screen: on return to the app and when the map screen shows', () => {
     const page = readFileSync('src/views/MapPage.vue', 'utf8');
     expect(page).toMatch(/watchMapContext\(m,/);
-    expect(page).toMatch(/onAppResume\(\(\) => glWatch\?\.check\(\)\)/);
+    expect(page).toMatch(/onAppResume\(\(\) => \{\s*glWatch\?\.check\(\);/);
     expect(page).toMatch(/onIonViewDidEnter\(\(\) => \{[\s\S]*?glWatch\?\.check\(\);[\s\S]*?\}\);/);
     expect(page).toMatch(/glWatch\?\.stop\(\);/);
   });

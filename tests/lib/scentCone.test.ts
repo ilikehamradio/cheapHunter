@@ -183,7 +183,8 @@ describe('MapPage wiring: the wind label and bringing the cone into view', () =>
   const src = readFileSync('src/views/MapPage.vue', 'utf8');
   test('the label says where the cone starts, and "tap to show" when that is out of sight', () => {
     expect(src).toContain('const coneFrom = computed(() => scentFrom(mapBus.scentCone,');
-    expect(src).toMatch(/data-test="wind-from">\{\{ coneFrom \}\}<template v-if="coneHidden"> · tap to show<\/template>/);
+    expect(src).toMatch(/class="wind-from-name">\{\{ coneFrom \}\}<template v-if="coneHidden && !windAsOfText"> · tap to show<\/template>/);
+    expect(src).toMatch(/data-test="wind-asof">\{\{ windAsOfText \}\}<template v-if="coneHidden"> · tap to show<\/template>/);
   });
   test('tapping the label brings the cone into view; its own X (44 px) hides it', () => {
     expect(src).toMatch(/data-test="wind-show"[\s\S]*?@click="showCone"/);

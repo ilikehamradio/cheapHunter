@@ -348,6 +348,8 @@ What's on the screen:
 
 - *The map is blank or gray.* You have no signal and haven't downloaded this area. See
   [Download a map for no-signal use](#download-a-map-for-no-signal-use).
+- *A spot is picked and you've moved away from it.* Tap **Back to** and the spot's name, just above its card, to
+  fly back to it.
 - *The map keeps jumping back to you.* Following is on. Drag the map once, or see
   [Follow your location](#follow-your-location-on-the-map).
 - *The map is turned.* Tap the compass (**Set north up** or **Turns with me**) to put north back up.
@@ -1051,12 +1053,17 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](#link-a-camera-spot-to-your-forecast-server), with the admin access key.
    - **Delete** (in red): goes at once and shows **Undo** for a few seconds. See [Delete a spot](#delete-a-spot).
-3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
+3. Moved the map away from the spot? A blue **Back to** button with the spot's name (like **Back to Creek camera**)
+   shows just above the card. Tap it and the map flies back to the spot. It hides once the spot is back in the
+   middle.
+4. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
 On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into
 **Map tools** (it shows the first hidden button's icon and a count, like +2), and a tall card scrolls inside so its buttons stay above the toolbar.
 
 ![Creek camera picked on the map: its cone only, and a card with Edit, Move, Navigate, Share, Measure, Delete and a close button](images/map-spot-selected.webp)
+
+![The map moved away from Creek camera: a blue Back to Creek camera button above its card](images/map-spot-return.webp)
 
 - Spots close together show as one round badge with a count, like **2 spots**. Tap it and a **Which spot?** list
   opens: tap the one you meant, or zoom in until they split. See [Pick one of several spots or pieces of land](#pick-one-of-several-spots-or-pieces-of-land).
@@ -1803,8 +1810,15 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
 
 - The cone gets wider as the wind gets lighter, because light wind swirls more.
 - Set how far it reaches under **More → Units & display → Scent cone length**.
-- The wind comes from the National Weather Service forecast. The last forecast is kept, so the cone works offline
-  until it runs out. Wind in the woods swirls: use it as a guide.
+- The wind comes from the National Weather Service forecast. It stays current while the cone is on: it changes
+  each hour, and it's checked again when you come back to the app or get signal back. You don't need to do
+  anything.
+- The last forecast is kept, so the cone works offline until it runs out. When the wind shown comes from that saved
+  copy (no signal, or the weather service didn't answer), the label says so with the time it was saved:
+  **Wind as of 6:42 AM**. Once you have signal, it updates by itself.
+- Wind in the woods swirls: use it as a guide.
+
+![The wind label with no signal: Wind SW 6 mph, scent to NE, From: you, Wind as of 10:45 AM](images/wind-scent-cone-saved.webp)
 
 > **Good to know**
 >
@@ -1830,7 +1844,11 @@ cone shows clear of the buttons on the right.
 
 ![Ridge stand picked on the map with its scent cone drawn northeast, and the label Wind SW 6 mph, scent to NE, From: Ridge stand](images/wind-scent-cone-spot.webp)
 
-Tap the wind label to bring the cone back into view after moving the map. Tap its **X** to hide the cone.
+Tap the wind label to bring the cone back into view after moving the map, or tap **Back to Ridge stand** above the
+card to fly back to the spot. Tap its **X** to hide the cone.
+
+The wind updates by itself each hour while the cone is on. With no signal, the label adds when the saved forecast is
+from (**Wind as of 6:42 AM**).
 
 > **Good to know**
 >

@@ -31,6 +31,8 @@ What's on the screen:
 
 - *The map is blank or gray.* You have no signal and haven't downloaded this area. See
   [Download a map for no-signal use](download-an-offline-area.md).
+- *A spot is picked and you've moved away from it.* Tap **Back to** and the spot's name, just above its card, to
+  fly back to it.
 - *The map keeps jumping back to you.* Following is on. Drag the map once, or see
   [Follow your location](follow-your-location.md).
 - *The map is turned.* Tap the compass (**Set north up** or **Turns with me**) to put north back up.

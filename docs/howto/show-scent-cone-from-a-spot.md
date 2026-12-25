@@ -21,4 +21,8 @@ cone shows clear of the buttons on the right.
 
 ![Ridge stand picked on the map with its scent cone drawn northeast, and the label Wind SW 6 mph, scent to NE, From: Ridge stand](../images/wind-scent-cone-spot.webp)
 
-Tap the wind label to bring the cone back into view after moving the map. Tap its **X** to hide the cone.
+Tap the wind label to bring the cone back into view after moving the map, or tap **Back to Ridge stand** above the
+card to fly back to the spot. Tap its **X** to hide the cone.
+
+The wind updates by itself each hour while the cone is on. With no signal, the label adds when the saved forecast is
+from (**Wind as of 6:42 AM**).
