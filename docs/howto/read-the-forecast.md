@@ -24,7 +24,9 @@ disclaimers: forecast-limits, regs, weather-credit
 6. **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed
    out. **Tap a square** to see that hour in words: the day and hour, how good it is, the chance, the weather and
    the property ("Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West
-   Fork."). Tap it again, or **✕**, to close it. The grid shows one property at a time: on **All properties** it
+   Fork."). No "about 32%"? The server shows a chance only once it has checked its forecast against a few weeks
+   of your photos and found the chances close to what happened; the words still say how the hour compares with
+   usual. Tap it again, or **✕**, to close it. The grid shows one property at a time: on **All properties** it
    has a button for each (only the grid changes); on one property or camera it names it, such as **West Fork · to
    see another place, change Cameras at the top**.
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at

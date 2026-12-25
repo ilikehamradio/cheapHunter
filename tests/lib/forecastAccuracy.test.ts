@@ -1,0 +1,47 @@
+// Newer forecast servers (the accuracy work): p is null for an hour or best sit until the server's own check finds
+// its percentages reliable; ratio (times usual) and q (the web app's color band) still rank and describe them.
+import { bestWindows, dayRows, gridHourLabel, normalizeForecast, sitPct, sitWords } from '../../src/lib/forecastServer';
+
+const fc = normalizeForecast({
+  status: 'ok',
+  hours: [],
+  animals: {
+    deer_all: {
+      name: 'Any deer', usual: 0.1, usual_sit: 0.16, show_pct: false, pct_note: 'Not enough checked data yet for a percentage.',
+      windows: [
+        { start: '2026-11-02T06:00:00', end: '2026-11-02T08:00:00', p: null, pct: null, ratio: 1.6 },
+        { start: '2026-11-01T16:00:00', end: '2026-11-01T18:00:00', p: null, pct: null, ratio: 2.4 },
+        { start: '2026-11-01T10:00:00', end: '2026-11-01T12:00:00', p: null },            // no ratio either: dropped
+      ],
+      hours: [
+        { ts: '2026-11-01T06:00:00', p: null, ratio: 2.1, q: 5, heat: 'hot' },
+        { ts: '2026-11-01T07:00:00', p: null, ratio: 0.7, q: 2, heat: 'cold' },
+        { ts: '2026-11-01T08:00:00', p: null, heat: 'usual' },                           // nothing to rank: dropped
+      ],
+    },
+  },
+});
+
+test('windows without a percentage are kept, ranked by how they compare with usual', () => {
+  const ws = bestWindows(fc, 'deer_all');
+  expect(ws.map((w) => w.ratio)).toEqual([2.4, 1.6]);
+  expect(sitWords(ws[0].p, 0.1, null, ws[0].ratio).odds).toBe('2 times better than usual');
+  expect(sitPct(ws[0].p)).toBe('');
+});
+
+test('the grid keeps hours without a percentage, and their words say no number', () => {
+  const rows = dayRows(fc.animals.deer_all.hours);
+  expect(rows[0].hours.map((h) => [h.ratio, h.q])).toEqual([[2.1, 5], [0.7, 2]]);
+  const said = gridHourLabel('2026-11-01', rows[0].hours[1], { usual: 0.1, wx: { ts: 'x', shooting_light: true } });
+  expect(said).not.toMatch(/%/);
+  expect(said).toContain('Slow: a bit worse than usual.');
+  // FM13: the server's band leads, so an hour 1.6 times usual reads "Good time" here as on the web
+  const good = gridHourLabel('2026-11-01', { hour: 9, p: null, ratio: 1.6, q: 4, heat: 'warm' }, { usual: 0.1, wx: { ts: 'x', shooting_light: true } });
+  expect(good).toContain('Good time: better than usual.');
+});
+
+test('a server ratio wins over working one out, with a percentage when there is one', () => {
+  const said = gridHourLabel('2026-11-01', { hour: 6, p: 0.3, ratio: 2.5, q: 5, heat: 'hot' }, { usual: 0.1, wx: { ts: 'x', shooting_light: true } });
+  expect(said).toMatch(/about 30%/);
+  expect(sitWords(0.4, 0.1, null, 1.2).odds).toBe(sitWords(1.2 * (1 - 0.9 * 0.9), 0.1).odds);
+});

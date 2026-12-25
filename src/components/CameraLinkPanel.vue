@@ -241,7 +241,7 @@ async function useServers() {
             <div v-if="s.next" class="when">
               <!-- one number (A7): how it compares with usual; an older server without "usual": the chance, in words -->
               Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} ·
-              <b>{{ sitWords(s.next.p, s.usual).odds?.toLowerCase() ?? `${sitPct(s.next.p)} chance of a visit` }}</b>
+              <b>{{ sitWords(s.next.p, s.usual, null, s.next.ratio).odds?.toLowerCase() ?? `${sitPct(s.next.p)} chance of a visit` }}</b>
             </div>
             <div v-else class="when muted">No good sit in the forecast</div>
 

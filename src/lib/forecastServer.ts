@@ -77,8 +77,15 @@ export type ServerPairing = {
 export type ForecastWindow = {
   start: string;
   end: string;
-  /** Chance of at least one visit in the window, 0..1. */
-  p: number;
+  /**
+   * Chance of at least one visit in the window, 0..1. null (newer servers): not checked against enough of the
+   * owner's photos for a percentage yet; ratio still ranks it.
+   */
+  p: number | null;
+  /** How many times better than a usual 2-hour sit (newer servers, with what the server's own check found). */
+  ratio?: number;
+  /** The chance as a whole percentage, 1..99, or null like p (newer servers). */
+  pct?: number | null;
   /** Multi-property servers only. */
   property_id?: number;
   property?: string;
@@ -96,8 +103,16 @@ export type AnimalForecast = {
   /** Visits a day over the season and the last 2 weeks (older servers: hours with a visit a day). */
   season_per_day?: number;
   recent_per_day?: number;
-  hours?: { ts: string; p: number; heat?: Heat }[];
+  /** p: null when the server has no reliable percentage yet; ratio (times usual) and q (the web's color band, 1-5) still rank and color it. */
+  hours?: { ts: string; p: number | null; ratio?: number; q?: number; heat?: Heat }[];
   windows: ForecastWindow[];
+  /** Newer servers: a usual 2-hour sit's chance, how the 2 hours of a sit are linked, and the "times better" shrink. */
+  usual_sit?: number;
+  sit_k?: number;
+  ratio_power?: number;
+  /** Newer servers: false while its percentages aren't reliable yet (then p is null), with pct_note saying why. */
+  show_pct?: boolean;
+  pct_note?: string | null;
 };
 
 export type ForecastHour = {
@@ -837,7 +852,11 @@ export function normalizeForecast(raw: any): ForecastResponse {
   return out;
 }
 
-const isWindow = (w: any): w is ForecastWindow => !!w && typeof w.start === 'string' && typeof w.end === 'string' && typeof w.p === 'number';
+// a window without a percentage (p null, newer servers) is kept when it has its ratio
+const isWindow = (w: any): w is ForecastWindow =>
+  !!w && typeof w.start === 'string' && typeof w.end === 'string' && (typeof w.p === 'number' || (w.p === null && typeof w.ratio === 'number'));
+/** What a window or hour is ranked by: its chance, or (no percentage yet) how it compares with usual. */
+const rank = (x: { p: number | null; ratio?: number }) => (typeof x.p === 'number' ? x.p : (x.ratio ?? 0));
 
 export async function getForecast(sel?: Selection, p?: ServerPairing): Promise<ForecastResponse> {
   return normalizeForecast(await apiGet('/forecast' + selectionQuery(sel), p));
@@ -1362,7 +1381,7 @@ export function bestWindows(fc: ForecastResponse, animal: string, propertyId?: n
     const per = prop?.animals?.[animal]?.windows;
     ws = per ?? ws.filter((w) => w.property_id === undefined || w.property_id === propertyId);
   }
-  return [...ws].sort((x, y) => y.p - x.p);
+  return [...ws].sort((x, y) => rank(y) - rank(x));
 }
 
 /** Animals in a sensible order: any deer first, then the rest as the server lists them. */
@@ -1412,7 +1431,7 @@ export function parseLocal(ts: string): Date {
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
 /** A best sit's chance of a visit, as shown: never "100%" (a rough guess, not a promise), the same as the web app. Display only. */
-export const sitPct = (p: number) => `${Math.min(99, Math.round(p * 100))}%`;
+export const sitPct = (p: number | null) => (typeof p === 'number' ? `${Math.min(99, Math.round(p * 100))}%` : '');
 
 export function fmtWindow(w: ForecastWindow): { day: string; time: string } {
   const a = parseLocal(w.start),
@@ -1421,7 +1440,12 @@ export function fmtWindow(w: ForecastWindow): { day: string; time: string } {
   return { day: a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), time: `${t(a)} – ${t(b)}` };
 }
 
-export type DayRow = { date: string; label: string; hours: { hour: number; ts?: string; p: number; heat?: Heat; past?: boolean }[]; best: number };
+export type DayRow = {
+  date: string;
+  label: string;
+  hours: { hour: number; ts?: string; p: number | null; ratio?: number; q?: number; heat?: Heat; past?: boolean }[];
+  best: number;
+};
 
 /**
  * An animal's hourly odds grouped by day, for the 7-day grid. Given `now`, days before today are left out and
@@ -1431,7 +1455,7 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
   const by = new Map<string, DayRow>();
   const today = now ? localIso(now).slice(0, 10) : '';
   for (const h of hours ?? []) {
-    if (!h || typeof h.ts !== 'string' || typeof h.p !== 'number') continue;
+    if (!h || typeof h.ts !== 'string' || (typeof h.p !== 'number' && !(h.p === null && typeof h.ratio === 'number'))) continue;
     const date = h.ts.slice(0, 10);
     if (now && date < today) continue;
     let row = by.get(date);
@@ -1442,8 +1466,11 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
     }
     const start = parseLocal(h.ts);
     const past = !!now && start.getTime() + 3600e3 <= now.getTime();
-    row.hours.push({ hour: start.getHours(), ts: h.ts, p: h.p, heat: h.heat, ...(past ? { past } : {}) });
-    row.best = Math.max(row.best, h.p);
+    row.hours.push({
+      hour: start.getHours(), ts: h.ts, p: h.p, heat: h.heat,
+      ...(typeof h.ratio === 'number' ? { ratio: h.ratio } : {}), ...(typeof h.q === 'number' ? { q: h.q } : {}), ...(past ? { past } : {}),
+    });
+    row.best = Math.max(row.best, rank(h));
   }
   return [...by.values()];
 }
@@ -1471,12 +1498,15 @@ export function gridHourLabel(
   if (h.past) return [when, 'Already past.', where].filter(Boolean).join(' ');
   // in shooting light unless the server says it isn't
   const live = o.wx?.shooting_light !== false;
-  const chance = `about ${Math.max(1, Math.min(99, Math.round(100 * h.p)))}%`;
+  // no percentage while the server hasn't found its percentages reliable yet (p null)
+  const chance = typeof h.p === 'number' ? `about ${Math.max(1, Math.min(99, Math.round(100 * h.p)))}%` : '';
+  const tail = chance ? `, ${chance}.` : '.';
+  // the server's own ratio and color band (newer servers: the same cut points as the web app), else worked out here
+  const r = typeof h.ratio === 'number' ? h.ratio : o.usual && o.usual > 0 && typeof h.p === 'number' ? h.p / o.usual : null;
   let rating: string;
-  if (o.usual && o.usual > 0) {
-    const r = h.p / o.usual;
-    rating = `${live ? oddsLead(h.heat ? HEAT_Q[h.heat] : qOfRatio(r), r) : cap(oddsWords(r))}, ${chance}.`;
-  } else rating = h.heat ? `${cap(HEAT_WORDS[h.heat])}, ${chance}.` : `${cap(chance)}.`;
+  if (r !== null) {
+    rating = `${live ? oddsLead(h.q ?? (h.heat ? HEAT_Q[h.heat] : qOfRatio(r)), r) : cap(oddsWords(r))}${tail}`;
+  } else rating = h.heat ? `${cap(HEAT_WORDS[h.heat])}${tail}` : chance ? `${cap(chance)}.` : '';
   const wx = weatherWords(o.wx).join(', ');
   return [when, rating, wx ? `${cap(wx)}.` : '', live ? '' : 'Outside shooting light.', where].filter(Boolean).join(' ');
 }
@@ -1485,11 +1515,18 @@ export function gridHourLabel(
  * A best sit's odds and weather in plain words, as on the web app's cards: "3 times better than usual" and
  * "27°F · clear · calm". p: the window's chance of a visit in its 2 hours; usual: a usual hour in shooting light.
  */
-export function sitWords(p: number, usual: number | undefined, wx?: ForecastHour | null): { odds: string | null; weather: string | null } {
-  // the 2 hours' usual chance, as the web app works it out
+export function sitWords(
+  p: number | null,
+  usual: number | undefined,
+  wx?: ForecastHour | null,
+  ratio?: number,
+): { odds: string | null; weather: string | null } {
+  // newer servers send the window's own ratio (against what a usual sit really had); else the 2 hours' usual
+  // chance, as the web app works it out
   const u2 = usual && usual > 0 ? 1 - (1 - usual) * (1 - usual) : 0;
+  const r = typeof ratio === 'number' ? ratio : u2 > 0 && typeof p === 'number' ? p / u2 : null;
   const w = weatherWords(wx);
-  return { odds: u2 > 0 ? cap(oddsWords(p / u2)) : null, weather: w.length ? w.join(' · ') : null };
+  return { odds: r !== null ? cap(oddsWords(r)) : null, weather: w.length ? w.join(' · ') : null };
 }
 
 /** The forecast's weather hours (one property's when it has its own) by hour ("YYYY-MM-DDTHH"), for the plain words. */

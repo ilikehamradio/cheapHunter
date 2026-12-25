@@ -128,7 +128,7 @@ const gridWeather = computed(() => weatherByHour(fc.value, gridPropertyId.value)
 const hourSays = (date: string, h: DayRow['hours'][number], property?: string) =>
   gridHourLabel(date, h, { property, usual: current.value?.usual, wx: h.ts ? gridWeather.value.get(h.ts.slice(0, 13)) : undefined, now: now.value });
 /** A best sit's odds and weather in plain words, as on the web app's cards. */
-const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)));
+const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)), w.ratio);
 /** The best sit picked from its card: its two hours ("2026-12-25T07"), outlined in the grid. */
 const gridGo = ref<string[]>([]);
 const hourKey = (ts?: string) => (ts ? ts.slice(0, 13) : '');
@@ -390,7 +390,8 @@ const serverAttention = computed(
 
 /** "about 1.9 visits", "1 visit": the server sends the raw average (1.8846…). */
 const HEAT: Record<Heat, string> = { cold: '#5b8fd1', usual: '#9e9e95', warm: '#f39c34', hot: '#d84315' };
-const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEAT[h.heat] : `rgba(47, 93, 58, ${best ? Math.max(0.15, h.p / best) : 0.15})`);
+const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: number) =>
+  h.heat ? HEAT[h.heat] : `rgba(47, 93, 58, ${best ? Math.max(0.15, (h.p ?? h.ratio ?? 0) / best) : 0.15})`;
 </script>
 
 <template>
@@ -490,7 +491,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
                 <!-- one number per sit (A7): how it compares with usual. Only an older server without "usual" gets the
                      chance instead, said in words -->
                 <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
-                <span v-else class="win-odds" data-test="win-odds">{{ sitPct(w.p) }} chance of a visit</span>
+                <span v-else-if="w.p !== null" class="win-odds" data-test="win-odds">{{ sitPct(w.p) }} chance of a visit</span>
                 <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
                 <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
               </span>
