@@ -1,7 +1,7 @@
 /** The selected spot's card and the "Which spot?" chooser on the map. Demo spots only. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -22,8 +22,9 @@ import SpotChooser from '../../src/components/SpotChooser.vue';
 import { landChoice, landChoices } from '../../src/lib/landCard';
 import { forecastServer } from '../../src/lib/forecastServer';
 import { mapBus } from '../../src/lib/mapBus';
-import { draftWaypoint, type Waypoint } from '../../src/lib/markups';
+import { deleteWaypoint, draftWaypoint, getWaypoint, insertWaypoint, type Waypoint } from '../../src/lib/markups';
 import { serverIdOf } from '../../src/lib/spotLink';
+import { spotAdjust } from '../../src/lib/spotAdjust';
 
 const URL_ = 'https://forecast.example.com';
 const parcel = {
@@ -63,18 +64,28 @@ describe('<SpotCard>', () => {
     expect(dialogs.choose).not.toHaveBeenCalled(); // nothing changed: nothing to ask
     expect(w.find('[data-test="spot-adjust-panel"]').exists()).toBe(false);
   });
-  test('All details after a change asks to keep it; dismissed, the quick edit stays open', async () => {
+  test('All details after a change saves it on the way, with no "Keep your changes?" sheet (A14)', async () => {
+    await insertWaypoint(spot());
     const w = mount(SpotCard, { props: { spot: spot() } });
     await btn(w, 'spot-edit').trigger('click');
     await btn(w, 'quick-name').setValue('Oak stand');
-    dialogs.choose.mockResolvedValueOnce(null);
-    await btn(w, 'quick-details').trigger('click');
-    await vi.waitFor(() => expect(dialogs.choose).toHaveBeenCalledWith('Keep your changes?', expect.any(Array)));
-    expect(router.push).not.toHaveBeenCalled();
-    expect(w.find('[data-test="spot-adjust-panel"]').exists()).toBe(true);
-    dialogs.choose.mockResolvedValueOnce('discard');
     await btn(w, 'quick-details').trigger('click');
     await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/spot/wp1'));
+    expect(dialogs.choose).not.toHaveBeenCalled();
+    expect(w.emitted('saved')).toHaveLength(1);
+    expect((await getWaypoint('wp1'))?.name).toBe('Oak stand');
+    await deleteWaypoint('wp1');
+  });
+  test('All details with a blank name: stays in the quick edit and says why (nothing lost, nothing asked)', async () => {
+    const w = mount(SpotCard, { props: { spot: spot() } });
+    await btn(w, 'spot-edit').trigger('click');
+    await btn(w, 'quick-name').setValue('  ');
+    await btn(w, 'quick-details').trigger('click');
+    await flushPromises();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(dialogs.choose).not.toHaveBeenCalled();
+    expect(w.find('[data-test="spot-adjust-panel"]').exists()).toBe(true);
+    spotAdjust.cancel();
   });
   test('Delete is on the card (red, last); it asks first and offers Undo, and Undo selects the spot again', async () => {
     const s = spot();

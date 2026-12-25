@@ -1130,12 +1130,10 @@ asks **Which one?** instead of guessing:
 
 - **Cancel**, **All details** and **Save** stay at the bottom of the card. On a small phone the sliders scroll above
   them, and the map center and GPS pills step aside while you edit so the spot and its cone stay in view.
-- For the type, notes, photos and the rest, tap **All details**, between Cancel and Save. It opens the spot's page. With
-  changes not saved, the app asks **Keep your changes?** first.
-- Tap the map with changes not saved and the app asks **Keep your changes?**: **Save**, **Discard**, or **Cancel** to
-  keep editing.
-
-![Keep your changes? with Save, Discard and Cancel, after a map tap while editing](images/map-keep-changes.webp)
+- For the type, notes, photos and the rest, tap **All details**, between Cancel and Save. It opens the spot's page and
+  keeps what you changed on the card.
+- Tap the map (or another spot) while editing and your changes are kept: no question, as with Save. **Cancel** is the
+  way to drop them. A spot needs a name: with the name box empty, the card stays open and says so.
 
 - Editing on the card changes the spot on this phone. Renaming a spot never renames a camera on your forecast server.
   To send a linked camera's facing to the server, use **All details** (see [Copy a camera's location to or from the

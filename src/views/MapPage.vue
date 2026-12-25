@@ -143,9 +143,9 @@ function measureFromLand(c: [number, number]) {
   measurePts.value = [{ c }];
 }
 /**
- * The card's quick edit (Direction) is open with changes and the map was tapped (empty map, another marker): ask
- * whether to keep them, so nothing is lost without a word. Keep saves, Discard cancels; dismissed, editing goes on.
- * Returns true when the quick edit is closed (or wasn't open).
+ * The card's quick edit is open and the map was tapped (empty map, another marker): changes are saved as it closes,
+ * with no "Keep your changes?" sheet (A14, like the permission tracker); the card's Cancel is the way to drop them.
+ * A blank name can't be saved: the quick edit stays open and says so. Returns true when it's closed (or wasn't open).
  */
 async function settleAdjust(): Promise<boolean> {
   if (!spotAdjust.editing) return true;
@@ -153,16 +153,13 @@ async function settleAdjust(): Promise<boolean> {
     spotAdjust.cancel();
     return true;
   }
-  // a blank name can't be saved: then only Discard (or keep editing)
-  const pick = await choose<'save' | 'discard'>('Keep your changes?', [
-    ...(adjustValid() ? [{ text: 'Save', value: 'save' as const }] : []),
-    { text: 'Discard', value: 'discard', destructive: true },
-  ]);
-  if (pick === 'save') {
-    await saveAdjust();
-    await reloadMarkups();
-  } else if (pick === 'discard') spotAdjust.cancel();
-  return pick !== null;
+  if (!adjustValid()) {
+    void toast('Give the spot a name to save it, or tap Cancel');
+    return false;
+  }
+  await saveAdjust();
+  await reloadMarkups();
+  return true;
 }
 /** The quick edit opened: the card grew; glide the spot (and its cone) into the clear map above it. */
 function liftForAdjust() {

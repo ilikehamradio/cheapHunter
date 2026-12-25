@@ -1211,17 +1211,13 @@ async function main() {
       await visible('[data-test="spot-card"]').waitFor({ timeout: 30000 });
       await settle(2500);
       await shot('map-spot-selected');
-      // Edit: the quick edit on the card (name, facing, field of view, All details), then a map tap with a change asks first
+      // Edit: the quick edit on the card (name, facing, field of view, All details); a map tap saves it (A14), so the
+      // shot leaves it with Cancel
       await visible('[data-test="spot-edit"]').click();
       await visible('[data-test="spot-adjust-panel"]').waitFor();
       await settle(1500, 10000);
       await shot('map-spot-adjust');
-      await visible('[data-test="quick-name"]').fill('Creek camera low');
-      await page.waitForTimeout(500);
-      await tapMap(60, 330);
-      await page.getByText('Keep your changes?').waitFor();
-      await shot('map-keep-changes', { wait: 900 });
-      await page.locator('ion-action-sheet button, ion-alert button', { hasText: 'Discard' }).first().click();
+      await visible('[data-test="quick-cancel"]').click();
       await page.waitForTimeout(800);
       // Move: drag the yellow knob a little; the crosshair and the "moved" chip follow (then Cancel)
       await toolbar('Spots');

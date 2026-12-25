@@ -337,7 +337,7 @@ describe('move', () => {
     expect(mapBus.selectedSpot).toBeNull();
     expect(next).not.toHaveBeenCalled();
   });
-  test('a pending move counts as a change: an empty-map tap asks "Keep your changes?" instead of dropping it', () => {
+  test('a pending move counts as a change: an empty-map tap settles it (saves it, A14) instead of dropping it', () => {
     mapBus.selectSpot('wp1');
     spotAdjust.open(spot());
     spotAdjust.startMove(true);

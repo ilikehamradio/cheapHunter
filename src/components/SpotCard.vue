@@ -13,7 +13,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import { useIonRouter } from '@ionic/vue';
-import { choose } from '../composables/dialogs';
+import { choose, toast } from '../composables/dialogs';
 import { deleteSpotWithUndo } from '../composables/deleteSpot';
 import { openInMapApp } from '../composables/mapApp';
 import { shareSpot } from '../composables/shareSpot';
@@ -82,21 +82,15 @@ function startAdjust() {
   emit('adjust');
 }
 /**
- * "All details": the spot page (type, notes, photos and the rest). Changes made here first: keep them (Save) or not
- * (Discard), like a tap on the map; dismissed, the quick edit stays open.
+ * "All details": the spot page (type, notes, photos and the rest). Changes made here first are saved on the way, with
+ * no "Keep your changes?" sheet (A14), as a tap on the map does; a blank name keeps the quick edit open and says so.
  */
 async function allDetails() {
   const id = props.spot.id;
   if (adjustChanged(adjusting.value)) {
-    const pick = await choose<'save' | 'discard'>('Keep your changes?', [
-      ...(nameOk.value ? [{ text: 'Save', value: 'save' as const }] : []),
-      { text: 'Discard', value: 'discard', destructive: true },
-    ]);
-    if (!pick) return;
-    if (pick === 'save') {
-      if (!(await saveAdjust())) return;
-      emit('saved');
-    } else spotAdjust.cancel();
+    if (!nameOk.value) return void toast('Give the spot a name to save it, or tap Cancel');
+    if (!(await saveAdjust())) return;
+    emit('saved');
   } else spotAdjust.cancel();
   router.push(`/spot/${id}`);
 }
