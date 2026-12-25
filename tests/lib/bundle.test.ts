@@ -28,3 +28,11 @@ test('everything else keeps its side effects (CSS, polyfills, the app itself)', 
     '/x/src/components/ui/MdiIcon.vue',
   ]) expect(sideEffects(id)).toBe(true);
 });
+
+test('the backup code (zip, encryption) is not loaded at start-up, only when a backup is made', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../src/lib/autoBackup.ts', import.meta.url), 'utf8');
+  // main.ts imports autoBackup at start: it may only take types from backup statically.
+  for (const m of src.matchAll(/^import\s+(type\s+)?[^;]*from\s+'\.\/backup';/gm)) expect(m[1]).toBe('type ');
+  expect(src).toMatch(/import\('\.\/backup'\)/);
+});

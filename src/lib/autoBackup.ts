@@ -11,12 +11,14 @@
  * Its state is kept apart from the app settings so it never ends up inside a backup (the file
  * permission only works on this phone). With encryption, the PBKDF2 key (not the password) is
  * kept in app-private storage so backups can run on their own.
+ *
+ * The backup code itself (zip, encryption) loads only when a backup is made, not at start-up.
  */
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { reactive } from 'vue';
-import { makeSavedKey, writeBackupFile, type SavedBackupKey } from './backup';
+import type { SavedBackupKey } from './backup';
 import { userDataRev } from './db';
 import { deleteFile, fullUri } from './platform/files';
 import { settings } from './settings';
@@ -97,7 +99,7 @@ export async function setAutoBackupEnabled(on: boolean) {
 
 /** Turn encryption on (with a password) or off (null). The next backup is made right away. */
 export async function setAutoBackupPassword(password: string | null) {
-  autoBackup.key = password ? await makeSavedKey(password) : null;
+  autoBackup.key = password ? await (await import('./backup')).makeSavedKey(password) : null;
   autoBackup.rev = null;
   await save();
 }
@@ -123,6 +125,7 @@ export async function runAutoBackup(force = false): Promise<'done' | 'unchanged'
     const rev = await userDataRev();
     const sig = settingsSig();
     if (!force && rev === autoBackup.rev && sig === autoBackup.settingsSig) return 'unchanged';
+    const { writeBackupFile } = await import('./backup');
     const file = await writeBackupFile(autoBackup.key ?? '');
     path = file.path;
     const { bytes } = await BackupTarget.write({ uri: autoBackup.uri, path: await fullUri(path) });
