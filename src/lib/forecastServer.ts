@@ -1443,6 +1443,11 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
   return Math.max(1, Math.min(99, Math.round(w.p * 100)));
 }
 
+/** Why there's no percentage (the server's pct_note), or null when there is one or the server is older. */
+export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct'> | undefined): string | null {
+  return a && a.show_pct === false && typeof a.pct_note === 'string' && a.pct_note ? a.pct_note : null;
+}
+
 /** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */
 export function accuracyNote(a: Pick<AnimalForecast, 'accuracy_note' | 'show_pct'> | undefined): string | null {
   return a && a.show_pct !== false && typeof a.accuracy_note === 'string' && a.accuracy_note ? a.accuracy_note : null;

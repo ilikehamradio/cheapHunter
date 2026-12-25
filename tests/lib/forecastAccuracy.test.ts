@@ -62,3 +62,11 @@ test("how often it was right: the server's note, hidden without enough checked d
   expect(accuracyNote({ show_pct: true, accuracy_note: null })).toBeNull();
   expect(accuracyNote(undefined)).toBeNull();
 });
+
+test('no percentage yet: the server says why (checking, or not enough data)', () => {
+  const { pctNote } = mod;
+  const checking = 'Checking the forecast against your photos… (about 1 min). The percentages show once it\'s done; better or worse than usual already works.';
+  expect(pctNote({ show_pct: false, pct_note: checking })).toBe(checking);
+  expect(pctNote({ show_pct: true, pct_note: null })).toBeNull();
+  expect(pctNote({ pct_note: undefined } as any)).toBeNull();          // an older server
+});

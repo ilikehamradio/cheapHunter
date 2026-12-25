@@ -18,7 +18,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -498,6 +498,9 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
             </button>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
+            <!-- no percentage yet: the server says why ("Checking the forecast against your photos… (about 1 min)" or
+                 "Not enough data yet…"); the sits and the grid still show, ranked by how they compare with usual -->
+            <div v-if="pctNote(current)" class="pad muted small" data-test="pct-note">{{ pctNote(current) }}</div>
             <div v-if="current?.usual" class="pad muted small">
               Compared with a usual 2 hours in shooting light. A rough guide, not a promise.
               <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>

@@ -20,7 +20,8 @@ disclaimers: forecast-limits, regs, weather-credit
    Under the cards, **how often it was right**: *Checked against your last 9 weeks of photos: the sits it rated best
    had a deer visit 35% of the time, against 21% for a usual sit.* Your server checks its forecast against your own
    photos once a day; the note shows once there's enough checked data. The sits and their numbers are the server's,
-   so they're the same as in the web app.
+   so they're the same as in the web app. No percentages yet? A note under the cards says why: **Checking the forecast against your photos…**
+   (for about a minute after the server is updated; pull down to refresh) or **Not enough data yet**.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
    says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
    to see it on the grid: its two hours get a thick outline, the first one's words open

@@ -251,9 +251,13 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w.text()).not.toMatch(/\.Checked/);                  // a space before it, whatever comes before
     w.unmount();
     // not enough checked data: no note
-    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, accuracy_note: null } as any;
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, accuracy_note: null,
+      pct_note: 'Checking the forecast against your photos… (about 1 min).', windows: [
+        { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
     const w2 = await show();
     expect(w2.find('[data-test="accuracy-note"]').exists()).toBe(false);
+    expect(w2.get('[data-test="pct-note"]').text()).toBe('Checking the forecast against your photos… (about 1 min).');
+    expect(w2.get('[data-test="win-odds"]').text()).toBe('2 times better than usual');   // the sit still shows
     w2.unmount();
   } finally {
     forecast.animals.deer_all = original;
