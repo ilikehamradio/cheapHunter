@@ -63,7 +63,7 @@ forwards you added (`adb forward --remove-all`, `adb reverse --remove-all`). Lea
 
 ## Settings mirroring
 
-If a setting is added to or removed from the forecast server (web app or API), this app must be updated to match, and vice versa.
+Admin settings for the forecast server (photo source, cloud sign-in, folders, storage, backup and merge, detection models, Teach, location, animals, Advanced) live only in the server's own Settings. This app opens them signed in and doesn't rebuild them. Field-use settings and features (camera spots, the forecast view, logging a visit, share links) must stay mirrored: if one is added to or removed from the server (web app or API), update this app to match, and vice versa.
 
 ## Other standing rules
 
