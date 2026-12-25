@@ -175,7 +175,7 @@ test('admin (A12): best sits, I was at a camera under Activity; the server tools
   expect(w.text()).not.toContain('1.884');
   expect(w.text()).toMatch(/check your state's regulations/);
   // the admin rows live on the Server screen now, not in the forecast's scroll
-  for (const gone of ['Open web control panel', 'Server settings', 'Upload photos', 'Photos & storage', 'Check for new versions', 'Share with someone', '2 waiting', 'Photos up to'])
+  for (const gone of ['Server settings in a browser', 'Server settings', 'Upload photos', 'Photos & storage', 'Check for new versions', 'Share with someone', '2 waiting', 'Photos up to'])
     expect(w.text()).not.toContain(gone);
   expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
   // a word, not a bare gear, and it opens the Server screen
@@ -274,7 +274,7 @@ test('share key: forecast only, no edit controls or admin links', async () => {
   expect(w.text()).toContain('Best sits');
   expect(w.text()).toContain('4 times better than usual');
   expect(w.text()).not.toContain('I was at a camera');
-  expect(w.text()).not.toContain('Open web control panel');
+  expect(w.text()).not.toContain('Server settings in a browser');
   expect(w.text()).toContain('Read-only share key');
   const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).pathname);
   expect(paths).not.toContain('/api/v1/status');

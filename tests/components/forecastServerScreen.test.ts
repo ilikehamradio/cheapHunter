@@ -118,13 +118,17 @@ test('admin: every server tool that left the forecast is here, plus status, the 
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   const tools = w.get('[data-test="server-tools"]').text();
-  for (const t of ['Share with someone', 'Upload photos', 'Photos & storage', 'Server settings', 'Open web control panel']) expect(tools).toContain(t);
+  for (const t of ['Share with someone', 'Upload photos', 'Photos & storage', 'Server settings', 'Server settings in a browser']) expect(tools).toContain(t);
   for (const t of ['Test the connection', 'Disconnect from this server', 'Connect to another server']) expect(w.text()).toContain(t);
   await row(w, 'Upload photos')!.trigger('click');
   await row(w, 'Photos & storage')!.trigger('click');
   await row(w, 'Share with someone')!.trigger('click');
   expect(pushed).toEqual(['/forecast/upload', '/forecast/storage', '/forecast/share']);
-  // the web control panel: asks first, then the browser
+  // A9: two clearly named ways to the same settings: here in the app (signed in for you) or in a browser (downloads)
+  expect(row(w, 'Server settings')!.text()).toContain('here in the app, signed in for you');
+  expect(w.get('[data-test="web-panel"]').text()).toContain('for downloads such as backups');
+  // the browser one opens at once: no confirm (nothing changes), so answering "cancel" can't stop it
+  answer.role = 'cancel';
   await w.get('[data-test="web-panel"]').trigger('click');
   await flushPromises();
   expect(opened).toEqual([`${URL_}/`]);
@@ -168,7 +172,7 @@ test('a share key: no status and no admin tools, never asks for the status', asy
   expect(w.find('[data-test="server-tools"]').exists()).toBe(false);
   expect(w.find('[data-test="server-status"]').exists()).toBe(false);
   const buttons = w.findAll('button').map((b) => b.text()).join(' | ');
-  for (const t of ['Upload photos', 'Photos & storage', 'Server settings', 'Open web control panel', 'Check for new versions']) expect(buttons).not.toContain(t);
+  for (const t of ['Upload photos', 'Photos & storage', 'Server settings', 'Server settings in a browser', 'Check for new versions']) expect(buttons).not.toContain(t);
   expect(w.text()).toContain('Test the connection');
   const paths = (globalThis.fetch as any).mock.calls.map((c: any[]) => new URL(c[0]).pathname);
   expect(paths).not.toContain('/api/v1/status');

@@ -2363,10 +2363,10 @@ Admin access key only.
 
 ![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](images/forecast-server.webp)
 
-Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Open web control
-panel and Check for new versions.
+Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a
+browser and Check for new versions.
 
-![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Open web control panel and Check for new versions](images/forecast-server-tools.webp)
+![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a browser and Check for new versions](images/forecast-server-tools.webp)
 
 A newer server version? See [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version).
 
@@ -2687,7 +2687,7 @@ Admin access key only.
 - Android app: the page opens inside the app. Web app: it opens in a new browser tab.
 - The app signs the page in with a one-time code. Your key is never given to the page, and the page never shows it.
 - The page comes from your server and can show your own photos.
-- Downloads (such as saving a backup) need a browser: see [Open the web control panel](#open-your-servers-web-control-panel).
+- Downloads (such as saving a backup) need a browser: tap **Server settings in a browser** (see [Open the web control panel](#open-your-servers-web-control-panel)).
 - Don't type landowners' names, addresses or other details about people into the server.
 
 > **Good to know**
@@ -2699,15 +2699,15 @@ Admin access key only.
 
 ### Open your server's web control panel
 
-*With the admin access key, tap Server on the forecast, then Open web control panel; your server's web page opens in your browser.*
+*With the admin access key, tap Server on the forecast, then Server settings in a browser; your server's web page opens in your browser.*
 
 1. On the forecast, tap **Server** at the top right.
-2. Under **Server tools**, tap **Open web control panel**. Your server's web page opens in your browser.
+2. Under **Server tools**, tap **Server settings in a browser**. Your server's web page opens in your browser at once.
 3. Sign in there as the page asks.
 
-![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Open web control panel and Check for new versions](images/forecast-server-tools.webp)
+![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a browser and Check for new versions](images/forecast-server-tools.webp)
 
-Use the browser for anything the in-app [Server settings](#change-your-servers-settings-from-the-app) can't do, such as downloads or
+It is the same page as **Server settings**, which opens here in the app, already signed in. Use the browser for anything the in-app [Server settings](#change-your-servers-settings-from-the-app) can't do, such as downloads or
 seeing your admin access key.
 
 > **Good to know**

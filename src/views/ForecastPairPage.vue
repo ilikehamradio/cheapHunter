@@ -192,10 +192,9 @@ async function openUpdateHowTo() {
   if (paired.value) await openExternal(howToUpdateUrl(paired.value.url));
 }
 
+/** The same settings in the phone's browser (downloads such as backups work there). No confirm: nothing changes. */
 async function openPanel() {
-  if (!paired.value) return;
-  if (await confirmDialog('Open the web control panel?', `Opens ${paired.value.url} in your browser. Sign in there with the admin access key.`, 'Open'))
-    await openExternal(`${paired.value.url}/`);
+  if (paired.value) await openExternal(`${paired.value.url}/`);
 }
 
 async function connect(payload: PairingPayload) {
@@ -433,11 +432,11 @@ const cameras = computed(() => {
       <UiRow
         icon="cog-outline"
         :label="busy === 'settings' ? 'Opening…' : 'Server settings'"
-        sub="The server's own settings page, signed in as admin"
+        sub="Cameras, share keys and all settings, here in the app, signed in for you"
         data-test="server-settings"
         @click="busy || settings()"
       />
-      <UiRow icon="open-in-new" label="Open web control panel" sub="Cameras, share keys and settings, in your browser" data-test="web-panel" @click="openPanel" />
+      <UiRow icon="open-in-new" label="Server settings in a browser" sub="The same page in your browser, for downloads such as backups. Sign in there with the admin key." data-test="web-panel" @click="openPanel" />
       <UiRow v-if="update.enabled !== null" icon="update" :label="UPDATE_CHECK_LABEL" :sub="UPDATE_CHECK_SUB" data-test="update-check-row">
         <template #right><UiSwitch :model-value="update.enabled === true" :label="UPDATE_CHECK_LABEL" data-test="update-check-switch" @update:model-value="toggleUpdateCheck" /></template>
       </UiRow>

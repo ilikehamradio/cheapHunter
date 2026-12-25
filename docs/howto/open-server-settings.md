@@ -20,5 +20,5 @@ Admin access key only.
 - Android app: the page opens inside the app. Web app: it opens in a new browser tab.
 - The app signs the page in with a one-time code. Your key is never given to the page, and the page never shows it.
 - The page comes from your server and can show your own photos.
-- Downloads (such as saving a backup) need a browser: see [Open the web control panel](open-the-web-control-panel.md).
+- Downloads (such as saving a backup) need a browser: tap **Server settings in a browser** (see [Open the web control panel](open-the-web-control-panel.md)).
 - Don't type landowners' names, addresses or other details about people into the server.

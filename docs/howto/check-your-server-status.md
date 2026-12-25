@@ -16,10 +16,10 @@ Admin access key only.
 
 ![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](../images/forecast-server.webp)
 
-Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Open web control
-panel and Check for new versions.
+Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a
+browser and Check for new versions.
 
-![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Open web control panel and Check for new versions](../images/forecast-server-tools.webp)
+![The Server screen's tools: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a browser and Check for new versions](../images/forecast-server-tools.webp)
 
 A newer server version? See [Find out when your forecast server has a new version](check-for-new-server-versions.md).
 
