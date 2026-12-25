@@ -24,7 +24,7 @@ import { Preferences } from '@capacitor/preferences';
 import { reactive } from 'vue';
 import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix } from './db';
 import { inspectUrl, riskOf } from './platform/homeNetwork';
-import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, setInsecureOriginCheck } from './platform/http';
+import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, putJson, setInsecureOriginCheck } from './platform/http';
 import { clearServerPage, openServerPage } from './platform/serverPage';
 import { normalizeFacing, normalizeFov } from './facing';
 import { cap, hourSpan, oddsLead, oddsWords, qOfRatio, weatherWords } from './plainWords';
@@ -158,7 +158,7 @@ export type ForecastResponse = {
  * null when not set; servers older than the facing field leave `facing` out). The app keeps those for the admin access key
  * only: they're dropped for share keys whatever a server sends (normalizeProperties).
  */
-export type ServerCamera = { camera: string; name: string; lat?: number | null; lon?: number | null; facing?: number | null; fov?: number | null };
+export type ServerCamera = { camera: string; name: string; lat?: number | null; lon?: number | null; facing?: number | null; fov?: number | null; range_m?: number | null };
 
 /** GET /api/v1/properties (newer servers only). */
 export type ServerProperty = {
@@ -885,6 +885,7 @@ export function normalizeProperties(raw: unknown, role: Role): ServerProperty[] 
         if (cam.lat === null || cam.lon === null) cam.lat = cam.lon = null;
         if ('facing' in c) cam.facing = normalizeFacing(c.facing);
         if ('fov' in c) cam.fov = normalizeFov(c.fov);
+        if ('range_m' in c) cam.range_m = normalizeRange(c.range_m);
       }
       cameras.push(cam);
     }
@@ -1650,6 +1651,71 @@ export async function saveCameraPlace(camera: string, place: CameraPlace): Promi
   const r = await patchJson(url, body, { headers, timeoutMs: TIMEOUT });
   const [cam] = normalizeProperties([{ property_id: 0, name: '', cameras: [{ camera, name: camera, ...(r && typeof r === 'object' ? r : {}) }] }], 'admin')![0].cameras;
   return cam;
+}
+
+// ---------------------------------------------------------------- cameras (admin): which watch the same spot
+
+/** How far a camera sees, in whole meters (the server's range_m): 3 to 150, or null (the server's default). */
+export const RANGE_MIN_M = 3;
+export const RANGE_MAX_M = 150;
+export function normalizeRange(v: unknown): number | null {
+  return typeof v === 'number' && Number.isInteger(v) && v >= RANGE_MIN_M && v <= RANGE_MAX_M ? v : null;
+}
+
+/** Whether the server works out which cameras watch the same spot: it sends `range_m` in the admin's list. */
+export const supportsViews = (props: ServerProperty[] | null | undefined) =>
+  (props ?? []).some((p) => p.cameras.some((c) => c.range_m !== undefined));
+
+/** auto: worked out from the map; own: on its own (set by hand); hand: with other cameras (set by hand). */
+export type CameraViewMode = 'auto' | 'own' | 'hand';
+export type CameraViews = {
+  default_range_m: number;
+  groups: { cameras: string[]; names: string[]; how: 'map' | 'hand'; text: string }[];
+  cameras: Record<string, { view: CameraViewMode; group: number | null; placed: boolean; range_m: number | null }>;
+};
+
+function normalizeViews(r: any): CameraViews {
+  const groups = (Array.isArray(r?.groups) ? r.groups : [])
+    .filter((g: any) => g && Array.isArray(g.cameras))
+    .map((g: any) => ({
+      cameras: g.cameras.map(String),
+      names: Array.isArray(g.names) ? g.names.map(String) : g.cameras.map(String),
+      how: g.how === 'hand' ? 'hand' : 'map',
+      text: typeof g.text === 'string' ? g.text : '',
+    }));
+  const cameras: CameraViews['cameras'] = {};
+  for (const [k, v] of Object.entries((r && typeof r.cameras === 'object' && r.cameras) || {})) {
+    const c = v as any;
+    cameras[k] = {
+      view: c?.view === 'own' || c?.view === 'hand' ? c.view : 'auto',
+      group: typeof c?.group === 'number' && c.group >= 0 && c.group < groups.length ? c.group : null,
+      placed: !!c?.placed,
+      range_m: normalizeRange(c?.range_m),
+    };
+  }
+  return { default_range_m: normalizeRange(r?.default_range_m) ?? 30, groups, cameras };
+}
+
+/** Admin only: GET /api/v1/camera-views, the groups of cameras that watch the same spot. */
+export async function getCameraViews(): Promise<CameraViews> {
+  const { url, headers } = await adminRequest('/camera-views');
+  return normalizeViews(await getJson(url, { headers, timeoutMs: TIMEOUT }));
+}
+
+/**
+ * Admin only: the owner's "Same spot as" for a camera (PUT /api/v1/cameras/{camera}/view): 'auto' (from the map),
+ * 'own' (on its own) or 'same' with another camera. A setting by hand always wins over the map. Returns the groups.
+ */
+export async function setCameraView(camera: string, view: 'auto' | 'own' | 'same', withCamera?: string): Promise<CameraViews> {
+  const { url, headers } = await adminRequest(`/cameras/${encodeURIComponent(camera)}/view`);
+  const body = view === 'same' ? { view, with: withCamera } : { view };
+  return normalizeViews(await putJson(url, body, { headers, timeoutMs: TIMEOUT }));
+}
+
+/** Admin only: how far the camera sees, in meters (null: the server's default). */
+export async function saveCameraRange(camera: string, rangeM: number | null): Promise<void> {
+  const { url, headers } = await adminRequest(`/cameras/${encodeURIComponent(camera)}`);
+  await patchJson(url, { range_m: rangeM === null ? null : normalizeRange(rangeM) }, { headers, timeoutMs: TIMEOUT });
 }
 
 // ---------------------------------------------------------------- activity (the Season log, a linked spot's visits)
