@@ -37,12 +37,9 @@ beforeEach(async () => {
   await insertWaypoint(spot());
 });
 
-test('asks "Delete <name>?" first; Cancel keeps it', async () => {
-  dialogs.confirmDialog.mockResolvedValueOnce(false);
-  expect(await deleteSpotWithUndo(spot())).toBe('kept');
-  expect(dialogs.confirmDialog).toHaveBeenCalledWith('Delete Ridge stand?', expect.any(String), 'Delete', true);
-  expect(await getWaypoint('wp1')).not.toBeNull();
-  expect(dialogs.presentToast).not.toHaveBeenCalled();
+test('no confirm first (QA round 2: Undo instead of a confirm)', async () => {
+  expect(await deleteSpotWithUndo(spot())).toBe('deleted');
+  expect(dialogs.confirmDialog).not.toHaveBeenCalled();
 });
 
 test('gone at once (the map re-reads), Undo offered; no Undo: the photos go too', async () => {

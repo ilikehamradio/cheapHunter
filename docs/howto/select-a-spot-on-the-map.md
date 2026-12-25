@@ -19,7 +19,7 @@ disclaimers: gps-accuracy, share-location
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](link-a-spot-to-a-forecast-camera.md), with the admin access key.
-   - **Delete** (in red): asks first, then shows **Undo** for a few seconds. See [Delete a spot](delete-a-spot.md).
+   - **Delete** (in red): goes at once and shows **Undo** for a few seconds. See [Delete a spot](delete-a-spot.md).
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
 On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into

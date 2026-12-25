@@ -41,13 +41,13 @@ test('a visible 44 px trash on each slip, a plain hint, and no long-press or rig
   expect(dialogs.confirmDialog).not.toHaveBeenCalled();
 });
 
-test('Delete asks, hides the slip, and Undo brings it back with its file', async () => {
+test('Delete hides the slip at once, with no confirm, and Undo brings it back with its file', async () => {
   undo.role = 'undo';
   const w = mount(PermissionDocs, { props: { featureKey: KEY } });
   await flushPromises();
   await w.find('[data-test=slip-delete-d1]').trigger('click');
   await flushPromises();
-  expect(dialogs.confirmDialog).toHaveBeenCalledWith('Delete this permission slip?', expect.any(String), 'Delete', true);
+  expect(dialogs.confirmDialog).not.toHaveBeenCalled();
   expect(undo.shown[0]).toMatchObject({ message: 'Permission slip deleted', buttons: [{ text: 'Undo' }] });
   expect(w.find('[data-test=slip-delete-d1]').exists()).toBe(true);
   expect((await listPermissionDocs(KEY)).length).toBe(1);

@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { Camera, MediaTypeSelection, type MediaResult } from '@capacitor/camera';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { ref, watch } from 'vue';
-import { confirmDialog, presentToast, showAlert } from '../composables/dialogs';
+import { presentToast, showAlert } from '../composables/dialogs';
 import { addPermissionDoc, deletePermissionDoc, listPermissionDocs, sharePermissionDoc, type PermissionDoc } from '../lib/markups';
 import { displayUrl } from '../lib/platform/files';
 import { chooseFromGallery } from '../lib/platform/gallery';
@@ -77,9 +77,8 @@ async function pickPdf() {
   }
 }
 
-/** Visible Delete (each slip's trash button, or the viewer's): asks first, then offers Undo for a few seconds. */
+/** Visible Delete (each slip's trash button, or the viewer's): gone at once, with Undo for a few seconds (no confirm). */
 async function remove(d: PermissionDoc) {
-  if (!(await confirmDialog('Delete this permission slip?', 'It will be removed from this phone.', 'Delete', true))) return;
   viewing.value = null;
   pending.add(d.id);
   docs.value = docs.value.filter((x) => x.id !== d.id);

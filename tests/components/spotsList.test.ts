@@ -58,7 +58,7 @@ test('distances are from you when there is a fix, else from the map center, and 
   expect(w.find('[data-test=spots-from]').text()).toContain('the map center');
 });
 
-test('no red trash can on the rows: Delete is in the ⋮ menu, red, asks again, then offers Undo', async () => {
+test('no red trash can on the rows: Delete is in the ⋮ menu, red, then gone at once with Undo (no confirm)', async () => {
   const w = await page();
   expect(w.find('[aria-label^="Delete"]').exists()).toBe(false);
   dialogs.choose.mockResolvedValueOnce('delete');
@@ -67,7 +67,7 @@ test('no red trash can on the rows: Delete is in the ⋮ menu, red, asks again, 
   const [title, opts] = dialogs.choose.mock.calls.at(-1)! as [string, { value: string; destructive?: boolean }[]];
   expect(title).toBe('Canyon camera');
   expect(opts.find((o) => o.value === 'delete')!.destructive).toBe(true);
-  expect(dialogs.confirmDialog).toHaveBeenCalledWith('Delete Canyon camera?', expect.any(String), 'Delete', true);
+  expect(dialogs.confirmDialog).not.toHaveBeenCalled();
   expect(dialogs.presentToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Deleted Canyon camera' }));
   expect(w.text()).not.toContain('Canyon camera');
   expect((await listWaypoints()).map((x) => x.id)).not.toContain('b');

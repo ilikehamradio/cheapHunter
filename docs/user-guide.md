@@ -765,7 +765,7 @@ The tracker is on parcel screens only, not on public land.
 2. Tap **Camera** to photograph a signed slip, **Photos** to add a screenshot of an email or text, or **PDF** to
    attach a PDF.
 3. Tap a saved page to see it full size. From there you can **share** it (say a warden asks) or delete it.
-4. To delete a page, tap the trash can on its corner and confirm. Changed your mind? Tap **Undo** on the note that
+4. To delete a page, tap the trash can on its corner: it goes at once. Changed your mind? Tap **Undo** on the note that
    shows for a few seconds.
 
 ![The Written permission section with the Camera, Photos and PDF buttons](images/land-permission-tracker.webp)
@@ -1050,7 +1050,7 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
    - **Measure**: measure from it.
    - **Forecast**: open its camera's forecast. This shows only on a camera spot [linked to your forecast
      server](#link-a-camera-spot-to-your-forecast-server), with the admin access key.
-   - **Delete** (in red): asks first, then shows **Undo** for a few seconds. See [Delete a spot](#delete-a-spot).
+   - **Delete** (in red): goes at once and shows **Undo** for a few seconds. See [Delete a spot](#delete-a-spot).
 3. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again.
 
 On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into
@@ -1191,13 +1191,12 @@ asks **Which one?** instead of guessing:
 
 ### Delete a spot
 
-*Tap Delete on the spot's card on the map, or More then Delete on the Spots list, or Delete spot on its page; confirm, and Undo shows for a few seconds.*
+*Tap Delete on the spot's card on the map, or More then Delete on the Spots list, or Delete spot on its page; it goes at once and Undo shows for a few seconds.*
 
 1. Pick the spot on the map and tap **Delete** (in red) on its card. Or:
    - on the **Spots** list, tap **More** on the spot's row, then **Delete**;
    - on the spot's page, tap **Delete spot**, at the bottom under Location.
-2. The app asks **Delete** and the spot's name. Tap **Delete** (in red) to confirm.
-3. The spot goes at once, and **Undo** shows at the bottom for a few seconds. Tap it to bring the spot back as it was,
+2. The spot goes at once (the app asks nothing first), and **Undo** shows at the bottom for a few seconds. Tap it to bring the spot back as it was,
    with its photos, facing and notes.
 
 ![A spot's card on the map with Edit, Move, Navigate, Share, Measure and a red Delete](images/map-spot-selected.webp)

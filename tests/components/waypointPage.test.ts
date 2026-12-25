@@ -206,12 +206,12 @@ test('a link to a spot that is not on this phone says so, with a way to the map 
   expect(router.navigate).toHaveBeenCalledWith('/', 'back', 'replace');
 });
 
-test('Delete spot asks "Delete <name>?", goes back, and offers Undo there', async () => {
+test('Delete spot asks nothing, goes back, and offers Undo there', async () => {
   await insertWaypoint({ ...draftWaypoint(-84.86, 36.08, 'stand', 'Ridge stand'), id: 'del1' });
   const w = await open('del1');
   await w.get('[data-test=spot-delete]').trigger('click');
   await flushPromises();
-  expect(dialogs.confirmDialog).toHaveBeenCalledWith('Delete Ridge stand?', expect.any(String), 'Delete', true);
+  expect(dialogs.confirmDialog).not.toHaveBeenCalled();
   expect(router.back).toHaveBeenCalled();
   expect(dialogs.presentToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Deleted Ridge stand', buttons: [expect.objectContaining({ text: 'Undo' })] }));
   expect(await getWaypoint('del1')).toBeNull();

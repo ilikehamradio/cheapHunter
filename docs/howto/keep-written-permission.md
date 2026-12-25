@@ -12,7 +12,7 @@ disclaimers: owner-data, backup, not-legal-advice
 2. Tap **Camera** to photograph a signed slip, **Photos** to add a screenshot of an email or text, or **PDF** to
    attach a PDF.
 3. Tap a saved page to see it full size. From there you can **share** it (say a warden asks) or delete it.
-4. To delete a page, tap the trash can on its corner and confirm. Changed your mind? Tap **Undo** on the note that
+4. To delete a page, tap the trash can on its corner: it goes at once. Changed your mind? Tap **Undo** on the note that
    shows for a few seconds.
 
 ![The Written permission section with the Camera, Photos and PDF buttons](../images/land-permission-tracker.webp)
