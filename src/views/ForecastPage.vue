@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
+import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter, useBackButton } from '@ionic/vue';
 import { computed, nextTick, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
@@ -11,6 +11,7 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import VisitForm from '../components/VisitForm.vue';
+import WeekDayHours from '../components/WeekDayHours.vue';
 import { showAlert, toast } from '../composables/dialogs';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import { useNav } from '../composables/nav';
@@ -114,14 +115,74 @@ function pickGridTab(id: number) {
   gridTab.value = id;
   closeBubble();
 }
-/** The tapped square of the grid ("date|hour"), or null: its hour and % show in a bubble (no hover on a phone). */
+/** The tapped hour of the opened day ("date|hour"), or null: its words show under its row (no hover on a phone). */
 const gridPick = ref<string | null>(null);
-const gridPickLabel = computed(() => {
-  if (!gridPick.value) return null;
+/**
+ * The day opened from the grid (its date), or null: the 7 days. A day's row is one big target (its 24 squares are
+ * too small to tap one by one); the day opens as finger-sized hour blocks (WeekDayHours) in the grid's place.
+ */
+const openDate = ref<string | null>(null);
+const openDay = computed(() => (openDate.value ? (grid.value.find((d) => d.date === openDate.value) ?? null) : null));
+const openIndex = computed(() => (openDay.value ? grid.value.indexOf(openDay.value) : -1));
+const openPicked = computed(() => {
+  if (!gridPick.value || !openDate.value) return null;
   const [date, hour] = gridPick.value.split('|');
-  const h = grid.value.find((d) => d.date === date)?.hours.find((x) => x.hour === Number(hour));
-  return h ? hourSays(date, h, multiProps.value ? gridPropertyName.value : undefined) : null;
+  return date === openDate.value ? Number(hour) : null;
 });
+/** A day's full name: "Today · Fri, Dec 25", "Sat, Dec 26". */
+const dayTitle = (date: string) => {
+  const long = parseLocal(date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return date === localIso(now.value).slice(0, 10) ? `Today · ${long}` : long;
+};
+/** The day before or after, for ‹ and ›: "Sat, Dec 26" (null at either end of the week). */
+const neighbor = (k: number) => {
+  const d = grid.value[openIndex.value + k];
+  return d ? parseLocal(d.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : null;
+};
+function openDayAt(date: string) {
+  if (openDate.value !== date) gridPick.value = null;
+  openDate.value = date;
+}
+/** ‹ and ›: the day before or after, with no hour picked (the best sit's outline stays on its own day). */
+function stepDay(k: number) {
+  const d = grid.value[openIndex.value + k];
+  if (!d) return;
+  gridPick.value = null;
+  openDate.value = d.date;
+}
+/** Back to the 7 days, with the day's row on screen and given the focus (the page doesn't jump). */
+async function closeDay() {
+  const date = openDate.value;
+  openDate.value = null;
+  closeBubble();
+  await nextTick();
+  const row = gridEl.value?.querySelector<HTMLElement>(`[data-date="${date}"]`);
+  row?.focus?.({ preventScroll: true });
+  row?.scrollIntoView?.({ block: 'nearest' });
+}
+const pickHour = (hour: number | null) => {
+  gridPick.value = hour === null || !openDate.value ? null : `${openDate.value}|${hour}`;
+  if (hour === null) gridGo.value = [];
+};
+/** The opened day's hour in plain words (the property's name too, with several). */
+const openSays = (h: DayRow['hours'][number]) => hourSays(openDate.value ?? '', h, multiProps.value ? gridPropertyName.value : undefined);
+/** An hour is in shooting light unless the server's weather says it isn't. */
+const hourLive = (h: DayRow['hours'][number]) => (h.ts ? gridWeather.value.get(h.ts.slice(0, 13))?.shooting_light !== false : true);
+// a day that's no longer in the grid (another place picked, a new day): back to the 7 days
+watch(grid, (g) => {
+  if (openDate.value && !g.some((d) => d.date === openDate.value)) openDate.value = null;
+});
+// Android Back closes the opened day first, only while this screen is showing (it stays open on another tab)
+const pageShown = ref(false);
+let dayBack: { unregister: () => void } | null = null;
+watch([openDate, pageShown], ([d, shown]) => {
+  dayBack?.unregister();
+  dayBack = null;
+  if (!d || !shown) return;
+  const b = useBackButton(150, () => void closeDay()) as unknown;
+  dayBack = b && typeof (b as { unregister?: unknown }).unregister === 'function' ? (b as { unregister: () => void }) : null;
+});
+onUnmounted(() => dayBack?.unregister());
 /** The grid property's weather by hour, for the plain words in the bubble. */
 const gridWeather = computed(() => weatherByHour(fc.value, gridPropertyId.value));
 /** One square in plain words, the same as the web app's bubble: "Fri, Dec 25, 6–7 PM. Best time: 3 times better than usual, about 32%. …" */
@@ -137,27 +198,25 @@ const closeBubble = () => {
   gridGo.value = [];
 };
 /** A tap on a square picks it; a tap on the picked one again closes its bubble (✕ does too). */
-const tapCell = (date: string, hour: number) => {
-  if (gridPick.value === `${date}|${hour}`) closeBubble();
-  else gridPick.value = `${date}|${hour}`;
-};
 watch([animal, propertyId, cameraId], closeBubble);
 const gridEl = ref<HTMLElement | null>(null);
+const dayEl = ref<HTMLElement | null>(null);
 /** A sit's card link by its hour and day ("See this morning ›", "See tomorrow morning ›", "See Saturday evening ›"). */
 const sitSee = (w: ForecastWindow) => sitLinkAt(w.start, localIso().slice(0, 10));
 /**
  * A best-sit card tapped (as on the web app): the grid shows that sit's property (its tab, on "All properties"),
- * outlines its two hours, opens the bubble on the first one and brings it on screen (no smooth scroll when the
- * phone asks for reduced motion).
+ * opens its day, outlines its two hours, shows the first one's words and brings it on screen (no smooth scroll when
+ * the phone asks for reduced motion).
  */
 async function goSit(w: ForecastWindow) {
   if (gridTabs.value && w.property_id !== undefined) gridTab.value = w.property_id;
   const first = hourKey(w.start);
   gridGo.value = [first, hourKey(localIso(new Date(parseLocal(w.start).getTime() + 3600e3)))];
   const at = grid.value.flatMap((d) => d.hours.map((h) => ({ d, h }))).find(({ h }) => hourKey(h.ts) === first);
+  openDate.value = at ? at.d.date : null;
   gridPick.value = at ? `${at.d.date}|${at.h.hour}` : null;
   await nextTick();
-  const cell = gridEl.value?.querySelector<HTMLElement>(`[data-ts="${first}"]`) ?? gridEl.value;
+  const cell = dayEl.value?.querySelector<HTMLElement>(`[data-ts="${first}"]`) ?? gridEl.value;
   if (!cell) return;
   const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cell.focus?.({ preventScroll: true });
@@ -272,6 +331,7 @@ watch(
   },
 );
 onIonViewDidLeave(() => {
+  pageShown.value = false;
   stopBlockTimer();
   leftWith = selKey();
 });
@@ -294,6 +354,7 @@ const route = (() => {
 })();
 
 onIonViewWillEnter(async () => {
+  pageShown.value = true;
   if (!forecastServer.loaded) await loadPairing();
   const who = pairing.value ? `${pairing.value.url} ${pairing.value.token}` : '';
   if (who !== shownFor) {
@@ -392,6 +453,15 @@ const serverAttention = computed(
 const HEAT: Record<Heat, string> = { cold: '#5b8fd1', usual: '#9e9e95', warm: '#f39c34', hot: '#d84315' };
 const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: number) =>
   h.heat ? HEAT[h.heat] : `rgba(47, 93, 58, ${best ? Math.max(0.15, (h.p ?? h.ratio ?? 0) / best) : 0.15})`;
+/** The server's color band (q, 1-5, the web app's cut points) in the grid's four colors, for the hour blocks. */
+const Q_HEAT: Record<number, Heat> = { 1: 'cold', 2: 'cold', 3: 'usual', 4: 'warm', 5: 'hot' };
+/** An hour block's color (the server's q, else its heat, else the grid's shade) and the ink that reads on it. */
+const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
+  const heat = (typeof h.q === 'number' ? Q_HEAT[h.q] : undefined) ?? h.heat;
+  const bg = heat ? HEAT[heat] : cellColor(h, best);
+  const strong = best > 0 && (h.p ?? h.ratio ?? 0) / best > 0.55;
+  return { bg, fg: heat ? (heat === 'hot' ? '#fff' : '#111') : strong ? '#fff' : 'var(--ch-ink)' };
+};
 </script>
 
 <template>
@@ -527,36 +597,61 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
             <h3 v-else-if="gridHeading" class="pad grid-title" data-test="grid-heading">
               {{ gridHeading }}<span class="grid-how"> · to see another place, change Cameras at the top</span>
             </h3>
-            <div class="pad muted small grid-head" data-test="grid-which">
-              <span><b>Tap a square</b> to see that hour.</span>
+            <div v-show="!openDay" class="pad muted small grid-head" data-test="grid-which">
+              <span><b>Tap a day</b> to see its hours.</span>
             </div>
-            <div v-if="gridPickLabel" class="grid-bubble" role="status" data-test="grid-bubble">
-              <span>{{ gridPickLabel }}</span>
-              <button type="button" class="bubble-x" aria-label="Close" data-test="grid-bubble-close" @click="closeBubble">✕</button>
+            <!-- a day opened from its row: its hours as big blocks, in the grid's place (no overlay); ✕ Close or
+                 Android Back goes back to the 7 days -->
+            <div v-if="openDay" ref="dayEl">
+              <WeekDayHours
+                :day="openDay"
+                :title="dayTitle(openDay.date)"
+                :prev-label="neighbor(-1)"
+                :next-label="neighbor(1)"
+                :picked="openPicked"
+                :go="gridGo"
+                :says="openSays"
+                :colors="blockColors(openDay.best)"
+                :live="hourLive"
+                :usual="current?.usual"
+                :show-pct="current?.show_pct !== false"
+                @close="closeDay"
+                @prev="stepDay(-1)"
+                @next="stepDay(1)"
+                @pick="pickHour"
+              />
             </div>
-            <div ref="gridEl" class="grid">
-              <div v-for="d in grid" :key="d.date" class="grid-row">
+            <!-- the 7 days at a glance: each day's row is one big target (its squares are too small to tap one by one) -->
+            <div v-show="!openDay" ref="gridEl" class="grid" data-test="week-grid">
+              <button
+                v-for="d in grid"
+                :key="d.date"
+                type="button"
+                class="grid-row day-btn"
+                :data-date="d.date"
+                :aria-label="`${dayTitle(d.date)}: see its hours`"
+                data-test="grid-day"
+                @click="openDayAt(d.date)"
+              >
                 <span class="grid-day">{{ d.label }}</span>
-                <div class="cells">
-                  <button
+                <span class="cells" aria-hidden="true">
+                  <span
                     v-for="h in d.hours"
                     :key="h.hour"
-                    type="button"
                     class="cell"
-                    :class="{ past: h.past, picked: gridPick === `${d.date}|${h.hour}`, go: gridGo.includes(hourKey(h.ts)) }"
+                    :class="{ past: h.past, go: gridGo.includes(hourKey(h.ts)) }"
                     :data-ts="hourKey(h.ts) || undefined"
                     :style="{ background: cellColor(h, d.best), gridColumn: h.hour + 1 }"
-                    :aria-label="hourSays(d.date, h)"
-                    :aria-pressed="gridPick === `${d.date}|${h.hour}`"
-                    @click="tapCell(d.date, h.hour)"
                   />
-                </div>
-              </div>
+                </span>
+                <span class="chev" aria-hidden="true">›</span>
+              </button>
               <div class="grid-row axis">
                 <span class="grid-day" />
                 <div class="cells">
                   <span v-for="h in [0, 6, 12, 18]" :key="h" class="tick" :style="{ gridColumn: `${h + 1} / span 6` }">{{ h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p` }}</span>
                 </div>
+                <span class="chev" />
               </div>
               <div class="legend muted small">
                 <span><i :style="{ background: HEAT.cold }" /> quiet</span>
@@ -828,15 +923,45 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
   font-size: 12px;
 }
 .grid {
-  padding: 10px 12px;
+  padding: 6px 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 .grid-row {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* a day's row: one big target (48 px tall, the whole width), with a › and a pressed look */
+.day-btn {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ch-ink);
+  font: inherit;
+  text-align: left;
+}
+.day-btn:active {
+  background: var(--ch-control);
+}
+.day-btn:focus-visible {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: -2px;
+}
+.chev {
+  width: 14px;
+  flex-shrink: 0;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ch-sub);
+  text-align: center;
+}
+.axis {
+  padding: 0 4px;
 }
 .grid-day {
   width: 52px;
@@ -851,18 +976,9 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
   gap: 1px;
 }
 .cell {
-  height: 18px;
+  height: 26px;
   min-width: 0;
-  padding: 0;
-  border: 0;
   border-radius: 2px;
-}
-/* the tapped square: outlined, its hour and % in the bubble above the grid */
-.cell.picked {
-  outline: 2.5px solid var(--ch-ink);
-  outline-offset: 1px;
-  position: relative;
-  z-index: 1;
 }
 .grid-head {
   display: flex;
@@ -906,31 +1022,6 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
   font-size: 13px;
   font-weight: 400;
   color: var(--ch-sub);
-}
-.grid-bubble {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 12px;
-  padding: 8px 4px 8px 12px;
-  border-radius: 10px;
-  background: #222;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-}
-/* the bubble's close: a big enough target, never over the words */
-.bubble-x {
-  flex: none;
-  margin-left: auto;
-  min-width: 40px;
-  min-height: 40px;
-  margin-top: -6px;
-  margin-bottom: -6px;
-  border: 0;
-  background: none;
-  color: #fff;
-  font-size: 18px;
 }
 /* the best sit picked from its card: its two hours, outlined thick in ink with a white ring inside (it shows on
    every color) */

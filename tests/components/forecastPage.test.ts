@@ -16,6 +16,8 @@ vi.mock('../../src/lib/platform/share', async (orig) => ({
   }),
 }));
 const pushed = vi.hoisted(() => [] as string[]);
+/** Android Back handlers the screen registered, still registered (the last one runs first). */
+const backs = vi.hoisted(() => [] as { p: number; f: () => void }[]);
 vi.mock('@ionic/vue', () => {
   const pass = (name: string) => defineComponent({ name, setup: (_, { slots }) => () => h('div', { class: name }, slots.default?.()) });
   return {
@@ -27,6 +29,11 @@ vi.mock('@ionic/vue', () => {
     IonRefresher: pass('ion-refresher'),
     IonRefresherContent: pass('ion-refresher-content'),
     onIonViewDidLeave: (f: () => void) => leaveHooks.push(f),
+    useBackButton: (p: number, f: () => void) => {
+      const b = { p, f };
+      backs.push(b);
+      return { unregister: () => backs.splice(backs.indexOf(b), 1) };
+    },
     alertController: {
       create: vi.fn(async (o: { header?: string; message?: string }) => {
         alerts.push(o);
@@ -42,7 +49,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 }));
 
 import { getDb } from '../../src/lib/db';
-import { cachedForecast, DOWNGRADE_MESSAGE, FORECAST_SETUP_GUIDE_URL, forecastPick, forecastServer, manualPairing, pair, resetLaunchStateForTests, SETUP_REQUIRED_MESSAGE } from '../../src/lib/forecastServer';
+import { cachedForecast, DOWNGRADE_MESSAGE, FORECAST_SETUP_GUIDE_URL, forecastPick, forecastServer, localIso, manualPairing, pair, resetLaunchStateForTests, SETUP_REQUIRED_MESSAGE } from '../../src/lib/forecastServer';
 import { readFileSync } from 'node:fs';
 import ForecastPage from '../../src/views/ForecastPage.vue';
 
@@ -333,31 +340,124 @@ test('the Cameras picker (F6) shows only when there are two cameras to choose fr
   expect(cams.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['North tract', 'South tract']);
 });
 
-test('7-day grid (A13): a tap on a square shows its hour and % in a bubble (a phone has no hover); ✕ closes it', async () => {
+test('7-day grid: a day\'s row is one big target that opens its hours as big blocks; a block shows its words; ✕, Back, Prev/Next', async () => {
   properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [] }, { property_id: 2, name: 'South tract', cameras: [] }] };
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
-  expect(w.get('[data-test="grid-which"]').text()).toContain('Tap a square to see that hour.');
+  expect(w.get('[data-test="grid-which"]').text()).toContain('Tap a day to see its hours.');
   // no second picker in the grid's card (F6): the Cameras picker at the top rules it
   expect(w.find('[data-test="grid-property"]').exists()).toBe(false);
-  expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
-  const cell = w.get('button.cell');
+  // the squares aren't targets of their own any more: only the day rows are buttons
+  expect(w.findAll('button.cell')).toHaveLength(0);
+  const rows = w.findAll('button[data-test="grid-day"]');
+  expect(rows.length).toBeGreaterThan(0);
   const day = new Date(`${TOMORROW}T16:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  expect(rows[0].attributes('aria-label')).toBe(`${day}: see its hours`);
+  expect(rows[0].text()).toContain('›');
+  expect(backs).toHaveLength(0);
+  await rows[0].trigger('click');
+  // the day opens in the grid's place, with its title, a close, and the day before/after (none here: one day)
+  const panel = () => w.get('[data-test="day-panel"]');
+  expect(panel().get('[data-test="day-title"]').text()).toBe(day);
+  expect(w.get('[data-test="week-grid"]').attributes('style')).toContain('display: none');
+  expect(w.get('[data-test="day-prev"]').attributes('disabled')).toBeDefined();
+  expect(w.get('[data-test="day-next"]').attributes('disabled')).toBeDefined();
+  expect(backs.map((b) => b.p)).toEqual([150]);
+  const block = w.get('button[data-test="hour-block"]');
+  expect(block.text()).toBe('4 PMbest20%');
   // plain words, the same as the web app's bubble (F4): 20% against a usual 5% hour
-  expect(cell.attributes('aria-label')).toBe(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%.`);
-  await cell.trigger('click');
-  expect(w.get('[data-test="grid-bubble"]').text()).toContain(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%. North tract.`);
-  expect(cell.classes()).toContain('picked');
-  expect(cell.attributes('aria-pressed')).toBe('true');
+  expect(block.attributes('aria-label')).toBe(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%. North tract.`);
+  await block.trigger('click');
+  expect(w.get('[data-test="hour-says"]').text()).toContain(`${day}, 4–5 PM. Best time: 4 times better than usual, about 20%. North tract.`);
+  expect(block.classes()).toContain('picked');
+  expect(block.attributes('aria-pressed')).toBe('true');
   expect(w.find('[title]').exists()).toBe(false); // no hover-only tooltip left
-  // the same square again closes the bubble
-  await cell.trigger('click');
-  expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
-  // and so does its ✕
-  await cell.trigger('click');
-  await w.get('[data-test="grid-bubble-close"]').trigger('click');
-  expect(w.find('[data-test="grid-bubble"]').exists()).toBe(false);
-  expect(cell.classes()).not.toContain('picked');
+  // the same block again closes its words, and so does their ✕
+  await block.trigger('click');
+  expect(w.find('[data-test="hour-says"]').exists()).toBe(false);
+  await block.trigger('click');
+  await w.get('[data-test="hour-says-close"]').trigger('click');
+  expect(w.find('[data-test="hour-says"]').exists()).toBe(false);
+  // ✕ Close: back to the 7 days, Back handed back
+  await w.get('[data-test="day-close"]').trigger('click');
+  await flushPromises();
+  expect(w.find('[data-test="day-panel"]').exists()).toBe(false);
+  expect(w.get('[data-test="week-grid"]').attributes('style') ?? '').not.toContain('display: none');
+  expect(backs).toHaveLength(0);
+  // Android Back closes an opened day first
+  await rows[0].trigger('click');
+  expect(backs).toHaveLength(1);
+  backs.at(-1)!.f();
+  await flushPromises();
+  expect(w.find('[data-test="day-panel"]').exists()).toBe(false);
+  expect(backs).toHaveLength(0);
+});
+
+test('7-day grid: Prev/Next go day to day; shooting-light hours first, the night ones one tap away', async () => {
+  const AFTER = (() => { const d = new Date(`${TOMORROW}T12:00:00`); d.setDate(d.getDate() + 1); return localIso(d).slice(0, 10); })();
+  const hrs = (date: string) => Array.from({ length: 24 }, (_, h) => ({ ts: `${date}T${String(h).padStart(2, '0')}:00:00`, p: 0.05, heat: h === 7 ? 'hot' : 'usual' }));
+  const wx = (date: string) => Array.from({ length: 24 }, (_, h) => ({ ts: `${date}T${String(h).padStart(2, '0')}:00:00`, temp_f: 30, shooting_light: h >= 6 && h <= 18 }));
+  const body = { ...forecast, hours: [...wx(TOMORROW), ...wx(AFTER)], animals: { deer_all: { ...forecast.animals.deer_all, hours: [...hrs(TOMORROW), ...hrs(AFTER)] } } };
+  await pair(manualPairing(URL_, 'test-token'));
+  await withForecast(body, async () => {
+    const w = await show();
+    const rows = w.findAll('button[data-test="grid-day"]');
+    expect(rows).toHaveLength(2);
+    await rows[0].trigger('click');
+    const blocks = () => w.findAll('button[data-test="hour-block"]');
+    // 13 shooting-light hours first (6 AM to 6 PM); the 11 others folded under them
+    expect(blocks().map((b) => b.get('.hb-h').text())).toEqual(['6 AM', '7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM']);
+    expect(blocks()[1].text()).toBe('7 AMbest5%');
+    await w.get('[data-test="day-night"]').trigger('click');
+    expect(blocks()).toHaveLength(24);
+    expect(blocks()[13].get('.hb-h').text()).toBe('12 AM');
+    // three to a row
+    expect(w.findAll('.dayp-row').every((r) => r.findAll('button').length <= 3)).toBe(true);
+    // Next: the day after; Prev back; no Prev on the first day, no Next on the last
+    const title = () => w.get('[data-test="day-title"]').text();
+    const t0 = title();
+    expect(w.get('[data-test="day-prev"]').attributes('disabled')).toBeDefined();
+    await w.get('[data-test="day-next"]').trigger('click');
+    expect(title()).not.toBe(t0);
+    expect(w.get('[data-test="day-next"]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-test="day-prev"]').attributes('disabled')).toBeUndefined();
+    await w.get('[data-test="day-prev"]').trigger('click');
+    expect(title()).toBe(t0);
+  });
+});
+
+test('an hour the server has no chance for yet (p: null) says "not enough data", never "NaN%" or "0%"', async () => {
+  const { default: WeekDayHours } = await import('../../src/components/WeekDayHours.vue');
+  const day = { date: TOMORROW, label: 'Fri 1', best: 0.2, hours: [{ hour: 7, ts: `${TOMORROW}T07:00:00`, p: null as unknown as number, heat: 'warm' as const }, { hour: 8, ts: `${TOMORROW}T08:00:00`, p: 0.2, heat: 'hot' as const }] };
+  const w = mount(WeekDayHours, { props: { day, title: 'Fri', prevLabel: null, nextLabel: 'Sat 2', picked: null, go: [], says: () => 'words', colors: () => ({ bg: '#000', fg: '#fff' }), live: () => true } });
+  expect(w.findAll('[data-test="hour-block"]').map((b) => b.text())).toEqual(['7 AMbusynot enough data', '8 AMbest20%']);
+  await w.get('[data-test="day-next"]').trigger('click');
+  await w.findAll('[data-test="hour-block"]')[1].trigger('click');
+  expect(w.emitted('next')).toHaveLength(1);
+  expect(w.emitted('pick')).toEqual([[8]]);
+});
+
+test('hour blocks: the server\'s color band (q) picks the word; no percentage yet (show_pct false): "3 times usual" instead of a %', async () => {
+  const { default: WeekDayHours } = await import('../../src/components/WeekDayHours.vue');
+  const hrs = [
+    { hour: 6, ts: `${TOMORROW}T06:00:00`, p: null, ratio: 3.2, q: 5, heat: 'hot' as const },
+    { hour: 7, ts: `${TOMORROW}T07:00:00`, p: 0.12, ratio: 1, q: 3, heat: 'usual' as const },
+    { hour: 8, ts: `${TOMORROW}T08:00:00`, p: 0.02, ratio: 0.5, q: 2, heat: 'cold' as const },
+  ];
+  const props = { day: { date: TOMORROW, label: 'Fri 1', best: 0.2, hours: hrs as any }, title: 'Fri', prevLabel: null, nextLabel: null, picked: null, go: [], says: () => 'words', colors: () => ({ bg: '#000', fg: '#fff' }), live: () => true, usual: 0.05 };
+  let w = mount(WeekDayHours, { props: { ...props, showPct: false } });
+  expect(w.findAll('[data-test="hour-block"]').map((b) => b.text())).toEqual(['6 AMbest3 times usual', '7 AMusualabout usual', '8 AMquietbelow usual']);
+  w = mount(WeekDayHours, { props });
+  expect(w.findAll('[data-test="hour-block"]').map((b) => b.text())).toEqual(['6 AMbest3 times usual', '7 AMusual12%', '8 AMquiet2%']);
+});
+
+test('7-day grid: the day rows and hour blocks are finger-sized (48 px rows, blocks at least 48 by 72 px)', () => {
+  const page = readFileSync('src/views/ForecastPage.vue', 'utf8');
+  expect(page).toMatch(/\.day-btn \{\s*min-height: 48px;\s*width: 100%;/);
+  const blocks = readFileSync('src/components/WeekDayHours.vue', 'utf8');
+  expect(blocks).toMatch(/\.hb \{\s*min-height: 72px;\s*min-width: 48px;/);
+  expect(blocks).toMatch(/\.dayp-btn \{\s*min-height: 48px;/);
+  expect(blocks).toMatch(/grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
 });
 
 /** A forecast for two properties (blocks of their own), with a best sit at each. */
@@ -409,22 +509,27 @@ test('best-sit cards are buttons (F7): "See tomorrow morning ›" / "tomorrow ev
       await cards[0].trigger('click');
       await flushPromises();
       expect(tabs()[1].attributes('aria-pressed')).toBe('true');
-      const go = w.findAll('button.cell.go').map((c) => c.attributes('data-ts'));
+      // its day opens, the 2 hours outlined, the first one's words shown
+      expect(w.find('[data-test="day-panel"]').exists()).toBe(true);
+      const go = w.findAll('button[data-test="hour-block"].go').map((c) => c.attributes('data-ts'));
       expect(go).toEqual([`${TOMORROW}T07`, `${TOMORROW}T08`]);
-      expect(w.get(`[data-ts="${TOMORROW}T07"]`).classes()).toContain('picked');
-      expect(w.get('[data-test="grid-bubble"]').text()).toContain('7–8 AM');
-      expect(w.get('[data-test="grid-bubble"]').text()).toContain('Clear Creek');
+      expect(w.get(`button[data-ts="${TOMORROW}T07"]`).classes()).toContain('picked');
+      expect(w.get('[data-test="hour-says"]').text()).toContain('7–8 AM');
+      expect(w.get('[data-test="hour-says"]').text()).toContain('Clear Creek');
       expect(scrolled.at(-1).el.getAttribute('data-ts')).toBe(`${TOMORROW}T07`);
       expect(scrolled.at(-1).o).toMatchObject({ block: 'center', behavior: 'smooth' });
-      // ✕ clears the bubble and the outline (an obvious way back)
-      await w.get('[data-test="grid-bubble-close"]').trigger('click');
-      expect(w.findAll('button.cell.go')).toHaveLength(0);
+      // ✕ clears the words and the outline; ✕ Close goes back to the 7 days (an obvious way back)
+      await w.get('[data-test="hour-says-close"]').trigger('click');
+      expect(w.findAll('[data-test="hour-block"].go')).toHaveLength(0);
+      await w.get('[data-test="day-close"]').trigger('click');
+      await flushPromises();
+      expect(w.find('[data-test="day-panel"]').exists()).toBe(false);
       // reduced motion: no smooth scroll
       reduce = true;
       await w.findAll('button[data-test="win"]')[1].trigger('click');
       await flushPromises();
       expect(tabs()[0].attributes('aria-pressed')).toBe('true');
-      expect(w.findAll('button.cell.go').map((c) => c.attributes('data-ts'))).toEqual([`${TOMORROW}T16`, `${TOMORROW}T17`]);
+      expect(w.findAll('button[data-test="hour-block"].go').map((c) => c.attributes('data-ts'))).toEqual([`${TOMORROW}T16`, `${TOMORROW}T17`]);
       expect(scrolled.at(-1).o).toMatchObject({ behavior: 'auto' });
     });
   } finally {
@@ -449,7 +554,7 @@ test('one place or camera picked (F6): the grid shows a plain heading and how to
     // a tap on a card still outlines its hours (no tab to switch)
     await w.get('button[data-test="win"]').trigger('click');
     await flushPromises();
-    expect(w.findAll('button.cell.go').map((c) => c.attributes('data-ts'))).toEqual([`${TOMORROW}T16`, `${TOMORROW}T17`]);
+    expect(w.findAll('button[data-test="hour-block"].go').map((c) => c.attributes('data-ts'))).toEqual([`${TOMORROW}T16`, `${TOMORROW}T17`]);
   });
 });
 

@@ -876,9 +876,14 @@ async function main() {
       await page.locator('ion-toast').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
       await settle(1500);
       await shot('forecast');
-      // the best sit tapped (F7): the grid outlines its two hours, its first hour in plain words in the bubble
+      // Next 7 days: one row per day, each row one big target with a ›
+      await scrollTo(visible('[data-test="week-grid"]'), 'center');
+      await shot('forecast-week', { wait: 600 });
+      // the best sit tapped (F7): its day opens as big hour blocks, its two hours outlined, its first hour in words
+      await scrollTo(visible('button[data-test="win"]').first());
       await visible('button[data-test="win"]').first().click();
-      await shot('forecast-week', { wait: 1200 });
+      await shot('forecast-day', { wait: 1200 });
+      await visible('[data-test="day-close"]').click();
       // the Server button at the top right: the server's status and tools (A12)
       await visible('[data-test="server-button"]').click();
       await page.waitForURL(/\/forecast\/pair/);
