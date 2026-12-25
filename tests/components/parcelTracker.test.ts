@@ -1,6 +1,7 @@
 /** The permission tracker: the always-visible storage note (stronger in New Jersey) and named boxes. Real SQL. */
 import { flushPromises, mount } from '@vue/test-utils';
 
+const leave = vi.hoisted(() => [] as (() => void)[]);
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), navigate: vi.fn(), canGoBack: () => true }));
 vi.mock('@ionic/vue', async () => {
   const { defineComponent, h } = await import('vue');
@@ -10,6 +11,7 @@ vi.mock('@ionic/vue', async () => {
     IonPage: slot('IonPage'), IonTitle: slot('IonTitle'), IonToolbar: slot('IonToolbar'), IonFooter: slot('IonFooter'),
     useIonRouter: () => router,
     useBackButton: () => {},
+    onIonViewWillLeave: (fn: () => void) => leave.push(fn),
   };
 });
 const route = vi.hoisted(() => ({ params: { key: '' } as Record<string, string>, query: {} as Record<string, string> }));
@@ -84,4 +86,69 @@ test('a link to land that is not on this phone shows a plain message and a way b
   expect(empty.exists()).toBe(true);
   expect(empty.text()).toContain("This land isn't on this phone");
   expect(empty.findAll('button').some((b) => b.text().includes('Back to the map'))).toBe(true);
+});
+
+describe('fewest taps: a status tap saves, typed changes save on leaving', () => {
+  const contact = async (key: string) => (await getDb()).first<{ status: string; owner: string | null; notes: string | null }>(
+    'SELECT status, owner, notes FROM landowner_contacts WHERE feature_key = ?', key);
+  const chip = (w: Awaited<ReturnType<typeof open>>, label: string) => w.findAll('.chips button, .chips .chip, .chips *').find((c) => c.text() === label)!;
+
+  test('tapping a status saves it at once, with no Save tap', async () => {
+    await parcel('test:tap', -108.47, 33.32);
+    const w = await open('test:tap');
+    await chip(w, 'Letter sent').trigger('click');
+    await flushPromises();
+    expect((await contact('test:tap'))?.status).toBe('letter');
+    await chip(w, 'Called / visited').trigger('click');
+    await flushPromises();
+    expect((await contact('test:tap'))?.status).toBe('called');
+    w.unmount();
+  });
+
+  test('"Not contacted" on land you do not track yet adds nothing', async () => {
+    await parcel('test:none', -108.48, 33.33);
+    const w = await open('test:none');
+    await chip(w, 'Not contacted').trigger('click');
+    w.unmount();
+    await flushPromises();
+    expect(await contact('test:none')).toBeFalsy();
+  });
+
+  test('a typed name and notes are kept when you go Back without tapping Save', async () => {
+    await parcel('test:back', -108.49, 33.34);
+    const w = await open('test:back');
+    await w.findAll('label.field')[0].find('input').setValue('Pat Example');
+    await w.findAll('label.field')[3].find('textarea').setValue('Gate code is with the neighbor');
+    w.unmount();
+    await flushPromises();
+    expect(await contact('test:back')).toEqual({ status: 'none', owner: 'Pat Example', notes: 'Gate code is with the neighbor' });
+  });
+
+  test('leaving to another screen (the page stays in the stack) saves too; nothing changed saves nothing', async () => {
+    await parcel('test:leave', -108.50, 33.35);
+    leave.length = 0;
+    const w = await open('test:leave');
+    leave.forEach((fn) => fn());
+    await flushPromises();
+    expect(await contact('test:leave')).toBeFalsy();
+    await w.findAll('label.field')[1].find('input').setValue('555-0100');
+    leave.forEach((fn) => fn());
+    await flushPromises();
+    await expect((await getDb()).first('SELECT phone FROM landowner_contacts WHERE feature_key = ?', 'test:leave')).resolves.toEqual({ phone: '555-0100' });
+    w.unmount();
+  });
+
+  test('Remove from contacts is not undone by the save on leaving', async () => {
+    await parcel('test:rm', -108.51, 33.36);
+    const w = await open('test:rm');
+    await chip(w, 'Denied').trigger('click');
+    await flushPromises();
+    await w.findAll('label.field')[3].find('textarea').setValue('typed, then removed');
+    const rm = w.findAll('button').find((b) => b.text().includes('Remove from contacts'))!;
+    await rm.trigger('click');
+    await flushPromises();
+    w.unmount();
+    await flushPromises();
+    expect(await contact('test:rm')).toBeFalsy();
+  });
 });

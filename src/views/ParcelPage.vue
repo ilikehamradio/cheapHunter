@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { onIonViewWillLeave } from '@ionic/vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import OfficialRecordButton from '../components/OfficialRecordButton.vue';
 import PermissionDocs from '../components/PermissionDocs.vue';
@@ -45,10 +46,14 @@ const saved = ref(false);
 const tracked = ref(false);
 /** The link names land that isn't on this phone (an old link, or the area was removed). */
 const missing = ref(false);
+/** The tracker's boxes as last loaded or saved: anything different is unsaved. */
+const form = () => JSON.stringify([status.value, contactName.value.trim(), phone.value, email.value, notes.value]);
+const loaded = ref(form());
 
 watch(
   () => route.params.key as string | undefined,
   async (key) => {
+    saveIfChanged(); // the screen reused for other land: the last one's typed changes first
     if (!key) return;
     const row = await getFeature(key);
     land.value = null;
@@ -64,6 +69,7 @@ watch(
     phone.value = c?.phone ?? '';
     email.value = c?.email ?? '';
     notes.value = c?.notes ?? '';
+    loaded.value = form();
   },
   { immediate: true },
 );
@@ -79,6 +85,7 @@ const county = computed(() => (!withheld.value ? f.value?.county ?? null : null)
 
 async function save() {
   if (!f.value) return;
+  loaded.value = form();
   await saveContact({
     feature_key: f.value.key,
     owner: contactName.value.trim() || null,
@@ -92,6 +99,19 @@ async function save() {
   saved.value = true;
   setTimeout(() => (saved.value = false), 1500);
 }
+/**
+ * A status tap is saved at once (on a parcel you track, or any status but "Not contacted"): no Save tap for a quick
+ * update. Typed changes are saved when you leave the screen, so Back never loses them.
+ */
+async function pickStatus(id: string) {
+  status.value = id;
+  if (tracked.value || id !== 'none') await save();
+}
+function saveIfChanged() {
+  if (f.value && !missing.value && form() !== loaded.value) void save();
+}
+onIonViewWillLeave(saveIfChanged);
+onBeforeUnmount(saveIfChanged);
 async function removeContact() {
   if (!f.value) return;
   const ok = await confirmDialog(
@@ -102,6 +122,10 @@ async function removeContact() {
   );
   if (!ok) return;
   await deleteContact(f.value.key);
+  tracked.value = false;
+  status.value = 'none';
+  contactName.value = phone.value = email.value = notes.value = '';
+  loaded.value = form();
   mapBus.bumpData();
   back();
 }
@@ -163,7 +187,7 @@ async function share() {
 
       <UiSection v-if="!isPublic" title="Permission tracker">
         <div class="chips" style="padding: 12px 12px 0">
-          <UiChip v-for="c in CONTACT_STATUSES" :key="c.id" :label="c.label" :active="status === c.id" :color="c.color" @click="status = c.id" />
+          <UiChip v-for="c in CONTACT_STATUSES" :key="c.id" :label="c.label" :active="status === c.id" :color="c.color" @click="pickStatus(c.id)" />
         </div>
         <div class="form">
           <div class="keep" :class="{ nj: withheld }" role="note" data-test="contact-note">

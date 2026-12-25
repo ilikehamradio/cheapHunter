@@ -15,9 +15,9 @@ add a password when you back up.
 1. Tap a parcel, then **Details**.
 2. Scroll to **Permission tracker**.
 3. Tap a status: **Not contacted**, **Letter sent**, **Called / visited**, **Waiting on reply**, **Permission
-   granted** or **Denied**.
-4. If you like, type the landowner's name, phone, email and notes.
-5. Tap **Save**. With a phone number, a **Call** button appears.
+   granted** or **Denied**. It's saved as soon as you tap it.
+4. If you like, type the landowner's name, phone, email and notes. Tap **Save**, or just go back: what you typed is
+   saved when you leave. With a phone number, a **Call** button appears.
 
 ![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission](../images/land-permission-tracker.webp)
 
