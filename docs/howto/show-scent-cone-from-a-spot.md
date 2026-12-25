@@ -25,4 +25,4 @@ Tap the wind label to bring the cone back into view after moving the map, or tap
 card to fly back to the spot. Tap its **X** to hide the cone.
 
 The wind updates by itself each hour while the cone is on. With no signal, the label adds when the saved forecast is
-from (**Wind as of 6:42 AM**).
+from (**as of 6:42 AM**).

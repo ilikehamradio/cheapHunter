@@ -31,7 +31,8 @@ disclaimers: weather-credit, gps-accuracy
   anything.
 - The last forecast is kept, so the cone works offline until it runs out. When the wind shown comes from that saved
   copy (no signal, or the weather service didn't answer), the label says so with the time it was saved:
-  **Wind as of 6:42 AM**. Once you have signal, it updates by itself.
+  **Wind as of 6:42 AM** (on most phones just **as of 6:42 AM**, so it fits beside **From:**). Once you have
+  signal, it updates by itself.
 - Wind in the woods swirls: use it as a guide.
 
-![The wind label with no signal: Wind SW 6 mph, scent to NE, From: you, Wind as of 10:45 AM](../images/wind-scent-cone-saved.webp)
+![The wind label with no signal: Wind SW 6 mph, scent to NE, From: you, as of 10:45 AM](../images/wind-scent-cone-saved.webp)

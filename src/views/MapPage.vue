@@ -46,7 +46,7 @@ import { getFeature, kvGet, kvSet, type FeatureRow } from '../lib/db';
 import { isLandChoice, landChoices } from '../lib/landCard';
 import WelcomeCard from '../components/WelcomeCard.vue';
 import { tracking, visibleTracksGeoJSON } from '../lib/tracking';
-import { createConeWind, windAsOfLabel } from '../lib/coneWind';
+import { createConeWind, windAsOfLabel, windAsOfTime } from '../lib/coneWind';
 import type { HourlyPeriod } from '../lib/weather';
 import { coneView, onScreen, scentFrom, scentOrigin, windCell, type ScreenArea } from '../lib/scentCone';
 import { returnLabel, returnZoom, spotOffCenter } from '../lib/spotReturn';
@@ -393,6 +393,8 @@ const wind = ref<HourlyPeriod | null>(null);
 /** When the saved copy the wind shown comes from was fetched, if it couldn't be refreshed (the label says so). */
 const windAsOf = ref<number | null>(null);
 const windAsOfText = computed(() => (windAsOf.value != null ? windAsOfLabel(windAsOf.value) : null));
+/** Just the time ("6:42 AM"): the label's "Wind " word drops out on a narrow phone. */
+const windAsOfAt = computed(() => (windAsOf.value != null ? windAsOfTime(windAsOf.value) : null));
 /** Where the map center was when the cone was turned on: its start with no spot selected and no GPS fix. */
 const coneCenter = ref<[number, number] | null>(null);
 /** The cone's start: the selected spot (where it is while being moved), else the asked-for spot, you, the map center. */
@@ -1716,7 +1718,7 @@ function fly(t: typeof mapBus.flyTarget) {
                        line if there's no room beside the name) -->
                   <span class="wind-from" data-test="wind-from">
                     <span class="wind-from-name">{{ coneFrom }}<template v-if="coneHidden && !windAsOfText"> · tap to show</template></span>
-                    <span v-if="windAsOfText" class="wind-asof" data-test="wind-asof">{{ windAsOfText }}<template v-if="coneHidden"> · tap to show</template></span>
+                    <span v-if="windAsOfText" class="wind-asof" data-test="wind-asof"><span class="wind-asof-word">Wind </span>as of {{ windAsOfAt }}<template v-if="coneHidden"> · tap to show</template></span>
                   </span>
                 </span>
               </button>
@@ -2081,6 +2083,19 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 .wind-asof::before {
   content: '· ';
+}
+/* a narrow phone: just "as of 6:42 AM", on the same line as "From: …" (a long spot name is cut short instead), so the
+   label keeps its height and stays clear of the map buttons' labels */
+@media (max-width: 360px) {
+  .wind-asof-word {
+    display: none;
+  }
+  .wind-from {
+    flex-wrap: nowrap;
+  }
+  .wind-asof {
+    flex: none;
+  }
 }
 .wind-from {
   font-size: 12px;

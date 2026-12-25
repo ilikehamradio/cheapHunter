@@ -43,13 +43,19 @@ export function nextBoundary(f: Forecast, now: number): number | null {
   return ahead.length ? Math.min(...ahead) : null;
 }
 
-/** The label's words: "Wind as of 6:42 AM" today, "Wind as of 6:42 AM Tue" for an older copy. */
-export function windAsOfLabel(ms: number, now = Date.now()): string {
+/** When the saved copy is from: "6:42 AM" today, "6:42 AM Tue" for an older copy. */
+export function windAsOfTime(ms: number, now = Date.now()): string {
   const d = new Date(ms);
   const today = new Date(now);
   const sameDay = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
-  return `Wind as of ${sameDay ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : savedAtLabel(ms, now)}`;
+  return sameDay ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : savedAtLabel(ms, now);
 }
+
+/**
+ * The label's words: "Wind as of 6:42 AM". On a narrow phone (360 px and below) the label shows just "as of 6:42 AM"
+ * (MapPage hides the "Wind " word), so it stays on one line beside "From: …", clear of the map buttons' labels.
+ */
+export const windAsOfLabel = (ms: number, now = Date.now()) => `Wind as of ${windAsOfTime(ms, now)}`;
 
 export type ConeWindController = {
   /** The cone starts in this weather cell (turned on, or moved to another cell). Keeps the wind shown until it's in. */

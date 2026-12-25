@@ -4,7 +4,7 @@
  * refreshed is labeled with its time. Demo data only (the Gila, New Mexico demo location).
  */
 import { readFileSync } from 'node:fs';
-import { createConeWind, HOUR_SLACK_MS, LABEL_GRACE_MS, nextBoundary, windAsOfLabel, type ConeWind } from '../../src/lib/coneWind';
+import { createConeWind, HOUR_SLACK_MS, LABEL_GRACE_MS, nextBoundary, windAsOfLabel, windAsOfTime, type ConeWind } from '../../src/lib/coneWind';
 import type { Forecast } from '../../src/lib/weather';
 
 const LAT = 33.3;
@@ -223,6 +223,12 @@ describe('MapPage wiring', () => {
     expect(src).toMatch(/stopResume = onAppResume\(\(\) => \{[\s\S]*?refreshWind\(\);/);
     expect(src).toContain("window.addEventListener('online', refreshWind);");
     expect(src).toContain("window.removeEventListener('online', refreshWind);");
+  });
+  test('a narrow phone (360 px and below): just "as of 6:42 AM", kept on one line with "From: …" (G1)', () => {
+    expect(windAsOfTime(T0 + 42 * 60e3, T0 + H)).toMatch(/^6:42\sAM$/);
+    const narrow = src.slice(src.indexOf('@media (max-width: 360px) {'));
+    expect(narrow).toMatch(/^@media \(max-width: 360px\) \{\s*\.wind-asof-word \{\s*display: none;\s*\}\s*\.wind-from \{\s*flex-wrap: nowrap;\s*\}\s*\.wind-asof \{\s*flex: none;/);
+    expect(src).toContain('const windAsOfAt = computed(() => (windAsOf.value != null ? windAsOfTime(windAsOf.value) : null));');
   });
   test('the label carries the saved copy\'s time for screen readers too', () => {
     expect(src).toMatch(/\$\{windAsOfText \? ` \$\{windAsOfText\}, from the forecast saved then\.` : ''\}/);
