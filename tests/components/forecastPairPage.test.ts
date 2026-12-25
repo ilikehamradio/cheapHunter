@@ -15,6 +15,7 @@ const backHandlers = vi.hoisted(() => [] as ((next: () => void) => void)[]);
 const query = vi.hoisted(() => ({ value: {} as Record<string, string> }));
 vi.mock('@ionic/vue', () => ({
   onIonViewWillEnter: (f: () => void) => onMounted(f),
+  onIonViewDidLeave: vi.fn(),
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: {
     create: vi.fn(async (o: { header?: string; message?: string; buttons?: unknown[] }) => {

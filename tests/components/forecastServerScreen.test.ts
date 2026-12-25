@@ -19,6 +19,7 @@ vi.mock('../../src/lib/platform/share', async (orig) => ({
 }));
 vi.mock('@ionic/vue', () => ({
   onIonViewWillEnter: (f: () => void) => onMounted(f),
+  onIonViewDidLeave: vi.fn(),
   useIonRouter: () => ({ push: vi.fn((p: string) => pushed.push(p)), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: {
     create: vi.fn(async (o: { header?: string; message?: string; buttons?: unknown[] }) => {
@@ -42,6 +43,9 @@ const URL_ = 'https://forecast.example.com';
 /** More fields GET /status answers with. */
 let statusExtra: Record<string, unknown> = {};
 let down = new Set<string>();
+/** What GET /recheck answers (null: an older server, 404), and the calls made to it. */
+let recheckState: any = null;
+const recheckCalls: { path: string; body: any; tok: string }[] = [];
 /** A photo a few minutes ago, in the server's local-time form (never yesterday). */
 const recentTs = (() => {
   const now = new Date();
@@ -57,6 +61,8 @@ beforeEach(async () => {
   forecastServer.blocked = null;
   statusExtra = {};
   down = new Set();
+  recheckState = null;
+  recheckCalls.length = 0;
   alerts.length = 0;
   opened.length = 0;
   pushed.length = 0;
@@ -78,6 +84,19 @@ beforeEach(async () => {
       if (tok !== 'test-token') return res(403, {});
       statusExtra = { ...statusExtra, update_check: JSON.parse(init.body).enabled };
       return res(200, { version: '0.1.29', update_check: statusExtra.update_check, update_available: false, latest_version: null, checked_at: null, release_url: null });
+    }
+    if (path.startsWith('/api/v1/recheck')) {
+      if (tok !== 'test-token') return res(403, {});
+      if (!recheckState) return res(404, {});
+      recheckCalls.push({ path, body: init.body ? JSON.parse(init.body) : undefined, tok });
+      if (path === '/api/v1/recheck/pause') recheckState.job.paused = true;
+      if (path === '/api/v1/recheck/resume') recheckState.job.paused = false;
+      if (path === '/api/v1/recheck/notice/dismiss') recheckState.notice = null;
+      if (path === '/api/v1/recheck/undo') {
+        recheckState.runs[0].undone = true;
+        return res(200, { photos: 7, ...recheckState });
+      }
+      return res(200, recheckState);
     }
     return res(404, {});
   });
@@ -336,3 +355,85 @@ describe('check for new versions (the server’s setting)', () => {
   });
 });
 
+
+describe('Animal model: checking photos again after a better model (BioCLIP 2)', () => {
+  const running = () => ({
+    job: { id: 1, job: 'recheck:1', embed: true, done: 400, total: 1000, photos_total: 300, changed: 25, paused: false, minutes_left: 3 },
+    notice: { from: 'bioclip', to: 'bioclip2', name: 'BioCLIP 2', from_name: 'BioCLIP' },
+    below: 0.6,
+    model: { id: 'bioclip2', name: 'BioCLIP 2' },
+    runs: [],
+  });
+
+  test('the progress, the time left and the notice; Pause then Resume, with the admin key only', async () => {
+    recheckState = running();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const card = w.get('[data-test="recheck"]');
+    expect(card.text()).toContain('Now using BioCLIP 2, a better animal model');
+    expect(card.text()).toContain('Your own fixes stay');
+    const job = w.get('[data-test="recheck-job"]').text();
+    expect(job).toContain('Checking photos again: 40% (400 of 1,000 animals)');
+    expect(job).toContain('About 3 min left');
+    expect(job).toContain('25 labels changed so far');
+    expect(job).toContain('New photos come first');
+    expect(w.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('40');
+    // between Server tools and Status
+    const t = w.text();
+    expect(t.indexOf('Server tools')).toBeLessThan(t.indexOf('Animal model'));
+    expect(t.indexOf('Animal model')).toBeLessThan(t.indexOf('Photos up to'));
+
+    await w.get('[data-test="recheck-pause"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="recheck-job"]').text()).toContain('Paused: 40%');
+    expect(w.get('[data-test="recheck-job"]').text()).toContain('Resume to carry on where it stopped');
+    expect(w.get('[data-test="recheck-pause"]').text()).toContain('Resume');
+    await w.get('[data-test="recheck-pause"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="recheck-pause"]').text()).toContain('Pause');
+    expect(recheckCalls.map((c) => c.path)).toEqual(expect.arrayContaining(['/api/v1/recheck/pause', '/api/v1/recheck/resume']));
+    expect(recheckCalls.every((c) => c.tok === 'test-token')).toBe(true);
+  });
+
+  test('the notice closes with its ✕ (on the server, for the web page too)', async () => {
+    recheckState = running();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await w.get('[data-test="recheck-notice-hide"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="recheck-notice"]').exists()).toBe(false);
+    expect(recheckCalls.some((c) => c.path === '/api/v1/recheck/notice/dismiss')).toBe(true);
+    expect(w.find('[data-test="recheck-job"]').exists()).toBe(true);
+  });
+
+  test('done: the last check can be undone, after a question; the owner’s fixes stay', async () => {
+    recheckState = { ...running(), job: null, notice: null, runs: [{ job: 'recheck:1', boxes: 12, photos: 7, at: '2026-12-20T09:00:00', undone: false }] };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const undo = w.get('[data-test="recheck-undo"]');
+    expect(undo.text()).toContain('The last check changed 7 photos (12 animals)');
+    await undo.trigger('click');
+    await flushPromises();
+    expect(alerts.some((a) => a.header === 'Undo the last check?' && /Your own fixes stay/.test(a.message ?? ''))).toBe(true);
+    expect(recheckCalls.find((c) => c.path === '/api/v1/recheck/undo')?.body).toEqual({ job: 'recheck:1' });
+    expect(w.find('[data-test="recheck"]').exists()).toBe(false);
+  });
+
+  test('nothing running, nothing to undo, an older server or a share key: no card, nothing asked', async () => {
+    recheckState = { ...running(), job: null, notice: null };
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    expect(w.find('[data-test="recheck"]').exists()).toBe(false);
+    w.unmount();
+    recheckState = null;
+    w = await show();
+    expect(w.find('[data-test="recheck"]').exists()).toBe(false);
+    w.unmount();
+    recheckState = running();
+    recheckCalls.length = 0;
+    await pair(manualPairing(URL_, 'chs_share'));
+    w = await show();
+    expect(w.find('[data-test="recheck"]').exists()).toBe(false);
+    expect(recheckCalls).toEqual([]);
+  });
+});

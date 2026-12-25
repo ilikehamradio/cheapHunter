@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Clipboard } from '@capacitor/clipboard';
-import { onIonViewWillEnter, useBackButton } from '@ionic/vue';
+import { onIonViewDidLeave, onIonViewWillEnter, useBackButton } from '@ionic/vue';
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import { routeLocationKey } from 'vue-router';
 import ForecastConnectChoices, { type ConnectWay } from '../components/ForecastConnectChoices.vue';
@@ -20,6 +20,7 @@ import {
 import { openExternal } from '../lib/platform/share';
 import { scanQrWithCamera } from '../lib/qrDecode';
 import { cameraLabels } from '../lib/serverUpload';
+import { dismissRecheckNotice, getRecheck, pauseRecheck, recheckLine, recheckSub, runLine, undoRecheck, type RecheckState } from '../lib/serverRecheck';
 import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 
 const { router } = useNav();
@@ -81,7 +82,84 @@ onMounted(async () => {
 // each time the screen shows (first time, and back from Upload, Storage or Server settings)
 onIonViewWillEnter(async () => {
   if (!forecastServer.loaded) await loadPairing();
-  await loadStatus();
+  onScreen = true;
+  await Promise.all([loadStatus(), loadRecheck()]);
+});
+
+/**
+ * "Checking photos again" (serverRecheck.ts): the server's background re-check after a better animal model, with
+ * Pause and Resume, its notice and an Undo of the last check. Refreshed every 15 s while one runs and this screen
+ * shows; never with a share key.
+ */
+const recheck = ref<RecheckState | null>(null);
+const recheckBusy = ref(false);
+let recheckTimer: ReturnType<typeof setTimeout> | null = null;
+let onScreen = false;
+function stopRecheckPoll() {
+  if (recheckTimer) clearTimeout(recheckTimer);
+  recheckTimer = null;
+}
+async function loadRecheck() {
+  stopRecheckPoll();
+  if (!admin.value || forecastServer.blocked) {
+    recheck.value = null;
+    return;
+  }
+  try {
+    recheck.value = await getRecheck();
+  } catch {
+    // offline: keep what was shown
+  }
+  if (onScreen && recheck.value?.job && !recheck.value.job.paused) recheckTimer = setTimeout(() => void loadRecheck(), 15000);
+}
+const recheckShown = computed(() => !!recheck.value && !!(recheck.value.job || recheck.value.notice || recheck.value.lastRun));
+const recheckPct = computed(() => {
+  const j = recheck.value?.job;
+  return j && j.total ? Math.floor((100 * j.done) / j.total) : 0;
+});
+async function toggleRecheck() {
+  const j = recheck.value?.job;
+  if (!j || recheckBusy.value) return;
+  recheckBusy.value = true;
+  try {
+    recheck.value = await pauseRecheck(!j.paused);
+    await toast(recheck.value.job?.paused ? 'Paused' : 'Checking again');
+  } catch (e) {
+    await showAlert("Couldn't change it", explainError(e));
+  } finally {
+    recheckBusy.value = false;
+    void loadRecheck();
+  }
+}
+async function closeRecheckNotice() {
+  try {
+    recheck.value = await dismissRecheckNotice();
+  } catch (e) {
+    await showAlert("Couldn't close the note", explainError(e));
+  }
+}
+async function undoLastRecheck() {
+  const r = recheck.value?.lastRun;
+  if (!r || recheckBusy.value) return;
+  if (!(await confirmDialog('Undo the last check?', `${runLine(r)}. Undo puts back the labels it replaced. Your own fixes stay as they are.`, 'Undo'))) return;
+  recheckBusy.value = true;
+  try {
+    const { photos, state } = await undoRecheck(r.job);
+    recheck.value = state;
+    await toast(photos === 1 ? '1 photo put back' : `${photos.toLocaleString()} photos put back`);
+  } catch (e) {
+    await showAlert("Couldn't undo it", explainError(e));
+  } finally {
+    recheckBusy.value = false;
+  }
+}
+onIonViewDidLeave(() => {
+  onScreen = false;
+  stopRecheckPoll();
+});
+onBeforeUnmount(() => {
+  onScreen = false;
+  stopRecheckPoll();
 });
 
 /** Check for new versions (the server's own setting, off by default; serverUpdates.ts): read from the status. */
@@ -365,6 +443,45 @@ const cameras = computed(() => {
       </UiRow>
     </UiSection>
 
+    <UiSection v-if="admin && recheckShown && recheck" title="Animal model" data-test="recheck">
+      <div v-if="recheck.notice" class="update-notice">
+        <UiRow
+          class="update-notice-row"
+          icon="paw"
+          icon-color="var(--ch-brand-ink)"
+          :label="`Now using ${recheck.notice.name}, a better animal model`"
+          sub="Photos it was unsure about are being checked again, in the background. Your own fixes stay."
+          data-test="recheck-notice"
+        />
+        <button type="button" class="update-x" aria-label="OK, got it" data-test="recheck-notice-hide" @click="closeRecheckNotice">
+          <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
+        </button>
+      </div>
+      <div v-if="recheck.job" class="pad recheck-job" data-test="recheck-job">
+        <div class="recheck-line">{{ recheckLine(recheck.job) }}</div>
+        <div class="bar" role="progressbar" aria-label="Checking photos again" :aria-valuenow="recheckPct" aria-valuemin="0" aria-valuemax="100">
+          <div class="fill" :class="{ paused: recheck.job.paused }" :style="{ width: `${recheckPct}%` }" />
+        </div>
+        <div class="muted small">{{ recheckSub(recheck.job) }}</div>
+        <UiButton
+          :title="recheck.job.paused ? 'Resume' : 'Pause'"
+          kind="secondary"
+          :icon="recheck.job.paused ? 'play' : 'pause'"
+          :loading="recheckBusy"
+          data-test="recheck-pause"
+          @click="toggleRecheck"
+        />
+      </div>
+      <UiRow
+        v-if="recheck.lastRun && !recheck.job"
+        icon="undo"
+        :label="runLine(recheck.lastRun)"
+        sub="Tap to undo it. See each photo, old against new, in the web control panel → Models."
+        data-test="recheck-undo"
+        @click="undoLastRecheck"
+      />
+    </UiSection>
+
     <UiSection v-if="admin && status" title="Status" data-test="server-status">
       <div v-if="updateNotice" class="update-notice">
         <UiRow
@@ -445,6 +562,35 @@ const cameras = computed(() => {
 </template>
 
 <style scoped>
+.recheck-job {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.recheck-line {
+  font-weight: 600;
+}
+.recheck-job .bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ch-line);
+  overflow: hidden;
+}
+.recheck-job .fill {
+  height: 100%;
+  background: var(--ch-brand);
+  border-radius: 5px;
+  transition: width 0.4s ease;
+}
+.recheck-job .fill.paused {
+  opacity: 0.5;
+}
+.recheck-job .small {
+  font-size: 13px;
+  margin: 0;
+}
 .update-notice {
   display: flex;
   align-items: center;

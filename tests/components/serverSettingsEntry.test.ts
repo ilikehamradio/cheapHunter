@@ -6,6 +6,7 @@ import { defineComponent, h, onMounted } from 'vue';
 const opened = vi.hoisted(() => [] as { url: string; code: string }[]);
 vi.mock('@ionic/vue', () => ({
   onIonViewWillEnter: (f: () => void) => onMounted(f),
+  onIonViewDidLeave: vi.fn(),
   useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: { create: vi.fn(async () => ({ present: async () => {}, onDidDismiss: async () => ({ role: 'cancel' }) })) },
   useBackButton: vi.fn(),

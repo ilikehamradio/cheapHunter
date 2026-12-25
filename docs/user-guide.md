@@ -124,6 +124,7 @@ and [Move around the map](#move-around-the-map).
   - [Share your forecast with a hunting buddy](#share-your-forecast-with-a-hunting-buddy)
   - [Change, revoke or remake a share key](#change-revoke-or-remake-a-share-key)
   - [Upload trail-camera photos to your forecast server](#upload-trail-camera-photos-to-your-forecast-server)
+  - [See your server check photos again with a better animal model](#see-your-server-check-photos-again-with-a-better-animal-model)
   - [Check your server's photo drive and copies](#check-your-servers-photo-drive-and-copies)
   - [Send photos with an SFTP app (the SFTP inbox)](#send-photos-with-an-sftp-app-the-sftp-inbox)
   - [Copy photos from a camera's SD card into your server](#copy-photos-from-a-cameras-sd-card-into-your-server)
@@ -2349,6 +2350,9 @@ panel and Check for new versions.
 
 A newer server version? See [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version).
 
+Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
+[See your server check photos again with a better animal model](#see-your-server-check-photos-again-with-a-better-animal-model).
+
 "No location set: no weather forecast" means the server needs its location: tap it to set it in
 [Server settings](#change-your-servers-settings-from-the-app).
 
@@ -2533,6 +2537,40 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
 > - **Check your state's regulations:** Seasons, legal shooting light and land access shown here can be wrong: always check your state's regulations. [More](#check-your-states-regulations)
 > - **Plain http isn't encrypted:** Over plain http, anyone along the way can read what's sent, including your server's key. [More](#plain-http-isnt-encrypted)
+
+[Back to contents](#contents)
+
+### See your server check photos again with a better animal model
+
+*After your server moves to a better animal model (BioCLIP 2), tap Server on the forecast; Animal model shows how far it is, with Pause and Resume, and Undo once it's done.*
+
+Admin access key only.
+
+When your server gets a better animal model (BioCLIP 2), it reads the photos it was unsure about again, with the
+new model, in the background. New photos always come first.
+
+1. On the forecast, tap **Server** at the top right.
+2. Under **Animal model**, **Now using BioCLIP 2, a better animal model** says it changed. Tap its **✕** when you've read
+   it (it closes on the web page too).
+3. **Checking photos again: 40% (1,240 of 3,100 animals)** shows how far it is, about how long is left and how many
+   labels changed so far.
+4. Need the server for something else? Tap **Pause**. It stays paused, even across a restart, until you tap **Resume**,
+   and then it carries on where it stopped.
+5. Once it's done, **The last check changed N photos** shows there. Tap it to undo the check: the labels it replaced
+   come back.
+
+![The Server screen's Animal model: Now using BioCLIP 2, a better animal model with its X, then Checking photos again: 40% with a bar, about 8 min left, 212 labels changed so far, new photos come first, and a Pause button](images/forecast-recheck.webp)
+
+- Your own fixes ([Fix a wrong animal](#fix-a-wrong-animal)) are never changed by a check, or by its Undo.
+- Only photos under 60% sure are read again (and any that were never sorted). To change that, open the web control
+  panel → **Models** → **Expert**: it shows how many photos a threshold would read before you pick it.
+- To see each photo, old against new, use **See what changed** in the web control panel → **Models**.
+- It all runs on your own server. Nothing is sent anywhere else, and the phone keeps nothing.
+- Share keys never see it. With no signal, or a server older than this feature, nothing shows.
+
+> **Good to know**
+>
+> - **What leaves your phone:** Your data stays on your phone; the app only asks public map, land, weather and search services for what you use. [More](#what-leaves-your-phone)
 
 [Back to contents](#contents)
 

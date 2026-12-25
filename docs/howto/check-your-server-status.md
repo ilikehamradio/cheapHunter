@@ -23,5 +23,8 @@ panel and Check for new versions.
 
 A newer server version? See [Find out when your forecast server has a new version](check-for-new-server-versions.md).
 
+Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
+[See your server check photos again with a better animal model](see-photos-checked-again.md).
+
 "No location set: no weather forecast" means the server needs its location: tap it to set it in
 [Server settings](open-server-settings.md).

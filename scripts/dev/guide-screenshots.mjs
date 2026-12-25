@@ -217,6 +217,13 @@ const MOCK_UPDATE = {
   update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-11-20T06:00:00',
   release_url: 'https://github.com/ilikehamradio/CheapHunterForecast/releases/tag/v0.1.30',
 };
+/** Checking photos again after a better animal model (forecast-recheck): a made-up run half way, answered in the browser. */
+const MOCK_RECHECK = {
+  job: { id: 1, job: 'recheck:1', embed: true, phase: 'below', below: 0.6, done: 1240, total: 3100, photos_total: 980, changed: 212,
+    photos: 0, failed: 0, reason: 'model', started_at: '2026-11-20T14:00:00', paused: false, minutes_left: 8 },
+  notice: { from: 'bioclip', to: 'bioclip2', name: 'BioCLIP 2', from_name: 'BioCLIP', at: '2026-11-20T14:00:00' },
+  below: 0.6, model: { id: 'bioclip2', name: 'BioCLIP 2' }, learns: true, runs: [],
+};
 // For the Photos & storage shots (the demo server has no drive or copies to show), made-up answers to /api/v1/admin/storage and
 // /api/v1/admin/imports from here, and a made-up live event stream inside the page.
 const MOCK_STORAGE = {
@@ -324,7 +331,7 @@ async function main() {
     if (mockStorage) await ctx.addInitScript(MOCK_IMPORT_STREAM);
     /** Forecast server reachable? (false = "the server is down", for the saved-copy shot) */
     /** update: a made-up newer server version in the status (the demo server's own check stays off; GitHub is never asked) */
-    const fc = { up: true, importing: false, update: false };
+    const fc = { up: true, importing: false, update: false, recheck: false };
     await ctx.route('**/*', async (route) => {
       const u = new URL(route.request().url());
       // the example forecast addresses: plain http answered from the local demo server, https never answers
@@ -344,6 +351,8 @@ async function main() {
           if (sid) await ctx.addCookies([{ name: sid[1], value: sid[2], url: FC_HOME, httpOnly: true, sameSite: 'Strict' }]);
           return route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace('/#settings')</script>` });
         }
+        if (fc.recheck && route.request().method() === 'GET' && u.pathname === '/api/v1/recheck')
+          return route.fulfill({ json: MOCK_RECHECK, headers: { 'access-control-allow-origin': APP } });
         const res = await route.fetch({ url: FC_LOCAL + u.pathname + u.search });
         if (fc.update && route.request().method() === 'GET' && u.pathname === '/api/v1/status' && res.ok())
           return route.fulfill({ response: res, json: { ...(await res.json()), ...MOCK_UPDATE }, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
@@ -855,6 +864,14 @@ async function main() {
       await settle(1500);
       await shot('forecast-update-check');
       fc.update = false;
+      // checking photos again after a better animal model (MOCK_RECHECK): the notice, the progress and Pause
+      fc.recheck = true;
+      await open('/forecast/pair');
+      await visible('[data-test="recheck"]').waitFor({ timeout: 30000 });
+      await scrollTo(visible('[data-test="recheck"]'));
+      await settle(1500);
+      await shot('forecast-recheck');
+      fc.recheck = false;
       await open('/forecast');
       await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
       // Activity on the forecast: Recent activity, Season log and (admin) I was at a camera
