@@ -187,6 +187,26 @@ describe('custom sources', () => {
     expect(await db.getFeature('custom-x:1')).toBeNull();
     expect(await db.getFeature('tn:keep')).not.toBeNull();
   });
+
+  test('deleting a source keeps the parcels you track (contact or permission document), so their contacts still open', async () => {
+    const conn = await db.getDb();
+    await insert('tn:plain', { x: 0, y: 0, d: 1 });
+    await insert('tn:contact', { x: 0, y: 0, d: 1 });
+    await insert('tn:doc', { x: 0, y: 0, d: 1 });
+    await insert('custom-x:contact', { source_id: 'custom-x', x: 0, y: 0, d: 1 });
+    await conn.run(`INSERT INTO feature_tiles (key, source_id, x, y) VALUES ('tn:contact', 'tn', 1, 1), ('tn:plain', 'tn', 1, 1)`);
+    await conn.run(`INSERT INTO landowner_contacts (feature_key, status, updated) VALUES ('tn:contact', 'granted', 1), ('custom-x:contact', 'letter', 1)`);
+    await conn.run(`INSERT INTO permission_docs (id, feature_key, uri, mime, created) VALUES ('d1', 'tn:doc', 'docs/d1.pdf', 'application/pdf', 1)`);
+    await db.deleteSourceData('tn');
+    expect(await db.getFeature('tn:plain')).toBeNull();
+    expect(await db.getFeature('tn:contact')).not.toBeNull();
+    expect(await db.getFeature('tn:doc')).not.toBeNull();
+    // the downloaded-tile bookkeeping goes, so the kept parcels don't count as downloaded data
+    expect(await conn.all(`SELECT key FROM feature_tiles WHERE source_id = 'tn'`)).toEqual([]);
+    await db.saveCustomSource(src);
+    await db.deleteCustomSource('custom-x');
+    expect(await db.getFeature('custom-x:contact')).not.toBeNull();
+  });
 });
 
 describe('data from the old Expo build', () => {

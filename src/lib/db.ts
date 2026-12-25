@@ -551,10 +551,20 @@ export async function saveCustomSource(src: DataSource) {
   await db.run('INSERT OR REPLACE INTO custom_sources (id, json) VALUES (?, ?)', clean.id, JSON.stringify(clean));
 }
 
+/**
+ * Delete a source's downloaded land data. Parcels you track (a landowner contact or a permission document) are kept,
+ * like everywhere else land data is pruned: otherwise their contacts would be left with no land to open, so nothing
+ * could show, call, change or remove them.
+ */
 export async function deleteSourceData(sourceId: string) {
   const db = await getDb();
   await db.batch([
-    ['DELETE FROM features WHERE source_id = ?', [sourceId]],
+    [
+      `DELETE FROM features WHERE source_id = ?
+         AND NOT EXISTS (SELECT 1 FROM landowner_contacts c WHERE c.feature_key = features.key)
+         AND NOT EXISTS (SELECT 1 FROM permission_docs d WHERE d.feature_key = features.key)`,
+      [sourceId],
+    ],
     ['DELETE FROM feature_tiles WHERE source_id = ?', [sourceId]],
     ['DELETE FROM data_tiles WHERE source_id = ?', [sourceId]],
   ]);

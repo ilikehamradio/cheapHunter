@@ -679,7 +679,8 @@ Ask for permission respectfully and lawfully.
 2. Under **Built-in sources**, tap **All states**. It says how many there are and whether they're all on. It opens
    the list: PAD-US public land and the statewide property-line layers.
 3. Use a source's switch to turn it off.
-4. Tap a source to delete the data it has stored on your phone.
+4. Tap a source to delete the data it has stored on your phone. Land you track in **Landowner contacts** is kept,
+   so its contact still opens.
 
 ![Data Sources: Your county sources, then All states opened to the built-in sources such as PAD-US Public Lands and statewide layers](images/land-data-sources.webp)
 
