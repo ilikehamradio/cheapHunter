@@ -1079,7 +1079,8 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 *Spots close together show as one badge with a count ("2 spots"); tap it and choose from the Which spot? list, or zoom in until they split. A tap where land overlaps asks Which one?.*
 
 1. Spots whose icons would cover each other show as one round badge with a number, and a label like **2 spots**.
-2. Tap the badge. A **Which spot?** list shows the spots in it.
+2. Tap the badge. A **Which spot?** list shows the spots in it. Long names wrap to a second line, so two names that
+   start the same can still be told apart.
 3. Tap the one you want. It's picked, with its card (see [Pick a spot on the map](#pick-a-spot-on-the-map-and-use-its-card)).
    **Cancel** closes the list.
 
@@ -2138,7 +2139,8 @@ http. See the server's
    a big number: the rough chance of at least one visit in those 2 hours (such as **42%**). It never shows more than
    99%: nothing is certain.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
-   says **See these hours ›**) to see it on the grid: its two hours get a thick outline, the first one's words open
+   says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
+   to see it on the grid: its two hours get a thick outline, the first one's words open
    in the bubble, and the grid scrolls into view.
 6. **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed
    out. **Tap a square** to see that hour in words: the day and hour, how good it is, the chance, the weather and
@@ -2573,7 +2575,7 @@ new model, in the background. New photos always come first.
 1. On the forecast, tap **Server** at the top right.
 2. Under **Animal model**, **Now using BioCLIP 2, a better animal model** says it changed. Tap its **✕** when you've read
    it (it closes on the web page too).
-3. **Checking photos again: 40% (1,240 of 3,100 animals)** shows how far it is, about how long is left and how many
+3. **Checking photos again: 40% (1,240 of 3,100 animals in 980 photos)** shows how far it is, about how long is left and how many
    labels changed so far.
 4. Need the server for something else? Tap **Pause**. It stays paused, even across a restart, until you tap **Resume**,
    and then it carries on where it stopped.

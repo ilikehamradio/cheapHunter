@@ -70,7 +70,7 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} 
 /** The progress line: "Checking photos again: 40% (2,000 of 5,000)". */
 export function recheckLine(j: RecheckJob): string {
   const pct = j.total ? Math.floor((100 * j.done) / j.total) : 0;
-  return `${j.paused ? 'Paused' : 'Checking photos again'}: ${pct}% (${j.done.toLocaleString()} of ${plural(j.total, 'animal', 'animals')})`;
+  return `${j.paused ? 'Paused' : 'Checking photos again'}: ${pct}% (${j.done.toLocaleString()} of ${plural(j.total, 'animal', 'animals')}${j.photosTotal ? ` in ${plural(j.photosTotal, 'photo', 'photos')}` : ''})`;
 }
 
 /** Under it: the time left, how many changed so far, and that new photos go first. */

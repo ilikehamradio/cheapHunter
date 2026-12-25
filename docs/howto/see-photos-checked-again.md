@@ -16,7 +16,7 @@ new model, in the background. New photos always come first.
 1. On the forecast, tap **Server** at the top right.
 2. Under **Animal model**, **Now using BioCLIP 2, a better animal model** says it changed. Tap its **✕** when you've read
    it (it closes on the web page too).
-3. **Checking photos again: 40% (1,240 of 3,100 animals)** shows how far it is, about how long is left and how many
+3. **Checking photos again: 40% (1,240 of 3,100 animals in 980 photos)** shows how far it is, about how long is left and how many
    labels changed so far.
 4. Need the server for something else? Tap **Pause**. It stays paused, even across a restart, until you tap **Resume**,
    and then it carries on where it stopped.

@@ -42,14 +42,14 @@ const title = computed(() => (props.rows.some(isLandChoice) ? 'Which one?' : 'Wh
         <button v-if="isLandChoice(r)" class="item" :data-test="`choose-land-${r.key}`" @click="emit('pick', r)">
           <span class="ic land" :style="{ borderColor: r.color, background: `${r.color}33` }"><MdiIcon name="vector-polygon" :size="18" :color="r.color" /></span>
           <span class="txt">
-            <span class="nm">{{ r.name }}</span>
+            <span class="nm" :title="r.name">{{ r.name }}</span>
             <span class="ty">{{ r.kind }}</span>
           </span>
         </button>
         <button v-else class="item" :data-test="`choose-${r.id}`" @click="emit('pick', r)">
           <span class="ic" :style="{ background: r.color || iconFor(r.icon).color }"><MdiIcon :name="iconFor(r.icon).icon" :size="18" color="#fff" /></span>
           <span class="txt">
-            <span class="nm">{{ r.name }}</span>
+            <span class="nm" :title="r.name">{{ r.name }}</span>
             <span class="ty">{{ spotSummary(r) }}</span>
           </span>
         </button>
@@ -123,8 +123,10 @@ const title = computed(() => (props.rows.some(isLandChoice) ? 'Which one?' : 'Wh
   font-size: 15px;
   font-weight: 600;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
 }
 .ty {
   font-size: 12px;

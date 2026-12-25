@@ -1,4 +1,6 @@
 /** The selected spot's card and the "Which spot?" chooser on the map. Demo spots only. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
 
@@ -139,6 +141,19 @@ describe('<SpotChooser>', () => {
     expect(w.emitted('pick')![0]).toEqual([spots[1]]);
     await btn(w, 'chooser-cancel').trigger('click');
     expect(w.emitted('cancel')).toHaveLength(1);
+  });
+});
+
+describe('<SpotChooser> with long names that start the same (A5)', () => {
+  test('each whole name is there, on up to 2 lines (no one-line cut that makes two rows look the same)', () => {
+    const long = (n: number) => `North ridge ladder stand above the creek bottom, number ${n} by the old fence`;
+    const w = mount(SpotChooser, { props: { rows: [spot({ id: 'a', name: long(1) }), spot({ id: 'b', name: long(2) })] } });
+    expect(w.findAll('.item .nm').map((n) => n.text())).toEqual([long(1), long(2)]);
+    expect(w.findAll('.item .nm').map((n) => n.attributes('title'))).toEqual([long(1), long(2)]);
+    const css = readFileSync(resolve(__dirname, '../../src/components/SpotChooser.vue'), 'utf8');
+    const nm = css.slice(css.indexOf('\n.nm {'), css.indexOf('}', css.indexOf('\n.nm {')));
+    expect(nm).toContain('-webkit-line-clamp: 2;');
+    expect(nm).not.toContain('white-space: nowrap');
   });
 });
 

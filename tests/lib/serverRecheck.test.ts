@@ -6,7 +6,9 @@ const job = { id: 3, job: 'recheck:3', embed: true, done: 50, total: 200, photos
 test('a running check: the line and the time left', () => {
   const s = normalizeRecheck({ job, below: 0.6, model: { name: 'BioCLIP 2' }, runs: [] });
   expect(s.job).toMatchObject({ job: 'recheck:3', done: 50, total: 200, paused: false, minutesLeft: 90 });
-  expect(recheckLine(s.job!)).toBe('Checking photos again: 25% (50 of 200 animals)');
+  // the same units as the web app (A8): animals, in how many photos
+  expect(recheckLine(s.job!)).toBe('Checking photos again: 25% (50 of 200 animals in 80 photos)');
+  expect(recheckLine({ ...s.job!, photosTotal: 0 })).toBe('Checking photos again: 25% (50 of 200 animals)');
   expect(recheckSub(s.job!)).toBe('About 1.5 h left · New photos come first');
   expect(recheckSub({ ...s.job!, minutesLeft: 0, changed: 1 })).toBe('Almost done · 1 label changed so far · New photos come first');
   expect(s.model).toBe('BioCLIP 2');

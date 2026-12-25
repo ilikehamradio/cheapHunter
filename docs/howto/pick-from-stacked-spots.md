@@ -9,7 +9,8 @@ image: map-spots-stacked.webp
 disclaimers: gps-accuracy
 ---
 1. Spots whose icons would cover each other show as one round badge with a number, and a label like **2 spots**.
-2. Tap the badge. A **Which spot?** list shows the spots in it.
+2. Tap the badge. A **Which spot?** list shows the spots in it. Long names wrap to a second line, so two names that
+   start the same can still be told apart.
 3. Tap the one you want. It's picked, with its card (see [Pick a spot on the map](select-a-spot-on-the-map.md)).
    **Cancel** closes the list.
 
