@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release resource shrinking: keep resources that plugins look up by name at run time (the track-recording
+     notification's texts and icon, the launcher icon and the splash). -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/capacitor_background_geolocation_*,@mipmap/ic_launcher*,@drawable/splash,@drawable/ic_launcher*" />

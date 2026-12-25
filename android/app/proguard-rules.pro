@@ -19,3 +19,32 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ---- Cheap Hunter release shrinking (R8) ----
+# Plugins are found by name from the web side and some read their options by reflection, so all plugin code is kept
+# whole: Capacitor itself, the app's own plugins and screens, every npm plugin, and Ionic's native libraries behind
+# Camera, Geolocation and File Transfer (Kotlin data classes read and written with Gson). R8 still shrinks the
+# large libraries under them (AndroidX, Kotlin, Material, Play services).
+-keep class com.getcapacitor.** { *; }
+-keep class com.cheaphunter.app.** { *; }
+-keep class com.capacitorjs.plugins.** { *; }
+-keep class com.equimaps.capacitor_background_geolocation.** { *; }
+-keep class io.capawesome.capacitorjs.plugins.** { *; }
+-keep class io.ionic.libs.** { *; }
+-keep class org.apache.cordova.** { *; }
+# Methods the WebView page calls by name
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+# Gson: generic types and field names survive
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod,Exceptions
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+-keep class * extends com.google.gson.TypeAdapter
+-keep class * implements com.google.gson.TypeAdapterFactory
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+# Crash reports stay readable (line numbers), without shipping source names
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
