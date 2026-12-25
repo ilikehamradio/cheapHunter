@@ -47,8 +47,47 @@ export async function ensureLocationPermission(): Promise<boolean> {
   }
 }
 
+/**
+ * Android 10 and older without Google Play services: the GPS plugin's one-time reading (getCurrentPosition) closes
+ * the app when a second reading arrives before the first is handed over (its Android library resumes the same call
+ * twice; seen on an Android 8 phone image with Capacitor 8 and 9). Live updates (watchPosition) don't have that
+ * problem, so on those Android versions a one-time reading is the first live update instead.
+ */
+export function oneShotByWatch(platform = Capacitor.getPlatform(), ua = typeof navigator === 'undefined' ? '' : navigator.userAgent) {
+  const m = /Android (\d+)/.exec(ua);
+  return platform === 'android' && !!m && Number(m[1]) < 11;
+}
+
+/** The first live update no older than `maxAgeMs`, or null after `timeoutMs`. */
+function firstWatchedFix(highAccuracy: boolean, maxAgeMs: number, timeoutMs: number): Promise<Fix | null> {
+  return new Promise((resolve) => {
+    let id: string | null = null;
+    let done = false;
+    const finish = (f: Fix | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (id) void Geolocation.clearWatch({ id }).catch(() => {});
+      resolve(f);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    Geolocation.watchPosition({ enableHighAccuracy: highAccuracy, maximumAge: maxAgeMs, timeout: timeoutMs }, (p, err) => {
+      if (err || !p) return;
+      if (maxAgeMs > 0 && Date.now() - p.timestamp > maxAgeMs) return;
+      finish(toFix(p));
+    }).then(
+      (wid) => {
+        id = wid;
+        if (done) void Geolocation.clearWatch({ id: wid }).catch(() => {});
+      },
+      () => finish(null),
+    );
+  });
+}
+
 /** A cached fix no older than `maxAgeMs`, if the phone has one (instant, works offline). */
 export async function lastKnownFix(maxAgeMs: number): Promise<Fix | null> {
+  if (oneShotByWatch()) return firstWatchedFix(false, maxAgeMs, 1500);
   try {
     return toFix(await Geolocation.getCurrentPosition({ enableHighAccuracy: false, maximumAge: maxAgeMs, timeout: 1500 }));
   } catch {
@@ -57,6 +96,7 @@ export async function lastKnownFix(maxAgeMs: number): Promise<Fix | null> {
 }
 
 export async function currentFix(highAccuracy = false, timeoutMs = 15000): Promise<Fix | null> {
+  if (oneShotByWatch()) return firstWatchedFix(highAccuracy, 0, timeoutMs);
   try {
     return toFix(await Geolocation.getCurrentPosition({ enableHighAccuracy: highAccuracy, maximumAge: 0, timeout: timeoutMs }));
   } catch {
