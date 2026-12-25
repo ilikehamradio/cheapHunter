@@ -793,7 +793,8 @@ Get permission in writing where your state requires it; the app only keeps the c
 
 1. Tap **More**, then **Landowner contacts**.
 2. Tap a status at the top to filter, or **All**.
-3. Tap a row to open that parcel.
+3. Tap a row to open that parcel. If that land's data was removed from your phone, the screen says **This land isn't
+   on this phone** and still shows the contact you saved, with **Call** and **Remove from contacts**.
 
 ![The Landowner Contacts screen, here with no landowners tracked yet](images/land-contacts-empty.webp)
 

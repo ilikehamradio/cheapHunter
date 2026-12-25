@@ -88,6 +88,29 @@ test('a link to land that is not on this phone shows a plain message and a way b
   expect(empty.findAll('button').some((b) => b.text().includes('Back to the map'))).toBe(true);
 });
 
+test('land gone from this phone with a contact still saved shows the contact, with Call and Remove (A3)', async () => {
+  const db = await getDb();
+  await db.run(
+    'INSERT INTO landowner_contacts (feature_key, owner, status, phone, email, notes, updated) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'gone-parcel', 'Pat Example', 'granted', '555-0100', null, 'Gate code on the card', 0,
+  );
+  const w = await open('gone-parcel');
+  const empty = w.find('[data-test=parcel-missing]');
+  expect(empty.text()).toContain('your saved contact is still here');
+  const c = w.get('[data-test=parcel-orphan]').text();
+  for (const t of ['Pat Example', 'Permission granted', '555-0100', 'Gate code on the card']) expect(c).toContain(t);
+  expect(w.find('[data-test=orphan-call]').exists()).toBe(true);
+  expect(empty.findAll('button').some((b) => b.text().includes('Back to the map'))).toBe(true);
+  await w.get('[data-test=orphan-remove]').trigger('click');
+  await flushPromises();
+  expect(await db.first('SELECT 1 AS x FROM landowner_contacts WHERE feature_key = ?', 'gone-parcel')).toBeFalsy();
+  expect(w.find('[data-test=parcel-orphan]').exists()).toBe(false);
+  // without a contact: no contact block, no Call or Remove
+  const w2 = await open('no-such-parcel-key-2');
+  expect(w2.find('[data-test=parcel-orphan]').exists()).toBe(false);
+  expect(w2.find('[data-test=orphan-remove]').exists()).toBe(false);
+});
+
 describe('fewest taps: a status tap saves, typed changes save on leaving', () => {
   const contact = async (key: string) => (await getDb()).first<{ status: string; owner: string | null; notes: string | null }>(
     'SELECT status, owner, notes FROM landowner_contacts WHERE feature_key = ?', key);

@@ -19,7 +19,7 @@ import { allSources } from '../lib/landData';
 import { mapBus } from '../lib/mapBus';
 import { isNewJerseyParcel } from '../lib/newJersey';
 import { loadParcelLand, PUBLIC_LAND_CHECK, type ParcelLand } from '../lib/parcelLand';
-import { CONTACT_NJ_NOTE, CONTACT_STATUSES, CONTACT_STORAGE_NOTE, deleteContact, getContact, saveContact } from '../lib/markups';
+import { CONTACT_NJ_NOTE, CONTACT_STATUSES, CONTACT_STORAGE_NOTE, deleteContact, getContact, saveContact, type ContactRow } from '../lib/markups';
 import { copyText, openExternal, shareText } from '../lib/platform/share';
 import { ACCESS_LABELS, designationName, LAND_COLORS, LAND_LABELS } from '../lib/publicLand';
 import { settings } from '../lib/settings';
@@ -46,6 +46,8 @@ const saved = ref(false);
 const tracked = ref(false);
 /** The link names land that isn't on this phone (an old link, or the area was removed). */
 const missing = ref(false);
+/** Land gone from this phone but its contact kept (saved before contacts kept their land, A2): shown, not a dead end. */
+const orphan = ref<ContactRow | null>(null);
 /** The tracker's boxes as last loaded or saved: anything different is unsaved. */
 const form = () => JSON.stringify([status.value, contactName.value.trim(), phone.value, email.value, notes.value]);
 const loaded = ref(form());
@@ -59,7 +61,12 @@ watch(
     land.value = null;
     f.value = row;
     missing.value = !row;
-    if (!row) return;
+    orphan.value = null;
+    if (!row) {
+      const c = await getContact(key);
+      if (route.params.key === key) orphan.value = c ?? null;
+      return;
+    }
     if (row.kind === 'parcel') void loadParcelLand(row, publicLandInBbox).then((l) => f.value?.key === row.key && (land.value = l));
     src.value = (await allSources()).find((x) => x.id === row.source_id) ?? null;
     const c = await getContact(row.key);
@@ -128,6 +135,17 @@ async function removeContact() {
   loaded.value = form();
   mapBus.bumpData();
   back();
+}
+/** The kept contact of land no longer on this phone: removed (with its documents), then back to the map. */
+async function removeOrphan() {
+  const c = orphan.value;
+  if (!c) return;
+  const ok = await confirmDialog('Remove from contacts?', 'Deletes the name, phone, email, notes and permission documents you saved for this land.', 'Remove', true);
+  if (!ok) return;
+  await deleteContact(c.feature_key);
+  orphan.value = null;
+  mapBus.bumpData();
+  toMap();
 }
 async function copy(text: string) {
   await copyText(text);
@@ -250,10 +268,19 @@ async function share() {
       v-else-if="missing"
       icon="map-marker-off-outline"
       title="This land isn't on this phone"
-      body="The link may be old, or that area's land data was removed. Find it again on the map."
+      :body="orphan ? 'Its land data was removed from this phone, but your saved contact is still here.' : 'The link may be old, or that area\'s land data was removed. Find it again on the map.'"
       data-test="parcel-missing"
     >
+      <div v-if="orphan" class="orphan" data-test="parcel-orphan">
+        <div v-if="orphan.owner" class="orphan-name">{{ orphan.owner }}</div>
+        <div v-if="CONTACT_STATUSES.find((x) => x.id === orphan!.status)" class="muted">{{ CONTACT_STATUSES.find((x) => x.id === orphan!.status)!.label }}</div>
+        <div v-if="orphan.phone">{{ orphan.phone }}</div>
+        <div v-if="orphan.email">{{ orphan.email }}</div>
+        <div v-if="orphan.notes" class="orphan-notes">{{ orphan.notes }}</div>
+      </div>
       <div class="missing-btns">
+        <UiButton v-if="orphan?.phone" title="Call" icon="phone" data-test="orphan-call" @click="openExternal(`tel:${orphan.phone}`)" />
+        <UiButton v-if="orphan" title="Remove from contacts" kind="danger" icon="trash-can-outline" data-test="orphan-remove" @click="removeOrphan" />
         <UiButton title="Back to the map" icon="map-outline" @click="toMap()" />
       </div>
     </UiEmpty>
@@ -261,6 +288,22 @@ async function share() {
 </template>
 
 <style scoped>
+.orphan {
+  margin-top: 12px;
+  width: 100%;
+  max-width: 320px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.orphan-name {
+  font-weight: 600;
+}
+.orphan-notes {
+  white-space: pre-wrap;
+}
 .missing-btns {
   display: flex;
   flex-direction: column;
