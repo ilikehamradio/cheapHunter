@@ -42,6 +42,11 @@ export type PairingPayload = {
   fp?: string;
   /** The scheme written in the address, if any. An explicit https:// never falls back to http. */
   explicit?: 'https' | 'http';
+  /**
+   * A one-time pairing code (the server's Add another device, XXXX-XXXX-XXXX) instead of a key: pair() swaps it for
+   * this device's own key (POST /api/v1/pair/redeem). token is '' until then.
+   */
+  code?: string;
 };
 
 export type WhoAmI = {
@@ -267,6 +272,11 @@ export function parsePairing(text: string): PairingPayload {
     if (!d || typeof d !== 'object' || d.kind !== KIND) throw new PairingError("That isn't a CheapHunter Forecast pairing code.");
     if (d.v !== 1) throw new PairingError('This pairing code is from a newer server version. Update Cheap Hunter.');
     if (d.role !== undefined && d.role !== 'admin' && d.role !== 'share') throw new PairingError('Unknown key type in the pairing code.');
+    if (d.token === undefined && typeof d.code === 'string') {
+      const code = normalizePairCode(d.code);
+      if (!code) throw new PairingError(BAD_PAIR_CODE);
+      return withAddress({ v: 1, kind: KIND, token: '', code, role: 'admin' }, d.url);
+    }
     const out = withAddress({ v: 1, kind: KIND, token: checkToken(d.token) }, d.url);
     if (d.role) out.role = d.role;
     if (typeof d.fp === 'string' && d.fp) out.fp = d.fp;
@@ -277,9 +287,48 @@ export function parsePairing(text: string): PairingPayload {
   throw new PairingError("That isn't a CheapHunter Forecast pairing code.");
 }
 
-/** Pairing from an address and key typed by hand. The role comes from the server (whoami). */
+/** Pairing from an address and key typed by hand (or a pairing code). The role comes from the server (whoami). */
 export function manualPairing(url: string, token: string): PairingPayload {
+  const code = normalizePairCode(token);
+  if (code) return withAddress({ v: 1, kind: KIND, token: '', code, role: 'admin' }, url);
   return withAddress({ v: 1, kind: KIND, token: checkToken(token) }, url);
+}
+
+// ---------------------------------------------------------------- pairing codes (the server's Add another device)
+
+/**
+ * A one-time pairing code: 12 characters of Crockford's base32 shown as XXXX-XXXX-XXXX. Dashes, spaces and case
+ * don't matter; O reads as 0, I and L as 1 (as the server does). Works once, for 10 minutes. The server gives this
+ * device its own key for it, never the admin key.
+ */
+export function normalizePairCode(raw: string): string | null {
+  const s = String(raw ?? '').trim();
+  if (s.length > 40) return null;
+  const c = s.toUpperCase().replace(/[-\s]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  if (c.length !== 12 || [...c].some((x) => !SETUP_ALPHABET.includes(x))) return null;
+  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`;
+}
+
+export const BAD_PAIR_CODE = "That pairing code doesn't look right. It's 12 letters and numbers, like XXXX-XXXX-XXXX: make a new one on the server.";
+/** Device keys (from a pairing code) start with this; the app forgets its key on the server when it disconnects. */
+const DEVICE_PREFIX = 'chd_';
+
+/** Swap a pairing code for this device's own key, once. Throws the server's words when it's used, ran out or wrong. */
+async function redeemCode(url: string, code: string): Promise<string> {
+  const r = await postJson(apiBase(url) + '/pair/redeem', { code, name: 'CheapHunter app' }, { headers: { Accept: 'application/json' }, timeoutMs: TIMEOUT });
+  const token = typeof r?.token === 'string' ? r.token : '';
+  if (!token) throw new Error("The server didn't send a key for this device.");
+  return token;
+}
+
+/** Best effort, quickly: a device key from a pairing code stops working when the app disconnects from it. */
+async function forgetDevice(p: ServerPairing | null | undefined) {
+  if (!p || !p.token.startsWith(DEVICE_PREFIX)) return;
+  try {
+    await deleteJson(apiBase(p.url) + '/pair', { headers: authHeaders(p.token), timeoutMs: DOWNGRADE_TIMEOUT });
+  } catch {
+    // offline or an older server: the owner can remove it under Connect your phone
+  }
 }
 
 // ---------------------------------------------------------------- first-run setup links
@@ -677,9 +726,18 @@ export async function pair(payload: PairingPayload, opts: { confirmInsecure?: Co
   const before = forecastServer.pairing;
   // asked every time you pair, even with the same server: re-pairing voids an earlier agreement
   const agreement = found.scheme === 'http' ? await agree(found.prompt, opts.confirmInsecure) : null;
+  let token = payload.token;
+  if (payload.code) {
+    try {
+      token = await redeemCode(found.url, payload.code);
+    } catch (e) {
+      if (agreement && (!before || new URL(before.url).origin !== agreement.origin)) await kvDeletePrefix(CONSENT_PREFIX + agreement.origin);
+      throw e;
+    }
+  }
   const base: ServerPairing = {
     url: found.url,
-    token: payload.token,
+    token,
     role: payload.role ?? 'share',
     pairedAt: Date.now(),
     ...(agreement ? { insecure: { level: agreement.level, agreedAt: agreement.agreedAt } } : {}),
@@ -693,6 +751,7 @@ export async function pair(payload: PairingPayload, opts: { confirmInsecure?: Co
     throw e;
   }
   const pairing: ServerPairing = { ...base, ...fromWho(who, payload.role) };
+  if (before && before.token !== pairing.token) await forgetDevice(before);
   if (payload.role && payload.role !== pairing.role) warnings.push(`The code said ${payload.role}, but the server says this is ${pairing.role === 'admin' ? 'the admin access key' : 'a read-only share key'}.`);
   await savePairing(pairing);
   await clearHttpAgreements(agreement?.origin);
@@ -828,6 +887,7 @@ export async function refreshRole(): Promise<ServerPairing> {
 }
 
 export async function unpair() {
+  await forgetDevice(forecastServer.pairing);
   await savePairing(null);
   await clearForecastCache();
   await clearHttpAgreements();

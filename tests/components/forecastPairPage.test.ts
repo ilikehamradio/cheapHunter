@@ -288,7 +288,7 @@ test('the manual key box says "Access key", like the forecast server (never "tok
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
   const page = readFileSync(resolve(__dirname, '../../src/views/ForecastPairPage.vue'), 'utf8');
-  expect(page).toContain('placeholder="Access key" aria-label="Access key"');
+  expect(page).toContain('placeholder="Access key or pairing code" aria-label="Access key or pairing code"');
   expect(page).not.toMatch(/placeholder="[^"]*token/i);
   const { readManualInput } = await import('../../src/lib/forecastServer');
   expect(() => readManualInput('https://forecast.example.com', '')).toThrow('Enter the access key.');

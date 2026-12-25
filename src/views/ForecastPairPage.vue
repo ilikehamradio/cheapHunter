@@ -207,7 +207,7 @@ async function connect(payload: PairingPayload) {
     const { pairing, warnings } = await pair(payload, { confirmInsecure });
     pasted.value = url.value = token.value = '';
     way.value = null;
-    await toast(pairing.role === 'admin' ? 'Connected with the admin access key' : 'Connected with a read-only share key');
+    await toast(payload.code ? 'Connected: this device has its own key' : pairing.role === 'admin' ? 'Connected with the admin access key' : 'Connected with a read-only share key');
     if (warnings.length) await showAlert('Connected', warnings.join('\n\n'));
     router.navigate('/forecast', 'back', 'replace');
   } catch (e) {
@@ -402,10 +402,10 @@ const cameras = computed(() => {
       </UiSection>
       <UiSection v-else :title="paired ? 'Connect to another server' : ''" data-test="step-type">
         <h2 class="step-h">Type the address</h2>
-        <p class="t">On your server's web page, tap <b>Connect your phone</b>, then <b>Type the address instead</b>: it shows both.</p>
+        <p class="t">On your server's web page, tap <b>Connect your phone</b>, then <b>Type the address instead</b>: it shows both. Adding a tablet or another phone? Type the pairing code from <b>Add another device</b> instead of the key.</p>
         <div class="pad actions">
           <input v-model="url" class="ch-input" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://forecast.example.com" aria-label="Server address" />
-          <input v-model="token" class="ch-input mono" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Access key" aria-label="Access key" />
+          <input v-model="token" class="ch-input mono" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Access key or pairing code" aria-label="Access key or pairing code" />
           <UiButton title="Connect" icon="check" :loading="busy === 'pair'" :disabled="!!busy || !url.trim() || !token.trim()" @click="useManual" />
         </div>
       </UiSection>

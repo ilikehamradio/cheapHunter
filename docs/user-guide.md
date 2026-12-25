@@ -2108,6 +2108,10 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
      to your phone"). Paste the whole message, then tap **Connect**.
    - **Type the address**: on your server's page, tap **Connect your phone**, then **Type the address instead**. Type
      the address and the **access key** it shows, then tap **Connect**.
+   - **A tablet or a second phone:** on a device that's already connected, open the server's **Connect your phone**
+     (in the app: **Server → Server settings**) and tap **Add another device**. Then scan that code here, or tap
+     **Type the address** and type the pairing code (like `ABCD-EFGH-JKMN`) in the key box. It works once, for 10
+     minutes, and this device gets its own key, never the admin key.
 3. If the server only answers over plain http, the app asks first: see
    [The "unencrypted connection" question](#the-unencrypted-connection-question-http).
 

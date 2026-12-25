@@ -1217,3 +1217,60 @@ test("a best sit's chance is shown rounded and never as 100% (a rough guess, lik
   expect([0.42, 0.034, 0.994, 0.995, 0.999, 1].map(sitPct)).toEqual(['42%', '3%', '99%', '99%', '99%', '99%']);
   expect(pct(0.999)).toBe('100%');   // plain percentages (usual odds, the grid's hover text) are left as they were
 });
+
+// ---------------------------------------------------------------- pairing codes (the server's Add another device)
+
+describe('pairing codes', () => {
+  const CODE = 'ABCD-EFGH-JKMN';
+  const DEVICE_TOKEN = 'chd_test-device-token';
+  const codeQr = (o: Record<string, unknown> = {}) => JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: URL_, code: CODE, role: 'admin', ...o });
+  beforeEach(() => {
+    let used = false;
+    routes['POST /api/v1/pair/redeem'] = (c) => {
+      if (used || c.body?.code !== CODE) return { status: 400, body: { detail: "That pairing code didn't work: it's used already, ran out (codes last 10 minutes) or was mistyped. Make a new one under Connect your phone." } };
+      used = true;
+      return { status: 200, body: { token: DEVICE_TOKEN, role: 'admin', device_id: 1 } };
+    };
+    const who = routes['GET /api/v1/whoami'];
+    routes['GET /api/v1/whoami'] = (c) => (c.headers.Authorization === `Bearer ${DEVICE_TOKEN}` ? { status: 200, body: { role: 'admin' } } : who(c));
+    routes['DELETE /api/v1/pair'] = () => ({ status: 204 });
+  });
+
+  test('reads a code QR and a typed code (loosely written)', () => {
+    expect(parsePairing(codeQr())).toMatchObject({ url: URL_, token: '', code: CODE, role: 'admin' });
+    expect(manualPairing(URL_, 'abcd efgh jkmn')).toMatchObject({ token: '', code: CODE });
+    expect(manualPairing(URL_, 'oooo-iiii-llll').code).toBe('0000-1111-1111');
+    expect(manualPairing(URL_, ADMIN_TOKEN)).toMatchObject({ token: ADMIN_TOKEN });
+    expect(manualPairing(URL_, ADMIN_TOKEN).code).toBeUndefined();
+    expect(() => parsePairing(codeQr({ code: 'nope' }))).toThrow(/doesn't look right/);
+  });
+
+  test('pairing swaps the code for this device’s own key, sent only after health; never the code as a key', async () => {
+    const { pairing } = await pair(parsePairing(codeQr()));
+    const seen = calls.map((c) => `${c.method} ${new URL(c.url).pathname}`);
+    expect(seen).toEqual(['GET /api/v1/health', 'POST /api/v1/pair/redeem', 'GET /api/v1/whoami']);
+    expect(calls[1].body).toEqual({ code: CODE, name: 'CheapHunter app' });
+    expect(calls[1].headers.Authorization).toBeUndefined();
+    expect(calls[2].headers.Authorization).toBe(`Bearer ${DEVICE_TOKEN}`);
+    expect(pairing).toMatchObject({ url: URL_, token: DEVICE_TOKEN, role: 'admin' });
+  });
+
+  test('a used code is refused with the server’s words, and nothing is saved', async () => {
+    await pair(parsePairing(codeQr()));
+    await unpair();
+    await expect(pair(parsePairing(codeQr()))).rejects.toMatchObject({ status: 400 });
+    expect(forecastServer.pairing).toBeNull();
+  });
+
+  test('disconnecting forgets the device key on the server; the admin key is never sent there', async () => {
+    await pair(parsePairing(codeQr()));
+    calls = [];
+    await unpair();
+    const forget = calls.filter((c) => new URL(c.url).pathname === '/api/v1/pair');
+    expect(forget.map((c) => [c.method, c.headers.Authorization])).toEqual([['DELETE', `Bearer ${DEVICE_TOKEN}`]]);
+    await pair(parsePairing(qr()));
+    calls = [];
+    await unpair();
+    expect(calls.filter((c) => new URL(c.url).pathname === '/api/v1/pair')).toEqual([]);
+  });
+});
