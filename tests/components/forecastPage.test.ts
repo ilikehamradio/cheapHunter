@@ -235,6 +235,29 @@ test('best sits: one number per sit, how it compares with usual; no bare "28%" b
   }
 });
 
+test("best sits use the server's own window numbers and its 'how often it was right' note", async () => {
+  const original = forecast.animals.deer_all;
+  const note = 'Checked against your last 9 weeks of photos: the sits it rated best had a deer visit 35% of the time, against 21% for a usual sit.';
+  forecast.animals.deer_all = { ...original, usual_sit: 0.2, show_pct: true, accuracy_note: note, windows: [
+    { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: 0.41, pct: 41, ratio: 1.9 },
+  ] } as any;
+  try {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    // the window's own ratio (1.9: "2 times better"), not worked out again here from p and the usual hour
+    expect(w.get('[data-test="win-odds"]').text()).toBe('2 times better than usual');
+    expect(w.get('[data-test="accuracy-note"]').text()).toBe(note);
+    w.unmount();
+    // not enough checked data: no note
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, accuracy_note: null } as any;
+    const w2 = await show();
+    expect(w2.find('[data-test="accuracy-note"]').exists()).toBe(false);
+    w2.unmount();
+  } finally {
+    forecast.animals.deer_all = original;
+  }
+});
+
 test('best sits: long names wrap in the card; no column kept for a % any more', () => {
   const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);

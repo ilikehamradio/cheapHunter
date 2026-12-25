@@ -17,8 +17,8 @@ import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
-  gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, sitPct, recheckConnection, refreshRole,
-  DowngradeBlocked, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
+  DowngradeBlocked, accuracyNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -491,7 +491,7 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
                 <!-- one number per sit (A7): how it compares with usual. Only an older server without "usual" gets the
                      chance instead, said in words -->
                 <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
-                <span v-else-if="w.p !== null" class="win-odds" data-test="win-odds">{{ sitPct(w.p) }} chance of a visit</span>
+                <span v-else-if="windowPct(w) !== null" class="win-odds" data-test="win-odds">{{ windowPct(w) }}% chance of a visit</span>
                 <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
                 <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
               </span>
@@ -501,6 +501,8 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
             <div v-if="current?.usual" class="pad muted small">
               Compared with a usual 2 hours in shooting light. A rough guide, not a promise.
               <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
+              <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
+              <template v-if="accuracyNote(current)"> <span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
             </div>
           </UiSection>
 

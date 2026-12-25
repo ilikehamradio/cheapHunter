@@ -2156,6 +2156,10 @@ http. See the server's
 4. **Best sits**: the best 2-hour windows this week, best first. Under the time, how it compares in plain words
    (such as **4 times better than usual**) and the weather then (such as *27°F · clear · calm*). That's the one
    number for a sit: how it compares with a usual 2 hours in shooting light. A rough guide, not a promise.
+   Under the cards, **how often it was right**: *Checked against your last 9 weeks of photos: the sits it rated best
+   had a deer visit 35% of the time, against 21% for a usual sit.* Your server checks its forecast against your own
+   photos once a day; the note shows once there's enough checked data. The sits and their numbers are the server's,
+   so they're the same as in the web app.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
    says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
    to see it on the grid: its two hours get a thick outline, the first one's words open

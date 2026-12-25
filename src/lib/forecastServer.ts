@@ -113,6 +113,8 @@ export type AnimalForecast = {
   /** Newer servers: false while its percentages aren't reliable yet (then p is null), with pct_note saying why. */
   show_pct?: boolean;
   pct_note?: string | null;
+  /** Newer servers: "how often it was right" from the self-check's replay; null without enough checked data. */
+  accuracy_note?: string | null;
 };
 
 export type ForecastHour = {
@@ -1431,6 +1433,21 @@ export function parseLocal(ts: string): Date {
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
 /** A best sit's chance of a visit, as shown: never "100%" (a rough guess, not a promise), the same as the web app. Display only. */
+/**
+ * A best sit's chance as a whole percent, as the server worked it out (its calibrated `pct`, the same number the web
+ * app shows), or null while the server has no reliable percentage (p null). Older servers: from p, capped at 99.
+ */
+export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
+  if (typeof w.pct === 'number') return w.pct;
+  if (w.pct === null || typeof w.p !== 'number') return null;
+  return Math.max(1, Math.min(99, Math.round(w.p * 100)));
+}
+
+/** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */
+export function accuracyNote(a: Pick<AnimalForecast, 'accuracy_note' | 'show_pct'> | undefined): string | null {
+  return a && a.show_pct !== false && typeof a.accuracy_note === 'string' && a.accuracy_note ? a.accuracy_note : null;
+}
+
 export const sitPct = (p: number | null) => (typeof p === 'number' ? `${Math.min(99, Math.round(p * 100))}%` : '');
 
 export function fmtWindow(w: ForecastWindow): { day: string; time: string } {

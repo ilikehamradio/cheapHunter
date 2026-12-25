@@ -14,7 +14,7 @@ import { useNav } from '../composables/nav';
 import { effectiveFov, facingLabel } from '../lib/facing';
 import {
   ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer,
-  loadForecast, saveCameraPlace, sitPct, sitWords, supportsFacing, supportsFov, upcomingWindows, type ForecastResponse, type ServerProperty,
+  loadForecast, saveCameraPlace, sitWords, windowPct, supportsFacing, supportsFov, upcomingWindows, type ForecastResponse, type ServerProperty,
 } from '../lib/forecastServer';
 import { formatDistance } from '../lib/geo';
 import { HttpError } from '../lib/platform/http';
@@ -241,7 +241,7 @@ async function useServers() {
             <div v-if="s.next" class="when">
               <!-- one number (A7): how it compares with usual; an older server without "usual": the chance, in words -->
               Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} ·
-              <b>{{ sitWords(s.next.p, s.usual, null, s.next.ratio).odds?.toLowerCase() ?? `${sitPct(s.next.p)} chance of a visit` }}</b>
+              <b>{{ sitWords(s.next.p, s.usual, null, s.next.ratio).odds?.toLowerCase() ?? (windowPct(s.next) !== null ? `${windowPct(s.next)}% chance of a visit` : '') }}</b>
             </div>
             <div v-else class="when muted">No good sit in the forecast</div>
 

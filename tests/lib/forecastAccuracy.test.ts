@@ -1,5 +1,6 @@
 // Newer forecast servers (the accuracy work): p is null for an hour or best sit until the server's own check finds
 // its percentages reliable; ratio (times usual) and q (the web app's color band) still rank and describe them.
+import * as mod from '../../src/lib/forecastServer';
 import { bestWindows, dayRows, gridHourLabel, normalizeForecast, sitPct, sitWords } from '../../src/lib/forecastServer';
 
 const fc = normalizeForecast({
@@ -44,4 +45,20 @@ test('a server ratio wins over working one out, with a percentage when there is 
   const said = gridHourLabel('2026-11-01', { hour: 6, p: 0.3, ratio: 2.5, q: 5, heat: 'hot' }, { usual: 0.1, wx: { ts: 'x', shooting_light: true } });
   expect(said).toMatch(/about 30%/);
   expect(sitWords(0.4, 0.1, null, 1.2).odds).toBe(sitWords(1.2 * (1 - 0.9 * 0.9), 0.1).odds);
+});
+
+test("a best sit shows the server's own percentage, the same number as the web app", () => {
+  const { windowPct } = mod;
+  expect(windowPct({ p: 0.4077, pct: 41 })).toBe(41);
+  expect(windowPct({ p: null, pct: null })).toBeNull();          // no reliable percentage yet
+  expect(windowPct({ p: 0.996 })).toBe(99);                      // an older server: from p, capped
+});
+
+test("how often it was right: the server's note, hidden without enough checked data", () => {
+  const { accuracyNote } = mod;
+  const note = 'Checked against your last 9 weeks of photos: the sits it rated best had a deer visit 35% of the time, against 21% for a usual sit.';
+  expect(accuracyNote({ show_pct: true, accuracy_note: note })).toBe(note);
+  expect(accuracyNote({ show_pct: false, accuracy_note: note })).toBeNull();
+  expect(accuracyNote({ show_pct: true, accuracy_note: null })).toBeNull();
+  expect(accuracyNote(undefined)).toBeNull();
 });
