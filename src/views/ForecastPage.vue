@@ -502,7 +502,7 @@ const cellColor = (h: { p: number | null; ratio?: number; heat?: Heat }, best: n
               Compared with a usual 2 hours in shooting light. A rough guide, not a promise.
               <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
               <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
-              <template v-if="accuracyNote(current)"> <span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
+              <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
             </div>
           </UiSection>
 
