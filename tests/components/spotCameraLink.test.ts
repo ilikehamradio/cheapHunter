@@ -37,6 +37,8 @@ const URL_ = 'https://forecast.example.com';
 const LAT = 33.3;
 const LON = -108.45;
 const NEAR = LAT + 0.00018; // ~20 m north
+/** Extra fields for the made-up forecast's Any deer (a test sets them, the next one starts clean). */
+let deerExtra: Record<string, unknown> = {};
 const TOMORROW = (() => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -88,7 +90,7 @@ beforeEach(async () => {
     const cam = u.searchParams.get('cameras');
     if (cam && (missing.has(cam) || (who.cameras && !who.cameras.includes(cam)))) return res(missing.has(cam) ? 404 : 403, { detail: 'no such camera' });
     if (u.pathname === '/api/v1/forecast')
-      return res(200, { status: 'ok', hours: [], animals: { deer_all: { name: 'Any deer', usual: 0.05, hours: [], windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.42 }] } } });
+      return res(200, { status: 'ok', hours: [], animals: { deer_all: { name: 'Any deer', usual: 0.05, hours: [], windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.42 }], ...deerExtra } } });
     // the camera's season log: today a doe came twice (two visits, however many photos), and a raccoon once
     if (u.pathname === '/web/api/season')
       return res(200, {
@@ -277,9 +279,9 @@ describe('admin access key', () => {
     await settle();
     const panel = w.find('[data-test=camlink-panel]');
     expect(panel.text()).toContain('Creek cam');
-    // one number, in plain words, as on the forecast and the web app (F4, A7): never "×", no bare "42%"
-    expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/Next best sit: .* · 4 times better than usual/);
-    expect(panel.find('[data-test=camlink-sits]').text()).not.toMatch(/\d%/);
+    // the chance, then how it compares with usual in plain words, as on the best-sit cards (F4): never "×"
+    expect(panel.find('[data-test=camlink-sits]').text()).toMatch(/Next best sit: .* · 42%, 4 times better than usual/);
+    expect(panel.find('[data-test=camlink-sits] b').text()).toBe('42%');
     expect(panel.find('[data-test=camlink-sits]').text()).not.toMatch(/×|hourly odds/);
     // the odds carry the forecast's own notes: a guess, not a promise; check your state's regulations; Open-Meteo credit
     const note = panel.find('[data-test=camlink-forecast-note]').text();
@@ -300,6 +302,35 @@ describe('admin access key', () => {
     expect(calls.some((c) => c.path.startsWith('/api/v1/visits'))).toBe(false);
     await save(w);
     expect(await (await getDb()).first('SELECT server_camera, server_id FROM waypoints')).toEqual({ server_camera: 'cam-a', server_id: 'forecast.example.com' });
+  });
+
+  test("the next best sit: the server's own % and ratio; none while it isn't reliable yet", async () => {
+    deerExtra = { show_pct: true, windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.3, pct: 31, ratio: 2.6 }] };
+    try {
+      await cameraSpot();
+      let w = await open('cam-spot');
+      await w.find('[data-test=camlink-suggest-yes]').trigger('click');
+      await settle();
+      expect(w.find('[data-test=camlink-sits]').text()).toMatch(/· 31%, 3 times better than usual/);
+      w.unmount();
+      deerExtra = { show_pct: false, pct_note: 'Checking the forecast against your photos…', windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: null, pct: null, ratio: 2.6 }] };
+      w = await open('cam-spot');
+      await w.find('[data-test=camlink-suggest-yes]').trigger('click');
+      await settle();
+      const text = w.find('[data-test=camlink-sits]').text();
+      expect(text).toMatch(/· checking…, 3 times better than usual/);   // its first check still running
+      expect(text).not.toMatch(/\d%/);
+      w.unmount();
+      deerExtra = { ...deerExtra, pct_note: 'Not enough data yet for a percentage.' };
+      w = await open('cam-spot');
+      await w.find('[data-test=camlink-suggest-yes]').trigger('click');
+      await settle();
+      expect(w.find('[data-test=camlink-sits]').text()).toMatch(/· not enough data yet, 3 times better than usual/);
+      expect(text).not.toMatch(/\d%/);
+      w.unmount();
+    } finally {
+      deerExtra = {};
+    }
   });
 
   test('"Open in Forecast" and "Season log" go to that camera', async () => {

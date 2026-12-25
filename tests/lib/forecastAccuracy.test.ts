@@ -1,7 +1,7 @@
 // Newer forecast servers (the accuracy work): p is null for an hour or best sit until the server's own check finds
 // its percentages reliable; ratio (times usual) and q (the web app's color band) still rank and describe them.
 import * as mod from '../../src/lib/forecastServer';
-import { bestWindows, dayRows, gridHourLabel, normalizeForecast, sitPct, sitWords } from '../../src/lib/forecastServer';
+import { bestWindows, dayRows, gridHourLabel, normalizeForecast, pctPending, sitPct, sitWords } from '../../src/lib/forecastServer';
 
 const fc = normalizeForecast({
   status: 'ok',
@@ -69,4 +69,11 @@ test('no percentage yet: the server says why (checking, or not enough data)', ()
   expect(pctNote({ show_pct: false, pct_note: checking })).toBe(checking);
   expect(pctNote({ show_pct: true, pct_note: null })).toBeNull();
   expect(pctNote({ pct_note: undefined } as any)).toBeNull();          // an older server
+});
+
+test("pctPending: the server's first check still running (self_check.pending or its Checking… note), not too little data", () => {
+  expect(pctPending({ self_check: { pending: true } }, { pct_note: null })).toBe(true);
+  expect(pctPending(null, { pct_note: 'Checking the forecast against your photos… (about 1 min).' })).toBe(true);
+  expect(pctPending({ self_check: { pending: false } }, { pct_note: 'Not enough data yet for a percentage.' })).toBe(false);
+  expect(pctPending(undefined, undefined)).toBe(false);
 });

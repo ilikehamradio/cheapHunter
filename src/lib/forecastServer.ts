@@ -151,6 +151,8 @@ export type ForecastResponse = {
   properties?: PropertyForecast[];
   /** Newer servers: what the forecast covers. */
   selection?: { all?: boolean; cameras?: string[]; properties?: number[] };
+  /** Newer servers: the forecast's own check against the photos; pending while the first one runs. */
+  self_check?: { pending?: boolean; checked_at?: string | null; eta_minutes?: number };
 };
 
 /**
@@ -1447,6 +1449,14 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
 /** Why there's no percentage (the server's pct_note), or null when there is one or the server is older. */
 export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct'> | undefined): string | null {
   return a && a.show_pct === false && typeof a.pct_note === 'string' && a.pct_note ? a.pct_note : null;
+}
+
+/**
+ * The server's first check against the photos is still running (a percentage may come within minutes), as opposed to
+ * too little data: its self_check is pending, or its pct_note says "Checking…".
+ */
+export function pctPending(fc: Pick<ForecastResponse, 'self_check'> | null | undefined, a: Pick<AnimalForecast, 'pct_note'> | undefined): boolean {
+  return fc?.self_check?.pending === true || (typeof a?.pct_note === 'string' && a.pct_note.startsWith('Checking'));
 }
 
 /** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */

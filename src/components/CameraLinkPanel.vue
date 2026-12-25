@@ -14,7 +14,7 @@ import { useNav } from '../composables/nav';
 import { effectiveFov, facingLabel } from '../lib/facing';
 import {
   ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer,
-  getCameraViews, loadForecast, RANGE_MAX_M, RANGE_MIN_M, saveCameraPlace, saveCameraRange, setCameraView, sitWords, windowPct, supportsFacing, supportsFov,
+  getCameraViews, loadForecast, RANGE_MAX_M, RANGE_MIN_M, saveCameraPlace, saveCameraRange, setCameraView, sitWords, pctPending, windowPct, supportsFacing, supportsFov,
   supportsViews, upcomingWindows, type CameraViews, type ForecastResponse, type ServerProperty,
 } from '../lib/forecastServer';
 import { formatDistance } from '../lib/geo';
@@ -70,9 +70,14 @@ const sits = computed(() => {
   if (!f) return [];
   return animalOrder(f)
     .slice(0, 3)
-    .map((a) => ({ key: a, name: f.animals[a].name, usual: f.animals[a].usual, next: upcomingWindows(bestWindows(f, a))[0] }))
+    .map((a) => ({ key: a, name: f.animals[a].name, usual: f.animals[a].usual, showPct: f.animals[a].show_pct, next: upcomingWindows(bestWindows(f, a))[0] }))
     .filter((x) => x.next || typeof x.usual === 'number');
 });
+type Sit = (typeof sits.value)[number];
+/** The next best sit's % as shown: the server's own (windowPct), none while its check hasn't found them reliable. */
+const nextPct = (s: Sit) => (!s.next || s.showPct === false ? null : windowPct(s.next));
+/** How it compares with usual, in words (the server's ratio), lower case; null on an older server without "usual". */
+const nextOdds = (s: Sit) => (s.next ? (sitWords(s.next.p, s.usual, null, s.next.ratio).odds?.toLowerCase() ?? null) : null);
 const maxDay = computed(() => Math.max(1, ...(sightings.value?.days.map((d) => d.visits) ?? [1])));
 
 const status = (e: unknown) => (e instanceof HttpError ? e.status : 0);
@@ -333,9 +338,11 @@ async function useServers() {
           <div v-for="s in sits" :key="s.key" class="sit">
             <div class="animal">{{ s.name }}</div>
             <div v-if="s.next" class="when">
-              <!-- one number (A7): how it compares with usual; an older server without "usual": the chance, in words -->
               Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} ·
-              <b>{{ sitWords(s.next.p, s.usual, null, s.next.ratio).odds?.toLowerCase() ?? (windowPct(s.next) !== null ? `${windowPct(s.next)}% chance of a visit` : '') }}</b>
+              <!-- the server's own % first (none while it isn't reliable yet: "not enough data yet"), then how it
+                   compares with usual, as on the best-sit cards -->
+              <template v-if="nextPct(s) !== null"><b>{{ nextPct(s) }}%</b>{{ nextOdds(s) ? `, ${nextOdds(s)}` : ' chance of a visit' }}</template>
+              <template v-else>{{ pctPending(fc, fc?.animals[s.key]) ? 'checking…' : 'not enough data yet' }}{{ nextOdds(s) ? `, ${nextOdds(s)}` : '' }}</template>
             </div>
             <div v-else class="when muted">No good sit in the forecast</div>
 

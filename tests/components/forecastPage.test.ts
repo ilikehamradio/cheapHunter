@@ -215,7 +215,7 @@ test('best sits in plain words (F4): "N times better than usual" and the hour’
   }
 });
 
-test('best sits: one number per sit, how it compares with usual; no bare "28%" beside it (A7)', async () => {
+test('best sits: the chance as the headline number, how it compares with usual right under it', async () => {
   const original = forecast.animals.deer_all;
   forecast.animals.deer_all = { ...original, windows: [
     { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: 0.997 },
@@ -226,16 +226,28 @@ test('best sits: one number per sit, how it compares with usual; no bare "28%" b
     const w = await show();
     const cards = w.findAll('button[data-test="win"]');
     expect(cards).toHaveLength(2);
-    expect(w.find('[data-test="win-p"]').exists()).toBe(false);
-    for (const c of cards) expect(c.text()).not.toMatch(/\d%/);
-    expect(cards[1].get('[data-test="win-odds"]').text()).toMatch(/better than usual/);
-    expect(w.text()).toContain('Compared with a usual 2 hours in shooting light. A rough guide, not a promise.');
-    expect(w.text()).not.toContain('Chance of at least one visit');
-    // an older server without the usual hour: the chance, said in words, never a bare number
+    // an older server without pct: worked out from p, and a near-certain sit still reads as a rough guess (never 100%)
+    expect(cards.map((c) => c.get('[data-test="win-p"]').text())).toEqual(['99%', '42%']);
+    // the % and its words are one block, the words right after the %; screen readers hear "42% chance of a visit"
+    const block = cards[1].get('[data-test="win-chance"]');
+    expect(block.element.children[0].textContent).toBe('42%');
+    expect(block.get('.sr-only').text()).toBe('chance of a visit');
+    expect(block.get('[data-test="win-odds"]').text()).toBe('4 times better than usual');
+    for (const c of cards) expect(c.text().match(/\d+%/g)).toHaveLength(1);
+    // the day and time come first, the weather and the See button after the %
+    const html = cards[1].html();
+    expect(html.indexOf('win-day')).toBeLessThan(html.indexOf('win-chance'));
+    expect(html.indexOf('win-chance')).toBeLessThan(html.indexOf('win-see'));
+    // the note says what the % is and what "usual" is, with a usual 2 hours' own chance (5% an hour: 10% in 2)
+    // one "usual" number only (the accuracy note's): none in this sentence
+    expect(w.text()).toContain('The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours in shooting light. A rough guide, not a promise.');
+    expect(w.text()).not.toMatch(/shooting light \(\d+%\)/);
+    // an older server without the usual hour: "chance of a visit" under the %
     forecast.animals.deer_all = { ...forecast.animals.deer_all, usual: undefined } as any;
     w.unmount();
     const w2 = await show();
-    expect(w2.findAll('[data-test="win-odds"]').map((x) => x.text())).toEqual(['99% chance of a visit', '42% chance of a visit']);
+    expect(w2.findAll('[data-test="win-p"]').map((x) => x.text())).toEqual(['99%', '42%']);
+    expect(w2.findAll('[data-test="win-odds"]').map((x) => x.text())).toEqual(['chance of a visit', 'chance of a visit']);
     w2.unmount();
   } finally {
     forecast.animals.deer_all = original;
@@ -251,8 +263,10 @@ test("best sits use the server's own window numbers and its 'how often it was ri
   try {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
-    // the window's own ratio (1.9: "2 times better"), not worked out again here from p and the usual hour
+    // the window's own pct and ratio (1.9: "2 times better"), not worked out again here from p and the usual hour
+    expect(w.get('[data-test="win-p"]').text()).toBe('41%');
     expect(w.get('[data-test="win-odds"]').text()).toBe('2 times better than usual');
+    expect(w.text()).not.toContain('(20%)');   // the server's usual_sit isn't a second "usual" number beside the note's 21%
     expect(w.get('[data-test="accuracy-note"]').text()).toBe(note);
     expect(w.text()).toContain(`a day. ${note}`);
     expect(w.text()).not.toMatch(/\.Checked/);                  // a space before it, whatever comes before
@@ -265,16 +279,44 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w2.find('[data-test="accuracy-note"]').exists()).toBe(false);
     expect(w2.get('[data-test="pct-note"]').text()).toBe('Checking the forecast against your photos… (about 1 min).');
     expect(w2.get('[data-test="win-odds"]').text()).toBe('2 times better than usual');   // the sit still shows
+    // the server's first check still running ("Checking…" note): "Checking…" where the % goes, never a number, and
+    // the note doesn't explain a %
+    expect(w2.get('[data-test="win-nodata"]').text()).toBe('Checking…');
+    expect(w2.find('[data-test="win-p"]').exists()).toBe(false);
+    expect(w2.get('button[data-test="win"]').text()).not.toMatch(/\d%/);
+    expect(w2.text()).toContain('Compared with a usual 2 hours in shooting light. A rough guide, not a promise.');
+    expect(w2.text()).not.toContain('The % is');
     w2.unmount();
+    // a stale % sent while the server says it isn't reliable (show_pct false) still never shows
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: 0.41, pct: 41, ratio: 1.9 }] } as any;
+    const w3 = await show();
+    expect(w3.find('[data-test="win-p"]').exists()).toBe(false);
+    expect(w3.get('[data-test="win-nodata"]').text()).toBe('Checking…');
+    w3.unmount();
+    // checked, and too little data for a %: "Not enough data yet"
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, pct_note: 'Not enough data yet for a percentage: the forecast shows one once it has been checked against a few weeks of your own photos.', windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
+    const w4 = await show();
+    expect(w4.get('[data-test="win-nodata"]').text()).toBe('Not enough data yet');
+    w4.unmount();
+    // ... unless the server says its first check is still running (self_check.pending)
+    (forecast as any).self_check = { pending: true, checked_at: null, eta_minutes: 1 };
+    const w5 = await show();
+    expect(w5.get('[data-test="win-nodata"]').text()).toBe('Checking…');
+    w5.unmount();
   } finally {
+    delete (forecast as any).self_check;
     forecast.animals.deer_all = original;
   }
 });
 
-test('best sits: long names wrap in the card; no column kept for a % any more', () => {
+test('best sits: the % is the biggest text on the card, a bit smaller on a narrow phone; long names wrap', () => {
   const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
-  expect(css).not.toContain('.win-p');
+  expect(css).toMatch(/\.win-pct \{\s*font-size: 30px;\s*font-weight: 800;/);
+  expect(css).toMatch(/@media \(max-width: 360px\) \{\s*\.win-pct \{\s*font-size: 28px;/);
+  expect(css).toMatch(/\.win-chance > \* \{\s*display: block;/);
 });
 
 test('something on the Server screen needs a look: a dot on the Server button (admin only), the details stay there', async () => {

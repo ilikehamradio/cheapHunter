@@ -19,7 +19,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, pctNote, pctPending, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -190,6 +190,8 @@ const hourSays = (date: string, h: DayRow['hours'][number], property?: string) =
   gridHourLabel(date, h, { property, usual: current.value?.usual, wx: h.ts ? gridWeather.value.get(h.ts.slice(0, 13)) : undefined, now: now.value });
 /** A best sit's odds and weather in plain words, as on the web app's cards. */
 const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)), w.ratio);
+/** A best sit's % as shown: the server's own (windowPct), none while its check hasn't found them reliable (show_pct false). */
+const shownPct = (w: ForecastWindow) => (current.value?.show_pct === false ? null : windowPct(w));
 /** The best sit picked from its card: its two hours ("2026-12-25T07"), outlined in the grid. */
 const gridGo = ref<string[]>([]);
 const hourKey = (ts?: string) => (ts ? ts.slice(0, 13) : '');
@@ -558,10 +560,16 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <span class="win-body">
                 <span class="win-day">{{ fmtWindow(w).day }}</span>
                 <span class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></span>
-                <!-- one number per sit (A7): how it compares with usual. Only an older server without "usual" gets the
-                     chance instead, said in words -->
-                <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
-                <span v-else-if="windowPct(w) !== null" class="win-odds" data-test="win-odds">{{ windowPct(w) }}% chance of a visit</span>
+                <!-- the chance as the headline number (the server's own, calibrated pct), and right under it how it
+                     compares with usual (the server's ratio), as one block. No reliable % yet: "Not enough data yet"
+                     in its place, never an uncalibrated number -->
+                <span class="win-chance" data-test="win-chance">
+                  <b v-if="shownPct(w) !== null" class="win-pct" data-test="win-p">{{ shownPct(w) }}%</b>
+                  <b v-else class="win-nodata" data-test="win-nodata">{{ pctPending(fc, current) ? 'Checking…' : 'Not enough data yet' }}</b>
+                  <span class="sr-only">{{ shownPct(w) !== null ? ' chance of a visit' : ' for a percentage' }}</span>
+                  <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
+                  <span v-else-if="shownPct(w) !== null" class="win-odds" data-test="win-odds">chance of a visit</span>
+                </span>
                 <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
                 <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
               </span>
@@ -572,7 +580,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                  "Not enough data yet…"); the sits and the grid still show, ranked by how they compare with usual -->
             <div v-if="pctNote(current)" class="pad muted small" data-test="pct-note">{{ pctNote(current) }}</div>
             <div v-if="current?.usual" class="pad muted small">
-              Compared with a usual 2 hours in shooting light. A rough guide, not a promise.
+              <template v-if="windows.some((w) => shownPct(w) !== null)">
+                The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours
+                in shooting light. A rough guide, not a promise.
+              </template>
+              <template v-else>Compared with a usual 2 hours in shooting light. A rough guide, not a promise.</template>
               <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
               <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
@@ -744,6 +756,39 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   font-size: 14px;
   font-weight: 600;
   color: var(--ch-brand-ink);
+}
+/* the chance is the card's headline number, with how it compares with usual right under it */
+.win-body > .win-chance {
+  margin: 4px 0 2px;
+}
+.win-chance > * {
+  display: block;
+}
+.win-pct {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--ch-brand-ink);
+}
+.win-nodata {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ch-sub);
+}
+.win-chance > .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  .win-pct {
+    font-size: 28px;
+  }
 }
 .unpaired {
   max-width: 560px;

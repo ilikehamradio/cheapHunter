@@ -2189,14 +2189,16 @@ http. See the server's
    same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
    there's more than one to choose from.
 3. Tap a drop-down to change it.
-4. **Best sits**: the best 2-hour windows this week, best first. Under the time, how it compares in plain words
-   (such as **4 times better than usual**) and the weather then (such as *27°F · clear · calm*). That's the one
-   number for a sit: how it compares with a usual 2 hours in shooting light. A rough guide, not a promise.
+4. **Best sits**: the best 2-hour windows this week, best first. Under the time, in big numbers, the rough chance of
+   at least one visit in those 2 hours (such as **42%**; never more than 99%: nothing is certain). Right under it, how
+   that compares with a usual 2 hours in shooting light, in plain words (such as **4 times better than usual**), then
+   the weather (such as *27°F · clear · calm*). A rough guide, not a promise.
    Under the cards, **how often it was right**: *Checked against your last 9 weeks of photos: the sits it rated best
    had a deer visit 35% of the time, against 21% for a usual sit.* Your server checks its forecast against your own
    photos once a day; the note shows once there's enough checked data. The sits and their numbers are the server's,
    so they're the same as in the web app. No percentages yet? A note under the cards says why: **Checking the forecast against your photos…**
-   (for about a minute after the server is updated; pull down to refresh) or **Not enough data yet**.
+   (for about a minute after the server is updated; pull down to refresh) or **Not enough data yet**. Until then each
+   card says **Checking…** or **Not enough data yet** where the percent goes; how it compares with usual still shows.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
    says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
@@ -2218,7 +2220,7 @@ http. See the server's
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)).
 
-![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each in plain words with its weather and a See this morning link](images/forecast.webp)
+![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with its chance of a visit as a big percent, how it compares with usual right under it, its weather and a See this morning link](images/forecast.webp)
 
 ![Next 7 days: a button for each property, and one row per day of colored hour squares, each row with a › to open it](images/forecast-week.webp)
 
