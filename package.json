@@ -64,7 +64,11 @@
     "vue-tsc": "3.3.14"
   },
   "overrides": {
-    "sql.js": "1.12.0"
+    "sql.js": "1.12.0",
+    "js-beautify": {
+      "glob": "^14.0.7",
+      "minimatch": "^11.0.10"
+    }
   },
-  "//overrides": "sql.js: jeep-sqlite 2.8.0 bundles the sql.js 1.12 loader; the sql-wasm.wasm copied to public/assets must be the same build (1.13+ fails to link: blank web app)."
+  "//overrides": "sql.js: jeep-sqlite 2.8.0 bundles the sql.js 1.12 loader; the sql-wasm.wasm copied to public/assets must be the same build (1.13+ fails to link: blank web app). js-beautify (test-only, under @vue/test-utils): newer glob/minimatch for npm audit GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4; same API."
 }
