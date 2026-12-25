@@ -40,7 +40,7 @@ On iPhone and iPad, use the web app. (Had the old sideloaded iPhone app? It no l
 | Phone | How | What you need |
 |---|---|---|
 | **Any** (iPhone, iPad or Android) | [Web app](#web-app-any-phone) | Just the phone. About 1 minute. |
-| **Android** 7+ | Full app, with [Obtainium](https://github.com/ImranR98/Obtainium) | Just the phone. About 5 minutes. |
+| **Android** 8.0+ | Full app, with [Obtainium](https://github.com/ImranR98/Obtainium) | Just the phone. About 5 minutes. |
 
 Your maps, spots, tracks and permission slips stay on the phone and carry over through every update.
 To move to a new phone (Android app ↔ iPhone web app works too), use *More → Back up my data* on the old one and
@@ -340,7 +340,7 @@ The user guide is built from one short how-to per task in `docs/howto/` (one fil
 
 ## Running it
 
-Cheap Hunter is a Vue 3 + Ionic app packaged for Android with Capacitor. You need Node 22+, the Android SDK (Android Studio's setup wizard puts it in `~/Android/Sdk`) and an emulator or a phone with USB debugging.
+Cheap Hunter is a Vue 3 + Ionic app packaged for Android with Capacitor 9 (Android 8.0 and newer). You need Node 22+, a Java 21 JDK (Android Studio 2026.1.4 or newer brings one), the Android SDK (Android Studio's setup wizard puts it in `~/Android/Sdk`) and an emulator or a phone with USB debugging.
 
 ```bash
 npm install

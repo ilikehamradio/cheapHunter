@@ -3,6 +3,7 @@ package com.cheaphunter.app;
 import android.os.Bundle;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -19,6 +20,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WindowBackgroundPlugin.class);
         registerPlugin(ServerPagePlugin.class);
         super.onCreate(savedInstanceState);
+        // the page draws under the status and navigation bars on every Android version (Android 15+ already does);
+        // Capacitor's SystemBars keeps the content clear of them (capacitor.config.ts, insetsHandling)
+        EdgeToEdge.enable(this);
         if (bridge != null) bridge.addWebViewListener(new RendererRecovery(this));
     }
 

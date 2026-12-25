@@ -116,9 +116,11 @@ Licensed under the Apache License, Version 2.0 (full text at the end).
 
 Android: AndroidX (activity, appcompat, biometric, coordinatorlayout, core,
 core-splashscreen, exifinterface, fragment, localbroadcastmanager, room,
-security-crypto, sqlite, webkit, and the AndroidX libraries they use),
-Material Components for Android, Gson, Google Tink (tink-android, used by
-security-crypto)
+security-crypto, sqlite, webkit, Jetpack Compose (runtime, ui, foundation,
+material3; used by the GPS plugin's library), core location button
+(locationbutton-compose), graphics-path, graphics-shapes, and the AndroidX
+libraries they use), Material Components for Android, Gson, Google Tink
+(tink-android, used by security-crypto)
 Copyright The Android Open Source Project; Copyright Google LLC / Google Inc.
 Licensed under the Apache License, Version 2.0 (full text at the end).
 
@@ -129,17 +131,6 @@ Android: Kotlin standard library (kotlin-stdlib) and kotlinx.coroutines
 kotlinx-coroutines-play-services)
 Copyright JetBrains s.r.o. and Kotlin Programming Language contributors.
 Licensed under the Apache License, Version 2.0 (full text at the end).
-
-------------------------------------------------------------------------
-
-Android: Apache Cordova framework
-Licensed under the Apache License, Version 2.0 (full text at the end).
-
-Apache Cordova
-Copyright 2015-2020 The Apache Software Foundation
-
-This product includes software developed at
-The Apache Software Foundation (http://www.apache.org/).
 
 ------------------------------------------------------------------------
 
@@ -204,11 +195,11 @@ SOFTWARE.
 ------------------------------------------------------------------------
 
 Android: Ionic native libraries (ion-android-camera, ion-android-filesystem,
-ion-android-filetransfer, ion-android-geolocation)
+ion-android-filetransfer, ion-android-geolocation, ion-android-native-islands)
 MIT License
 
 Copyright (c) 2025 Ionic
-Copyright (c) 2026 Ionic (camera libraries)
+Copyright (c) 2026 Ionic (camera and native-islands libraries)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

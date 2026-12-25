@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
 // App version: CI sets APP_VERSION=1.2.<run number> on every push to master and publishes
 // that build as a GitHub Release (what Obtainium follows). Local builds use package.json.
 def appVersion = System.getenv('APP_VERSION') ?: new groovy.json.JsonSlurper().parse(file('../../package.json')).version
@@ -16,6 +24,7 @@ android {
     defaultConfig {
         applicationId "com.cheaphunter.app"
         minSdkVersion rootProject.ext.minSdkVersion
+        // set on purpose (AGP 9 would otherwise use compileSdk): see variables.gradle
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode versionCodeOf(appVersion)
         versionName appVersion
@@ -48,12 +57,6 @@ android {
     }
 }
 
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
-}
-
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
@@ -65,7 +68,6 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

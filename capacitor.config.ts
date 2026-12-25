@@ -18,6 +18,10 @@ const config: CapacitorConfig = {
     // made the 2/3-button nav buttons white on light screens.)
     SystemBars: {
       style: 'LIGHT',
+      // Keep the page clear of the status and navigation bars as Capacitor 8 did: it also sets the
+      // --safe-area-inset-* CSS variables the app reads (App.vue, theme/app.css). Capacitor 9's default
+      // ('native') sets none of them, and on a WebView older than 140 env(safe-area-inset-*) is always 0.
+      insetsHandling: 'css',
     },
     CapacitorSQLite: {
       androidIsEncryption: false,
