@@ -431,7 +431,7 @@ const cameras = computed(() => {
         <summary>More about privacy</summary>
         <p>
           Cheap Hunter reads the server's forecast and, when you open them, recent activity and the season log, with photos only for the admin access
-          key or a share key its owner allowed photos. With the admin access key you can also log a visit, make, change or revoke share keys, send it
+          key or a share key its owner allowed photos. With the admin access key you can also tell the forecast you were at a camera (I was at a camera), make, change or revoke share keys, send it
           photos you pick with Upload photos, see the server's photo drive and copies in progress, or open its own Settings page, which can show
           your photos.
         </p>

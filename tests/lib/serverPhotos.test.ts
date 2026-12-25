@@ -15,7 +15,7 @@ vi.mock('@capacitor/core', async (orig) => {
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests, webBase } from '../../src/lib/forecastServer';
 import { getImage } from '../../src/lib/platform/http';
 import {
-  atOnce, badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, nounOf, nouns, PhotoUnavailable, PhotoUrls, sureNote,
+  atOnce, badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, dayTotals, dayUnits, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, nounOf, nouns, PhotoUnavailable, PhotoUrls, sureNote,
   serverToday, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
 } from '../../src/lib/serverPhotos';
 import { kvKeys } from '../../src/lib/db';
@@ -27,7 +27,11 @@ const RAW = {
   groups: ['deer_all', 'buck', 'doe', 'turkey'],
   names: { any: 'Any animal', deer_all: 'All deer', buck: 'Buck', doe: 'Doe', turkey: 'Turkey' },
   log: {
-    deer_all: [['2026-11-14T06:40:00', '2026-11-14T06:52:00', 1, 'cam-a', 11, 0.91, 'model', 40]],
+    deer_all: [
+      ['2026-11-14T06:40:00', '2026-11-14T06:52:00', 1, 'cam-a', 11, 0.91, 'model', 40],
+      ['2026-11-14T17:10:00', '2026-11-14T17:10:00', 3, 'cam-a', 12, 0.5, 'checked', 41],
+      ['2026-11-15T07:00:00', '2026-11-15T07:05:00', 2, 'cam-a,cam-b', null, 0.8, 'model', null],
+    ],
     buck: [['2026-11-14T06:40:00', '2026-11-14T06:52:00', 1, 'cam-a', 11, 0.91, 'model', 40]],
     doe: [
       ['2026-11-14T17:10:00', '2026-11-14T17:10:00', 3, 'cam-a', 12, 0.5, 'checked', 41],
@@ -123,6 +127,72 @@ describe('the season log', () => {
     ]);
     expect(dayCards(s, '2026-11-14', 'all').map((c) => c.group)).toEqual(['buck', 'turkey', 'doe']); // oldest first
     expect(dayCards(s, '2026-11-14', 'doe').map((c) => c.start)).toEqual(['2026-11-14T17:10:00']);
+  });
+
+  test("a day counts like the calendar and the web page (plain.js dayUnits): a buck and a doe together are one card, Buck + Doe", () => {
+    const v = (st: string, en: string, cams: string, pid: number, most = 1) => [st, en, most, cams, pid, 0.8, 'model', 40];
+    // the web test's day (tests/test_web.py test_day_units_count_like_the_calendar): 06:00 a buck and a doe together at
+    // cam-a; 09:00 a doe alone; 20:00 a buck at cam-b while a doe at cam-c is a deer visit of its own; a turkey at noon
+    const raw = {
+      groups: ['deer_all', 'buck', 'doe', 'turkey'],
+      names: { deer_all: 'All deer', buck: 'Buck', doe: 'Doe', turkey: 'Turkey' },
+      cameras: [{ camera: 'cam-a', name: 'A' }, { camera: 'cam-b', name: 'B' }, { camera: 'cam-c', name: 'C' }],
+      log: {
+        deer_all: [
+          v('2026-12-20T06:00:00', '2026-12-20T06:20:00', 'cam-a', 1, 2), v('2026-12-20T09:00:00', '2026-12-20T09:05:00', 'cam-a', 3),
+          v('2026-12-20T20:00:00', '2026-12-20T20:10:00', 'cam-b', 4), v('2026-12-20T20:02:00', '2026-12-20T20:04:00', 'cam-c', 6),
+          v('2026-12-21T06:00:00', '2026-12-21T06:01:00', 'cam-a', 7),
+        ],
+        buck: [v('2026-12-20T06:00:00', '2026-12-20T06:05:00', 'cam-a', 1), v('2026-12-20T20:00:00', '2026-12-20T20:10:00', 'cam-b', 4)],
+        doe: [
+          v('2026-12-20T06:10:00', '2026-12-20T06:20:00', 'cam-a', 2), v('2026-12-20T09:00:00', '2026-12-20T09:05:00', 'cam-a', 3),
+          v('2026-12-20T20:02:00', '2026-12-20T20:04:00', 'cam-c', 6), v('2026-12-21T06:00:00', '2026-12-21T06:01:00', 'cam-a', 7),
+        ],
+        turkey: [v('2026-12-20T12:00:00', '2026-12-20T12:30:00', 'cam-a', 5)],
+      },
+    };
+    const s = normalizeSeason(raw);
+    const u = dayUnits(s, '2026-12-20');
+    expect(u.map((c) => [c.photo, c.group, c.kinds])).toEqual([
+      [1, 'deer_all', ['buck', 'doe']],
+      [3, 'doe', ['doe']],
+      [5, 'turkey', null],
+      [4, 'buck', ['buck']],
+      [6, 'doe', ['doe']],
+    ]);
+    // All 5 = the calendar's 4 deer visits + 1 turkey; the pills still say Buck 2, Doe 3
+    expect(u.length).toBe(5);
+    expect(u.filter((c) => c.kinds?.includes('buck')).length).toBe(2);
+    expect(u.filter((c) => c.kinds?.includes('doe')).length).toBe(3);
+    expect(spottedOn(s, '2026-12-20')).toEqual([
+      { group: 'doe', name: 'Doe', visits: 3 },
+      { group: 'buck', name: 'Buck', visits: 2 },
+      { group: 'turkey', name: 'Turkey', visits: 1 },
+    ]);
+    expect(dayCards(s, '2026-12-20', 'all')).toEqual(u);
+    expect(dayCards(s, '2026-12-20', 'doe').map((c) => c.photo)).toEqual([2, 3, 6]); // a pill: that kind's own visits
+    expect(dayTotals(s, '2026-12-20')).toEqual({ all: 5, deer: 4, others: 1 });
+    expect(dayCounts(s).visits).toEqual({ '2026-12-20': 5, '2026-12-21': 1 }); // the calendar square = All
+    expect(dayUnits(s, '2026-12-22')).toEqual([]);
+    // the "Buck + Doe" card: the "All deer" visit's best photo and times, its own badge word and "at once"
+    const both = u[0];
+    expect([both.name, both.start, both.end]).toEqual(['Buck + Doe', '2026-12-20T06:00:00', '2026-12-20T06:20:00']);
+    expect(badge(both)).toBe('Probably deer');
+    expect(cardTime(both)).toBe('6:00 AM–6:20 AM · 2 deer at once');
+    expect(u[1].name).toBe('Doe');
+    expect(new Set(u.map((c) => c.key)).size).toBe(5);
+    // the heading in plain words, adding up to All
+    const t = dayTotals(s, '2026-12-20');
+    expect(dayCaption({ day: '2026-12-20', all: true, name: '', n: t.all, photos: true, deer: t.deer, others: t.others }).head).toBe('4 deer visits · 1 other animal visit');
+    expect(dayCaption({ day: '2026-12-20', all: true, name: '', n: 1, photos: true, deer: 1, others: 0 }).head).toBe('1 deer visit');
+    expect(dayCaption({ day: '2026-12-20', all: true, name: '', n: 2, photos: true, deer: 0, others: 2 }).head).toBe('No deer visits · 2 other animal visits');
+    // without an "All deer" list (older data), each kind's visits on their own
+    const old = normalizeSeason({ ...raw, groups: ['buck', 'doe', 'turkey'], log: { ...raw.log, deer_all: undefined } });
+    expect(dayUnits(old, '2026-12-20').map((c) => [c.photo, c.group])).toEqual([[1, 'buck'], [2, 'doe'], [3, 'doe'], [5, 'turkey'], [4, 'buck'], [6, 'doe']]);
+    // a server with no deer at all: the old heading
+    const none = normalizeSeason({ groups: ['turkey'], names: { turkey: 'Turkey' }, log: { turkey: raw.log.turkey } });
+    expect(dayTotals(none, '2026-12-20')).toEqual({ all: 1, deer: null, others: 1 });
+    expect(dayCaption({ day: '2026-12-20', all: true, name: '', n: 1, photos: true, deer: null, others: 1 }).head).toBe('1 visit, all animals');
   });
 
   test("the web page's wording: Photos from, All, AI guess", () => {

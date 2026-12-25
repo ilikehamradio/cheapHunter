@@ -119,7 +119,7 @@ and [Move around the map](#move-around-the-map).
 - **[Your forecast server](#your-forecast-server)**
   - [Check your server's status and cameras](#check-your-servers-status-and-cameras)
   - [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version)
-  - [Log a visit (I was at a camera)](#log-a-visit-i-was-at-a-camera)
+  - [I was at a camera](#i-was-at-a-camera)
   - [Share your forecast with a hunting buddy](#share-your-forecast-with-a-hunting-buddy)
   - [Change, revoke or remake a share key](#change-revoke-or-remake-a-share-key)
   - [Upload trail-camera photos to your forecast server](#upload-trail-camera-photos-to-your-forecast-server)
@@ -2196,7 +2196,10 @@ key only if the server's owner allowed it.
    came in, or they haven't been added to the server yet). The line above sums up the month, for example "150 animal
    visits on 24 of 24 days the cameras were on in December 2026".
 5. Tap a day. Below the calendar, **Photos from** that day shows its visits. The day you picked has a thick outline.
-6. Under **Animals spotted:**, **All** is picked at first; tap an animal to see only its visits.
+6. Under **Animals spotted:**, **All** is picked at first; tap an animal to see only its visits. **All** counts the
+   visits the way the calendar does, and the heading over the cards adds them up, for example "3 deer visits · 1 other
+   animal visit". A buck and a doe that came to the same camera together are one visit and one card, **Buck + Doe**;
+   the **Buck** and **Doe** pills still count it under each.
 7. Each visit is a card with its time and camera, and "7 raccoons at once" when several came together. Its badge
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
    **Checked by you** when you confirmed it. A screen reader also reads the percent. Android app: tap a photo to see
@@ -2204,7 +2207,7 @@ key only if the server's owner allowed it.
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
-![The visits from one day: Animals spotted with All picked, and visit cards with times and cameras](images/forecast-season-day.webp)
+![The visits from one day: Animals spotted with All picked, the heading in deer visits and other animal visits, and visit cards with times and cameras, one of them Buck + Doe](images/forecast-season-day.webp)
 
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").
@@ -2336,7 +2339,7 @@ Admin access key only.
 
 [Back to contents](#contents)
 
-### Log a visit (I was at a camera)
+### I was at a camera
 
 *With the admin access key, tap I was at a camera under Activity on the forecast, pick the camera and what you did, keep Just now or pick another time, and tap Save.*
 

@@ -1,5 +1,5 @@
 ---
-title: Log a visit (I was at a camera)
+title: I was at a camera
 summary: With the admin access key, tap I was at a camera under Activity on the forecast, pick the camera and what you did, keep Just now or pick another time, and tap Save.
 keywords: log a visit, i was at a camera, refill, feeder, camera check, card pull, people, disturbance
 synonyms: i refilled the feeder, checked my camera, pulled the card, record a visit, i was at the stand, tell the forecast i was there

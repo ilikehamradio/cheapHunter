@@ -300,4 +300,8 @@ test('the privacy note is three short lines, with the rest folded under "More ab
   expect((note.slice(0, note.indexOf('</ul>')).match(/<li>/g) ?? []).length).toBe(3);
   expect(note).toMatch(/<details>\s*<summary>More about privacy<\/summary>/);
   expect(note).toContain('always tries https:// first');
+  // the feature is "I was at a camera" now, on every screen
+  expect(note).toContain('(I was at a camera)');
+  const { globSync } = await import('node:fs');
+  for (const f of globSync('src/**/*.vue')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\blog(ged)? a visit\b/i);
 });

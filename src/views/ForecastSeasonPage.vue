@@ -23,7 +23,7 @@ import { ACTIVITY_NOTICE, explainError, forecastPick, forecastServer, isConnecti
 import { HttpError } from '../lib/platform/http';
 import {
   DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
-  photosNeedApp, serverToday, spottedOn, startDay, type DayCard, type Season,
+  dayTotals, photosNeedApp, serverToday, spottedOn, startDay, type DayCard, type Season,
 } from '../lib/serverPhotos';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
 
@@ -141,7 +141,9 @@ function pickCameras(v: string) {
 
 // ---- the day panel
 const spotted = computed(() => (season.value && day.value ? spottedOn(season.value, day.value) : []));
-const total = computed(() => spotted.value.reduce((a, x) => a + x.visits, 0));
+/** All, as the calendar counts: a buck and a doe that came together are one visit (one card, "Buck + Doe"). */
+const totals = computed(() => (season.value && day.value ? dayTotals(season.value, day.value) : { all: 0, deer: null, others: 0 }));
+const total = computed(() => totals.value.all);
 const cards = computed<DayCard[]>(() => (season.value && day.value ? dayCards(season.value, day.value, group.value) : []));
 const visible = computed(() => cards.value.slice(0, shownCount.value));
 const caption = computed(() =>
@@ -156,6 +158,8 @@ const caption = computed(() =>
         auto: dayPicked.value ? '' : auto.value,
         month: calMonth.value === null ? '' : MONTHS[calMonth.value % 12],
         today: day.value === today.value,
+        deer: totals.value.deer,
+        others: group.value === 'all' ? totals.value.others : 0,
       })
     : null,
 );

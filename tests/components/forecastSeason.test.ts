@@ -63,7 +63,7 @@ function seasonFor(who: any) {
     cameras: [{ camera: 'cam-a', name: 'Water hole', property_id: 1 }, { camera: 'cam-b', name: 'Ridge', property_id: 1 }],
     groups: ['deer_all', 'doe', 'buck', 'turkey'],
     names: { deer_all: 'All deer', buck: 'Buck', doe: 'Doe', turkey: 'Turkey' },
-    log: { deer_all: [...log.buck, ...log.doe], ...log },
+    log: { deer_all: data.deerAll ?? [...log.buck, ...log.doe], ...log },
   };
 }
 /** Camera hours per day: Nov 10–16 covered; before that, no photos for 3 days or more (striped). */
@@ -73,7 +73,7 @@ const DAYS: Record<string, number[]> = Object.fromEntries(
     return [d, [i + 1 >= 10 && i + 1 <= 16 ? 24 : 0, 50, 30]];
   }),
 );
-const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]> };
+const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]>, deerAll: null as any[] | null };
 let calls: { url: string; init: any }[] = [];
 let offline = false;
 const made: string[] = [];
@@ -86,6 +86,7 @@ beforeEach(async () => {
   data.first = '2026-11-10';
   data.last = '2026-11-16';
   data.days = DAYS;
+  data.deerAll = null;
   await Preferences.clear();
   forecastServer.loaded = false;
   forecastServer.pairing = null;
@@ -171,7 +172,7 @@ describe('admin', () => {
     expect((w.find('[data-test="pick-year"]').element as HTMLSelectElement).value).toBe('2026');
     expect(w.find('[data-test="this-month"]').text()).toBe('This month');
     expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sun, Nov 15');
-    expect(w.find('[data-test="caption"]').text()).toBe(`${PAGE + 6} visits, all animals`);
+    expect(w.find('[data-test="caption"]').text()).toBe(`${PAGE + 6} deer visits`);
     expect(w.find('[data-test="caption-note"]').text()).toBe('Picked to start: the latest day in November with photos. Tap any day on the calendar to see its photos.');
     expect(w.find('[data-d="2026-11-15"]').attributes('aria-selected')).toBe('true');
     await tapDay(w, '2026-11-14');
@@ -181,7 +182,7 @@ describe('admin', () => {
     expect(chips(w)[0].classes()).toContain('active');
     expect(w.find('[data-test="pills"]').text()).toContain('Animals spotted:');
     expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sat, Nov 14');
-    expect(w.find('[data-test="caption"]').text()).toBe('3 visits, all animals');
+    expect(w.find('[data-test="caption"]').text()).toBe('2 deer visits · 1 other animal visit');
     expect(w.find('[data-test="caption-note"]').exists()).toBe(false); // tapped: no "picked to start" note
     expect(w.find('[data-d="2026-11-14"]').attributes('aria-selected')).toBe('true');
     expect(w.find('[data-d="2026-11-15"]').attributes('aria-selected')).toBe('false');
@@ -286,6 +287,38 @@ describe('admin', () => {
   });
 });
 
+describe('a buck and a doe that came together', () => {
+  test('one card, "Buck + Doe", with the "All deer" photo: All = the calendar square = the heading; the pills count each kind', async () => {
+    // Nov 14 06:40 the buck, and a doe at 06:45 at the same camera: one "All deer" visit (photo 21) on the server
+    const doe = ['2026-11-14T06:45:00', '2026-11-14T06:50:00', 1, 'cam-a', 22, 0.8, 'model', 40];
+    LOG.doe.push(doe);
+    data.deerAll = [['2026-11-14T06:40:00', '2026-11-14T06:52:00', 2, 'cam-a', 21, 0.9, 'model', 40], LOG.doe[0], ...LOG.doe.slice(1, -1)];
+    try {
+      await pair(manualPairing(URL_, 'test-token'));
+      const w = await show(ForecastSeasonPage);
+      await tapDay(w, '2026-11-14');
+      await flushPromises();
+      expect(chips(w).map((b: any) => b.text())).toEqual(['All 3', 'Doe 2', 'Buck 1', 'Turkey 1']);
+      expect(w.find('[data-test="caption"]').text()).toBe('2 deer visits · 1 other animal visit');
+      expect(w.find('[data-d="2026-11-14"]').text()).toContain('3');
+      const shots = w.findAll('[data-test="shot"]');
+      expect(shots).toHaveLength(3);
+      expect(shots[0].text()).toContain('Buck + Doe · 6:40 AM–6:52 AM · 2 deer at once');
+      expect(shots[0].find('[data-test="badge"]').text()).toBe('Very likely deer');
+      expect(photoCalls().some((c) => c.url.includes('/photos/21/'))).toBe(true);
+      expect(photoCalls().some((c) => c.url.includes('/photos/11/') || c.url.includes('/photos/22/'))).toBe(false);
+      // the Doe pill: each doe visit on its own, the one with the buck too
+      await chips(w)[1].trigger('click');
+      await flushPromises();
+      expect(w.find('[data-test="caption"]').text()).toBe('Doe · 2 visits');
+      expect(w.findAll('[data-test="shot"]')).toHaveLength(2);
+      w.unmount();
+    } finally {
+      LOG.doe.pop();
+    }
+  });
+});
+
 describe('share key with the photos scope', () => {
   test("photos it may open, the server's notice, no caching, no save button, and a person photo's visit as text", async () => {
     await pair(manualPairing(URL_, 'chs_photos'));
@@ -293,7 +326,7 @@ describe('share key with the photos scope', () => {
     expect(w.find('[data-test="photos-notice"]').text()).toBe(PHOTOS_NOTICE);
     await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
-    expect(w.find('[data-test="caption"]').text()).toBe('3 visits, all animals');
+    expect(w.find('[data-test="caption"]').text()).toBe('2 deer visits · 1 other animal visit');
     expect(w.findAll('[data-test="shot"]')).toHaveLength(2);
     expect(w.findAll('[data-test="shot-text"]')).toHaveLength(1); // the turkey's photo had a person: no id from the server
     for (const c of photoCalls()) {
@@ -326,7 +359,7 @@ describe('share key without photos', () => {
     expect(w.find('[data-test="day-title"]').text()).toBe('Visits on Sat, Nov 14');
     expect(w.find('[data-test="cal-head"]').text()).toBe('Tap a day to see its visits');
     expect(w.find('[data-d="2026-11-14"] .phm').exists()).toBe(false); // no camera marks without photos
-    expect(w.find('[data-test="caption"]').text()).toBe('3 visits, all animals');
+    expect(w.find('[data-test="caption"]').text()).toBe('2 deer visits · 1 other animal visit');
     expect(w.find('[data-test="caption-note"]').text()).toBe('Photos aren’t shared with this key.');
     expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
     expect(w.findAll('[data-test="shot-text"]')).toHaveLength(3);

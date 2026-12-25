@@ -137,14 +137,14 @@ export const DAY_PAGE = 24;
 /** The groups shown as the day's pills: every animal except the "All deer" sum (its kinds are there already). */
 export const dayGroups = (s: Season) => s.groups.filter((g) => g !== 'deer_all');
 
-/** Days (YYYY-MM-DD) with at least one visit, newest first, with how many visits each. */
+/** Days (YYYY-MM-DD) with at least one visit, newest first, with how many visits each (counted as the calendar does). */
 export function visitDays(s: Season): { day: string; visits: number }[] {
-  const by = new Map<string, number>();
-  for (const g of dayGroups(s)) for (const v of s.log[g]) by.set(v.start.slice(0, 10), (by.get(v.start.slice(0, 10)) ?? 0) + 1);
-  return [...by].map(([day, visits]) => ({ day, visits })).sort((a, b) => (a.day < b.day ? 1 : -1));
+  return Object.entries(dayCounts(s).visits)
+    .map(([day, visits]) => ({ day, visits }))
+    .sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
-/** The animals spotted that day, most visits first (the pills after All). */
+/** The animals spotted that day, most visits first (the pills after All). Each kind of deer counts its own visits. */
 export function spottedOn(s: Season, day: string): { group: string; name: string; visits: number }[] {
   return dayGroups(s)
     .map((g) => ({ group: g, name: s.names[g] ?? g, visits: s.log[g].filter((v) => v.start.startsWith(day)).length }))
@@ -152,14 +152,60 @@ export function spottedOn(s: Season, day: string): { group: string; name: string
     .sort((a, b) => b.visits - a.visits);
 }
 
-export type DayCard = SeasonVisit & { group: string; name: string; key: string };
+/** The kinds of deer the server tells apart (plain.js DEER_KINDS). */
+export const DEER_KINDS = ['buck', 'doe', 'fawn', 'deer'];
 
-/** The day's visits, oldest first: every animal's for All (each card named), or one animal's. */
+/**
+ * A card on the day. kinds: the kinds of deer in it (["buck", "doe"] for a buck and a doe that came together), null
+ * for any other animal. noun: the word for its badge and "at once" ("deer" for a card of several kinds).
+ */
+export type DayCard = SeasonVisit & { group: string; name: string; key: string; kinds: string[] | null; noun?: string };
+
+/**
+ * One day's visits as the calendar counts them, oldest first (the web page's plain.js dayUnits, the same rules). Each
+ * "All deer" visit is one card; the kinds of deer in it are the kinds' own visits that start inside it at one of its
+ * cameras. With one kind, the card is that kind's own visit ("Buck"); with two or more it is the "All deer" visit, its
+ * best photo, named "Buck + Doe". Other animals: their own visits. Without an "All deer" list, each kind on its own.
+ */
+export function dayUnits(s: Season, day: string): DayCard[] {
+  const on = (g: string) => (s.log[g] ?? []).filter((v) => v.start.startsWith(day));
+  const kinds = DEER_KINDS.filter((g) => s.log[g]);
+  const deer = s.log.deer_all ? on('deer_all') : null;
+  const name = (g: string) => s.names[g] ?? g;
+  const out: DayCard[] = [];
+  const add = (v: SeasonVisit, group: string, ks: string[] | null, nm = name(group), noun?: string) =>
+    out.push({ ...v, group, name: nm, kinds: ks, key: `${group}:${v.start}:${out.length}`, ...(noun ? { noun } : {}) });
+  for (const v of deer ?? []) {
+    const cams = new Set(v.cameras);
+    const inside = (k: SeasonVisit) => k.start >= v.start && k.start <= v.end && k.cameras.some((c) => cams.has(c));
+    const ks = kinds.filter((g) => s.log[g].some(inside));
+    if (ks.length === 1) add(s.log[ks[0]].find(inside)!, ks[0], ks);
+    else add(v, 'deer_all', ks, ks.length ? ks.map(name).join(' + ') : 'Deer', 'deer');
+  }
+  for (const g of s.groups.filter((g) => g !== 'deer_all' && !(deer && DEER_KINDS.includes(g))))
+    for (const v of on(g)) add(v, g, DEER_KINDS.includes(g) ? [g] : null);
+  return out.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+}
+
+/** The day's cards, oldest first: All (dayUnits, as the calendar counts), or one animal's own visits. */
 export function dayCards(s: Season, day: string, group: 'all' | string): DayCard[] {
-  const gs = group === 'all' ? dayGroups(s) : dayGroups(s).filter((g) => g === group);
-  return gs
-    .flatMap((g) => s.log[g].filter((v) => v.start.startsWith(day)).map((v, i) => ({ ...v, group: g, name: s.names[g] ?? g, key: `${g}:${v.start}:${i}` })))
+  if (group === 'all') return dayUnits(s, day);
+  return (s.log[group] ?? [])
+    .filter((v) => v.start.startsWith(day))
+    .map((v, i) => ({ ...v, group, name: s.names[group] ?? group, kinds: DEER_KINDS.includes(group) ? [group] : null, key: `${group}:${v.start}:${i}` }))
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+}
+
+/**
+ * The heading's numbers under All, as the web page has them: the deer visits (each "All deer" visit once) and the other
+ * animals' visits, adding up to All. deer is null on a server that tells no deer apart (the heading then says
+ * "5 visits, all animals").
+ */
+export function dayTotals(s: Season, day: string): { all: number; deer: number | null; others: number } {
+  const u = dayUnits(s, day),
+    deer = u.filter((c) => c.kinds).length;
+  const hasDeer = s.groups.some((g) => g === 'deer_all' || DEER_KINDS.includes(g));
+  return { all: u.length, deer: hasDeer ? deer : null, others: u.length - deer };
 }
 
 /** "Sat, Dec 19" for a YYYY-MM-DD day (local, as the server's log is). */
@@ -188,9 +234,9 @@ export const atOnce = (n: number, name: string) => (n > 1 ? ` · ${n} ${nouns(no
  * The card's time: "7:10 AM" or "7:10 AM–7:42 AM" (the same AM/PM as the rest of the app), plus " · 3 does at once"
  * when several were seen together (the web page's wording; it needs the card's animal name).
  */
-export function cardTime(v: SeasonVisit & { name?: string }): string {
+export function cardTime(v: SeasonVisit & { name?: string; noun?: string }): string {
   const long = Date.parse(v.end) - Date.parse(v.start) >= 60e3;
-  return `${fmtClock(v.start)}${long ? `–${fmtClock(v.end)}` : ''}${v.name ? atOnce(v.most, v.name) : v.most > 1 ? ` · ${v.most} at once` : ''}`;
+  return `${fmtClock(v.start)}${long ? `–${fmtClock(v.end)}` : ''}${v.noun ? (v.most > 1 ? ` · ${v.most} ${nouns(v.noun)} at once` : '') : v.name ? atOnce(v.most, v.name) : v.most > 1 ? ` · ${v.most} at once` : ''}`;
 }
 
 /**
@@ -198,14 +244,14 @@ export function cardTime(v: SeasonVisit & { name?: string }): string {
  * confirmed), else "Very likely buck" (90%+), "Probably buck" (60%+) or "Maybe buck". The percent is never the
  * badge's text: it's in sureNote, for the screen-reader label and the hover title.
  */
-export const badge = (v: SeasonVisit & { name: string }) =>
-  v.checked ? 'Checked by you' : `${v.confidence >= 0.9 ? 'Very likely' : v.confidence >= 0.6 ? 'Probably' : 'Maybe'} ${nounOf(v.name)}`;
+export const badge = (v: SeasonVisit & { name: string; noun?: string }) =>
+  v.checked ? 'Checked by you' : `${v.confidence >= 0.9 ? 'Very likely' : v.confidence >= 0.6 ? 'Probably' : 'Maybe'} ${v.noun ?? nounOf(v.name)}`;
 /** "The computer’s guess: 87% sure" (the web badge's title); empty for a checked one. */
 export const sureNote = (v: SeasonVisit) => (v.checked ? '' : `The computer’s guess: ${Math.round(100 * v.confidence)}% sure`);
 
 /**
  * The day panel's words, as the server's web page has them (plain.js dayCaption), with "Tap" for a phone:
- * title "Photos from Sat, Dec 19 (today)", head "5 visits, all animals" or "Buck · 2 visits", and a note saying why
+ * title "Photos from Sat, Dec 19 (today)", head "3 deer visits · 1 other animal visit" (All, counted as the calendar counts) or "Buck · 2 visits", and a note saying why
  * this day was picked to start (auto: "today", or "latest" in month), or that photos aren't shared with this key
  * ("Visits on …" then). A day with nothing says "No animal photos found for …": the data only knows which photos came
  * in, so it never says a camera was off. In the web app (needApp), a key that may see photos gets WEB_PHOTOS_NOTE:
@@ -222,6 +268,8 @@ export function dayCaption(o: {
   month?: string;
   today?: boolean;
   others?: number;
+  /** Under All: the deer visits (each "All deer" visit once, dayTotals); others then counts the rest. */
+  deer?: number | null;
 }): { title: string; head: string; note: string } {
   const what = o.photos ? 'photos' : 'visits';
   const visits = (n: number) => `${n} visit${n === 1 ? '' : 's'}`;
@@ -232,7 +280,12 @@ export function dayCaption(o: {
   const pick = `Tap any day on the calendar to see its ${what}.`;
   const why =
     o.auto === 'today' ? `Today is picked to start. ${pick}` : o.auto === 'latest' ? `Picked to start: the latest day ${o.month ? `in ${o.month} ` : ''}with ${what}. ${pick}` : '';
-  if (o.n) return { title, head: o.all ? `${visits(o.n)}, all animals` : `${o.name} · ${visits(o.n)}`, note: join(why, noPhotos) };
+  // under All, the deer visits first, then the rest, adding up to All: "3 deer visits · 1 other animal visit"
+  const allHead = () =>
+    o.deer == null
+      ? `${visits(o.n)}, all animals`
+      : `${o.deer ? `${o.deer} deer visit${o.deer === 1 ? '' : 's'}` : 'No deer visits'}${o.others ? ` · ${o.others} other animal visit${o.others === 1 ? '' : 's'}` : ''}`;
+  if (o.n) return { title, head: o.all ? allHead() : `${o.name} · ${visits(o.n)}`, note: join(why, noPhotos) };
   if (o.others)
     return { title, head: `No ${o.name.toLowerCase()} ${what} found for ${day}`, note: join(`Other animals were spotted that day: pick All or one of them above to see their ${what}.`, noPhotos) };
   return {
@@ -297,16 +350,19 @@ export function serverToday(tz: string | null | undefined, now = new Date()): st
   }
 }
 
-/** Every animal's visits per day ("All deer" left out: its kinds are counted), and how many have a photo this key may open. */
+/** Every animal's visits per day, counted as the day's All (dayUnits: a buck and a doe that came together once), and how many have a photo this key may open. */
 export function dayCounts(s: Season): { visits: Record<string, number>; photos: Record<string, number> } {
   const visits: Record<string, number> = {},
     photos: Record<string, number> = {};
-  for (const g of dayGroups(s))
-    for (const v of s.log[g]) {
-      const d = v.start.slice(0, 10);
-      visits[d] = (visits[d] ?? 0) + 1;
-      if (v.photo != null) photos[d] = (photos[d] ?? 0) + 1;
-    }
+  const days = new Set<string>();
+  for (const g of s.groups) for (const v of s.log[g] ?? []) days.add(v.start.slice(0, 10));
+  for (const d of days) {
+    const u = dayUnits(s, d);
+    if (!u.length) continue;
+    visits[d] = u.length;
+    const p = u.filter((c) => c.photo != null).length;
+    if (p) photos[d] = p;
+  }
   return { visits, photos };
 }
 
