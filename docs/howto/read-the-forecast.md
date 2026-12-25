@@ -19,7 +19,8 @@ disclaimers: forecast-limits, regs, weather-credit
    a big number: the rough chance of at least one visit in those 2 hours (such as **42%**). It never shows more than
    99%: nothing is certain.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
-   says **See these hours ›**) to see it on the grid: its two hours get a thick outline, the first one's words open
+   says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
+   to see it on the grid: its two hours get a thick outline, the first one's words open
    in the bubble, and the grid scrolls into view.
 6. **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed
    out. **Tap a square** to see that hour in words: the day and hour, how good it is, the chance, the weather and

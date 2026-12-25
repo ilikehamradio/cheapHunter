@@ -170,7 +170,8 @@ test('admin (A12): best sits, I was at a camera under Activity; the server tools
   expect(w.get('[data-test="activity-section"]').text()).toContain('I was at a camera');
   expect(w.text()).not.toContain('Log a visit');
   // the server's raw average, rounded for people
-  expect(w.text()).toContain('Lately 1.9 visits a day.');
+  // U2: visits a day in plain words, as the web app says it
+  expect(w.text()).toContain('Last 2 weeks: about 2 visits a day.');
   expect(w.text()).not.toContain('1.884');
   expect(w.text()).toMatch(/check your state's regulations/);
   // the admin rows live on the Server screen now, not in the forecast's scroll
@@ -351,7 +352,7 @@ async function withForecast<T>(body: any, run: () => Promise<T>) {
   return run();
 }
 
-test('best-sit cards are buttons (F7): "See this morning ›" / "this evening"; a tap switches the grid, outlines the 2 hours, opens the bubble, scrolls', async () => {
+test('best-sit cards are buttons (F7): "See tomorrow morning ›" / "tomorrow evening" for tomorrow\'s sits (U1); a tap switches the grid, outlines the 2 hours, opens the bubble, scrolls', async () => {
   properties = { status: 200, body: twoPropList };
   await pair(manualPairing(URL_, 'test-token'));
   const scrolled: any[] = [];
@@ -365,7 +366,7 @@ test('best-sit cards are buttons (F7): "See this morning ›" / "this evening"; 
       const w = await show();
       const cards = w.findAll('button[data-test="win"]');
       expect(cards).toHaveLength(2);
-      expect(cards.map((c) => c.get('[data-test="win-see"]').text())).toEqual(['See this morning \u203a', 'See this evening \u203a']);
+      expect(cards.map((c) => c.get('[data-test="win-see"]').text())).toEqual(['See tomorrow morning \u203a', 'See tomorrow evening \u203a']);
       // on "All properties": the grid has a tab for each place, the best sit's first; no "change Cameras" heading
       const tabs = () => w.get('[data-test="grid-tabs"]').findAll('button');
       expect(tabs().map((b) => b.text())).toEqual(['West Fork', 'Clear Creek']);

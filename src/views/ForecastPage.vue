@@ -25,7 +25,7 @@ import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
-import { sitLink } from '../lib/plainWords';
+import { perDay, sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
@@ -143,8 +143,8 @@ const tapCell = (date: string, hour: number) => {
 };
 watch([animal, propertyId, cameraId], closeBubble);
 const gridEl = ref<HTMLElement | null>(null);
-/** The hour a sit starts, for its card's link ("See this morning ›"). */
-const sitHour = (w: ForecastWindow) => parseLocal(w.start).getHours();
+/** A sit's card link by its hour and day ("See this morning ›", "See tomorrow morning ›", "See Saturday evening ›"). */
+const sitSee = (w: ForecastWindow) => sitLinkAt(w.start, localIso().slice(0, 10));
 /**
  * A best-sit card tapped (as on the web app): the grid shows that sit's property (its tab, on "All properties"),
  * outlines its two hours, opens the bubble on the first one and brings it on screen (no smooth scroll when the
@@ -389,10 +389,6 @@ const serverAttention = computed(
 );
 
 /** "about 1.9 visits", "1 visit": the server sends the raw average (1.8846…). */
-const perDay = (n: number) => {
-  const r = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
-  return `${r.toLocaleString()} ${r === 1 ? 'visit' : 'visits'}`;
-};
 const HEAT: Record<Heat, string> = { cold: '#5b8fd1', usual: '#9e9e95', warm: '#f39c34', hot: '#d84315' };
 const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEAT[h.heat] : `rgba(47, 93, 58, ${best ? Math.max(0.15, h.p / best) : 0.15})`);
 </script>
@@ -493,7 +489,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
                 <span class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></span>
                 <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
                 <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
-                <span class="win-see" data-test="win-see">{{ sitLink(sitHour(w)) }}</span>
+                <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
               </span>
               <span class="win-p" data-test="win-p"><b>{{ sitPct(w.p) }}</b><span class="win-p-label"> chance of a visit</span></span>
             </button>
@@ -501,7 +497,7 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <div v-if="current?.usual" class="pad muted small">
               Chance of at least one visit in the 2 hours. A usual hour in shooting light: {{ pct(current.usual) }}.
-              <template v-if="typeof current.recent_per_day === 'number'"> Lately {{ perDay(current.recent_per_day) }} a day.</template>
+              <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
             </div>
           </UiSection>
 

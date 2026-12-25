@@ -1,5 +1,5 @@
 // The forecast in plain words: word for word the CheapHunter Forecast web app's (webapp/plain.js), so both say the same.
-import { cap, hourSpan, oddsLead, oddsWords, qOfRatio, sitLink, weatherWords } from '../../src/lib/plainWords';
+import { cap, hourSpan, oddsLead, oddsWords, perDay, qOfRatio, sitLink, sitLinkAt, weatherWords } from '../../src/lib/plainWords';
 import { sitWords, weatherByHour } from '../../src/lib/forecastServer';
 
 test('oddsWords: a whole number of times from 1.75 up, plain words below, never "×"', () => {
@@ -79,4 +79,31 @@ test('sitLink: the best-sit card link by the hour the sit starts, the same rule 
   expect(sitLink(20)).toBe('See these hours \u203a');
   expect(sitLink(0)).toBe('See these hours \u203a');
   expect(sitLink(3)).toBe('See these hours \u203a');
+});
+
+test('sitLink names the day for sits after today (U1): tomorrow, then the weekday, the same as the web app', () => {
+  expect(sitLink(7, 1)).toBe('See tomorrow morning \u203a');
+  expect(sitLink(12, 1)).toBe('See tomorrow afternoon \u203a');
+  expect(sitLink(16, 1)).toBe('See tomorrow evening \u203a');
+  expect(sitLink(21, 1)).toBe('See tomorrow \u203a');
+  expect(sitLink(7, 3, 'Saturday')).toBe('See Saturday morning \u203a');
+  expect(sitLink(16, 6, 'Thursday')).toBe('See Thursday evening \u203a');
+  expect(sitLink(21, 2, 'Sunday')).toBe('See Sunday \u203a');
+  // from a sit's start time and today's date
+  expect(sitLinkAt('2026-12-25T07:00:00', '2026-12-25')).toBe('See this morning \u203a');
+  expect(sitLinkAt('2026-12-26T16:00:00', '2026-12-25')).toBe('See tomorrow evening \u203a');
+  expect(sitLinkAt('2026-12-26T07:00:00', '2026-12-24')).toBe('See Saturday morning \u203a');
+  expect(sitLinkAt('2027-01-01T07:00:00', '2026-12-31')).toBe('See tomorrow morning \u203a');
+});
+
+test('perDay (U2): how often animals come, visits a day in plain words, the same as the web app', () => {
+  expect(perDay(3, 'deer visit')).toBe('3 deer visits a day');
+  expect(perDay(2.6)).toBe('about 3 visits a day');
+  expect(perDay(1)).toBe('1 visit a day');
+  expect(perDay(1.3)).toBe('about 1 visit a day');
+  expect(perDay(0.7)).toBe('about 1 visit a day');
+  expect(perDay(0.5)).toBe('about 1 visit every 2 days');
+  expect(perDay(0.25)).toBe('about 1 visit every 4 days');
+  expect(perDay(0.01)).toBe('less than 1 visit a month');
+  expect(perDay(0)).toBe('no visits yet');
 });

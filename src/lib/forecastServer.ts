@@ -91,6 +91,9 @@ export type AnimalForecast = {
   n_visits?: number;
   /** Usual hourly chance in shooting light. */
   usual?: number;
+  /** Visits in the season, as the Season log counts them (servers from QA round 2 on). */
+  visits?: number;
+  /** Visits a day over the season and the last 2 weeks (older servers: hours with a visit a day). */
   season_per_day?: number;
   recent_per_day?: number;
   hours?: { ts: string; p: number; heat?: Heat }[];
