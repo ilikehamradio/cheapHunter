@@ -16,8 +16,14 @@ server's web page (Settings, Sharing & access).
 3. Under **What can they see?**, tap the rows you want:
    - **Best times to hunt** (the forecast and best sits): on for you.
    - **Which days animals came** (the season log, without photos): it shows a state-law notice and asks first.
-   - **Trail-camera photos**: off. Photos are turned on only from your server's web page, where you read the
-     photo-sharing warning first; tapping it here offers to open that page.
+   - **Trail-camera photos**: off unless you check it. It checks **Which days animals came** too. The first time on
+     your server, a short note shows under the rows: *Some states limit sharing trail-camera photos and recent game
+     sightings for hunting. Who you share with, and following your state's rules, is up to you: check your state's
+     regulations.* Check *I understand: sharing is my choice and my responsibility.* (the details are under **More
+     about this**). The server keeps that once, so after it photos are a plain checkbox. With an older server, photos
+     are turned on only from its web page: tapping the row offers to open it.
+
+   ![Trail-camera photos checked: the short note under the rows, Sharing trail-camera photos. Some states limit sharing trail-camera photos and recent game sightings for hunting; who you share with, and following your state's rules, is up to you. More about this, folded, and the box I understand: sharing is my choice and my responsibility](../images/forecast-share-photos-note.webp)
 4. Under **Which places?**, pick **All my places**, one property, or **Pick cameras…** and check properties or
    single cameras.
 5. Tap **Make a key to send**.
@@ -27,7 +33,8 @@ server's web page (Settings, Sharing & access).
 
 ![Share with someone: Buddy's name, What can they see? with Best times to hunt on and Which days animals came and Trail-camera photos off, Which places? All my places, and Make a key to send](../images/forecast-share.webp)
 
-Nothing is sent by itself. A key made in the app can't see photos, change settings or make other keys.
+Nothing is sent by itself. A key sees photos only if you checked **Trail-camera photos** for it, and it can never
+change settings or make other keys.
 
 <details>
 <summary>More detail</summary>

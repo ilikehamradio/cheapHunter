@@ -1,6 +1,6 @@
 // The "Share with someone" screen (admin pairing): make a key, see it once (QR, Copy, Share sheet), the web page's
 // words and big rows (Best times to hunt, Which days animals came and its state-law notice and confirm, Trail-camera
-// photos turned on only on the web page), Which places?, edit, remake (a lost key), revoke, restore and delete with a confirm, and nothing
+// photos: the server's short note accepted once on this page, or on an older server the web page), Which places?, edit, remake (a lost key), revoke, restore and delete with a confirm, and nothing
 // for a share key. All made up.
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
@@ -36,6 +36,14 @@ const URL_ = 'https://forecast.example.com';
 const NEW_KEY = 'chs_made-up-share-key-for-tests';
 type Key = { key_id: number; label: string; scopes: string[]; properties: number[] | null; cameras: string[] | null; created_at: string; last_used_at: string | null; revoked_at?: string | null };
 let keys: Key[] = [];
+// The server's photos note (a once-per-server server); null: an older server with its per-key warning only
+const NOTE = {
+  version: 2, title: 'Sharing trail-camera photos',
+  text: "Some states limit sharing trail-camera photos and recent game sightings for hunting. Who you share with, and following your state's rules, is up to you: check your state's regulations.",
+  accept: 'I understand: sharing is my choice and my responsibility.',
+  once: 'You accept this once for this server.', points: ['Not legal advice.', 'Revoke the key to stop it.'],
+};
+const server = { note: null as null | typeof NOTE, accepted: null as null | { version: number; at: string; by: string } };
 const sent: { method: string; path: string; body?: any }[] = [];
 
 beforeEach(() => {
@@ -43,6 +51,8 @@ beforeEach(() => {
   answer.role = 'confirm';
   shared.texts.length = shared.copied.length = shared.opened.length = 0;
   sent.length = 0;
+  server.note = null;
+  server.accepted = null;
   keys = [{ key_id: 1, label: 'Hunting buddy', scopes: ['forecast'], properties: null, cameras: null, created_at: '2026-12-01T08:00:00', last_used_at: null }];
   forecastServer.loaded = true;
   forecastServer.blocked = null;
@@ -58,7 +68,17 @@ beforeEach(() => {
         { property_id: 1, name: 'Gila ridge', cameras: [{ camera: 'cam-a', name: 'Creek crossing' }, { camera: 'cam-b', name: 'Saddle' }] },
         { property_id: 2, name: 'West Fork', cameras: [{ camera: 'cam-c', name: 'Water hole' }] },
       ]);
-    if (path === '/api/v1/share-keys' && method === 'GET') return res(200, { scopes: { forecast: 'F', activity: 'A' }, activity_notice: ACTIVITY_NOTICE, keys });
+    if (path === '/api/v1/share-keys' && method === 'GET')
+      return res(200, {
+        scopes: { forecast: 'F', activity: 'A' }, activity_notice: ACTIVITY_NOTICE, keys,
+        ...(server.note ? { photos_disclaimer: server.note, photos_accepted: server.accepted } : { photos_disclaimer: { version: 1, title: 'Read this first', points: ['x'], accept: 'I have read this.' } }),
+      });
+    // photos before the server's acceptance need photos_ack in this version: 422 otherwise, like the server
+    if (path.startsWith('/api/v1/share-keys') && (method === 'POST' || method === 'PATCH') && body?.scopes?.includes('photos') && server.note && !server.accepted) {
+      if (body.photos_ack?.accept !== true || body.photos_ack.version !== server.note.version)
+        return res(422, { detail: `photos are turned on only after you accept the note about sharing trail-camera photos, once for this server (version ${server.note.version})` });
+      server.accepted = { version: body.photos_ack.version, at: '2026-12-22T08:00:00', by: 'owner' };
+    }
     if (path === '/api/v1/share-keys' && method === 'POST') {
       const k = { key_id: 2, ...body, created_at: '2026-12-20T08:00:00', last_used_at: null };
       keys = [...keys, k];
@@ -292,7 +312,7 @@ test("when the property list can't be loaded, the form says so instead of \"does
   expect(w.text()).not.toContain("This server doesn't list properties");
 });
 
-test('Trail-camera photos: never on for a new key; checking it points to the web page and leaves it off', async () => {
+test('an older server (a per-key warning, no once-per-server note): checking photos points to the web page and leaves it off', async () => {
   const w = await show();
   answer.role = 'cancel';
   await switchFor(w, PHOTOS).setValue(true);
@@ -331,4 +351,129 @@ test('a key with photos keeps them when edited here; unchecking Which days anima
   await button(w, 'Save changes')!.trigger('click');
   await flushPromises();
   expect(sent.find((s) => s.method === 'PATCH')?.body.scopes).toEqual(['forecast']);
+});
+
+const isOn = (w: W, label: string, nth = 0) => (switchFor(w, label, nth).element as HTMLInputElement).checked;
+
+test('the short photos note, once per server: on the form, no dialog, brings the season log; Make needs its box', async () => {
+  server.note = NOTE;
+  const w = await show();
+  expect(isOn(w, PHOTOS)).toBe(false);
+  expect(w.find('[data-test="photos-note"]').exists()).toBe(false);
+  await w.find('#new-label').setValue('Neighbor');
+  await switchFor(w, PHOTOS).setValue(true);
+  await flushPromises();
+  expect(alerts).toEqual([]);                                         // nothing pops up, not even the season log's notice
+  expect(isOn(w, PHOTOS)).toBe(true);
+  expect(isOn(w, ACTIVITY)).toBe(true);
+  const note = w.find('[data-test="photos-note"]');
+  expect(note.text()).toContain(NOTE.text);                           // the server's words, as they are
+  expect(note.text()).toContain(NOTE.accept);
+  expect(note.find('details').text()).toContain('More about this');
+  expect(note.find('details').text()).toContain('Not legal advice.');
+  expect(w.text()).not.toContain(ACTIVITY_NOTICE);                    // the note stands in for it: asked once
+  // Make without the box: said by the box, nothing sent
+  await button(w, MAKE)!.trigger('click');
+  await flushPromises();
+  expect(sent.filter((x) => x.method === 'POST')).toEqual([]);
+  expect(w.find('[data-test="photos-note"] [role="alert"]').text()).toContain('Check the box above');
+  await w.find('[data-test="photos-ack"]').setValue(true);
+  expect(w.find('[data-test="photos-note"] [role="alert"]').exists()).toBe(false);
+  await button(w, MAKE)!.trigger('click');
+  await flushPromises();
+  expect(sent.find((x) => x.method === 'POST')?.body).toEqual({
+    label: 'Neighbor', scopes: ['forecast', 'activity', 'photos'], properties: null, cameras: null, photos_ack: { accept: true, version: 2 },
+  });
+  // accepted for the server now: the next key's photos are a plain checkbox, with no note and no photos_ack
+  await button(w, 'Done')!.trigger('click');
+  await flushPromises();
+  sent.length = 0;
+  await w.find('#new-label').setValue('Cousin');
+  await switchFor(w, PHOTOS).setValue(true);
+  await flushPromises();
+  expect(w.find('[data-test="photos-note"]').exists()).toBe(false);
+  expect(w.text()).toContain('you accepted the note about sharing photos on');
+  await button(w, MAKE)!.trigger('click');
+  await flushPromises();
+  expect(sent.find((x) => x.method === 'POST')?.body).toEqual({ label: 'Cousin', scopes: ['forecast', 'activity', 'photos'], properties: null, cameras: null });
+});
+
+test('unchecking photos or the season log hides the note and forgets its box', async () => {
+  server.note = NOTE;
+  const w = await show();
+  await switchFor(w, PHOTOS).setValue(true);
+  await flushPromises();
+  await w.find('[data-test="photos-ack"]').setValue(true);
+  await switchFor(w, ACTIVITY).setValue(false);
+  await flushPromises();
+  expect(isOn(w, PHOTOS)).toBe(false);
+  expect(w.find('[data-test="photos-note"]').exists()).toBe(false);
+  await switchFor(w, PHOTOS).setValue(true);
+  await flushPromises();
+  expect((w.find('[data-test="photos-ack"]').element as HTMLInputElement).checked).toBe(false);
+});
+
+test('an existing key gets photos with the note too; once accepted, off and on again asks nothing', async () => {
+  server.note = NOTE;
+  keys = [{ key_id: 1, label: 'Neighbor', scopes: ['forecast', 'activity'], properties: null, cameras: null, created_at: '2026-12-01T08:00:00', last_used_at: null }];
+  const w = await show();
+  await w.findAll('button').find((b) => b.text().includes('Neighbor'))!.trigger('click');
+  await switchFor(w, PHOTOS, 1).setValue(true);
+  await flushPromises();
+  await w.find('#k1-photos-ack').setValue(true);
+  await button(w, 'Save changes')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((x) => x.method === 'PATCH')?.body).toMatchObject({ scopes: ['forecast', 'activity', 'photos'], photos_ack: { accept: true, version: 2 } });
+  sent.length = 0;
+  await w.findAll('button').find((b) => b.text().includes('Neighbor'))!.trigger('click');
+  await switchFor(w, PHOTOS, 1).setValue(false);
+  await switchFor(w, PHOTOS, 1).setValue(true);
+  await flushPromises();
+  expect(alerts.filter((a) => (a.buttons ?? []).length > 1)).toEqual([]);
+  expect(w.find('[data-test="photos-note"]').exists()).toBe(false);
+  await button(w, 'Save changes')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((x) => x.method === 'PATCH')?.body).toEqual({ label: 'Neighbor', scopes: ['forecast', 'activity', 'photos'], properties: null, cameras: null });
+});
+
+test('a 422 (the note changed meanwhile): told why, the list is asked again and the new version is what gets accepted', async () => {
+  server.note = NOTE;
+  const w = await show();
+  server.note = { ...NOTE, version: 3, text: 'A new note. Check your state\'s regulations.' };   // changed on the server after the page loaded
+  await w.find('#new-label').setValue('Neighbor');
+  await switchFor(w, PHOTOS).setValue(true);
+  await flushPromises();
+  await w.find('[data-test="photos-ack"]').setValue(true);
+  await button(w, MAKE)!.trigger('click');
+  await flushPromises();
+  expect(alerts.at(-1)?.header).toBe("Couldn't make the key");
+  expect(alerts.at(-1)?.message).toContain('accept the note');
+  expect(keys.length).toBe(1);
+  expect(sent.filter((x) => x.method === 'GET' && x.path === '/api/v1/share-keys').length).toBe(2);   // asked again
+  expect(w.find('[data-test="photos-note"]').text()).toContain('A new note.');
+  await w.find('[data-test="photos-ack"]').setValue(true);
+  await button(w, MAKE)!.trigger('click');
+  await flushPromises();
+  expect(sent.filter((x) => x.method === 'POST').at(-1)?.body.photos_ack).toEqual({ accept: true, version: 3 });
+  expect(keys.length).toBe(2);
+});
+
+test('a new note version on the server: keys show without photos and checking photos asks again', async () => {
+  // what the server answers after its note's version went up: its acceptance no longer counts
+  server.note = { ...NOTE, version: 3 };
+  server.accepted = null;
+  keys = [{ key_id: 1, label: 'Photo buddy', scopes: ['forecast', 'activity'], properties: null, cameras: null, created_at: '2026-12-01T08:00:00', last_used_at: null }];
+  const w = await show();
+  await w.findAll('button').find((b) => b.text().includes('Photo buddy'))!.trigger('click');
+  expect(isOn(w, PHOTOS, 1)).toBe(false);
+  await switchFor(w, PHOTOS, 1).setValue(true);
+  await flushPromises();
+  expect(w.find('[data-test="photos-note"]').exists()).toBe(true);
+  await button(w, 'Save changes')!.trigger('click');
+  await flushPromises();
+  expect(sent.filter((x) => x.method === 'PATCH')).toEqual([]);
+  await w.find('#k1-photos-ack').setValue(true);
+  await button(w, 'Save changes')!.trigger('click');
+  await flushPromises();
+  expect(sent.find((x) => x.method === 'PATCH')?.body.photos_ack).toEqual({ accept: true, version: 3 });
 });

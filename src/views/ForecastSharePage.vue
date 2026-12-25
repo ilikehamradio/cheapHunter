@@ -12,20 +12,26 @@ import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import {
+  type PhotosAccepted, type PhotosNote,
   createShareKey, dayOnly, deleteShareKey, describeShareKey, explainError, forecastServer, getProperties, listShareKeys, loadPairing, PairingError, qrImageSrc,
   restoreShareKey, revokeShareKey, rotateShareKey,
   shareMessage, sharePairing, updateShareKey, type NewShareKey, type ServerProperty, type ShareKey, type ShareKeyDraft, type ShareScope,
 } from '../lib/forecastServer';
 import { copyText, shareText } from '../lib/platform/share';
+import { HttpError } from '../lib/platform/http';
 
 const pairing = computed(() => forecastServer.pairing);
 const admin = computed(() => pairing.value?.role === 'admin');
 
 // a new key: Best times to hunt only, all places; never photos
-const blank = (): ShareForm => ({ label: '', forecast: true, activity: false, photos: false, places: 'all', properties: [], cameras: [] });
+const blank = (): ShareForm => ({ label: '', forecast: true, activity: false, photos: false, photosAck: false, places: 'all', properties: [], cameras: [] });
 const form = ref<ShareForm>(blank());
 const keys = ref<ShareKey[] | null>(null);
 const notice = ref<string | undefined>();
+/** How photos turn on with this server, its short note, and its one acceptance (listShareKeys). */
+const photos = ref<{ mode: 'plain' | 'note' | 'web'; note: PhotosNote | null; accepted: PhotosAccepted | null }>({ mode: 'web', note: null, accepted: null });
+/** Make or Save was pressed with photos checked and the note's box not: the form says so by the box. */
+const ackMissing = ref(false);
 const properties = ref<ServerProperty[] | null>(null);
 /** Asking for the property list failed (no signal, server off): "can't load", not "doesn't list". */
 const propertiesFailed = ref(false);
@@ -43,16 +49,20 @@ const toDraft = (f: ShareForm): ShareKeyDraft => {
   const one = /^p(\d+)$/.exec(f.places);
   return {
     label: f.label,
-    // photos only ever stay on (a key that has them); this screen can't turn them on
+    // photos only with the season log (they're the photos of its visits)
     scopes: [f.forecast ? 'forecast' : '', f.activity ? 'activity' : '', f.photos && f.activity ? 'photos' : ''].filter(Boolean) as ShareScope[],
     properties: f.places === 'all' ? null : one ? [+one[1]] : f.properties,
     cameras: f.places === 'all' ? null : one ? [] : f.cameras,
+    // the note's box, checked: sent with the key, and the server keeps it once for itself
+    ...(f.photos && f.photosAck && photos.value.mode === 'note' && photos.value.note
+      ? { photos_ack: { accept: true as const, version: photos.value.note.version } }
+      : {}),
   };
 };
 const fromKey = (k: ShareKey): ShareForm => {
   const ps = k.properties ?? [], cs = k.cameras ?? [];
   const places = k.properties === null && k.cameras === null ? 'all' : ps.length === 1 && !cs.length && (properties.value?.length ?? 0) > 1 ? `p${ps[0]}` : 'pick';
-  return { label: k.label, forecast: k.scopes.includes('forecast'), activity: k.scopes.includes('activity'), photos: k.scopes.includes('photos'), places, properties: ps, cameras: cs };
+  return { label: k.label, forecast: k.scopes.includes('forecast'), activity: k.scopes.includes('activity'), photos: k.scopes.includes('photos'), photosAck: false, places, properties: ps, cameras: cs };
 };
 
 async function load() {
@@ -68,6 +78,7 @@ async function load() {
     ]);
     keys.value = list.keys;
     notice.value = list.activity_notice;
+    photos.value = { mode: list.photos, note: list.photosNote, accepted: list.photosAccepted };
     properties.value = props;
   } catch (e) {
     loadError.value = explainError(e);
@@ -90,6 +101,8 @@ watch(
     properties.value = null;
     propertiesFailed.value = false;
     notice.value = undefined;
+    photos.value = { mode: 'web', note: null, accepted: null };
+    ackMissing.value = false;
     loadError.value = null;
     editing.value = null;
     form.value = blank();
@@ -101,15 +114,29 @@ onUnmounted(() => (created.value = null));
 
 const problem = (e: unknown) => (e instanceof PairingError ? e.message : explainError(e));
 
+/** Photos checked before the server has the note's acceptance, and its box not checked: point at the box, save nothing. */
+function needsAck(f: ShareForm, idPrefix: string): boolean {
+  ackMissing.value = f.photos && f.activity && photos.value.mode === 'note' && !!photos.value.note && !f.photosAck;
+  if (ackMissing.value) document.getElementById(`${idPrefix}-photos-ack`)?.focus();
+  return ackMissing.value;
+}
+/** A 422 about photos (the note changed, or the acceptance is gone): ask the server again, so the new note shows. */
+async function photosRefused(e: unknown) {
+  if (e instanceof HttpError && e.status === 422 && /photo/i.test(e.detail ?? '')) await load();
+}
+
 async function make() {
+  if (needsAck(form.value, 'new')) return;
   busy.value = 'make';
   try {
     created.value = await createShareKey(toDraft(form.value));
     createdHeading.value = `Key made for ${created.value.label}`;
     form.value = blank();
+    ackMissing.value = false;
     await load();
   } catch (e) {
     await showAlert("Couldn't make the key", problem(e));
+    await photosRefused(e);
   } finally {
     busy.value = null;
   }
@@ -140,9 +167,11 @@ function edit(k: ShareKey) {
   }
   editing.value = k.key_id;
   editForm.value = fromKey(k);
+  ackMissing.value = false;
 }
 
 async function save(k: ShareKey) {
+  if (needsAck(editForm.value, `k${k.key_id}`)) return;
   busy.value = 'save';
   try {
     await updateShareKey(k.key_id, toDraft(editForm.value));
@@ -151,6 +180,7 @@ async function save(k: ShareKey) {
     await load();
   } catch (e) {
     await showAlert("Couldn't save", problem(e));
+    await photosRefused(e);
   } finally {
     busy.value = null;
   }
@@ -283,7 +313,8 @@ const keySub = (k: ShareKey) =>
 
       <UiSection v-if="!created" title="Share with a buddy">
         <div class="pad stack">
-          <ShareKeyForm v-model="form" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" id-prefix="new" />
+          <ShareKeyForm v-model="form" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" id-prefix="new"
+            :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" />
           <UiButton class="big" title="Make a key to send" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (!form.forecast && !form.activity)" @click="make" />
         </div>
       </UiSection>
@@ -305,7 +336,8 @@ const keySub = (k: ShareKey) =>
             <UiButton title="Delete" kind="danger" icon="trash-can-outline" :loading="busy === 'delete'" :disabled="!!busy" @click="remove(k)" />
           </div>
           <div v-else-if="editing === k.key_id" class="pad stack edit">
-            <ShareKeyForm v-model="editForm" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" :id-prefix="`k${k.key_id}`" />
+            <ShareKeyForm v-model="editForm" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" :id-prefix="`k${k.key_id}`"
+              :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" />
             <UiButton title="Save changes" icon="content-save-outline" :loading="busy === 'save'" :disabled="!!busy" @click="save(k)" />
             <UiButton title="Make a new key" kind="secondary" icon="key-outline" :loading="busy === 'rotate'" :disabled="!!busy || !!created" @click="rotate(k)" />
             <p class="muted small">Lost the key? Make a new one: same name and access, and the old key stops working at once.</p>

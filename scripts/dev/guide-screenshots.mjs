@@ -884,6 +884,15 @@ async function main() {
       await page.waitForURL(/\/forecast\/share/);
       await settle(1500, 15000);
       await shot('forecast-share');
+      // Trail-camera photos checked on a server that hasn't had the photos note accepted yet: the short note, word
+      // for word from the server, with its box; nothing is made (the photos are unchecked again)
+      await visible('#new-label').fill('Hunting buddy');
+      await visible('input[aria-label="Trail-camera photos"]').click();
+      await visible('[data-test="photos-note"]').waitFor();
+      await scrollTo(visible('[data-test="photos-note"]'), 'center');
+      await settle(800);
+      await shot('forecast-share-photos-note');
+      await visible('input[aria-label="Trail-camera photos"]').click();
 
       // the server goes down: the saved copy shows
       fc.up = false;

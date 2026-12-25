@@ -12,8 +12,9 @@ Admin access key only.
 
 1. On the forecast, tap **Server** at the top right, then **Share with someone**. Your keys are listed.
 2. Tap a key:
-   - Change **What can they see?** or **Which places?** and tap **Save changes**. A key whose photos you turned on
-     on the web page keeps them; uncheck **Trail-camera photos** (or **Which days animals came**) to stop them.
+   - Change **What can they see?** or **Which places?** and tap **Save changes**. Check **Trail-camera photos**
+     to give a key photos (the first time on your server, after the short note); uncheck it (or **Which days animals
+     came**) to stop them.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.
    - **Revoke key**: it stops working right away and stays in the list, grayed, with **Restore** and **Delete**.
 

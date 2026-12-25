@@ -994,9 +994,10 @@ export function localIso(d = new Date()): string {
 // is in the POST answer only: it's shown once on screen and never saved on this phone.
 
 /**
- * forecast: Best times to hunt; activity: Which days animals came; photos: Trail-camera photos. Photos are turned on
- * only on the server's web page, where the owner accepts the photo-sharing warning: the app keeps them on a key that
- * already has them (the server keeps the acceptance), and can turn them off, never on.
+ * forecast: Best times to hunt; activity: Which days animals came; photos: Trail-camera photos. Before any key gets
+ * photos the owner accepts the server's short photos note once (photos_disclaimer, word for word from the server),
+ * on this page or the web page; after that photos are a plain checkbox. An older server, with a per-key warning
+ * instead, has photos turned on only on its own web page: the app keeps them on a key that has them, never turns them on.
  */
 export type ShareScope = 'forecast' | 'activity' | 'photos';
 
@@ -1004,7 +1005,7 @@ export type ShareScope = 'forecast' | 'activity' | 'photos';
 export const SHARE_SCOPE_WORDS: Record<ShareScope, [string, string]> = {
   forecast: ['Best times to hunt', 'The forecast and best sits'],
   activity: ['Which days animals came', 'The season log, without photos'],
-  photos: ['Trail-camera photos', 'Only if you trust them: some states limit sharing these. Turned on from the web page.'],
+  photos: ['Trail-camera photos', 'Only if you trust them: some states limit sharing these. Also turns on the row above.'],
 };
 
 /** A share key as listed: never the key itself (the server can't show it again). */
@@ -1023,10 +1024,45 @@ export type ShareKey = {
   revoked_at?: string | null;
 };
 
-export type ShareKeyList = { keys: ShareKey[]; scopes: Record<string, string>; activity_notice?: string };
+/** The server's short photos note, accepted once for the server (its access.PHOTOS_DISCLAIMER): shown word for word. */
+export type PhotosNote = { version: number; title: string; text: string; accept: string; once: string; points: string[] };
+/** The server's one acceptance of the photos note, when it has one. */
+export type PhotosAccepted = { version: number; at: string };
+
+export type ShareKeyList = {
+  keys: ShareKey[];
+  scopes: Record<string, string>;
+  activity_notice?: string;
+  /**
+   * How photos are turned on here. "plain": the server has the owner's acceptance, photos are a checkbox. "note": the
+   * server takes it once, so photosNote is shown with its box first. "web": an older server (a warning per key,
+   * accepted only on its own web page).
+   */
+  photos: 'plain' | 'note' | 'web';
+  photosNote: PhotosNote | null;
+  photosAccepted: PhotosAccepted | null;
+};
 
 /** What a key may read. properties and cameras both null: every camera, including ones added later. */
-export type ShareKeyDraft = { label: string; scopes: ShareScope[]; properties: number[] | null; cameras: string[] | null };
+export type ShareKeyDraft = {
+  label: string;
+  scopes: ShareScope[];
+  properties: number[] | null;
+  cameras: string[] | null;
+  /** The owner checked the photos note's box: sent with the key, and the server records it once for itself. */
+  photos_ack?: { accept: true; version: number };
+};
+
+const str = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+/** The note in the server's once-per-server shape, or null (an older server's per-key warning, or anything else). */
+export function photosNoteOf(d: any): PhotosNote | null {
+  if (!d || typeof d !== 'object' || !Number.isInteger(d.version) || !str(d.title) || !str(d.text) || !str(d.accept)) return null;
+  const points = Array.isArray(d.points) ? d.points.filter(str).slice(0, 20) : [];
+  return { version: d.version, title: d.title, text: d.text, accept: d.accept, once: str(d.once) ? d.once : '', points };
+}
+function photosAcceptedOf(a: any): PhotosAccepted | null {
+  return a && typeof a === 'object' && Number.isInteger(a.version) && str(a.at) ? { version: a.version, at: a.at } : null;
+}
 
 /** Just made: the only time the key exists outside the server. */
 export type NewShareKey = ShareKey & {
@@ -1051,7 +1087,17 @@ export async function listShareKeys(): Promise<ShareKeyList> {
     keys: Array.isArray(r?.keys) ? r.keys.filter((k: any) => k && typeof k.key_id === 'number').map(scrubKey) : [],
     scopes: r?.scopes && typeof r.scopes === 'object' ? r.scopes : {},
     activity_notice: typeof r?.activity_notice === 'string' ? r.activity_notice : undefined,
+    ...photosState(r),
   };
+}
+
+/** Which way photos are turned on with this server (ShareKeyList.photos). */
+function photosState(r: any): Pick<ShareKeyList, 'photos' | 'photosNote' | 'photosAccepted'> {
+  const note = photosNoteOf(r?.photos_disclaimer);
+  // a once-per-server server always sends photos_accepted (null until accepted) with the short note
+  if (!note || !r || !('photos_accepted' in r)) return { photos: 'web', photosNote: null, photosAccepted: null };
+  const accepted = photosAcceptedOf(r.photos_accepted);
+  return { photos: accepted ? 'plain' : 'note', photosNote: note, photosAccepted: accepted };
 }
 
 /** A listed key without anything secret, whatever a server sends. */
@@ -1071,7 +1117,10 @@ export function shareKeyBody(d: ShareKeyDraft): ShareKeyDraft {
   const props = d.properties?.length ? [...new Set(d.properties)] : null;
   const cams = d.cameras?.length ? [...new Set(d.cameras)] : null;
   if ((d.properties !== null || d.cameras !== null) && !props && !cams) throw new PairingError('Check at least one camera or place, or pick All my places.');
-  return { label: label.slice(0, 80), scopes, properties: props, cameras: cams };
+  const body: ShareKeyDraft = { label: label.slice(0, 80), scopes, properties: props, cameras: cams };
+  if (scopes.includes('photos') && d.photos_ack?.accept === true && Number.isInteger(d.photos_ack.version))
+    body.photos_ack = { accept: true, version: d.photos_ack.version };
+  return body;
 }
 
 export async function createShareKey(d: ShareKeyDraft): Promise<NewShareKey> {

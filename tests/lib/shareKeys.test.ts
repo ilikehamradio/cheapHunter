@@ -1,7 +1,7 @@
 // Share keys made from the app (admin pairing only): the API calls, what's sent, what's never kept, the Share
 // sheet message and the guest pasting it. The server, keys and labels are made up.
 import {
-  createShareKey, deleteShareKey, describeShareKey, forecastServer, listShareKeys, PairingError, parsePairing, qrImageSrc, readPairingInput, restoreShareKey, revokeShareKey, rotateShareKey, shareKeyBody,
+  createShareKey, deleteShareKey, describeShareKey, forecastServer, listShareKeys, PairingError, parsePairing, qrImageSrc, readPairingInput, restoreShareKey, revokeShareKey, rotateShareKey, shareKeyBody, photosNoteOf,
   shareMessage, sharePairing, updateShareKey, type ShareKeyDraft,
 } from '../../src/lib/forecastServer';
 import { HttpError } from '../../src/lib/platform/http';
@@ -148,4 +148,29 @@ test('a missing key is not mistaken for an older server', async () => {
   calls.length = 0;
   await expect(revokeShareKey(9)).rejects.toBeInstanceOf(HttpError);
   expect(calls.map((c) => c.method)).toEqual(['POST']);
+});
+
+test('photos_ack goes only with photos, and only as accept true with a whole version', () => {
+  const ack = { accept: true as const, version: 2 };
+  expect(shareKeyBody(draft({ scopes: ['forecast', 'activity', 'photos'], photos_ack: ack })).photos_ack).toEqual(ack);
+  expect(shareKeyBody(draft({ scopes: ['forecast', 'activity'], photos_ack: ack })).photos_ack).toBeUndefined();
+  expect(shareKeyBody(draft({ scopes: ['forecast', 'photos'], photos_ack: ack })).photos_ack).toBeUndefined();   // photos dropped
+  expect(shareKeyBody(draft({ scopes: ['activity', 'photos'], photos_ack: { accept: false as any, version: 2 } })).photos_ack).toBeUndefined();
+  expect(shareKeyBody(draft({ scopes: ['activity', 'photos'], photos_ack: { accept: true, version: 1.5 } })).photos_ack).toBeUndefined();
+});
+
+test("the server's photos note: the once-per-server shape, or an older server", async () => {
+  const note = { version: 2, title: 'T', text: 'Short.', accept: 'I understand.', once: 'Once.', points: ['a', 7, 'b'] };
+  expect(photosNoteOf(note)).toEqual({ ...note, points: ['a', 'b'] });
+  expect(photosNoteOf({ version: 1, title: 'Read this first', points: ['x'], accept: 'I have read this.' })).toBeNull();   // per-key warning
+  expect(photosNoteOf(null)).toBeNull();
+  const list = async (extra: object) => {
+    (globalThis as any).fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ keys: [], scopes: {}, ...extra }) }));
+    return listShareKeys();
+  };
+  expect((await list({})).photos).toBe('web');
+  expect((await list({ photos_disclaimer: note })).photos).toBe('web');            // no photos_accepted: not that kind of server
+  expect(await list({ photos_disclaimer: note, photos_accepted: null })).toMatchObject({ photos: 'note', photosAccepted: null });
+  expect(await list({ photos_disclaimer: note, photos_accepted: { version: 2, at: '2026-12-22T08:00:00', by: 'owner' } }))
+    .toMatchObject({ photos: 'plain', photosAccepted: { version: 2, at: '2026-12-22T08:00:00' } });
 });
