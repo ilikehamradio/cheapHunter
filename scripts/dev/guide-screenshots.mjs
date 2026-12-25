@@ -996,7 +996,7 @@ async function main() {
         // the web build's Last 14 days: text cards, no Wrong animal? (no photo to judge from)
         await visible('[data-test="view-recent"]').click();
         await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
-        await scrollTo(visible('[data-test="season-title"]'));
+        await scrollTo(visible('[data-test="cams"], [data-test="view-switch"]'));
         await settle(1200, 15000);
         await shot('forecast-season-recent-web');
       }
@@ -1006,7 +1006,8 @@ async function main() {
       await open('/forecast/season?view=recent');
       await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
       await settle(2500, 20000);
-      await scrollTo(visible('[data-test="season-title"]'));
+      // no page heading on Last 14 days: start at the Cameras picker (or the switch, with one camera)
+      await scrollTo(visible('[data-test="cams"], [data-test="view-switch"]'));
       await shot('forecast-activity', { wait: 1000 });
     }
 

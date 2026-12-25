@@ -475,7 +475,8 @@ async function refresh(ev: CustomEvent) {
       <div v-if="loading && !season" class="loading"><span class="spinner" /> Loading the season log…</div>
 
       <template v-if="season">
-        <h2 class="title" data-test="season-title">{{ view === 'recent' ? `Last ${RECENT_DAYS} days` : `${photos ? 'Photos' : 'Visits'} by day` }}</h2>
+        <!-- no page heading on Last 14 days: the switch's picked chip and the span under it already say it -->
+        <h2 v-if="view === 'calendar'" class="title" data-test="season-title">{{ photos ? 'Photos' : 'Visits' }} by day</h2>
         <!-- the forecast's one Cameras picker (the Forecast screen shows the same choice), at the top as on the web app -->
         <label v-if="cams.length >= 2" class="pick cams" data-test="cams">
           <span class="cam-word">Cameras:</span>

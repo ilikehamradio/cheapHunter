@@ -682,7 +682,9 @@ describe('Last 14 days (it took over Recent activity)', () => {
     expect(w.get('[data-test="view-recent"]').attributes('aria-pressed')).toBe('true');
     expect(w.find('[data-test="calendar"]').exists()).toBe(false);
     expect(w.find('[data-test="month-nav"]').exists()).toBe(false);
-    expect(w.get('[data-test="season-title"]').text()).toBe('Last 14 days');
+    // no page heading repeating the switch: the picked chip and the span say it
+    expect(w.find('[data-test="season-title"]').exists()).toBe(false);
+    expect(w.findAll('h2, h3').filter((h: any) => h.text() === 'Last 14 days')).toHaveLength(0);
     // today is Nov 16: Nov 3 to Nov 16, today included
     expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 3 – Nov 16 · All cameras');
     // visits, not sightings: the same numbers the calendar's days add up to (Nov 14: 3, Nov 15: PAGE + 6)
@@ -785,7 +787,7 @@ describe('Last 14 days (it took over Recent activity)', () => {
     await pair(manualPairing(URL_, 'chs_text'));
     route.query = { view: 'recent' };
     const w = await show(ForecastSeasonPage);
-    expect(w.get('[data-test="season-title"]').text()).toBe('Last 14 days');
+    expect(w.find('[data-test="season-title"]').exists()).toBe(false);
     expect(recentChips(w)[0].text()).toBe(`All ${PAGE + 9}`);
     expect(w.get('[data-test="recent-note"]').text()).toBe('Newest first. Photos aren’t shared with this key.');
     expect(w.findAll('[data-test="recent"] [data-test="shot-text"]')).toHaveLength(PAGE);
