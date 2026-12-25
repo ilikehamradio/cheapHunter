@@ -87,7 +87,11 @@ async function cancel() {
 
 <template>
   <AppPage title="Photos & storage">
-    <div v-if="!pairing" class="pad muted">No forecast server paired.</div>
+    <!-- no server (after Disconnect, or an old link): say so with the way to connect, not a dead end (A11) -->
+    <div v-if="!pairing" class="pad muted" data-test="not-paired">
+      No forecast server paired.
+      <UiButton title="Connect a server" icon="qrcode-scan" data-test="connect-server" style="margin-top: 12px" @click="push('/forecast/pair')" />
+    </div>
     <div v-else-if="!admin" class="pad muted">Only the server's admin access key can see its storage. Ask the server's owner.</div>
     <template v-else>
       <div v-if="state.phase === 'unsupported'" class="banner warn" data-test="unsupported">{{ state.error }}</div>

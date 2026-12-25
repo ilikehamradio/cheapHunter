@@ -125,6 +125,12 @@ const send = async (o: any) => {
 const admin = () => calls.filter((c) => c.includes('/admin/'));
 
 describe('Photos & storage screen', () => {
+  test('no server paired: says so, with Connect a server (A11), not a dead end', async () => {
+    const w = await show(ForecastStoragePage);
+    expect(w.get('[data-test="not-paired"]').text()).toContain('No forecast server paired.');
+    await w.get('[data-test="connect-server"]').trigger('click');
+    expect(nav.pushed).toContain('/forecast/pair');
+  });
   test('admin: drive, low space, SFTP details with Copy buttons, SD import reason; never a password', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastStoragePage);

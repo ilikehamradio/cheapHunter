@@ -9,8 +9,9 @@ const dialogs = vi.hoisted(() => ({ answer: 'confirm', headers: [] as string[] }
 const picker = vi.hoisted(() => ({ files: [] as any[] }));
 const life = vi.hoisted(() => ({ leave: [] as (() => void)[], enter: [] as (() => void)[] }));
 const awake = vi.hoisted(() => ({ log: [] as string[] }));
+const uplNav = vi.hoisted(() => ({ pushed: [] as string[] }));
 vi.mock('@ionic/vue', () => ({
-  useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
+  useIonRouter: () => ({ push: (p: string) => void uplNav.pushed.push(p), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
   alertController: {
     create: vi.fn(async (o: any) => {
       dialogs.headers.push(o.header);
@@ -121,6 +122,12 @@ const settle = async () => {
 const btn = (w: any, test: string) => w.find(`[data-test="${test}"]`);
 
 describe('Upload photos screen', () => {
+  test('no server paired: says so, with Connect a server (A11), not a dead end', async () => {
+    const w = await show();
+    expect(w.get('[data-test="not-paired"]').text()).toContain('No forecast server paired.');
+    await w.get('[data-test="connect-server"]').trigger('click');
+    expect(uplNav.pushed).toContain('/forecast/pair');
+  });
   test('first upload: the server\'s warning word for word, checked first; each photo is its own request; the summary', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();

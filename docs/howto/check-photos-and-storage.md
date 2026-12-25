@@ -27,6 +27,7 @@ numbers only, never photos, and isn't saved on the phone.
 <details>
 <summary>More detail</summary>
 
+- *"No forecast server paired."*: tap **Connect a server** to connect one.
 - *"Can't reach your server"*: check your signal, or that the server is on. The app keeps trying.
 - *"Your server doesn't support this yet — update it"*: update your forecast server, then open the screen again.
 </details>

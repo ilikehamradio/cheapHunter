@@ -40,6 +40,8 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 - With more than one storage, **Save to** picks where they go: each camera's photos go to the storage that already
   has them unless you pick another.
+- No server connected (say, after **Disconnect**)? The screen says **No forecast server paired.** with a **Connect a
+  server** button.
 - If the server's photo storage is read-only (for example a shared link), the screen says so and how to fix it.
 - Nothing about the photos is kept on the phone, only a note of an upload in progress (the camera and how many are
   done) until it ends. A share key never sees Upload photos.

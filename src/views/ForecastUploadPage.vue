@@ -12,6 +12,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert } from '../composables/dialogs';
+import { useNav } from '../composables/nav';
 import { explainError, forecastServer, loadPairing, usesHttp } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { keepScreenOn } from '../lib/platform/keepAwake';
@@ -20,6 +21,8 @@ import {
   sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type RunState, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
+
+const { push } = useNav();
 
 const pairing = computed(() => forecastServer.pairing);
 const admin = computed(() => pairing.value?.role === 'admin');
@@ -250,7 +253,11 @@ function again() {
 
 <template>
   <AppPage title="Upload photos">
-    <div v-if="!pairing" class="pad muted">No forecast server paired.</div>
+    <!-- no server (after Disconnect, or an old link): say so with the way to connect, not a dead end (A11) -->
+    <div v-if="!pairing" class="pad muted" data-test="not-paired">
+      No forecast server paired.
+      <UiButton title="Connect a server" icon="qrcode-scan" data-test="connect-server" style="margin-top: 12px" @click="push('/forecast/pair')" />
+    </div>
     <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's admin access key can upload photos. Ask the server's owner.</div>
     <template v-else>
       <div v-if="loadError" class="banner bad" data-test="load-error">
