@@ -373,7 +373,7 @@ describe('Animal model: checking photos again after a better model (BioCLIP 2)',
     expect(card.text()).toContain('Now using BioCLIP 2, a better animal model');
     expect(card.text()).toContain('Your own fixes stay');
     const job = w.get('[data-test="recheck-job"]').text();
-    expect(job).toContain('Checking photos again: 40% (400 of 1,000 animals)');
+    expect(job).toContain('Checking photos again: 40% (400 of 1,000 animals in 300 photos)');
     expect(job).toContain('About 3 min left');
     expect(job).toContain('25 labels changed so far');
     expect(job).toContain('New photos come first');
