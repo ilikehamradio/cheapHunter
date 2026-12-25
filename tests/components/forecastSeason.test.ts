@@ -231,17 +231,33 @@ describe('admin', () => {
     expect(w.find('[data-test="more"]').exists()).toBe(false);
   });
 
-  test('switching days revokes the old thumbnails; leaving revokes the rest', async () => {
+  test('switching days keeps the thumbnails (back to a day: no new fetch, no flicker); leaving revokes them all', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
     const first = [...made];
     expect(first.length).toBe(PAGE);
     await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
-    for (const u of first) expect(revoked).toContain(u);
+    expect(revoked).toEqual([]);
+    const n = photoCalls().length;
+    await tapDay(w, '2026-11-15');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(photoCalls().length).toBe(n); // shown at once from memory
+    expect(w.findAll('[data-test="shot"] img').length).toBe(PAGE);
     w.unmount();
     mounted.length = 0;
     for (const u of made) expect(revoked).toContain(u);
+  });
+
+  test('other cameras start the photos over', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    const first = [...made];
+    const s = w.find('[data-test="pick-cameras"]');
+    (s.element as HTMLSelectElement).value = 'c:cam-b';
+    await s.trigger('change');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    for (const u of first) expect(revoked).toContain(u);
   });
 
   test('tap a photo: the viewer shows the full photo, swipes between that day\'s photos, closes with Back', async () => {
@@ -648,5 +664,181 @@ describe('the Cameras picker', () => {
     const w = await show(ForecastSeasonPage);
     expect(w.find('[data-test="season-error"]').exists()).toBe(false);
     expect((w.find('[data-test="pick-cameras"]').element as HTMLSelectElement).value).toBe('all');
+  });
+});
+
+describe('Last 14 days (it took over Recent activity)', () => {
+  const recentChips = (w: any) => w.findAll('[data-test="recent-pills"] button.chip');
+  const open14 = async (w: any) => {
+    await w.get('[data-test="view-recent"]').trigger('click');
+    await flushPromises();
+  };
+
+  test('next to the calendar: a switch, the span, totals in visits (as the calendar counts) and the visits newest first', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="view-calendar"]').attributes('aria-pressed')).toBe('true');
+    await open14(w);
+    expect(w.get('[data-test="view-recent"]').attributes('aria-pressed')).toBe('true');
+    expect(w.find('[data-test="calendar"]').exists()).toBe(false);
+    expect(w.find('[data-test="month-nav"]').exists()).toBe(false);
+    expect(w.get('[data-test="season-title"]').text()).toBe('Last 14 days');
+    // today is Nov 16: Nov 3 to Nov 16, today included
+    expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 3 – Nov 16 · All cameras');
+    // visits, not sightings: the same numbers the calendar's days add up to (Nov 14: 3, Nov 15: PAGE + 6)
+    expect(recentChips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 9}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1']);
+    expect(w.get('[data-test="recent-head"]').text()).toBe(`${PAGE + 8} deer visits · 1 other animal visit`);
+    expect(w.get('[data-test="recent-note"]').text()).toBe('Newest first. Tap a photo to see it large.');
+    // the visits as Season log cards with photos, newest first, in days with headings
+    const days = w.findAll('[data-test="recent-day"]');
+    expect(days.map((d: any) => d.find('h4').text())).toEqual(['Sun, Nov 15']); // the first page is all Nov 15
+    const shots = w.findAll('[data-test="recent"] [data-test="shot"]');
+    expect(shots).toHaveLength(PAGE);
+    expect(shots[0].text()).toContain('Doe · 10:50 AM');
+    expect(w.findAll('[data-test="recent"] [data-test="fix-open"]')).toHaveLength(PAGE);
+    await w.get('[data-test="recent-more"]').trigger('click');
+    await flushPromises();
+    expect(w.findAll('[data-test="recent-day"]').map((d: any) => d.find('h4').text())).toEqual(['Sun, Nov 15', 'Sat, Nov 14']);
+    const last = w.findAll('[data-test="recent"] [data-test="shot"]');
+    expect(last).toHaveLength(PAGE + 9);
+    expect(last[last.length - 1].text()).toContain('Buck · 6:40 AM'); // the oldest at the end
+    // the notice stays on top
+    expect(w.text()).toContain("You're responsible for following your state's laws.");
+  });
+
+  test('smooth: switching views and back keeps every card and photo; pull to refresh updates in place', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await open14(w);
+    for (let i = 0; i < 4; i++) await flushPromises();
+    await w.get('[data-test="view-calendar"]').trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    const n = photoCalls().length;
+    // back and forth: every photo already came once, nothing is fetched again
+    await open14(w);
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(photoCalls().length).toBe(n);
+    const el = w.findAll('[data-test="recent"] [data-test="shot"]')[0].element;
+    // loading the same season again (what a fix or pull to refresh does) keeps the very same card on screen
+    await w.findComponent({ name: 'ion-refresher' }).vm.$emit('ion-refresh', { target: { complete: () => {} } });
+    for (let i = 0; i < 6; i++) await flushPromises();
+    expect(w.findAll('[data-test="recent"] [data-test="shot"]')[0].element).toBe(el);
+    expect(photoCalls().length).toBe(n);
+    expect(revoked).toEqual([]);
+    await w.get('[data-test="view-calendar"]').trigger('click');
+    await flushPromises();
+    expect(photoCalls().length).toBe(n);
+  });
+
+  test('one animal: its pill lit, only its visits, the heading names it', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await open14(w);
+    await recentChips(w).find((b: any) => b.text() === 'Turkey 1').trigger('click');
+    await flushPromises();
+    expect(recentChips(w).find((b: any) => b.text() === 'Turkey 1').classes()).toContain('active');
+    expect(w.get('[data-test="recent-head"]').text()).toBe('Turkey · 1 visit');
+    expect(w.findAll('[data-test="recent"] [data-test="shot"]')).toHaveLength(1);
+  });
+
+  test('a photo opens the viewer, stepping through the 14 days; Back closes it', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await open14(w);
+    await w.findAll('[data-test="recent"] [data-test="shot"]')[0].trigger('click');
+    await flushPromises();
+    expect(document.querySelector('[data-test="viewer"]')).not.toBeNull();
+    nav.back[nav.back.length - 1]();
+    await flushPromises();
+    expect(document.querySelector('[data-test="viewer"]')).toBeNull();
+  });
+
+  test('never a dead end: each day leads to that day on the calendar', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await open14(w);
+    await w.get('[data-test="recent-more"]').trigger('click');
+    await flushPromises();
+    const see = w.findAll('[data-test="recent-see-day"]');
+    expect(see[1].attributes('aria-label')).toBe('See Sat, Nov 14 on the calendar');
+    await see[1].trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(w.find('[data-test="recent"]').exists()).toBe(false);
+    expect(w.get('[data-test="view-calendar"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('[data-test="day-title"]').text()).toBe('Photos from Sat, Nov 14');
+    expect(w.get('[data-d="2026-11-14"]').attributes('aria-selected')).toBe('true');
+  });
+
+  test('?view=recent (the old Recent activity address) opens on it, with the camera it was opened for', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = { view: 'recent', camera: 'cam-b', property: '1' };
+    const w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="recent"]').exists()).toBe(true);
+    expect(calls.filter((c) => c.url.includes('/web/api/season')).pop()!.url).toContain('cameras=cam-b');
+    expect(w.get('[data-test="recent-title"]').text()).toContain('Ridge');
+    expect(w.get('[data-test="cams-note"]').text()).toContain('Showing Ridge only.');
+    // nothing asks the old text-only feeds
+    expect(calls.some((c) => /\/api\/v1\/(visits|sightings)/.test(c.url))).toBe(false);
+  });
+
+  test('a share key without photos: a usable text view, its note, no photo request, no action', async () => {
+    await pair(manualPairing(URL_, 'chs_text'));
+    route.query = { view: 'recent' };
+    const w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="season-title"]').text()).toBe('Last 14 days');
+    expect(recentChips(w)[0].text()).toBe(`All ${PAGE + 9}`);
+    expect(w.get('[data-test="recent-note"]').text()).toBe('Newest first. Photos aren’t shared with this key.');
+    expect(w.findAll('[data-test="recent"] [data-test="shot-text"]')).toHaveLength(PAGE);
+    expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
+    expect(w.find('[data-test="fix-open"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="recent-see-day"]').length).toBeGreaterThan(0);
+    expect(photoCalls()).toHaveLength(0);
+    expect(w.find('[data-test="photos-notice"]').exists()).toBe(false);
+  });
+
+  test("a share key with photos: the server's photos notice and its photos", async () => {
+    await pair(manualPairing(URL_, 'chs_photos'));
+    route.query = { view: 'recent' };
+    const w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="photos-notice"]').text()).toBe(PHOTOS_NOTICE);
+    expect(w.findAll('[data-test="recent"] [data-test="shot"]').length).toBeGreaterThan(0);
+  });
+
+  test('the web build: text cards with the note on where photos show', async () => {
+    web.needsApp = true;
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = { view: 'recent' };
+    const w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="recent-note"]').text()).toContain('Photos show in the Android app');
+    expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
+    expect(photoCalls()).toHaveLength(0);
+  });
+
+  test('nothing in the last 14 days: says so, with the way to the calendar', async () => {
+    vi.setSystemTime(new Date('2026-12-20T15:00:00Z'));
+    data.last = '2026-11-16';
+    await pair(manualPairing(URL_, 'test-token'));
+    route.query = { view: 'recent' };
+    const w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="recent-empty"]').text()).toBe('No animal visits in the last 14 days');
+    expect(w.find('[data-test="recent-pills"]').exists()).toBe(false);
+    await w.get('[data-test="recent-to-calendar"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="recent"]').exists()).toBe(false);
+    expect(w.find('[data-test="month-nav"]').exists()).toBe(true);
+  });
+
+  test('offline: the same banner, Try again and Saved forecast; back online it loads', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    offline = true;
+    route.query = { view: 'recent' };
+    const w = await show(ForecastSeasonPage);
+    expect(w.get('[data-test="season-error"]').text()).toContain('need a connection to your server');
+    expect(w.findAll('button').some((b: any) => b.text() === 'Saved forecast')).toBe(true);
+    offline = false;
+    await w.findAll('button').find((b: any) => b.text() === 'Try again')!.trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(w.find('[data-test="season-error"]').exists()).toBe(false);
+    expect(w.find('[data-test="recent"]').exists()).toBe(true);
   });
 });

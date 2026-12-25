@@ -1,7 +1,7 @@
 ---
 title: Look back through the season log
-summary: On the forecast, tap Season log: pick a month (this month to start), then tap a day to see its photos; photos show in the Android app only.
-keywords: season log, photos by day, calendar, month, year, cameras, visits, days, photos, gallery, history, animals spotted, ai guess, model guess, confirmed
+summary: On the forecast, tap Season log: pick a month (this month to start), then tap a day to see its photos, or tap Last 14 days for the newest visits; photos show in the Android app only.
+keywords: season log, photos by day, calendar, last 14 days, recent activity, month, year, cameras, visits, days, photos, gallery, history, animals spotted, ai guess, model guess, confirmed
 synonyms: see old trail cam pictures, what came in on saturday, look back at the season, camera history, photos by day, photos for a date, last month's photos, pick a month, one camera's photos
 section: Forecast
 order: 70
@@ -29,8 +29,11 @@ disclaimers: photos-sharing, live-locations
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
    **Checked by you** when you checked or [fixed](fix-a-wrong-animal.md) it. A screen reader also reads the percent. Android app: tap a photo to see
    it full size; pinch to zoom, swipe for that day's others.
-8. Wrong animal? Tap **Wrong animal?** under the card (or under the photo, full size) and tap what it really is
-   ([fix a wrong animal](fix-a-wrong-animal.md)). The card changes at once; tap it again to change it again.
+8. Wrong animal? Tap **Wrong animal?** under the card's photo (or under the photo, full size) and tap what it really
+   is ([fix a wrong animal](fix-a-wrong-animal.md)). The card changes at once; tap it again to change it again. A
+   card with no photo has no **Wrong animal?**: there's nothing to judge the animal from.
+9. For the newest visits across days, tap **Last 14 days** next to **Calendar** at the top
+   ([see the last 14 days](see-recent-activity.md)).
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](../images/forecast-season.webp)
 

@@ -1,8 +1,8 @@
-// The camera picker on the forecast screen and the Recent activity screen. Ionic's page plumbing is stubbed; the
-// fake server, keys and data are made up.
+// The camera picker on the forecast screen, and its Activity entry (the Season log, which took over Recent activity).
+// Ionic's page plumbing is stubbed; the fake server, keys and data are made up.
 import { Preferences } from '@capacitor/preferences';
 import { flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, h, onMounted, reactive } from 'vue';
+import { defineComponent, h, onMounted } from 'vue';
 
 const nav = vi.hoisted(() => ({ pushed: [] as string[] }));
 const route = vi.hoisted(() => ({ query: {} as Record<string, string> }));
@@ -24,8 +24,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));
 
-import { ACTIVITY_NOTICE, forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
-import ForecastActivityPage from '../../src/views/ForecastActivityPage.vue';
+import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import ForecastPage from '../../src/views/ForecastPage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -152,77 +151,27 @@ describe('activity entry on the forecast screen', () => {
     await pair(manualPairing(URL_, 'chs_forecast-only'));
     const w = await show(ForecastPage);
     expect(w.text()).toContain('42%');
-    expect(w.text()).not.toContain('Recent activity');
-    expect(calls.some((c) => /visits|sightings/.test(c))).toBe(false);
+    expect(w.text()).not.toContain('Season log');
+    expect(w.find('[data-test="season-row"]').exists()).toBe(false);
+    expect(calls.some((c) => /visits|sightings|season/.test(c))).toBe(false);
   });
 
   test('shown for admins and activity keys; opens with the current selection, fetching nothing until then', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastPage);
-    expect(calls.some((c) => /visits|sightings/.test(c))).toBe(false);
+    expect(calls.some((c) => /visits|sightings|season/.test(c))).toBe(false);
     await pick(w, 'All cameras at North tract');
     await flushPromises();
-    await w.findAll('button.row').find((b: any) => b.text().includes('Recent activity'))!.trigger('click');
-    expect(nav.pushed).toEqual(['/forecast/activity?property=1']);
-  });
-});
-
-describe('Recent activity screen', () => {
-  test('the state-law notice shows, with visits and counts as text only, never an image', async () => {
-    await pair(manualPairing(URL_, 'chs_one-camera'));
-    route.query = { camera: 'cam-c' };
-    const w = await show(ForecastActivityPage);
-    expect(w.text()).toContain(ACTIVITY_NOTICE);
-    expect(w.text()).toContain('2 doe');
-    expect(w.text()).toContain('Meadow');
-    expect(w.text()).toContain('1 sighting');
-    expect(w.text()).toContain('Doe'); // species capitalized in the counts, as elsewhere in the app
-    expect(w.find('img').exists()).toBe(false);
-    expect(w.html()).not.toMatch(/jpg|data:image|base64/);
-    expect(calls.filter((c) => /visits|sightings/.test(c)).every((c) => c.includes('cameras=cam-c'))).toBe(true);
+    await w.get('[data-test="season-row"]').trigger('click');
+    expect(nav.pushed).toEqual(['/forecast/season?property=1']);
   });
 
-  test('the heading names the selection: all cameras for the admin, a property, or the key\'s own cameras', async () => {
+  test('one activity screen: no Recent activity row any more, the Season log row names the last 14 days', async () => {
     await pair(manualPairing(URL_, 'test-token'));
-    let w = await show(ForecastActivityPage);
-    expect(w.text()).toContain('Last 14 days · All cameras');
-    route.query = { property: '1' };
-    w = await show(ForecastActivityPage);
-    expect(w.text()).toContain('Last 14 days · North tract');
-    expect(calls).toContain(calls.find((c) => c.startsWith('/api/v1/visits?properties=1&')));
-    await pair(manualPairing(URL_, 'chs_two-cameras'));
-    route.query = {};
-    w = await show(ForecastActivityPage);
-    expect(w.text()).toContain('Every camera this key can see');
-  });
-
-  test('a forecast-only key: the notice still shows, nothing is fetched', async () => {
-    await pair(manualPairing(URL_, 'chs_forecast-only'));
-    const w = await show(ForecastActivityPage);
-    expect(w.text()).toContain(ACTIVITY_NOTICE);
-    expect(w.text()).toContain('forecast only');
-    expect(calls.some((c) => /visits|sightings/.test(c))).toBe(false);
-  });
-
-  test('a 403 from the server (scope taken away) is explained, with the notice', async () => {
-    await pair(manualPairing(URL_, 'chs_one-camera'));
-    KEYS['chs_one-camera'] = { ...KEYS['chs_one-camera'], scopes: ['forecast'] };
-    forecastServer.pairing = reactive({ ...forecastServer.pairing!, scopes: ['forecast', 'activity'] }); // the phone still thinks it may
-    try {
-      const w = await show(ForecastActivityPage);
-      expect(w.text()).toContain("isn't allowed to see activity");
-      expect(w.text()).toContain(ACTIVITY_NOTICE);
-    } finally {
-      KEYS['chs_one-camera'] = { ...KEYS['chs_one-camera'], scopes: ['forecast', 'activity'] };
-    }
-  });
-
-  test('a revoked key: a clear message and a way to pair again', async () => {
-    await pair(manualPairing(URL_, 'chs_one-camera'));
-    revoked = true;
-    const w = await show(ForecastActivityPage);
-    expect(w.text()).toContain('no longer accepts this key');
-    expect(w.text()).toContain('Pair again');
-    expect(w.text()).toContain(ACTIVITY_NOTICE);
+    const w = await show(ForecastPage);
+    const rows = w.get('[data-test="activity-section"]').findAll('button.row').map((b: any) => b.text());
+    expect(rows.some((t: string) => /Recent activity/.test(t))).toBe(false);
+    expect(rows.filter((t: string) => /Season log/.test(t))).toHaveLength(1);
+    expect(w.get('[data-test="season-row"]').text()).toContain('The last 14 days and each day’s visits');
   });
 });

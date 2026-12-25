@@ -205,6 +205,7 @@ function stableKeys(cards: DayCard[]): DayCard[] {
   return cards;
 }
 
+
 /** The day's cards, oldest first: All (dayUnits, as the calendar counts), or one animal's own visits. */
 export function dayCards(s: Season, day: string, group: 'all' | string): DayCard[] {
   if (group === 'all') return dayUnits(s, day);
@@ -225,6 +226,54 @@ export function dayTotals(s: Season, day: string): { all: number; deer: number |
     deer = u.filter((c) => c.kinds).length;
   const hasDeer = s.groups.some((g) => g === 'deer_all' || DEER_KINDS.includes(g));
   return { all: u.length, deer: hasDeer ? deer : null, others: u.length - deer };
+}
+
+// ------------------------------------------------------------------ the "Last 14 days" view (it took over Recent activity)
+/** How many days the Season log's "Last 14 days" view shows, today included. */
+export const RECENT_DAYS = 14;
+
+/** The last n days up to today (YYYY-MM-DD, the server's wall-clock days), newest first: today, yesterday, … */
+export function lastDays(today: string, n = RECENT_DAYS): string[] {
+  const [y, m, d] = today.split('-').map(Number);
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = new Date(Date.UTC(y, m - 1, d - i));
+    out.push(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`);
+  }
+  return out;
+}
+
+/**
+ * The animals spotted over those days, most visits first, counted in visits as the calendar and each day's pills count
+ * them (each kind of deer its own visits), not in sightings.
+ */
+export function spottedIn(s: Season, days: string[]): { group: string; name: string; visits: number }[] {
+  const by = new Map<string, number>();
+  for (const d of days) for (const x of spottedOn(s, d)) by.set(x.group, (by.get(x.group) ?? 0) + x.visits);
+  return dayGroups(s)
+    .filter((g) => by.has(g))
+    .map((g) => ({ group: g, name: s.names[g] ?? g, visits: by.get(g)! }))
+    .sort((a, b) => b.visits - a.visits);
+}
+
+/** dayTotals over those days: All adds up the calendar's counts for them. */
+export function recentTotals(s: Season, days: string[]): { all: number; deer: number | null; others: number } {
+  let all = 0,
+    deer = 0,
+    others = 0,
+    has: number | null = null;
+  for (const d of days) {
+    const t = dayTotals(s, d);
+    all += t.all;
+    others += t.others;
+    if (t.deer !== null) (deer += t.deer), (has = 0);
+  }
+  return { all, deer: has === null ? null : deer, others };
+}
+
+/** The cards of those days (All, or one animal), newest first, as the day panel has them (dayCards). */
+export function recentCards(s: Season, days: string[], group: 'all' | string): DayCard[] {
+  return days.flatMap((d) => dayCards(s, d, group).reverse());
 }
 
 /** "Sat, Dec 19" for a YYYY-MM-DD day (local, as the server's log is). */
@@ -433,10 +482,55 @@ export class PhotoUrls {
   private queue: (() => void)[] = [];
   private busy = 0;
   private ctrl = new AbortController();
-  constructor(private atOnce = 4) {}
+  /** With keepThumbs: each thumbnail once per photo, kept (oldest first out past the limit) until clear(). */
+  private thumbs = new Map<number, Promise<string>>();
+  private kept = new Set<string>();
+  /**
+   * keepThumbs (the Season log): a thumbnail is fetched once and kept while the screen is open, so switching days,
+   * animals or views, or loading again after a fix, shows it at once instead of fetching and flickering. Still in
+   * memory only, revoked by clear() (the screen is left).
+   */
+  constructor(
+    private atOnce = 4,
+    private keepThumbs = 0,
+  ) {}
 
   /** Fetch a photo through the queue; resolves to an object URL owned by this set. */
   async get(id: number, kind: 'thumb' | 'full'): Promise<string> {
+    if (kind === 'thumb' && this.keepThumbs > 0) {
+      const had = this.thumbs.get(id);
+      if (had) {
+        this.thumbs.delete(id);
+        this.thumbs.set(id, had);
+        return had;
+      }
+      const p = this.fetchOne(id, kind);
+      this.thumbs.set(id, p);
+      p.then(
+        (u) => {
+          this.kept.add(u);
+          this.trim();
+        },
+        () => this.thumbs.get(id) === p && this.thumbs.delete(id),
+      );
+      return p;
+    }
+    return this.fetchOne(id, kind);
+  }
+
+  /** Past the limit, the thumbnails used longest ago go. */
+  private trim() {
+    for (const [id, p] of this.thumbs) {
+      if (this.thumbs.size <= this.keepThumbs) break;
+      this.thumbs.delete(id);
+      void p.then((u) => {
+        this.kept.delete(u);
+        this.drop(u);
+      }, () => {});
+    }
+  }
+
+  private async fetchOne(id: number, kind: 'thumb' | 'full'): Promise<string> {
     const signal = this.ctrl.signal;
     if (this.busy >= this.atOnce) await new Promise<void>((go) => this.queue.push(go));
     this.busy++;
@@ -455,9 +549,9 @@ export class PhotoUrls {
     }
   }
 
-  /** Revoke one URL (e.g. the viewer's full photo when it moves on). */
+  /** Revoke one URL (e.g. the viewer's full photo when it moves on). A kept thumbnail stays until clear(). */
   drop(u: string | null | undefined) {
-    if (u && this.urls.delete(u)) URL.revokeObjectURL(u);
+    if (u && !this.kept.has(u) && this.urls.delete(u)) URL.revokeObjectURL(u);
   }
 
   get size() {
@@ -466,6 +560,8 @@ export class PhotoUrls {
 
   /** Revoke every URL and cancel what's still waiting or loading. */
   clear() {
+    this.thumbs.clear();
+    this.kept.clear();
     this.ctrl.abort();
     this.ctrl = new AbortController();
     for (const u of this.urls) URL.revokeObjectURL(u);

@@ -1,5 +1,6 @@
-// "Wrong animal?" on the Season log cards, in the photo viewer and under Recent activity's visits, with a fake server:
-// the admin fixes and undoes; share keys never see the action; an older server gets the "needs an update" note.
+// "Wrong animal?" on the Season log cards (the calendar's day and the Last 14 days view) and in the photo viewer, with a
+// fake server: the admin fixes and undoes; share keys never see the action; a card with no photo has none either (nothing
+// to judge the animal from); an older server gets the "needs an update" note.
 // Ionic's page plumbing is stubbed; the keys and data are made up.
 import { Preferences } from '@capacitor/preferences';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -34,7 +35,6 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 import { kvKeys } from '../../src/lib/db';
 import { forecastPick, forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import { DAY_PAGE as PAGE } from '../../src/lib/serverPhotos';
-import ForecastActivityPage from '../../src/views/ForecastActivityPage.vue';
 import { _forgetChoices } from '../../src/lib/fixAnimal';
 import ForecastSeasonPage from '../../src/views/ForecastSeasonPage.vue';
 import FixAnimalSheet from '../../src/components/FixAnimalSheet.vue';
@@ -58,7 +58,7 @@ let LOG = startLog();
 /** What the server sends each key: photo ids only with photos, and never one with a person (13 here, for guests). */
 function seasonFor(who: any) {
   const ids = who.role === 'admin' ? (id: number) => id : who.scopes.includes('photos') ? (id: number) => (id === 13 ? null : id) : () => null;
-  const log = Object.fromEntries(Object.entries(LOG).map(([g, vs]) => [g, vs.map((v) => [v[0], v[1], v[2], v[3], ids(v[4]), v[5], v[6], v[7]])]));
+  const log = Object.fromEntries(Object.entries(LOG).map(([g, vs]) => [g, vs.map((v) => [v[0], v[1], v[2], v[3], data.noPhoto.includes(g) ? null : ids(v[4]), v[5], v[6], v[7]])]));
   return {
     tz: 'UTC',
     first: data.first,
@@ -78,7 +78,7 @@ const DAYS: Record<string, number[]> = Object.fromEntries(
     return [d, [i + 1 >= 10 && i + 1 <= 16 ? 24 : 0, 50, 30]];
   }),
 );
-const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]> };
+const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]>, noPhoto: [] as string[] };
 let calls: { url: string; init: any }[] = [];
 let offline = false;
 /** hold: POSTs wait until released (to look at the screen while a fix is being saved); fail: they answer 500. */
@@ -96,6 +96,7 @@ beforeEach(async () => {
   data.first = '2026-11-10';
   data.last = '2026-11-16';
   data.days = DAYS;
+  data.noPhoto = [];
   await Preferences.clear();
   forecastServer.loaded = false;
   forecastServer.pairing = null;
@@ -438,33 +439,63 @@ describe('photo viewer', () => {
   });
 });
 
-describe('Recent activity', () => {
-  test('a visit of one kind opens the picker; one of two kinds asks which first', async () => {
+describe('no photo, no Wrong animal?', () => {
+  test('the owner in the web build: text-only cards, so no Wrong animal? on the day or in the Last 14 days', async () => {
+    web.needsApp = true;
     await pair(manualPairing(URL_, 'test-token'));
-    const w = await show(ForecastActivityPage);
-    const opens = w.findAll('[data-test="visit-fix"]');
-    expect(opens).toHaveLength(2);
-    await opens[0].trigger('click');
-    for (let i = 0; i < 4; i++) await flushPromises();
-    await w.find('[data-test="fix-sheet"] [data-label="doe"]').trigger('click');
-    for (let i = 0; i < 6; i++) await flushPromises();
-    expect(fix.saved[0]).toEqual({ target: { visit_id: 7, from: 'raccoon' }, label: 'doe' });
-    // the picker closed by itself, and the visit says doe
-    expect(w.find('[data-test="fix-sheet"]').exists()).toBe(false);
-    expect(w.text()).toContain('1 doe');
-    await w.findAll('[data-test="visit-fix"]')[1].trigger('click');
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    expect(w.findAll('[data-test="shot-text"]')).toHaveLength(3);
+    expect(w.find('[data-test="fix-open"]').exists()).toBe(false);
+    await w.get('[data-test="view-recent"]').trigger('click');
     await flushPromises();
-    const which = w.find('[data-test="visit-fix-which"]');
-    expect(which.text()).toContain('Which one is wrong?');
-    await which.findAll('button').find((b) => b.text() === 'Raccoon')!.trigger('click');
-    for (let i = 0; i < 4; i++) await flushPromises();
-    expect(w.find('[data-test="fix-sheet"]').exists()).toBe(true);
+    expect(w.findAll('[data-test="recent"] [data-test="shot-text"]').length).toBeGreaterThan(3);
+    expect(w.find('[data-test="fix-open"]').exists()).toBe(false);
+    // never a dead end: each day of the list still leads to that day on the calendar
+    expect(w.findAll('[data-test="recent-see-day"]').length).toBeGreaterThan(0);
   });
 
-  test('a share key with activity gets no action', async () => {
-    await pair(manualPairing(URL_, 'chs_text'));
-    const w = await show(ForecastActivityPage);
-    expect(w.text()).toContain('raccoon');
-    expect(w.find('[data-test="visit-fix"]').exists()).toBe(false);
+  test('in the Android app: only the card the server has no photo for loses it', async () => {
+    data.noPhoto = ['turkey'];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    expect(w.findAll('[data-test="shot"]')).toHaveLength(2);
+    expect(w.findAll('[data-test="shot-text"]')).toHaveLength(1);
+    const opens = w.findAll('[data-test="fix-open"]');
+    expect(opens).toHaveLength(2);
+    expect(opens.every((b) => !/Turkey/.test(b.attributes('aria-label') ?? ''))).toBe(true);
+  });
+});
+
+describe('Last 14 days', () => {
+  test('the owner fixes a visit right there, under its photo: the picker closes, the card changes in place, no reload or redraw', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await w.get('[data-test="view-recent"]').trigger('click');
+    await flushPromises();
+    const opens = w.findAll('[data-test="recent"] [data-test="fix-open"]');
+    expect(opens.length).toBe(w.findAll('[data-test="recent"] [data-test="shot"]').length);
+    const card = w.findAll('[data-test="recent"] .cardbox')[0];
+    const el = card.element;
+    expect(card.text()).toContain('Doe');
+    await opens[0].trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    await w.get('[data-test="recent"] [data-test="fix-sheet"] [data-label="buck"]').trigger('click');
+    for (let i = 0; i < 6; i++) await flushPromises();
+    expect(fix.saved).toHaveLength(1);
+    expect(fix.saved[0].target.card).toBeTruthy();
+    expect(w.find('[data-test="recent"] [data-test="fix-sheet"]').exists()).toBe(false); // closed by itself
+    const now = w.findAll('[data-test="recent"] .cardbox')[0];
+    expect(now.element).toBe(el); // the same card on screen, not a redraw
+    expect(now.text()).toContain('Buck');
+  });
+
+  test('a share key with activity gets no action there either', async () => {
+    await pair(manualPairing(URL_, 'chs_photos'));
+    route.query = { view: 'recent' };
+    const w = await show(ForecastSeasonPage);
+    expect(w.findAll('[data-test="recent"] [data-test="shot"]').length).toBeGreaterThan(0);
+    expect(w.find('[data-test="fix-open"]').exists()).toBe(false);
   });
 });

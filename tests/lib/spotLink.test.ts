@@ -5,7 +5,7 @@
  */
 import { Preferences } from '@capacitor/preferences';
 import {
-  forecastServer, getCameraSightings, getProperties, cachedProperties, manualPairing, normalizeProperties, pair, resetLaunchStateForTests,
+  forecastServer, getProperties, cachedProperties, manualPairing, normalizeProperties, pair, resetLaunchStateForTests,
   saveCameraPlace, supportsFacing, supportsFov,
 } from '../../src/lib/forecastServer';
 import { draftWaypoint, type Waypoint } from '../../src/lib/markups';
@@ -182,17 +182,6 @@ describe('server calls (fake server)', () => {
   test('the admin’s list keeps them', async () => {
     await pair(manualPairing(URL_, 'admin'));
     expect((await getProperties())![0].cameras[0]).toMatchObject({ lat: NEAR, facing: 45, fov: 70 });
-  });
-
-  test('sightings come from the sightings feed for that one camera, counted by day', async () => {
-    await pair(manualPairing(URL_, 'share'));
-    const s = await getCameraSightings('cam-a', 14);
-    expect(calls.find((c) => c.path.startsWith('/api/v1/sightings'))!.path).toMatch(/^\/api\/v1\/sightings\?cameras=cam-a&from=\d{4}-\d\d-\d\dT00%3A00%3A00&limit=5000$/);
-    expect(calls.some((c) => c.path.startsWith('/api/v1/visits'))).toBe(false);
-    expect(s.days).toHaveLength(14);
-    expect(s.days.at(-1)!.sightings).toBe(2);
-    expect(s.days.reduce((a, d) => a + d.sightings, 0)).toBe(3);
-    expect(s.labels).toEqual([{ label: 'buck', sightings: 2 }, { label: 'doe', sightings: 2 }]);
   });
 
   test('saving the place: PATCH /cameras/{camera} with lat, lon and facing; without facing when not given', async () => {

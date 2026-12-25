@@ -28,6 +28,10 @@
  * - Forecast screens use the forecast server's own made-up demo (Gila Wilderness, New Mexico). The demo server
  *   is reached as the example home address http://192.168.1.50 (and, for the strong http warning only,
  *   http://forecast.example.com): the browser answers those addresses itself from the local demo server.
+ *   For the shots that need the Android app's look with photos (the Season log's Last 14 days, Wrong animal?), the
+ *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
+ *   answers that address's /api/ and /web/api/ from the local demo server too, so the cards show their photos as
+ *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards).
  * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
  *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer (the
  *   Weather screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
@@ -331,9 +335,14 @@ async function main() {
     if (mockStorage) await ctx.addInitScript(MOCK_IMPORT_STREAM);
     /** Forecast server reachable? (false = "the server is down", for the saved-copy shot) */
     /** update: a made-up newer server version in the status (the demo server's own check stays off; GitHub is never asked) */
-    const fc = { up: true, importing: false, update: false, recheck: false };
+    /** sameSite: the app is paired with its own address (the Android app's look with photos), answered from the demo */
+    const fc = { up: true, importing: false, update: false, recheck: false, sameSite: false };
     await ctx.route('**/*', async (route) => {
       const u = new URL(route.request().url());
+      if (fc.sameSite && u.origin === APP && /^\/(api|web\/api)\//.test(u.pathname)) {
+        if (!fc.up || !fcServer) return route.abort('connectionrefused');
+        return route.fulfill({ response: await route.fetch({ url: FC_LOCAL + u.pathname + u.search }) });
+      }
       // the example forecast addresses: plain http answered from the local demo server, https never answers
       if (u.hostname === '192.168.1.50' || u.hostname === 'forecast.example.com') {
         if (u.protocol !== 'http:' || !fc.up || !fcServer) return route.abort('connectionrefused');
@@ -874,7 +883,7 @@ async function main() {
       fc.recheck = false;
       await open('/forecast');
       await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
-      // Activity on the forecast: Recent activity, Season log and (admin) I was at a camera
+      // Activity on the forecast: Season log and (admin) I was at a camera
       await scrollTo(visible('[data-test="activity-section"]'), 'center');
       await settle(1200);
       await shot('forecast-log-visit');
@@ -888,10 +897,6 @@ async function main() {
       await settle(800);
       await shot('forecast-visit-form');
       await vf.locator('[data-test="visit-cancel"]').click();
-
-      await visible('ion-content').getByText('Recent activity', { exact: true }).click();
-      await page.getByText(/^Last \d+ days/).waitFor({ timeout: 30000 });
-      await shot('forecast-activity', { wait: 1000 });
 
       await open('/forecast/pair');
       await visible('ion-content').getByText('Connected', { exact: true }).waitFor();
@@ -922,15 +927,28 @@ async function main() {
 
     // ------------------------------------------------------------------------ pairing (for the groups below)
     let paired = want('forecast');
-    const ensurePaired = async () => {
-      if (paired) return;
+    const pairWith = async (url) => {
       await open('/forecast/pair?way=paste');
-      await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' }));
+      await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url, token: FC_TOKEN, role: 'admin' }));
       await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
-      await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
-      await alertBtn('Use http').click();
-      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      const ask = page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' });
+      const best = page.getByText(/^Best sits/i).first();
+      await ask.or(best).first().waitFor({ timeout: 30000 });
+      if (await ask.isVisible()) await alertBtn('Use http').click();
+      await best.waitFor({ timeout: 30000 });
       await settle(3000); // lets the web build's database save the http agreement before the next page load
+    };
+    const ensurePaired = async () => {
+      if (paired && !fc.sameSite) return;
+      fc.sameSite = false;
+      await pairWith(FC_HOME);
+      paired = true;
+    };
+    /** The Android app's look, with photos: paired with the app's own address, answered from the demo server. */
+    const ensurePhoneLook = async () => {
+      if (paired && fc.sameSite) return;
+      fc.sameSite = true;
+      await pairWith(APP);
       paired = true;
     };
 
@@ -972,6 +990,22 @@ async function main() {
       await scrollTo(visible('[data-test="day-panel"]'));
       await settle(1500, 15000);
       await shot('forecast-season-day');
+      if (process.env.SHOTS_EXTRA) {
+        // the web build's Last 14 days: text cards, no Wrong animal? (no photo to judge from)
+        await visible('[data-test="view-recent"]').click();
+        await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
+        await scrollTo(visible('[data-test="season-title"]'));
+        await settle(1200, 15000);
+        await shot('forecast-season-recent-web');
+      }
+      // Last 14 days (it took over Recent activity) in the Android app's look: totals in visits, then the newest
+      // visits with their photos and Wrong animal?
+      await ensurePhoneLook();
+      await open('/forecast/season?view=recent');
+      await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
+      await settle(2500, 20000);
+      await scrollTo(visible('[data-test="season-title"]'));
+      await shot('forecast-activity', { wait: 1000 });
     }
 
     // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)
@@ -981,7 +1015,7 @@ async function main() {
     // server ends as it was.
     if (want('fixanimal') && fcServer) {
       console.log('==> Wrong animal?');
-      await ensurePaired();
+      await ensurePhoneLook(); // Wrong animal? is only under a card's photo, and the web build shows none
       await open('/forecast');
       await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
       await visible('[data-test="season-row"]').click();

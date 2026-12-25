@@ -18,7 +18,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/conditions', component: () => import('./views/ConditionsPage.vue') },
   { path: '/forecast', component: () => import('./views/ForecastPage.vue') },
   { path: '/forecast/pair', component: () => import('./views/ForecastPairPage.vue') },
-  { path: '/forecast/activity', component: () => import('./views/ForecastActivityPage.vue') },
+  // Recent activity is the Season log's "Last 14 days" view now; the old path still works
+  { path: '/forecast/activity', redirect: (to) => ({ path: '/forecast/season', query: { ...to.query, view: 'recent' } }) },
   { path: '/forecast/season', component: () => import('./views/ForecastSeasonPage.vue') },
   { path: '/forecast/share', component: () => import('./views/ForecastSharePage.vue') },
   { path: '/forecast/storage', component: () => import('./views/ForecastStoragePage.vue') },

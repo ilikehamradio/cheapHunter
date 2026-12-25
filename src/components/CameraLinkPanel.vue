@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A Trail Camera spot linked to a camera on your forecast server: that camera's odds and next best sit, its last 14
- * days of sightings (keys with activity), recent photos (keys with photos, Android app only), and buttons to the
+ * days of visits (keys with activity; counted as the Season log counts them, from its season log), recent photos (keys with photos, Android app only), and buttons to the
  * Forecast and Season log screens for that camera. Fetched while the spot is open; nothing is saved with the spot.
  *
  * A camera the server no longer has, or this key may no longer see (403/404, or missing from the camera list),
@@ -13,13 +13,16 @@ import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { effectiveFov, facingLabel } from '../lib/facing';
 import {
-  ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer, getCameraSightings,
-  loadForecast, pct, saveCameraPlace, sitPct, sitWords, supportsFacing, supportsFov, upcomingWindows, type CameraSightings, type ForecastResponse, type ServerProperty,
+  ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer,
+  loadForecast, pct, saveCameraPlace, sitPct, sitWords, supportsFacing, supportsFov, upcomingWindows, type ForecastResponse, type ServerProperty,
 } from '../lib/forecastServer';
 import { formatDistance } from '../lib/geo';
 import { HttpError } from '../lib/platform/http';
 import type { Waypoint } from '../lib/markups';
-import { canSeePhotos, canSeeSeason, fmtDay, getSeason, latestPhotos, PHOTOS_NOTICE, PhotoUrls, photosNeedApp, WEB_PHOTOS_NOTE } from '../lib/serverPhotos';
+import {
+  canSeePhotos, canSeeSeason, dayCounts, fmtDay, getSeason, lastDays, latestPhotos, PHOTOS_NOTICE, PhotoUrls, photosNeedApp, recentTotals, serverToday, spottedIn,
+  WEB_PHOTOS_NOTE, type Season,
+} from '../lib/serverPhotos';
 import { settings } from '../lib/settings';
 import { camerasWithPlace, placeDiff } from '../lib/spotLink';
 import UiButton from './ui/UiButton.vue';
@@ -46,7 +49,8 @@ const name = computed(() => info.value?.name ?? cam.value);
 
 const fc = ref<ForecastResponse | null>(null);
 const stale = ref(false);
-const sightings = ref<CameraSightings | null>(null);
+/** The last 14 days at this camera, in visits (the Season log's unit): per day, oldest first, and per animal. */
+const sightings = ref<{ days: { day: string; visits: number }[]; labels: { group: string; name: string; visits: number }[]; total: number } | null>(null);
 const thumbs = ref<{ url: string; day: string; name: string }[]>([]);
 const loading = ref(false);
 const err = ref<string | null>(null);
@@ -68,7 +72,7 @@ const sits = computed(() => {
     .map((a) => ({ key: a, name: f.animals[a].name, usual: f.animals[a].usual, next: upcomingWindows(bestWindows(f, a))[0] }))
     .filter((x) => x.next || typeof x.usual === 'number');
 });
-const maxDay = computed(() => Math.max(1, ...(sightings.value?.days.map((d) => d.sightings) ?? [1])));
+const maxDay = computed(() => Math.max(1, ...(sightings.value?.days.map((d) => d.visits) ?? [1])));
 
 const status = (e: unknown) => (e instanceof HttpError ? e.status : 0);
 
@@ -88,8 +92,7 @@ async function load() {
       stale.value = r.stale;
       if (r.stale && r.error) err.value = r.error;
     }),
-    showActivity.value ? getCameraSightings(cam.value, 14).then((s) => (sightings.value = s)) : null,
-    photosHere.value ? loadPhotos() : null,
+    showActivity.value || photosHere.value ? loadSeason() : null,
   ]);
   // the forecast for one camera: 403 (this key may not see it) or 404 (no such camera) means it's gone; the
   // sightings and photos may be refused for their own scope, so only their 404 says so
@@ -113,8 +116,18 @@ async function load() {
   loading.value = false;
 }
 
-async function loadPhotos() {
+/** This camera's season log, once: its last 14 days in visits, and its newest photos. */
+async function loadSeason() {
   const s = await getSeason({ cameras: [cam.value] });
+  if (showActivity.value) {
+    const days = lastDays(serverToday(s.tz));
+    const c = dayCounts(s).visits;
+    sightings.value = { days: [...days].reverse().map((day) => ({ day, visits: c[day] ?? 0 })), labels: spottedIn(s, days), total: recentTotals(s, days).all };
+  }
+  if (photosHere.value) await loadPhotos(s);
+}
+
+async function loadPhotos(s: Season) {
   clearThumbs();
   const list = latestPhotos(s, 6);
   const got = await Promise.allSettled(list.map((v) => urls.get(v.photo!, 'thumb')));
@@ -241,17 +254,17 @@ async function useServers() {
       </div>
 
       <div v-if="showActivity" class="block" data-test="camlink-sightings">
-        <div class="head">Sightings, last 14 days</div>
+        <div class="head">Visits, last 14 days</div>
         <template v-if="sightings">
-          <div class="bars" :aria-label="`${sightings.total} sightings in 14 days`">
-            <div v-for="d in sightings.days" :key="d.day" class="bar" :title="`${fmtDay(d.day)}: ${d.sightings}`">
-              <span :style="{ height: `${Math.round((d.sightings / maxDay) * 100)}%` }" :class="{ zero: !d.sightings }" />
+          <div class="bars" :aria-label="`${sightings.total} visit${sightings.total === 1 ? '' : 's'} in 14 days`">
+            <div v-for="d in sightings.days" :key="d.day" class="bar" :title="`${fmtDay(d.day)}: ${d.visits}`">
+              <span :style="{ height: `${Math.round((d.visits / maxDay) * 100)}%` }" :class="{ zero: !d.visits }" />
             </div>
           </div>
           <div class="bar-axis muted"><span>{{ fmtDay(sightings.days[0].day) }}</span><span>Today</span></div>
           <div class="labels">
             <span v-if="!sightings.labels.length" class="muted small">None</span>
-            <span v-for="l in sightings.labels.slice(0, 6)" :key="l.label" class="label">{{ l.label }} <b>{{ l.sightings }}</b></span>
+            <span v-for="l in sightings.labels.slice(0, 6)" :key="l.group" class="label">{{ l.name }} <b>{{ l.visits }}</b></span>
           </div>
         </template>
         <p class="note small">{{ ACTIVITY_NOTICE }}</p>

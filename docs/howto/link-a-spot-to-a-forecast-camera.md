@@ -1,6 +1,6 @@
 ---
 title: Link a camera spot to your forecast server
-summary: On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows that camera's odds and sightings.
+summary: On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows that camera's odds and visits.
 keywords: link, forecast camera, trail camera, server, camera link, picker, odds
 synonyms: connect my camera spot, link camera to forecast, which camera is this, camera on the map, tie spot to camera
 section: Trail cameras on your spots
@@ -14,7 +14,7 @@ Optional, for **Trail Camera** spots, once you've [connected a forecast server](
 2. Tap **Link to forecast camera**.
 3. Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it
    faces, nearest first.
-4. The spot now shows [that camera's forecast and sightings](see-a-cameras-forecast-on-its-spot.md). Tap **Save**
+4. The spot now shows [that camera's forecast and visits](see-a-cameras-forecast-on-its-spot.md). Tap **Save**
    to keep the link.
 
 ![Link to forecast camera: the server's cameras by property, Creek crossing 70 ft from this spot, faces SE](../images/camlink-picker.webp)

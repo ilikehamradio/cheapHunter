@@ -86,7 +86,13 @@ beforeEach(async () => {
     if (cam && (missing.has(cam) || (who.cameras && !who.cameras.includes(cam)))) return res(missing.has(cam) ? 404 : 403, { detail: 'no such camera' });
     if (u.pathname === '/api/v1/forecast')
       return res(200, { status: 'ok', hours: [], animals: { deer_all: { name: 'Any deer', usual: 0.05, hours: [], windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.42 }] } } });
-    if (u.pathname === '/api/v1/sightings') return res(200, [{ ts: `${TODAY}T07:00:00`, camera: cam, label: 'doe' }]);
+    // the camera's season log: today a doe came twice (two visits, however many photos), and a raccoon once
+    if (u.pathname === '/web/api/season')
+      return res(200, {
+        groups: ['doe', 'raccoon'], names: { doe: 'Doe', raccoon: 'Raccoon' }, cameras: [{ camera: cam, name: 'Creek cam', property_id: 1 }],
+        log: { doe: [[`${TODAY}T07:00:00`, `${TODAY}T07:10:00`, 1, cam, null, 0.9, 'model'], [`${TODAY}T18:00:00`, `${TODAY}T18:05:00`, 2, cam, null, 0.9, 'model']], raccoon: [[`${TODAY}T02:00:00`, `${TODAY}T02:00:00`, 1, cam, null, 0.8, 'model']] },
+        first: TODAY, last: TODAY, days: {},
+      });
     if (u.pathname.startsWith('/api/v1/cameras/') && method === 'PATCH') return res(200, { camera: 'cam-a', name: 'Creek cam', ...JSON.parse(init.body) });
     return res(404, {});
   });
@@ -276,10 +282,17 @@ describe('admin access key', () => {
     expect(note).toContain('not a promise');
     expect(note).toContain("check your state's regulations");
     expect(note).toContain('Weather data by Open-Meteo.com');
-    expect(panel.find('[data-test=camlink-sightings]').text()).toContain('doe');
+    // in visits, the Season log's unit (A15): never sightings
+    const vis = panel.find('[data-test=camlink-sightings]');
+    expect(vis.text()).toContain('Visits, last 14 days');
+    expect(vis.text()).toContain('Doe 2');
+    expect(vis.text()).toContain('Raccoon 1');
+    expect(vis.text()).not.toMatch(/\d+ sightings?|Sightings,/); // (the state-law notice still says "sightings")
+    expect(vis.find('.bars').attributes('aria-label')).toBe('3 visits in 14 days');
     expect(panel.find('[data-test=camlink-photos-app-only]').text()).toBe(WEB_PHOTOS_NOTE); // the web build
     expect(calls.map((c) => c.path)).toEqual(expect.arrayContaining(['/api/v1/forecast?cameras=cam-a']));
-    expect(calls.some((c) => c.path.startsWith('/api/v1/sightings?cameras=cam-a&from='))).toBe(true);
+    expect(calls.some((c) => c.path.startsWith('/web/api/season?cameras=cam-a'))).toBe(true);
+    expect(calls.some((c) => c.path.startsWith('/api/v1/sightings'))).toBe(false);
     expect(calls.some((c) => c.path.startsWith('/api/v1/visits'))).toBe(false);
     await save(w);
     expect(await (await getDb()).first('SELECT server_camera, server_id FROM waypoints')).toEqual({ server_camera: 'cam-a', server_id: 'forecast.example.com' });

@@ -77,7 +77,7 @@ and [Move around the map](#move-around-the-map).
   - [Link a camera spot to your forecast server](#link-a-camera-spot-to-your-forecast-server)
   - [Accept a suggested camera link](#accept-a-suggested-camera-link)
   - [Add a spot for a camera on your server](#add-a-spot-for-a-camera-on-your-server)
-  - [See a camera's forecast and sightings on its spot](#see-a-cameras-forecast-and-sightings-on-its-spot)
+  - [See a camera's forecast and visits on its spot](#see-a-cameras-forecast-and-visits-on-its-spot)
   - [Copy a camera's location and facing to or from your server](#copy-a-cameras-location-and-facing-to-or-from-your-server)
 - **[Sharing](#sharing)**
   - [Share a spot with a hunting buddy](#share-a-spot-with-a-hunting-buddy)
@@ -112,7 +112,7 @@ and [Move around the map](#move-around-the-map).
   - [Use a share key someone sent you](#use-a-share-key-someone-sent-you)
   - [The "unencrypted connection" question (http)](#the-unencrypted-connection-question-http)
   - [Read the trail-cam forecast](#read-the-trail-cam-forecast)
-  - [See recent visits and sightings](#see-recent-visits-and-sightings)
+  - [See the last 14 days](#see-the-last-14-days)
   - [Look back through the season log](#look-back-through-the-season-log)
   - [Fix a wrong animal](#fix-a-wrong-animal)
   - [See the forecast with no signal or when the server is down](#see-the-forecast-with-no-signal-or-when-the-server-is-down)
@@ -1344,7 +1344,7 @@ The cone is drawn at map scale: about 30 m long for a camera, 100 m for a stand 
 
 ### Link a camera spot to your forecast server
 
-*On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows that camera's odds and sightings.*
+*On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows that camera's odds and visits.*
 
 Optional, for **Trail Camera** spots, once you've [connected a forecast server](#connect-the-app-to-your-forecast-server).
 
@@ -1352,7 +1352,7 @@ Optional, for **Trail Camera** spots, once you've [connected a forecast server](
 2. Tap **Link to forecast camera**.
 3. Pick the camera from the list. With the admin access key it shows how far each camera is from this spot and which way it
    faces, nearest first.
-4. The spot now shows [that camera's forecast and sightings](#see-a-cameras-forecast-and-sightings-on-its-spot). Tap **Save**
+4. The spot now shows [that camera's forecast and visits](#see-a-cameras-forecast-and-visits-on-its-spot). Tap **Save**
    to keep the link.
 
 ![Link to forecast camera: the server's cameras by property, Creek crossing 70 ft from this spot, faces SE](images/camlink-picker.webp)
@@ -1413,19 +1413,20 @@ A camera with a Trail Camera spot within about 50 m isn't listed: that spot is o
 
 [Back to contents](#contents)
 
-### See a camera's forecast and sightings on its spot
+### See a camera's forecast and visits on its spot
 
-*Open a linked Trail Camera spot: it shows the camera's next best sits, the last 14 days of sightings, and buttons for the forecast and season log.*
+*Open a linked Trail Camera spot: it shows the camera's next best sits, the last 14 days of visits, and buttons for the forecast and season log.*
 
 1. Open a Trail Camera spot that's [linked](#link-a-camera-spot-to-your-forecast-server) to a camera.
 2. Scroll to **Forecast camera**:
    - **Forecast at this camera**: the next best sit for each animal, with its chance and its odds in plain words
      (such as "4 times better than usual").
-   - **Sightings, last 14 days**: a bar for each day and counts by animal (keys allowed activity).
+   - **Visits, last 14 days**: a bar for each day and counts by animal (keys allowed activity), in visits, the same
+     way the Season log counts them.
    - **Recent photos**: in the Android app only, for keys allowed photos.
 3. Tap **Open in Forecast** or **Season log** for more about this camera.
 
-![The camera panel: Creek crossing, Forecast at this camera with next best sits for Any deer, Buck and Doe, each with its chance and "3 times better than usual", and Sightings, last 14 days](images/camlink-panel.webp)
+![The camera panel: Creek crossing, Forecast at this camera with next best sits for Any deer, Buck and Doe, each with its chance and "3 times better than usual", and Visits, last 14 days](images/camlink-panel.webp)
 
 - It's fetched while the spot is open. Nothing from the server is saved with the spot.
 - The web app shows "Photos show in the Android app, not in the web app." On an iPhone, open your server's web page
@@ -2162,20 +2163,31 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 [Back to contents](#contents)
 
-### See recent visits and sightings
+### See the last 14 days
 
-*On the forecast, tap Recent activity: the last two weeks of sightings by animal and each visit's time and camera, as text.*
+*On the forecast, tap Season log, then Last 14 days: the animals spotted in the last two weeks, counted in visits, then each visit newest first, with its photo in the Android app.*
 
-1. On the forecast, scroll to **Activity** and tap **Recent activity**.
-2. You see the last two weeks: sightings counted by animal, and the visits with their time and camera. It's text and
-   counts only, never photos.
-3. A visit labeled wrong? Tap **Wrong animal?** under it ([fix a wrong animal](#fix-a-wrong-animal)); with the
-   admin access key only.
+1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot).
+2. Tap **Last 14 days** at the top, next to **Calendar**.
+3. Under **Animals spotted:**, **All** and each animal show how many visits came in the last 14 days, today
+   included. They count visits the same way as the calendar, so the numbers match. Tap an animal to see only its
+   visits.
+4. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
+   camera and how sure the computer is. In the Android app, tap a photo to see it full size.
+5. **See this day** next to a day's name opens that day on the calendar.
+6. A visit labeled wrong? Tap **Wrong animal?** under its photo ([fix a wrong animal](#fix-a-wrong-animal)); with
+   the admin access key only.
 
-![Recent activity: the state-law notice, sighting counts for the last 14 days, and visits with times and cameras](images/forecast-activity.webp)
+![Last 14 days: the state-law notice, Cameras, the Calendar and Last 14 days buttons, the animals spotted in visits, and the newest visits with their photos under today's date](images/forecast-activity.webp)
 
-It's fetched only when you open it or pull to refresh, and isn't saved on the phone. The admin access key always sees it; a share
-key only if the server's owner allowed it.
+- **Cameras:** at the top works here too: pick one camera or property to see only its visits.
+- A card with no photo (the web app, or a key without photos) has no **Wrong animal?**: there's nothing to judge
+  the animal from. Open your server's web page, or the Android app, to fix it there.
+- **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app."
+- It's fetched only when you open it or pull to refresh, and isn't saved on the phone. The admin access key always
+  sees it; a share key only if the server's owner allowed activity, and photos only if the owner turned photo
+  sharing on.
+- This used to be a separate **Recent activity** screen; it's part of the Season log now.
 
 > **Good to know**
 >
@@ -2186,7 +2198,7 @@ key only if the server's owner allowed it.
 
 ### Look back through the season log
 
-*On the forecast, tap Season log: pick a month (this month to start), then tap a day to see its photos; photos show in the Android app only.*
+*On the forecast, tap Season log: pick a month (this month to start), then tap a day to see its photos, or tap Last 14 days for the newest visits; photos show in the Android app only.*
 
 1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
    reads **Photos by day** (**Visits by day** in the web app, or for a key without photos).
@@ -2209,8 +2221,11 @@ key only if the server's owner allowed it.
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
    **Checked by you** when you checked or [fixed](#fix-a-wrong-animal) it. A screen reader also reads the percent. Android app: tap a photo to see
    it full size; pinch to zoom, swipe for that day's others.
-8. Wrong animal? Tap **Wrong animal?** under the card (or under the photo, full size) and tap what it really is
-   ([fix a wrong animal](#fix-a-wrong-animal)). The card changes at once; tap it again to change it again.
+8. Wrong animal? Tap **Wrong animal?** under the card's photo (or under the photo, full size) and tap what it really
+   is ([fix a wrong animal](#fix-a-wrong-animal)). The card changes at once; tap it again to change it again. A
+   card with no photo has no **Wrong animal?**: there's nothing to judge the animal from.
+9. For the newest visits across days, tap **Last 14 days** next to **Calendar** at the top
+   ([see the last 14 days](#see-the-last-14-days)).
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
@@ -2237,13 +2252,13 @@ key only if the server's owner allowed it.
 
 ### Fix a wrong animal
 
-*In the Season log or Recent activity, tap Wrong animal? under a visit or photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.*
+*In the Season log (a day or Last 14 days), tap Wrong animal? under a visit's photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.*
 
 You need your server's admin access key; a share key can't fix animals.
 
-1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, on a photo opened full size, or in
-   [Recent activity](#see-recent-visits-and-sightings).
-2. Tap **Wrong animal?** under it. A picker opens right there on the screen, not as a pop-up.
+1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, in its
+   [Last 14 days](#see-the-last-14-days), or on a photo opened full size.
+2. Tap **Wrong animal?** under its photo. A picker opens right there on the screen, not as a pop-up.
 3. Tap what it really is: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Raccoon**, **Turkey**,
    **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or
    **Vehicle**. The one it says now is grayed out.
@@ -2260,13 +2275,14 @@ You need your server's admin access key; a share key can't fix animals.
 ![After a tap: the picker has closed and the card says Doe, Checked by you, with a small spinner while it saves](images/forecast-fix-animal-saved.webp)
 
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
-  **The whole visit**. Picking Buck changes only the buck in that visit. A Recent activity visit with more than one
-  animal asks which one first too.
+  **The whole visit**. Picking Buck changes only the buck in that visit.
 - **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server
   checks your photos again in the background, and after every few fixes it trains itself again. Training or new
   models never change a visit you fixed; only a new fix does.
 - **Person** and **Vehicle** photos are never shown to a share key, and they count as people at the camera.
-- *No **Wrong animal?** button?* You're paired with a share key: only the admin access key can fix animals.
+- *No **Wrong animal?** button?* You're paired with a share key: only the admin access key can fix animals. Or the
+  card has no photo (the web app shows none, and some visits have none): with nothing to judge the animal from,
+  there's no button. Use the Android app or your server's web page.
 - *"Fixing a wrong animal needs a newer CheapHunter Forecast server"*: update the server
   ([check for new versions](#find-out-when-your-forecast-server-has-a-new-version)), then try again.
 - Fixes are stored on your own server only. The phone keeps nothing.
@@ -2401,7 +2417,7 @@ only.
 1. Tap **Forecast** and scroll down to **Activity**.
 2. Tap **I was at a camera**. The form opens right there.
 
-   ![The forecast's Activity: Recent activity, Season log and I was at a camera](images/forecast-log-visit.webp)
+   ![The forecast's Activity: Season log and I was at a camera](images/forecast-log-visit.webp)
 
 3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.

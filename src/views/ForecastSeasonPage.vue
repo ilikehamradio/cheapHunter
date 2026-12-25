@@ -6,9 +6,11 @@
 // "Very likely buck", "Probably buck", "Maybe buck", or "Checked by you"), with "All" or one animal. Fetched when the screen opens, on pull-to-refresh or when the
 // cameras change, never in the background, and nothing is saved on the phone (photos live in memory and are revoked
 // when not shown). The server decides which cameras, visits and photos a key gets; a key without photos sees the
-// visits as text only.
+// visits as text only. Next to the calendar, "Last 14 days" (?view=recent; it took over the old Recent activity screen):
+// the animals spotted over the last 14 days, counted in visits as the calendar counts, then those visits newest first as
+// the same cards, each day with a way to it on the calendar. "Wrong animal?" is only under a card with a photo to judge.
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
@@ -26,7 +28,7 @@ import { ACTIVITY_NOTICE, explainError, forecastPick, forecastServer, isConnecti
 import { HttpError } from '../lib/platform/http';
 import {
   badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
-  dayTotals, photosNeedApp, serverToday, spottedOn, startDay, type DayCard, type Season,
+  dayTotals, lastDays, photosNeedApp, RECENT_DAYS, recentCards, recentTotals, serverToday, spottedIn, spottedOn, startDay, WEB_PHOTOS_NOTE, type DayCard, type Season,
 } from '../lib/serverPhotos';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
 
@@ -60,14 +62,25 @@ const shownCount = ref(PAGE);
 /** Bumped whenever the thumbnails start over (new URLs), so every card fetches its own again. */
 const gen = ref(0);
 const viewer = ref<{ items: ViewerItem[]; start: number } | null>(null);
+/** Calendar (one month, one day at a time) or "Last 14 days"; ?view=recent opens on the second. */
+const view = ref<'calendar' | 'recent'>('calendar');
+/** The animal picked in the Last 14 days view (its own pick, so the calendar's day keeps its own). */
+const recentGroup = ref<'all' | string>('all');
 /**
  * "Wrong animal?" (FixAnimalSheet): the card its picker is open under. Picking closes it; the card shows the new
  * animal at once, with a small spinner until the server has it (useSeasonFixes): no reload, no redraw.
  */
 const fixing = ref<{ key: string; card: DayCard } | null>(null);
 const fixable = computed(() => canFixAnimals(pairing.value));
-/** Thumbnails' object URLs for the day on screen; all revoked when the day, animal or screen changes. */
-let urls = new PhotoUrls(4);
+/**
+ * Thumbnails' object URLs: each photo's fetched once and kept while the screen is open (switching days, animals or
+ * views, and loading again after a fix, show it at once, with no flicker), all revoked when the screen is left or
+ * the cameras change.
+ */
+const THUMBS_KEPT = 600;
+let urls = new PhotoUrls(4, THUMBS_KEPT);
+/** The server, key and cameras the cards on screen came from: loading the same again (a fix, pull to refresh) keeps them. */
+let shownFor: string | null = null;
 /** The ?camera= / ?property= this screen was opened with, once applied (a linked spot's "Season log"). */
 let applied: string | null = null;
 
@@ -174,11 +187,77 @@ const caption = computed(() =>
     : null,
 );
 const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id] ?? id).join(' + ');
-const withPhotos = computed(() => (photos.value ? cards.value.filter((c) => c.photo != null) : []));
 
+// ---- Last 14 days
+const recentDays = computed(() => lastDays(today.value, RECENT_DAYS));
+const recentSpotted = computed(() => (season.value ? spottedIn(season.value, recentDays.value) : []));
+const recentSum = computed(() => (season.value ? recentTotals(season.value, recentDays.value) : { all: 0, deer: null, others: 0 }));
+const recentList = computed<DayCard[]>(() => (season.value ? recentCards(season.value, recentDays.value, recentGroup.value) : []));
+/** The span, oldest to newest: "Nov 3 – Nov 16". */
+const recentSpan = computed(() => {
+  const ds = recentDays.value,
+    short = (d: string) => fmtDay(d).replace(/^\w+, /, '');
+  return `${short(ds[ds.length - 1])} – ${short(ds[0])}`;
+});
+const recentHead = computed(() => {
+  const n = recentList.value.length,
+    t = recentSum.value,
+    v = (k: number, w = '') => `${k} ${w}visit${k === 1 ? '' : 's'}`;
+  if (recentGroup.value !== 'all') return `${recentSpotted.value.find((x) => x.group === recentGroup.value)?.name ?? ''} · ${v(n)}`;
+  if (t.deer === null) return `${v(n)}, all animals`;
+  return `${t.deer ? v(t.deer, 'deer ') : 'No deer visits'}${t.others ? ` · ${v(t.others, 'other animal ')}` : ''}`;
+});
+const recentNote = computed(() =>
+  photos.value ? 'Newest first. Tap a photo to see it large.' : `Newest first. ${canSeePhotos(pairing.value) && photosNeedApp() ? WEB_PHOTOS_NOTE : 'Photos aren’t shared with this key.'}`,
+);
+/** The cards on screen, by day (newest first), each with its heading. */
+const recentShown = computed(() => {
+  const out: { day: string; cards: DayCard[] }[] = [];
+  for (const c of recentList.value.slice(0, shownCount.value)) {
+    const d = c.start.slice(0, 10);
+    if (out[out.length - 1]?.day !== d) out.push({ day: d, cards: [] });
+    out[out.length - 1].cards.push(c);
+  }
+  return out;
+});
+const recentVisible = computed(() => recentShown.value.flatMap((x) => x.cards));
+function pickRecentGroup(g: 'all' | string) {
+  if (g === recentGroup.value) return;
+  recentGroup.value = g;
+  fixing.value = null;
+  fresh();
+}
+function pickView(v: 'calendar' | 'recent') {
+  if (v === view.value) return;
+  view.value = v;
+  fixing.value = null;
+  fresh();
+}
+/** A day of the Last 14 days on the calendar (its month, that day picked). */
+async function showDay(d: string) {
+  view.value = 'calendar';
+  fixing.value = null;
+  const r = range.value;
+  if (r) calMonth.value = Math.min(r.max, Math.max(r.min, monthOf(d)));
+  await pickDay(d);
+  fresh();
+  await nextTick();
+  panel.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+}
+
+/** The cards of the view on screen: the day's, or the last 14 days'. */
+const listCards = computed(() => (view.value === 'recent' ? recentList.value : cards.value));
+const shownCards = computed(() => (view.value === 'recent' ? recentVisible.value : visible.value));
+const withPhotos = computed(() => (photos.value ? listCards.value.filter((c) => c.photo != null) : []));
+
+/** Another day, animal or view: its list starts at its first page. The cards and their photos stay as they are. */
 function fresh() {
+  shownCount.value = PAGE;
+}
+/** Other cameras, or another key: every card and photo starts over. */
+function restart() {
   urls.clear();
-  urls = new PhotoUrls(4);
+  urls = new PhotoUrls(4, THUMBS_KEPT);
   gen.value++;
   shownCount.value = PAGE;
 }
@@ -196,6 +275,7 @@ function settleDay() {
     if (changed) group.value = 'all';
   }
   if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
+  if (recentGroup.value !== 'all' && !recentSpotted.value.some((x) => x.group === recentGroup.value)) recentGroup.value = 'all';
 }
 function goMonth(k: number) {
   const r = range.value;
@@ -234,7 +314,7 @@ function pickGroup(g: 'all' | string) {
 }
 const fixFrom = (c: DayCard) => (c.group === 'deer_all' ? null : c.group);
 const fixWas = (c: DayCard) => `${badge(c)} · ${cardTime(c)}`;
-const fixTop = computed(() => !!fixing.value && !visible.value.some((c) => c.key === fixing.value!.key));
+const fixTop = computed(() => !!fixing.value && !shownCards.value.some((c) => c.key === fixing.value!.key));
 function toggleFix(c: DayCard) {
   fixing.value = fixing.value?.key === c.key ? null : { key: c.key, card: c };
 }
@@ -252,7 +332,7 @@ function picked(c: DayCard, p: FixPick) {
 }
 /** Picked in the photo viewer: the same, on the card of that photo (the viewer's caption follows). */
 function pickedInViewer(item: ViewerItem, p: FixPick) {
-  const c = cards.value.find((x) => x.photo === item.id);
+  const c = listCards.value.find((x) => x.photo === item.id);
   if (!c) return;
   picked(c, p);
   if (p.group !== 'none' && p.group !== 'people' && item.fix) {
@@ -307,7 +387,11 @@ async function load() {
     const r = s.first ? calRange(s.first, s.last, today.value) : null;
     if (r && (calMonth.value === null || calMonth.value < r.min || calMonth.value > r.max)) calMonth.value = Math.min(r.max, Math.max(r.min, monthOf(today.value)));
     settleDay();
-    fresh();
+    if (recentGroup.value !== 'all' && !recentSpotted.value.some((x) => x.group === recentGroup.value)) recentGroup.value = 'all';
+    // the same server, key and cameras again (after a fix, or pull to refresh): the cards update in place
+    const from = `${pairing.value?.url}|${pairing.value?.token}|${forecastPick.propertyId ?? ''}|${forecastPick.cameraId ?? ''}`;
+    if (from !== shownFor) restart();
+    shownFor = from;
   } catch (e) {
     refused.value = e instanceof HttpError && (e.status === 401 || e.status === 403) ? e.status : null;
     offline.value = !refused.value && isConnectionFailure(e);
@@ -336,12 +420,15 @@ function forget() {
   fixing.value = null;
   fixes.reset();
   urls.clear();
+  shownFor = null;
   season.value = null;
   calMonth.value = null;
   day.value = null;
   dayPicked.value = false;
   auto.value = '';
   group.value = 'all';
+  recentGroup.value = 'all';
+  view.value = 'calendar';
   err.value = null;
   offline.value = false;
   refused.value = null;
@@ -351,11 +438,13 @@ onIonViewWillEnter(async () => {
   forget();
   if (!forecastServer.loaded) await loadPairing();
   applyRoute();
+  if (route?.query?.view === 'recent') view.value = 'recent';
   // the key's scopes may have changed on the server (photos turned on or off): ask again, quietly
   if (pairing.value) await refreshRole().catch(() => {});
   await load();
 });
 onIonViewDidLeave(forget);
+onBeforeUnmount(() => urls.clear());
 
 async function refresh(ev: CustomEvent) {
   await load();
@@ -386,7 +475,7 @@ async function refresh(ev: CustomEvent) {
       <div v-if="loading && !season" class="loading"><span class="spinner" /> Loading the season log…</div>
 
       <template v-if="season">
-        <h2 class="title" data-test="season-title">{{ photos ? 'Photos' : 'Visits' }} by day</h2>
+        <h2 class="title" data-test="season-title">{{ view === 'recent' ? `Last ${RECENT_DAYS} days` : `${photos ? 'Photos' : 'Visits'} by day` }}</h2>
         <!-- the forecast's one Cameras picker (the Forecast screen shows the same choice), at the top as on the web app -->
         <label v-if="cams.length >= 2" class="pick cams" data-test="cams">
           <span class="cam-word">Cameras:</span>
@@ -406,10 +495,91 @@ async function refresh(ev: CustomEvent) {
           <span>Showing {{ camTitle }} only.</span>
           <button type="button" class="link" data-test="all-cameras" @click="pickCameras('all')">Show all cameras</button>
         </div>
-        <div v-if="!range || calMonth === null" class="pad muted" data-test="season-empty">
+        <!-- the two ways to look: a month's calendar, or the last 14 days as one list (what Recent activity was) -->
+        <div class="viewsw" role="group" aria-label="Show" data-test="view-switch">
+          <UiChip label="Calendar" :active="view === 'calendar'" :aria-pressed="view === 'calendar'" data-test="view-calendar" @click="pickView('calendar')" />
+          <UiChip :label="`Last ${RECENT_DAYS} days`" :active="view === 'recent'" :aria-pressed="view === 'recent'" data-test="view-recent" @click="pickView('recent')" />
+        </div>
+        <div v-if="view === 'recent'" class="panel recent" data-test="recent">
+          <h3 class="paneltitle" data-test="recent-title">{{ recentSpan }} · {{ camTitle }}</h3>
+          <template v-if="recentList.length || recentGroup !== 'all'">
+            <div v-if="recentSpotted.length" class="daychips" role="group" :aria-label="`Animals spotted in the last ${RECENT_DAYS} days`" data-test="recent-pills">
+              <span class="lbl">Animals spotted:</span>
+              <UiChip :label="`All ${recentSum.all}`" :active="recentGroup === 'all'" data-test="recent-pill-all" @click="pickRecentGroup('all')" />
+              <UiChip v-for="x in recentSpotted" :key="x.group" :label="`${x.name} ${x.visits}`" :active="recentGroup === x.group" @click="pickRecentGroup(x.group)" />
+            </div>
+            <div class="daycap">
+              <h4 data-test="recent-head">{{ recentHead }}</h4>
+              <p class="note" data-test="recent-note">{{ recentNote }}</p>
+            </div>
+            <div class="recentlist" :key="gen">
+              <FixAnimalSheet
+                v-if="fixing && fixTop"
+                :target="{ card: { group: fixing.card.group, start: fixing.card.start, end: fixing.card.end, cameras: fixing.card.cameras } }"
+                :from="fixFrom(fixing.card)"
+                :was="fixWas(fixing.card)"
+                :most="fixing.card.most"
+                :kinds="fixing.card.kinds"
+                what="This visit"
+                @close="fixing = null"
+                @pick="(p) => picked(fixing!.card, p)"
+              />
+              <section v-for="g in recentShown" :key="g.day" class="rday" data-test="recent-day">
+                <div class="rdayhead">
+                  <h4>{{ fmtDay(g.day) }}{{ g.day === today ? ' (today)' : '' }}</h4>
+                  <button type="button" class="link" data-test="recent-see-day" :aria-label="`See ${fmtDay(g.day)} on the calendar`" @click="showDay(g.day)">See this day</button>
+                </div>
+                <div class="gallery">
+                  <template v-for="c in g.cards" :key="c.key">
+                    <SeasonShot
+                      :card="photos ? c : { ...c, photo: null }"
+                      :urls="urls"
+                      :named="recentGroup === 'all'"
+                      :cameras="camNames(c)"
+                      :guest="guest"
+                      :fixable="fixable"
+                      :fixing="fixing?.key === c.key"
+                      :saving="fixes.saving.has(c.key)"
+                      @open="open(c)"
+                      @fix="toggleFix(c)"
+                    />
+                    <FixAnimalSheet
+                      v-if="fixing && fixing.key === c.key"
+                      :target="{ card: { group: c.group, start: c.start, end: c.end, cameras: c.cameras } }"
+                      :from="fixFrom(c)"
+                      :was="fixWas(c)"
+                      :most="c.most"
+                      :kinds="c.kinds"
+                      what="This visit"
+                      @close="fixing = null"
+                      @pick="(p) => picked(c, p)"
+                    />
+                  </template>
+                </div>
+              </section>
+            </div>
+            <div v-if="recentList.length > recentVisible.length" class="more">
+              <UiButton
+                :title="`Show ${Math.min(PAGE, recentList.length - recentVisible.length)} more (${recentList.length - recentVisible.length} left)`"
+                kind="secondary"
+                data-test="recent-more"
+                @click="shownCount += PAGE"
+              />
+            </div>
+          </template>
+          <template v-else>
+            <h4 class="daycap" data-test="recent-empty">No animal visits in the last {{ RECENT_DAYS }} days</h4>
+            <p class="note pad-x">The cameras may have been running but caught no animals, or the latest photos haven’t been added yet.</p>
+            <div class="acts near">
+              <UiButton title="Open the calendar" kind="secondary" icon="calendar-month-outline" data-test="recent-to-calendar" @click="pickView('calendar')" />
+              <UiButton v-if="camPicked" title="Show all cameras" kind="secondary" @click="pickCameras('all')" />
+            </div>
+          </template>
+        </div>
+        <div v-else-if="!range || calMonth === null" class="pad muted" data-test="season-empty">
           No photos yet. {{ guest ? '' : 'Add photos to your server and they show up here, a square for each day.' }}
         </div>
-        <template v-else>
+        <template v-else-if="view === 'calendar'">
           <!-- the month: month and year pickers, then ‹ and ›, with "This month" or the way back to it between them -->
           <div class="calnav" role="group" aria-label="Month to show" data-test="month-nav">
             <div class="navrow">
@@ -826,6 +996,32 @@ async function refresh(ev: CustomEvent) {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
   margin: 10px 16px 0;
+}
+.viewsw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 12px 0;
+}
+.panel.recent {
+  margin-top: 12px;
+}
+.rday {
+  margin: 14px 0 0;
+}
+.rdayhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+  margin: 0 16px;
+}
+.rdayhead h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ch-ink);
 }
 .more {
   display: flex;

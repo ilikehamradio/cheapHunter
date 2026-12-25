@@ -354,12 +354,12 @@ async function chooseCamera(id: string | undefined) {
   await load();
 }
 
-function openActivity(page: 'activity' | 'season' = 'activity') {
+function openSeason() {
   const q = new URLSearchParams();
   if (propertyId.value !== undefined) q.set('property', String(propertyId.value));
   if (cameraId.value) q.set('camera', cameraId.value);
   const s = q.toString();
-  push(`/forecast/${page}${s ? `?${s}` : ''}`);
+  push(`/forecast/season${s ? `?${s}` : ''}`);
 }
 
 /** "I was at a camera" (A11): the form open under Activity (in the page, no pop-up over it). */
@@ -568,13 +568,12 @@ const cellColor = (h: { p: number; heat?: Heat }, best: number) => (h.heat ? HEA
       <!-- outside the forecast block: the activity pages and I was at a camera work even while the forecast can't load -->
       <UiSection v-if="!keyRefused && (showActivity || admin)" title="Activity" data-test="activity-section">
         <template v-if="showActivity">
-          <UiRow icon="history" label="Recent activity" sub="Visits and sightings, text only (no photos)" @click="openActivity()" />
           <UiRow
             icon="calendar-month-outline"
             label="Season log"
-            :sub="canSeePhotos(pairing) ? 'Each day’s visits, with their photos' : 'Each day’s visits, text only (no photos)'"
+            :sub="canSeePhotos(pairing) ? 'The last 14 days and each day’s visits, with their photos' : 'The last 14 days and each day’s visits, text only (no photos)'"
             data-test="season-row"
-            @click="openActivity('season')"
+            @click="openSeason()"
           />
         </template>
         <UiRow

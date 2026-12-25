@@ -14,7 +14,7 @@ only.
 1. Tap **Forecast** and scroll down to **Activity**.
 2. Tap **I was at a camera**. The form opens right there.
 
-   ![The forecast's Activity: Recent activity, Season log and I was at a camera](../images/forecast-log-visit.webp)
+   ![The forecast's Activity: Season log and I was at a camera](../images/forecast-log-visit.webp)
 
 3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.

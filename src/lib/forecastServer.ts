@@ -1590,28 +1590,7 @@ export async function saveCameraPlace(camera: string, place: CameraPlace): Promi
   return cam;
 }
 
-/** One camera's sightings in the last `days` days, counted per animal and per day (text and counts only). */
-export type CameraSightings = { labels: Activity['labels']; days: { day: string; sightings: number }[]; from: string; total: number };
-
-/**
- * A camera's recent sightings, from the sightings feed (GET /sightings?cameras=X): unlike /visits, it counts every
- * sighting at that camera, also in visits other cameras saw too. Fetched only when asked; not saved on the phone.
- * Counted by day, never by time of day (a per-camera latest time would work as a live game-location alert).
- */
-export async function getCameraSightings(camera: string, days = 14, now = new Date()): Promise<CameraSightings> {
-  const from = localIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1)).slice(0, 10) + 'T00:00:00';
-  const raw = await apiGet<unknown>(`/sightings${selectionQuery({ cameras: [camera] })}&from=${encodeURIComponent(from)}&limit=5000`);
-  const list = (Array.isArray(raw) ? raw : []).filter((s: any) => s && typeof s.ts === 'string' && (s.camera === undefined || s.camera === camera));
-  const by = new Map<string, number>();
-  for (let i = 0; i < days; i++) by.set(localIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1 + i)).slice(0, 10), 0);
-  for (const s of list) {
-    const d = (s as any).ts.slice(0, 10);
-    if (by.has(d)) by.set(d, by.get(d)! + 1);
-  }
-  return { labels: labelCounts(list), days: [...by].map(([day, sightings]) => ({ day, sightings })), from, total: list.length };
-}
-
-// ---------------------------------------------------------------- recent activity (GET /visits, /sightings)
+// ---------------------------------------------------------------- activity (the Season log, a linked spot's visits)
 
 /**
  * The server's own notice for keys with the activity scope (chforecast access.ACTIVITY_NOTICE), shown every time
@@ -1624,89 +1603,4 @@ export const ACTIVITY_NOTICE =
 export const canSeeActivity = (p: ServerPairing | null | undefined = forecastServer.pairing) =>
   !!p && (p.role === 'admin' || (Array.isArray(p.scopes) && p.scopes.includes('activity')));
 
-/** One visit to the spot, text and counts only. */
-export type Visit = {
-  visit_id: number;
-  property_id?: number;
-  start_ts: string;
-  end_ts: string;
-  photos?: number;
-  /** Most of each animal seen at once, e.g. {deer: 3}. */
-  animals: Record<string, number>;
-  bucks?: number;
-  does?: number;
-  cameras: string[];
-};
 
-export type Activity = {
-  visits: Visit[];
-  /** Sightings per label over the period, most first. */
-  labels: { label: string; sightings: number }[];
-  from: string;
-  days: number;
-};
-
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-
-/**
- * Only the fields shown are kept: times, counts, labels and camera ids. Anything else a server sends (a photo path
- * or link, now or in a later version) is dropped here, so no trail-camera image can reach the screen.
- */
-export function normalizeVisit(raw: any): Visit | null {
-  if (!raw || typeof raw !== 'object' || typeof raw.start_ts !== 'string') return null;
-  const animals: Record<string, number> = {};
-  if (raw.animals_max && typeof raw.animals_max === 'object')
-    for (const [k, v] of Object.entries(raw.animals_max)) if (num(v) !== undefined && (v as number) > 0) animals[String(k)] = v as number;
-  return {
-    visit_id: Number(raw.visit_id),
-    property_id: num(raw.property_id),
-    start_ts: raw.start_ts,
-    end_ts: typeof raw.end_ts === 'string' ? raw.end_ts : raw.start_ts,
-    photos: num(raw.photos),
-    animals,
-    bucks: num(raw.bucks),
-    does: num(raw.does),
-    cameras: Array.isArray(raw.cameras) ? raw.cameras.filter((c: unknown) => typeof c === 'string') : [],
-  };
-}
-
-export function labelCounts(sightings: unknown): Activity['labels'] {
-  const by = new Map<string, number>();
-  for (const s of Array.isArray(sightings) ? sightings : []) {
-    if (!s || typeof s.label !== 'string') continue;
-    by.set(s.label, (by.get(s.label) ?? 0) + 1);
-  }
-  return [...by].map(([label, sightings]) => ({ label, sightings })).sort((a, b) => b.sightings - a.sightings || a.label.localeCompare(b.label));
-}
-
-/**
- * Recent visits and a sighting count per label for a selection, fetched only when asked (opening the screen or
- * pulling to refresh): no background polling and no notifications. Not saved on the phone.
- */
-export async function getActivity(sel?: Selection, days = 14, now = new Date()): Promise<Activity> {
-  const from = localIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days)).slice(0, 10) + 'T00:00:00';
-  const q = selectionQuery(sel);
-  const extra = `${q ? '&' : '?'}from=${encodeURIComponent(from)}`;
-  const [visits, sightings] = await Promise.all([
-    apiGet<unknown>(`/visits${q}${extra}&limit=100`),
-    apiGet<unknown>(`/sightings${q}${extra}&limit=5000`),
-  ]);
-  return {
-    visits: (Array.isArray(visits) ? visits : []).map(normalizeVisit).filter((v): v is Visit => !!v),
-    labels: labelCounts(sightings),
-    from,
-    days,
-  };
-}
-
-/** "2 doe, 1 buck" or "3 deer (2 bucks, 1 doe)": what a visit saw, as text. Buck and doe counts are added only
- * when the labels don't already say so. */
-export function visitSummary(v: Visit): string {
-  const parts = Object.entries(v.animals)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([k, n]) => `${n} ${k}`);
-  const named = 'buck' in v.animals || 'doe' in v.animals;
-  const sex = named ? [] : [v.bucks ? `${v.bucks} buck${v.bucks === 1 ? '' : 's'}` : '', v.does ? `${v.does} doe${v.does === 1 ? '' : 's'}` : ''].filter(Boolean);
-  const main = parts.join(', ') || 'Animals';
-  return sex.length ? `${main} (${sex.join(', ')})` : main;
-}

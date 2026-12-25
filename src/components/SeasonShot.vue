@@ -7,7 +7,9 @@ import { badge, cardTime, PhotoUnavailable, sureNote, type DayCard, type PhotoUr
 import { isConnectionFailure } from '../lib/forecastServer';
 
 // fixable: the owner's "Wrong animal?" under the card (the page opens the picker under it); fixing: that picker is open;
-// saving: a fix of this card is on its way to the server (a small spinner on the badge, nothing else changes)
+// saving: a fix of this card is on its way to the server (a small spinner on the badge, nothing else changes). A card
+// with no photo (the web build, or a visit the server has no photo for) gets no "Wrong animal?": there's nothing to
+// judge the animal from (the server's web page has the same rule).
 const props = defineProps<{
   card: DayCard;
   urls: PhotoUrls;
@@ -104,7 +106,7 @@ defineExpose({ retry: load });
     <span class="cap"><b v-if="named">{{ card.name }} · </b>{{ cardTime(card) }}<br /><small>{{ cameras }}</small></span>
   </div>
   <button
-    v-if="fixable"
+    v-if="fixable && card.photo != null"
     type="button"
     class="fixbtn"
     data-test="fix-open"

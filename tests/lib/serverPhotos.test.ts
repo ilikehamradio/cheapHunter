@@ -1,6 +1,7 @@
 // The Season log's data and photos: who sees photos, what's kept of the server's answer, the wording, and how photos
 // are fetched (the key in a header, never in an address; in memory only; no caching for share keys). Made-up data.
 import { Preferences } from '@capacitor/preferences';
+import { flushPromises } from '@vue/test-utils';
 
 const native = vi.hoisted(() => ({ on: false, request: vi.fn() }));
 vi.mock('@capacitor/core', async (orig) => {
@@ -16,7 +17,7 @@ import { forecastServer, manualPairing, pair, resetLaunchStateForTests, webBase 
 import { getImage } from '../../src/lib/platform/http';
 import {
   atOnce, badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, dayTotals, dayUnits, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, nounOf, nouns, PhotoUnavailable, PhotoUrls, sureNote,
-  serverToday, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
+  lastDays, RECENT_DAYS, recentCards, recentTotals, serverToday, spottedIn, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
 } from '../../src/lib/serverPhotos';
 import { kvKeys } from '../../src/lib/db';
 
@@ -290,6 +291,40 @@ describe('the season log', () => {
   });
 });
 
+describe('the Last 14 days view', () => {
+  test('the days: today and the 13 before it, newest first, over a month and a year end', () => {
+    expect(RECENT_DAYS).toBe(14);
+    const d = lastDays('2027-01-05');
+    expect(d).toHaveLength(14);
+    expect(d[0]).toBe('2027-01-05');
+    expect(d[5]).toBe('2026-12-31');
+    expect(d[13]).toBe('2026-12-23');
+    expect(lastDays('2026-03-01', 2)).toEqual(['2026-03-01', '2026-02-28']);
+  });
+
+  test('totals in visits, as the calendar counts them (never sightings); the cards newest first', () => {
+    const s = normalizeSeason(RAW);
+    const days = lastDays('2026-11-16');
+    // Nov 14: buck, doe, turkey (3 visits); Nov 15: one doe visit at two cameras (1 visit, not 2)
+    expect(spottedIn(s, days)).toEqual([
+      { group: 'doe', name: 'Doe', visits: 2 },
+      { group: 'buck', name: 'Buck', visits: 1 },
+      { group: 'turkey', name: 'Turkey', visits: 1 },
+    ]);
+    const t = recentTotals(s, days);
+    expect(t).toEqual({ all: 4, deer: 3, others: 1 });
+    // All adds up the calendar's squares for those days
+    const c = dayCounts(s).visits;
+    expect(t.all).toBe(days.reduce((n, d) => n + (c[d] ?? 0), 0));
+    const all = recentCards(s, days, 'all');
+    expect(all.map((x) => x.start)).toEqual(['2026-11-15T07:00:00', '2026-11-14T17:10:00', '2026-11-14T09:00:00', '2026-11-14T06:40:00']);
+    expect(recentCards(s, days, 'doe').map((x) => x.start)).toEqual(['2026-11-15T07:00:00', '2026-11-14T17:10:00']);
+    // only those days
+    expect(recentCards(s, lastDays('2026-11-30'), 'all')).toEqual([]);
+    expect(recentTotals(s, lastDays('2026-11-30'))).toEqual({ all: 0, deer: 0, others: 0 });
+  });
+});
+
 describe('photos', () => {
   test('admin: the key goes in a header, never the address; an object URL comes back', async () => {
     await pair(manualPairing(URL_, 'test-token'));
@@ -395,6 +430,28 @@ describe('PhotoUrls', () => {
     urls.clear();
     expect(urls.size).toBe(0);
     for (const u of got) expect(URL.revokeObjectURL).toHaveBeenCalledWith(u);
+  });
+
+  test('keepThumbs: each thumbnail fetched once and kept (drop keeps it), the oldest out past the limit, clear() revokes all', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const n = () => (globalThis.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes('/photos/')).length;
+    const urls = new PhotoUrls(2, 2);
+    const before = n();
+    const [a, a2] = await Promise.all([urls.get(11, 'thumb'), urls.get(11, 'thumb')]);
+    expect(a2).toBe(a);
+    expect(n()).toBe(before + 1);
+    urls.drop(a);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(a);
+    const b = await urls.get(12, 'thumb');
+    expect(await urls.get(11, 'thumb')).toBe(a); // used again: now 12 is the one used longest ago
+    expect(n()).toBe(before + 2);
+    await urls.get(14, 'thumb'); // a third: the one used longest ago (12) goes
+    await flushPromises();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(b);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(a);
+    urls.clear();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(a);
+    expect(urls.size).toBe(0);
   });
 
   test('a fetch still waiting when cleared is canceled and leaves no URL behind', async () => {
