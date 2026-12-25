@@ -277,7 +277,7 @@ const keySub = (k: ShareKey) =>
   <AppPage title="Share with someone">
     <template v-if="!pairing || !admin">
       <p class="pad t">
-        Only the server's admin can share it. Pair this phone with the admin access key (in the server's web control panel: Settings, "Pair CheapHunter (admin)") to make
+        Only the server's admin can share it. Pair this phone with the admin access key (in the server's web control panel: Settings, "Connect your phone") to make
         share keys here. Someone sent you a key? Go back and pair with it.
       </p>
     </template>

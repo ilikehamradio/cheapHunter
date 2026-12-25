@@ -268,6 +268,8 @@ test('a share-key pairing sees no share tools and calls nothing', async () => {
   const w = await show();
   expect(button(w, MAKE)).toBeUndefined();
   expect(w.text()).toContain("Only the server's admin can share it");
+  // names the web control panel's section by its current title (forecast web app: Settings → Connect your phone)
+  expect(w.text()).toContain('Settings, "Connect your phone"');
   expect(sent).toEqual([]);
   expect(w.text()).toContain("check your state's regulations");
 });
