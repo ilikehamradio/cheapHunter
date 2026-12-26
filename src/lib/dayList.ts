@@ -27,6 +27,8 @@ export type DayLine = {
   rank: number | null;
   /** For the opened day: what the margin means, once ("That means somewhere from 20% to 50%."), and the count behind it. */
   opened: string | null;
+  /** For the opened day: "Evening, 3:30–5:30 PM: 5%, give or take 8%", the best window in the day's other half; or null. */
+  other: string | null;
   propertyId?: number;
   property: string | null;
 };
@@ -57,6 +59,17 @@ export const shortTime = (w: { start: string; end: string }) =>
 const spelledOut = (pct: number, margin: number | null): string | null =>
   margin === null ? null : `${pct}%, give or take ${margin}%. That means somewhere from ${Math.max(1, pct - margin)}% to ${Math.min(99, pct + margin)}%.`;
 
+/** The day's other half in a line; null unless it's a real window of the same day, still ahead, with a real % and margin. */
+function otherLine(o: ForecastDay['other'], start: Date, now: Date): string | null {
+  if (!o || typeof o !== 'object') return null;
+  const a = parseLocal(o.start), b = parseLocal(o.end);
+  const pct = whole(o.pct, 1, 99), margin = whole(o.margin, 1, 98);
+  const long = b.getTime() - a.getTime(); // NaN when either isn't a time
+  if (pct === null || margin === null || !(long > 0 && long <= 4 * 3600e3) || b <= now) return null;
+  if (a.getTime() === start.getTime() || localIso(a).slice(0, 10) !== localIso(start).slice(0, 10)) return null;
+  return `${a > start ? 'Evening' : 'Morning'}, ${shortTime({ start: localIso(a), end: localIso(b) })}: ${pct}%, give or take ${margin}%`;
+}
+
 /**
  * The days to show, in date order: real ones only, one a date, 7 at most, none whose 2 hours are over (an old saved
  * copy). null: the server doesn't send `days` (an older one), so the best-sit cards show.
@@ -84,7 +97,8 @@ export function dayLines(raw: unknown, now = new Date()): DayLine[] | null {
     by.set(date, {
       date, ...w, day: fmtWindow({ ...w, p: null }).day, time: shortTime(w), weather: weatherOf(d),
       pct, margin: pct === null || margin === null ? null : `give or take ${margin}%`, rank: null,
-      opened: pct === null ? null : [spelledOut(pct, margin), sentence(d.basis)].filter(Boolean).join(' ') || null, ...(pid === null ? {} : { propertyId: pid }), property: sentence(d.property, 120),
+      opened: pct === null ? null : [spelledOut(pct, margin), sentence(d.basis)].filter(Boolean).join(' ') || null,
+      other: pct === null ? null : otherLine(d.other, start, now), ...(pid === null ? {} : { propertyId: pid }), property: sentence(d.property, 120),
     });
   }
   const out = [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 7);

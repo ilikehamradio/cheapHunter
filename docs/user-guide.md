@@ -2212,7 +2212,8 @@ http. See the server's
      from how far the same count missed on past weeks of your own photos. A big margin is normal: animals don't keep a
      schedule.
    - **By day** shows the days in order. **Best first** puts the highest chance on top and numbers them; days with the
-     same % share a number. Your phone remembers which one you picked.
+     same % share a number. The days are often only a few points apart: number 1 is a
+     best guess, not a clear winner. Your phone remembers which one you picked.
    - **No day really stands out this week** means the days are too close to call: go when it suits you.
    - The small print under the list says through which day the photos count. Pull your cards and it catches up.
    - No %? One line says why, such as too few days with your cameras running.
@@ -2237,7 +2238,8 @@ http. See the server's
      yet: only the owner can.
 5. **Tap a day** in the list (the whole row is one button; the **›** on its right says so) to see its hours: the day
    opens as big hour blocks, its best 2 hours get a thick outline, and a line at the top spells out the margin and the
-   count behind the % (*Deer came 7–9 AM on 8 of the last 28 days your cameras ran.*). The last day may not have its
+   count behind the % (*Deer came 7–9 AM on 8 of the last 28 days your cameras ran.*). Under it, the best 2 hours in the other half of the day, such as *Evening, 3:30–5:30 PM: 5%, give or
+   take 8%*. The last day may not have its
    hours yet: then those words open right under its row.
 6. **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed
    out. **Tap a day** (anywhere on its row, marked **›**) to open its hours as big blocks, three to a row, in the

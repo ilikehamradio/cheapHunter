@@ -68,7 +68,7 @@ const ORDERS: { id: DayOrder; label: string }[] = [
             </span>
             <span :class="['dl-go', { down: noHours.includes(r.date), up: told === r.date }]" aria-hidden="true">›</span>
           </button>
-          <p v-if="told === r.date" class="dl-told" role="status" data-test="day-told">{{ r.opened ? `${r.opened} ` : '' }}Its hour by hour isn’t in yet.</p>
+          <p v-if="told === r.date" class="dl-told" role="status" data-test="day-told">{{ r.opened ? `${r.opened} ` : '' }}Its hour by hour isn’t in yet.<span v-if="r.other" class="dl-other" data-test="day-other">{{ r.other }}</span></p>
         </li>
       </ul>
       <p v-if="means || through" class="days-foot" data-test="days-foot">
@@ -160,6 +160,10 @@ const ORDERS: { id: DayOrder; label: string }[] = [
 }
 .days-rows {
   border-bottom: 1px solid var(--ch-line);
+}
+.dl-other {
+  display: block;
+  margin-top: 8px;
 }
 .dl-told {
   margin: 0;

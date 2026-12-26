@@ -133,6 +133,8 @@ export type ForecastDay = {
   high?: number | null;
   /** 1 = the week's highest pct; the same pct shares a rank. */
   rank: number | null;
+  /** The best window in the other half of the day, or null. */
+  other?: { start: string; end: string; pct: number; margin: number; low?: number; high?: number; basis?: string | null } | null;
   /** The count behind it in a plain sentence, to show as sent. */
   basis: string | null;
   temp?: number | null;

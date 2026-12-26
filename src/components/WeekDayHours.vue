@@ -35,7 +35,9 @@ const props = withDefaults(defineProps<{
   showPct?: boolean;
   /** The day's % with what its margin means, and the count behind it ("Deer came 7–9 AM on 7 of the last 28 days…"). */
   basis?: string | null;
-}>(), { showPct: true, usual: undefined, basis: null });
+  /** The best window in the day's other half ("Evening, 3:30–5:30 PM: 5%, give or take 8%"). */
+  other?: string | null;
+}>(), { showPct: true, usual: undefined, basis: null, other: null });
 const emit = defineEmits<{ close: []; prev: []; next: []; pick: [hour: number | null] }>();
 
 const hourKey = (ts?: string) => (ts ? ts.slice(0, 13) : '');
@@ -101,6 +103,7 @@ const tap = (hour: number) => emit('pick', props.picked === hour ? null : hour);
       </button>
     </div>
     <p v-if="basis" class="dayp-basis" data-test="day-basis">{{ basis }}</p>
+    <p v-if="other" class="dayp-basis" data-test="day-other">{{ other }}</p>
     <template v-for="s in sections" :key="s.id">
       <template v-if="s.rows.length">
         <h4 v-if="s.title && s.shown" class="dayp-sub">{{ s.title }}</h4>

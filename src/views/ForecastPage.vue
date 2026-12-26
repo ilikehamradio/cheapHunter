@@ -155,7 +155,7 @@ const openBasis = computed(() => {
   const own = gridTabs.value ? fc.value?.properties?.find((p) => p.property_id === gridPropertyId.value)?.animals?.[animal.value]?.days : undefined;
   const row = (own ? dayLines(own, now.value) : days.value)?.find((d) => d.date === openDate.value);
   if (!row || row.pct === null || (!own && gridTabs.value && row.propertyId !== gridPropertyId.value)) return null;
-  return row.opened;
+  return row;
 });
 /** ‹ and ›: the day before or after, with no hour picked (the best sit's outline stays on its own day). */
 function stepDay(k: number) {
@@ -252,9 +252,11 @@ async function goSit(w: Pick<ForecastWindow, 'start' | 'end' | 'property_id'>) {
   if (last && !last.startsWith('NaN') && last > first && !gridGo.value.includes(last)) gridGo.value.push(last);
   const at = grid.value.flatMap((d) => d.hours.map((h) => ({ d, h }))).find(({ h }) => hourKey(h.ts) === first);
   openDate.value = at ? at.d.date : null;
-  gridPick.value = at ? `${at.d.date}|${at.h.hour}` : null;
+  // the words open at the first hour in shooting light (6:30–8:30 starts in an hour that's partly dark)
+  const lit = at?.d.hours.find((h) => gridGo.value.includes(hourKey(h.ts)) && hourLive(h)) ?? at?.h;
+  gridPick.value = at && lit ? `${at.d.date}|${lit.hour}` : null;
   await nextTick();
-  const cell = dayEl.value?.querySelector<HTMLElement>(`[data-ts="${first}"]`) ?? gridEl.value;
+  const cell = dayEl.value?.querySelector<HTMLElement>(`[data-ts="${hourKey(lit?.ts) || first}"]`) ?? gridEl.value;
   if (!cell) return;
   const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cell.focus?.({ preventScroll: true });
@@ -767,7 +769,8 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 :next-label="neighbor(1)"
                 :picked="openPicked"
                 :go="gridGo"
-                :basis="openBasis"
+                :basis="openBasis?.opened"
+                :other="openBasis?.other"
                 :says="openSays"
                 :colors="blockColors(openDay.best)"
                 :live="hourLive"

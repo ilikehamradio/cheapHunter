@@ -1491,7 +1491,7 @@ describe('the coming days, one line each (a server that sends days)', () => {
   };
 
   test('rows in place of the cards; Best first sorts and numbers them and is remembered; a row opens its day with the count', async () => {
-    await withDays({ days: [day(1, 25, 2), day(2, 35, 1)], days_note: 'No day really stands out this week.', days_reason: null, days_through: '2026-12-26' }, async (w) => {
+    await withDays({ days: [day(1, 25, 2, { other: { start: `${on(1)}T06:30:00`, end: `${on(1)}T08:30:00`, pct: 5, margin: 8 } }), day(2, 35, 1)], days_note: 'No day really stands out this week.', days_reason: null, days_through: '2026-12-26' }, async (w) => {
       expect(w.find('[data-test="win"]').exists()).toBe(false);
       expect(w.findAll('[data-test="day-pct"]').map((x) => x.text())).toEqual(['25%', '35%']);
       expect(w.get('[data-test="day-margin"]').text()).toBe('give or take 15%');
@@ -1507,6 +1507,7 @@ describe('the coming days, one line each (a server that sends days)', () => {
       await w.findAll('[data-test="day-line"]')[1].trigger('click');
       await flushPromises();
       expect(w.get('[data-test="day-basis"]').text()).toBe('25%, give or take 15%. That means somewhere from 10% to 40%. Deer came 4–6 PM on 25 of the last 28 days your cameras ran.');
+      expect(w.get('[data-test="day-other"]').text().replace(/\s/g, ' ')).toBe('Morning, 6:30–8:30 AM: 5%, give or take 8%');
       expect(w.find('[data-test="day-told"]').exists()).toBe(false);
       // the day after has none in the grid: said under its own row, and closed by the same tap
       const last = w.findAll('[data-test="day-line"]')[0];

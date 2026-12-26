@@ -77,3 +77,11 @@ test('an animal seen too few times for hourly odds can be picked for its days, o
   expect(Object.keys(fc.animals)).toEqual(['doe']);
   expect(fc.animals.doe).toMatchObject({ name: 'Doe', windows: [], hours: [] });
 });
+
+test('the other half of the day in a line; nothing for null, junk or another day', () => {
+  const o = { start: '2026-12-27T15:30:00', end: '2026-12-27T17:30:00', pct: 5, margin: 8 };
+  const say = (other: unknown, more = {}) => dayLines([day(27, { other, ...more })], NOW)![0].other?.replace(/\s/g, ' ') ?? null;
+  expect(say(o)).toBe('Evening, 3:30–5:30 PM: 5%, give or take 8%');
+  expect(say({ ...o, start: '2026-12-27T06:30:00', end: '2026-12-27T08:30:00' }, { start: '2026-12-27T15:00:00', end: '2026-12-27T17:00:00' })).toBe('Morning, 6:30–8:30 AM: 5%, give or take 8%');
+  for (const bad of [null, undefined, 'x', [], {}, { ...o, pct: '5' }, { ...o, margin: null }, { ...o, end: null }, { ...o, start: '2026-12-28T15:30:00', end: '2026-12-28T17:30:00' }]) expect(say(bad)).toBeNull();
+});
