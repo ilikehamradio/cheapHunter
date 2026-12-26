@@ -6,7 +6,8 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { badge, cardTime, PhotoUnavailable, sureNote, type DayCard, type PhotoUrls } from '../lib/serverPhotos';
 import { isConnectionFailure } from '../lib/forecastServer';
 
-// fixable: the owner's "Wrong animal?" under the card (the page opens the picker under it); fixing: that picker is open;
+// fixable: the owner's "Wrong animal?" button, inside the card's border at the bottom, under the camera name, so the
+// buttons of a row line up (the page opens the picker under the card); fixing: that picker is open;
 // saving: a fix of this card is on its way to the server (a small spinner on the badge, nothing else changes). A card
 // with no photo (the web build, or a visit the server has no photo for) gets no "Wrong animal?": there's nothing to
 // judge the animal from (the server's web page has the same rule).
@@ -124,24 +125,33 @@ defineExpose({ retry: load });
   display: flex;
   flex-direction: column;
   min-width: 0;
+  background: var(--ch-card);
+  border: 1px solid var(--ch-line);
+  border-radius: 10px;
+  overflow: hidden;
 }
 .cardbox > .shot {
   flex: 1 1 auto;
 }
-.cardbox.fixing > .shot {
+.cardbox.fixing {
   outline: 3px solid var(--ch-brand);
   outline-offset: 2px;
 }
+/* a real button inside the card, at its bottom: every card in a row is as tall as the row, so they line up */
 .fixbtn {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 4px 2px;
-  border: 0;
-  background: none;
+  margin: 2px 8px 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--ch-line);
+  border-radius: 8px;
+  background: var(--ch-control);
   color: var(--ch-ink);
-  text-decoration: underline;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.fixbtn:active {
+  opacity: 0.8;
 }
 .shot {
   position: relative;
@@ -151,10 +161,8 @@ defineExpose({ retry: load });
   text-align: left;
   font: inherit;
   color: var(--ch-ink);
-  background: var(--ch-card);
-  border: 1px solid var(--ch-line);
-  border-radius: 10px;
-  overflow: hidden;
+  background: none;
+  border: 0;
   -webkit-touch-callout: none;
   user-select: none;
 }

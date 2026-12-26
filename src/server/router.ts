@@ -17,6 +17,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/forecast/storage', component: () => import('../views/ForecastStoragePage.vue') },
   { path: '/forecast/pair', redirect: '/account' },
   { path: '/patterns', component: () => import('./views/PatternsPage.vue') },
+  { path: '/photos', component: () => import('./views/PhotosPage.vue') },
   { path: '/account', component: () => import('./views/AccountPage.vue') },
   { path: '/settings/status', component: () => import('./views/StatusPage.vue'), meta: { admin: true } },
   { path: '/settings/animals', component: () => import('./views/AnimalsPage.vue'), meta: { admin: true } },

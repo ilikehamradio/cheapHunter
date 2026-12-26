@@ -11,6 +11,7 @@ import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
+import { canSeePhotos } from '../../lib/serverPhotos';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
 import { signOut } from '../host';
 import { sectionRoute, SERVER_SECTIONS } from '../nav';
@@ -19,6 +20,7 @@ import { sectionRoute, SERVER_SECTIONS } from '../nav';
 const router = useIonRouter();
 const p = computed(() => forecastServer.pairing);
 const admin = computed(() => p.value?.role === 'admin');
+const photos = computed(() => canSeePhotos(p.value));
 const busy = ref(false);
 
 // what needs a look, named, each with the one place to fix it (the same three things as This week's Server dot)
@@ -86,13 +88,14 @@ async function out() {
       </UiSection>
       <UiSection title="Photos and help">
         <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="open('#teach')" />
-        <UiRow label="Photos" sub="All photos, download" icon="image-outline" data-test="set-photos" @click="open('#photos')" />
+        <UiRow label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="set-photos" @click="router.push('/photos')" />
         <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="open('howto')" />
       </UiSection>
       <p class="note">“On this server” and “Photos and help” open the server's usual pages for now. You stay signed in.</p>
     </template>
     <UiSection v-else title="Signed in">
       <UiRow label="Shared by the owner" :sub="p?.label ? `Key: ${p.label}` : undefined" icon="key-outline" />
+      <UiRow v-if="photos" label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="guest-photos" @click="router.push('/photos')" />
       <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
     </UiSection>
     <div class="out">

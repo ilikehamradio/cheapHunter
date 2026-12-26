@@ -1,0 +1,161 @@
+// The server shell's Photos screen: which visits make the galleries, and the shared photo card with "Wrong animal?"
+// as a real button inside the card. Visits, cameras and photo ids are made up.
+import { flushPromises, mount } from '@vue/test-utils';
+import { defineComponent, h, onMounted } from 'vue';
+
+const nav = vi.hoisted(() => ({ pushed: [] as string[] }));
+vi.mock('@ionic/vue', () => ({
+  onIonViewWillEnter: (f: () => void) => onMounted(f),
+  onIonViewDidLeave: () => {},
+  useIonRouter: () => ({ push: (p: string) => nav.pushed.push(p) }),
+  toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
+  alertController: { create: vi.fn() },
+}));
+vi.mock('../../src/components/ui/AppPage.vue', () => ({
+  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
+}));
+const season = vi.hoisted(() => ({ value: null as any, fail: null as any }));
+vi.mock('../../src/lib/serverPhotos', async (orig) => {
+  const real = await orig<any>();
+  class FakeUrls {
+    get = async () => 'blob:fake';
+    drop() {}
+    clear() {}
+  }
+  return {
+    ...real,
+    PhotoUrls: FakeUrls,
+    getSeason: async () => {
+      if (season.fail) throw season.fail;
+      return season.value;
+    },
+  };
+});
+
+import SeasonShot from '../../src/components/SeasonShot.vue';
+import { forecastServer } from '../../src/lib/forecastServer';
+import { galleries, skippedLine } from '../../src/server/gallery';
+import PhotosPage from '../../src/server/views/PhotosPage.vue';
+
+const v = (start: string, o: object = {}) => ({ start, end: start, most: 1, cameras: ['A'], photo: Number(start.slice(8, 10)) * 100 + Number(start.slice(11, 13)), confidence: 0.9, checked: false, ...o });
+const S = (o: object = {}) => ({
+  groups: ['deer_all', 'buck', 'doe', 'raccoon', 'bear', 'other'],
+  names: { deer_all: 'All deer', buck: 'Buck', doe: 'Doe', raccoon: 'Raccoon', bear: 'Black bear', other: 'Other' },
+  log: {
+    deer_all: [v('2026-12-01T07:00:00')],
+    buck: [v('2026-12-01T07:00:00'), v('2026-12-05T17:30:00', { confidence: 0.4 }), v('2026-12-09T06:10:00', { confidence: 0.2, checked: true }), v('2026-12-10T06:10:00', { photo: null })],
+    doe: [v('2026-12-02T08:00:00')],
+    raccoon: [v('2026-12-03T01:00:00'), v('2026-12-04T02:00:00'), v('2026-12-06T03:00:00')],
+    bear: [v('2026-12-07T04:00:00')],
+    other: [v('2026-12-08T05:00:00')],
+  },
+  cameras: { A: 'Water hole' }, cameraProperty: {}, properties: [], first: '2026-12-01', last: '2026-12-10', covered: {}, tz: 'America/Denver', ...o,
+});
+const as = (role: 'admin' | 'share', scopes: string[] = []) =>
+  (forecastServer.pairing = { url: 'https://forecast.example.com', token: role === 'admin' ? '' : 'chs_made_up_key', role, scopes, properties: null, cameras: null, pairedAt: 0, checkedAt: 0 } as any);
+
+beforeEach(() => {
+  season.value = S();
+  season.fail = null;
+  nav.pushed.length = 0;
+  as('admin');
+});
+
+describe('which visits are shown', () => {
+  test.each([undefined, null, {}, { groups: 'x', log: null }, { groups: ['buck'], log: { buck: 'none' } }, { groups: [], log: {} }])('junk %j: no galleries, no crash', (raw) => {
+    expect(galleries(raw as any)).toEqual([]);
+  });
+
+  test('bucks first, then the rare visitors, rarest first; never does, all deer or "other"; unsure ones left out and counted', () => {
+    const g = galleries(S() as any);
+    expect(g.map((x) => x.group)).toEqual(['buck', 'bear', 'raccoon']);
+    expect(g[0].cards.map((c) => c.start.slice(5, 10))).toEqual(['12-09', '12-01']); // newest first; checked by eye counts whatever the score
+    expect(g[0].skipped).toBe(1);
+    expect(g[0].cards.every((c) => c.photo != null)).toBe(true);
+    expect(new Set(g.flatMap((x) => x.cards.map((c) => c.key))).size).toBe(g.flatMap((x) => x.cards).length);
+    expect(skippedLine(g[0])).toBe('1 visit left out: the computer wasn’t sure it was a buck.');
+    expect(skippedLine({ skipped: 3, noun: 'fox' })).toBe('3 visits left out: the computer wasn’t sure they were foxes.');
+    expect(skippedLine({ skipped: 2, noun: 'turkey' })).toBe('2 visits left out: the computer wasn’t sure they were turkeys.');
+    expect(skippedLine({ skipped: 0, noun: 'buck' })).toBe('');
+  });
+});
+
+describe('Photos', () => {
+  test('the owner sees the galleries with counts on the right, Upload, and a real "Wrong animal?" button in every card', async () => {
+    const w = mount(PhotosPage);
+    await flushPromises();
+    expect(w.find('[data-test=gallery-buck]').text()).toMatch(/Buck visits\s*2/);
+    expect(w.findAll('[data-test=shot]')).toHaveLength(6);
+    const cards = w.findAll('.cardbox');
+    for (const c of cards) {
+      const b = c.find('[data-test=fix-open]');
+      expect(b.exists()).toBe(true);
+      expect(b.element.tagName).toBe('BUTTON');
+      expect(b.element.parentElement).toBe(c.element); // inside the card's own box, after the caption
+      expect(c.element.lastElementChild).toBe(b.element);
+    }
+    expect(w.find('[data-test=skipped-buck]').text()).toContain('Check them in Teach');
+    await w.find('[data-test=photos-upload]').trigger('click');
+    expect(nav.pushed).toEqual(['/forecast/upload']);
+  });
+
+  test('the picker opens under the card it belongs to, one at a time, and closes on a second tap', async () => {
+    const w = mount(PhotosPage, { global: { stubs: { FixAnimalSheet: { template: '<div data-test="sheet" />' } } } });
+    await flushPromises();
+    const opens = w.findAll('[data-test=fix-open]');
+    await opens[0].trigger('click');
+    await opens[3].trigger('click');
+    expect(w.findAll('[data-test=sheet]')).toHaveLength(1);
+    await w.findAll('[data-test=fix-open]')[3].trigger('click');
+    expect(w.findAll('[data-test=sheet]')).toHaveLength(0);
+  });
+
+  test('a guest with photos sees them without Upload, fixes or Teach; a guest without gets a plain note', async () => {
+    as('share', ['forecast', 'activity', 'photos']);
+    const w = mount(PhotosPage);
+    await flushPromises();
+    expect(w.findAll('[data-test=shot]')).toHaveLength(6);
+    expect(w.find('[data-test=photos-upload]').exists()).toBe(false);
+    expect(w.find('[data-test=fix-open]').exists()).toBe(false);
+    expect(w.find('[data-test=skipped-buck]').text()).not.toContain('Teach');
+    expect(w.text()).toContain('a person or a vehicle are never shared');
+    as('share', ['forecast']);
+    const w2 = mount(PhotosPage);
+    await flushPromises();
+    expect(w2.find('[data-test=photos-notallowed]').exists()).toBe(true);
+    expect(w2.find('[data-test=shot]').exists()).toBe(false);
+  });
+
+  test('many photos: 12 first, then more on a tap', async () => {
+    season.value = S({ log: { buck: Array.from({ length: 40 }, (_, i) => v(`2026-11-${String((i % 28) + 1).padStart(2, '0')}T${String(i % 24).padStart(2, '0')}:00:00`, { photo: 1000 + i })) }, groups: ['buck'] });
+    const w = mount(PhotosPage);
+    await flushPromises();
+    expect(w.findAll('[data-test=shot]')).toHaveLength(12);
+    expect(w.find('[data-test=more-buck]').text()).toBe('Show 24 more (28 left)');
+    await w.find('[data-test=more-buck]').trigger('click');
+    expect(w.findAll('[data-test=shot]')).toHaveLength(36);
+  });
+
+  test.each([
+    [S({ log: {}, groups: [], first: null, last: null }), 'No photos yet'],
+    [S({ log: { doe: [v('2026-12-02T08:00:00')] }, groups: ['doe'] }), 'No bucks or less common visitors yet'],
+  ])('nothing to show is said plainly', async (s, words) => {
+    season.value = s;
+    const w = mount(PhotosPage);
+    await flushPromises();
+    expect(w.find('[data-test=photos-empty]').text()).toContain(words);
+  });
+
+  test('the server can’t be read: a plain message', async () => {
+    season.fail = new TypeError('Failed to fetch');
+    const w = mount(PhotosPage);
+    await flushPromises();
+    expect(w.find('[data-test=photos-error]').text()).toMatch(/Couldn't reach the server/);
+  });
+});
+
+test('the shared card without a photo has no "Wrong animal?" (nothing to judge from)', () => {
+  const card = { ...v('2026-12-01T07:00:00', { photo: null }), group: 'buck', name: 'Buck', key: 'k', kinds: null };
+  const w = mount(SeasonShot, { props: { card, urls: { get: async () => '', drop() {} } as any, named: true, cameras: 'Water hole', guest: false, fixable: true } });
+  expect(w.find('[data-test=fix-open]').exists()).toBe(false);
+});
