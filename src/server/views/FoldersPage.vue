@@ -13,7 +13,8 @@ import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
-import { createPhotosClient, firstCamera, folderKey, folderPicks, NEW_CAMERA, type Folders } from '../photos';
+import TidyBox from '../parts/TidyBox.vue';
+import { createPhotosClient, firstCamera, folderKey, folderPicks, NEW_CAMERA, normalizeFolders, type Folders } from '../photos';
 
 const api = createPhotosClient(origin());
 const data = ref<Folders | null>(null);
@@ -94,6 +95,7 @@ async function save() {
         </div>
         <p v-if="!s.folders.length && !s.error" class="pad">No folders with photos here yet.</p>
         <p v-if="s.more" class="pad">{{ s.more.toLocaleString('en-US') }} more folders aren’t listed; they keep the camera named like the folder.</p>
+        <TidyBox :storage="s" :cameras="data.cameras" @overview="(o) => show(normalizeFolders(o))" @reload="load(true)" />
       </UiSection>
       <p v-if="!data.storages.length" class="lead">No place for photos yet. Add one on the Photos screen.</p>
       <div class="foot">

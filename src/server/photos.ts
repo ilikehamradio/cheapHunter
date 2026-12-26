@@ -9,6 +9,7 @@
  */
 import { deleteJson, getJson, postJson, putJson } from '../lib/platform/http';
 import { authHeaders, COOKIE_SESSION } from '../lib/chf/transport';
+import { normalizeTidy, type Tidy } from './tidy';
 
 export const PHOTO_ROUTES = [
   'GET /web/api/admin/sources',
@@ -230,8 +231,8 @@ export function normalizeLink(raw: unknown): LinkLook {
 
 // ---------------------------------------------------------------- folders and cameras
 
-export type FolderRow = { storage: number; folder: string; name: string; photos: number; read: boolean; camera: string; cameraExists: boolean; newName: string; waiting: boolean };
-export type Folders = { storages: { id: number; name: string; folders: FolderRow[]; more: number; error: string }[]; cameras: { id: string; name: string }[] };
+export type FolderRow = { storage: number; folder: string; name: string; photos: number; read: boolean; camera: string; cameraExists: boolean; newName: string; waiting: boolean; top: boolean; joinable: boolean };
+export type Folders = { storages: { id: number; name: string; folders: FolderRow[]; more: number; error: string; short: string; topThere: boolean; tidy: Tidy | null }[]; cameras: { id: string; name: string }[] };
 export const NEW_CAMERA = '+new';
 
 export function normalizeFolders(raw: unknown): Folders {
@@ -246,11 +247,14 @@ export function normalizeFolders(raw: unknown): Folders {
         name: placeName(s) || `Storage ${s.id}`,
         more: count(s.folders_more),
         error: text(s.list_error, 300),
+        short: text(s.short, 80) || placeName(s) || `Storage ${s.id}`,
+        topThere: s.enabled !== false && s.top_there === true,
+        tidy: s.enabled === false ? null : normalizeTidy(s.tidy),
         folders: arr(s.folders)
           .map(obj)
           .filter((f) => text(f.folder, 255))
           .slice(0, 500)
-          .map((f) => ({ storage: s.id, folder: text(f.folder, 255), name: text(f.name, 255) || text(f.folder, 255), photos: count(f.photos), read: f.read !== false, camera: text(f.camera, 64), cameraExists: f.camera_exists === true, newName: text(f.new_camera_name, 64), waiting: f.waiting === true })),
+          .map((f) => ({ storage: s.id, folder: text(f.folder, 255), name: text(f.name, 255) || text(f.folder, 255), photos: count(f.photos), read: f.read !== false, camera: text(f.camera, 64), cameraExists: f.camera_exists === true, newName: text(f.new_camera_name, 64), waiting: f.waiting === true, top: f.top === true, joinable: f.top !== true && f.read !== false && f.in_storage !== false && f.waiting !== true })),
       })),
     cameras: arr(r.cameras).map(obj).filter((c) => text(c.camera, 64)).slice(0, 500).map((c) => ({ id: text(c.camera, 64), name: text(c.name, 80) || text(c.camera, 64) })),
   };
