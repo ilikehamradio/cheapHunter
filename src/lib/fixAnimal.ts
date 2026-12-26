@@ -135,7 +135,8 @@ const inside = (outer: SeasonVisit, v: SeasonVisit) => v.start >= outer.start &&
  * is kept to go back to. A visit that isn't there (already changed) leaves the log as it was.
  */
 export function applyFixLocally(s: Season, at: FixPlace, f: FixPick): Season {
-  const log: Record<string, SeasonVisit[]> = {};
+  // keyed by label, which can be any text: nothing inherited, so "constructor" is a label like any other
+  const log: Record<string, SeasonVisit[]> = Object.create(null);
   for (const [g, vs] of Object.entries(s.log)) log[g] = vs.slice();
   const from = log[at.group];
   const i = from ? from.findIndex((v) => v.start === at.start && sameCams(v.cameras, at.cameras)) : -1;
@@ -144,7 +145,7 @@ export function applyFixLocally(s: Season, at: FixPlace, f: FixPick): Season {
   const kind = (g: string) => DEER_KINDS.includes(g);
   const animal = f.group !== 'none' && f.group !== 'people';
   const groups = s.groups.slice();
-  const names = { ...s.names };
+  const names: Record<string, string> = Object.assign(Object.create(null), s.names);
   const add = (g: string, v: SeasonVisit) => {
     if (!log[g]) {
       log[g] = [];
