@@ -26,7 +26,7 @@ h3 {
 }
 p {
   font-size: 15px;
-  line-height: 22px;
+  line-height: 1.47;
   margin: 0;
 }
 .license {

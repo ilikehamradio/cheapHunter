@@ -655,7 +655,7 @@ const cameras = computed(() => {
   margin: 0;
   padding: 10px 14px 0;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 .actions {
   display: flex;

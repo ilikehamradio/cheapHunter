@@ -360,7 +360,7 @@ const keySub = (k: ShareKey) =>
   margin: 0;
   padding-top: 12px;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 .bad {
   color: var(--ch-danger);
@@ -383,7 +383,7 @@ const keySub = (k: ShareKey) =>
   background: #fff4d6;
   color: #5b4500;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 .qr {
   width: 240px;
@@ -396,7 +396,7 @@ const keySub = (k: ShareKey) =>
 .small {
   margin: 0;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 1.38;
 }
 .keyrow :deep(.sub) {
   white-space: pre-line;

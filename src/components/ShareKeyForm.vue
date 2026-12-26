@@ -249,7 +249,7 @@ const pickSub = computed(() =>
 .big small,
 .sub {
   font-size: 13px;
-  line-height: 18px;
+  line-height: 1.38;
   color: var(--ch-sub);
 }
 .sub {
@@ -267,7 +267,7 @@ const pickSub = computed(() =>
   background: #fff4d6;
   color: #5b4500;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 1.38;
 }
 .note {
   display: flex;
@@ -278,7 +278,7 @@ const pickSub = computed(() =>
   background: #fff4d6;
   color: #5b4500;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 .note p,
 .note ul {

@@ -88,13 +88,13 @@ async function copyEmail() {
   margin: 0;
   padding: 10px 14px 0;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 ul {
   margin: 6px 0 0;
   padding: 0 14px 0 34px;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 ul + .t,
 .t:last-of-type {

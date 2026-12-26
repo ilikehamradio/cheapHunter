@@ -412,6 +412,10 @@ function again() {
   background: var(--ch-danger-soft);
   color: var(--ch-danger);
 }
+/* dark: the red text a little lighter, 6.4:1 on its dark red (was 4.2:1) */
+:global(html.ion-palette-dark) .bad {
+  color: #ff8a80;
+}
 .loading {
   display: flex;
   align-items: center;

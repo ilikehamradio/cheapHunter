@@ -212,6 +212,11 @@ const featureSub = (f: LandHit) =>
   border-radius: 12px;
   border: 1px solid var(--ch-line);
 }
+/* the field shows it has the keyboard (the input itself draws no outline) */
+.bar:focus-within {
+  outline: 2px solid var(--ch-brand);
+  outline-offset: -1px;
+}
 .q {
   flex: 1;
   min-width: 0;
