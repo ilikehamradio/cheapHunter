@@ -567,6 +567,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 :pct-low="w.pct_low ?? null"
                 :pct-high="w.pct_high ?? null"
                 :reason="noPctLabel(fc, current)"
+                chevron
                 @select="goSit(w)"
               />
             </div>

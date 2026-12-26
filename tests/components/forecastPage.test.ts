@@ -233,7 +233,9 @@ test('best sits: the chance as the headline number, how it compares with usual r
     const block = cards[1].get('[data-test="win-chance"]');
     expect(block.element.children[0].textContent).toBe('42%');
     expect(block.get('.sr-only').text()).toBe('chance of a visit');
-    expect(cards[1].element.lastElementChild).toBe(block.element);
+    // B: a › at the far right after the %; "See … ›" is for screen readers only
+    expect(cards[1].element.lastElementChild!.className).toBe('win-go');
+    expect(cards[1].element.lastElementChild!.previousElementSibling).toBe(block.element);
     expect(block.find('[data-test="win-odds"]').exists()).toBe(false);
     expect(cards[1].get('.win-body [data-test="win-odds"]').text()).toBe('4 times better than usual');
     // the day and its two hours on one line, short ("Sat, Dec 26 · 4–6 PM")

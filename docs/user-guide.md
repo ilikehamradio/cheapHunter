@@ -2204,8 +2204,7 @@ http. See the server's
    (for about a minute after the server is updated; pull down to refresh), **Needs more weeks of photos**, or **Not reliable
    enough yet on your photos** (it checked and the percentages were off). Until then each card says **Checking…**,
    **More weeks needed** or **Not reliable yet** where the percent goes; how it compares with usual still shows.
-5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
-   says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
+5. **Tap a best sit** (the whole card is one button; the **›** on its right says so)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
    under it, and it scrolls into view.
 6. **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed
@@ -2225,7 +2224,7 @@ http. See the server's
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)).
 
-![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with its chance of a visit as a big percent, how it compares with usual right under it, its weather and a See this morning link](images/forecast.webp)
+![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit as a big percent and a › on the right](images/forecast.webp)
 
 ![Next 7 days: a button for each property, and one row per day of colored hour squares, each row with a › to open it](images/forecast-week.webp)
 
