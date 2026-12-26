@@ -72,9 +72,9 @@ test.each(['geo:200,0', 'geo:0,400', 'geo:abc,def', 'geo:', 'geo:NaN,NaN', 'http
   'an out-of-range or empty shared location is no location: %s',
   (t) => {
     const r = findSharedLocation(t);
-    if (r) {
-      expect(Math.abs(r.lat)).toBeLessThanOrEqual(90);
-      expect(Math.abs(r.lon)).toBeLessThanOrEqual(180);
+    if (r && r.kind === 'coord') {   // coord is [lon, lat]
+      expect(Math.abs(r.coord[1])).toBeLessThanOrEqual(90);
+      expect(Math.abs(r.coord[0])).toBeLessThanOrEqual(180);
     }
   },
 );
