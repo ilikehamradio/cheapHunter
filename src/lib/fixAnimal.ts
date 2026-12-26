@@ -9,6 +9,7 @@
  * feature answer 404 on the choices: the action is then hidden behind a note that the server needs an update.
  */
 import { adminRequest, explainError, forecastServer, isConnectionFailure, isSetupRequired, type ServerPairing } from './forecastServer';
+import { normalizeSame, type SameOffer } from './sameThing';
 import { getJson, HttpError, postJson } from './platform/http';
 import { DEER_KINDS, fmtClock, nounOf, nouns, type Season, type SeasonVisit } from './serverPhotos';
 
@@ -40,6 +41,8 @@ export type Correction = {
   boxes: number;
   undone: boolean;
   message: string;
+  /** After "Not an animal": older photos that may show the same thing. */
+  same?: SameOffer;
 };
 
 /** The server is older than "Wrong animal?" (it answered 404 on the choices). */
@@ -70,6 +73,7 @@ export function normalizeChoices(raw: any): FixChoice[] {
 export function normalizeCorrection(raw: any): Correction {
   if (!raw || !Number.isInteger(raw.correction_id)) throw new Error("The server sent something that isn't a correction.");
   const n = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
+  const same = normalizeSame(raw.same);
   return {
     correction_id: raw.correction_id,
     label: String(raw.label ?? ''),
@@ -78,6 +82,7 @@ export function normalizeCorrection(raw: any): Correction {
     boxes: n(raw.boxes),
     undone: !!raw.undone,
     message: str(raw.message) ? raw.message : raw.undone ? 'Back to the computer’s guess.' : 'Saved.',
+    ...(same ? { same } : {}),
   };
 }
 

@@ -14,7 +14,7 @@ import { toast } from './dialogs';
 type Waiting = { key: string; at: FixPlace; pick: FixPick };
 
 /** What else shows the fix (the photo viewer's caption): show it now, put it back, or note that it's saved. */
-export type FixHooks = { show: () => void; back: () => void; saved: (r: Correction) => void };
+export type FixHooks = { show?: () => void; back?: () => void; saved?: (r: Correction) => void };
 /** A fix that wasn't saved, said on its card. */
 export type FixFailure = { text: string; retry: () => void };
 
@@ -44,14 +44,14 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
     waiting.push(w);
     failed.delete(key);
     season.value = applyFixLocally(season.value, at, pick, key);
-    hooks?.show();
+    hooks?.show?.();
     mark(key, 1);
     const mine = era;
     void queueFix(pick).then(
       async (r) => {
         if (mine !== era) return;
         mark(key, -1);
-        hooks?.saved(r);
+        hooks?.saved?.(r);
         waiting = waiting.filter((x) => x !== w);
         base = applyFixLocally(base!, at, pick, key);
         if (waiting.length) return;
@@ -68,7 +68,7 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
         mark(key, -1);
         waiting = waiting.filter((x) => x !== w);
         shown();
-        hooks?.back();
+        hooks?.back?.();
         if (canRetryFix(e) && onScreen(key)) failed.set(key, { text, retry: () => fix(key, at, pick, hooks) });
         else void toast(text, 4000);
       },

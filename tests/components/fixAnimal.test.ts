@@ -23,7 +23,7 @@ vi.mock('@ionic/vue', () => {
     IonRefresher: pass('ion-refresher'),
     IonRefresherContent: pass('ion-refresher-content'),
     alertController: { create: vi.fn(async () => ({ present: async () => {}, onDidDismiss: async () => ({ role: 'cancel' }) })) },
-    toastController: { create: vi.fn(async (o: any) => (nav.toasts.push(o.message), { present: async () => {} })) },
+    toastController: { create: vi.fn(async (o: any) => (nav.toasts.push(o.message), { present: async () => {}, onDidDismiss: async () => ({ role: o.buttons?.length ? 'undo' : 'timeout' }) })) },
     actionSheetController: { create: vi.fn() },
   };
 });
@@ -85,7 +85,7 @@ let calls: { url: string; init: any }[] = [];
 let offline = false;
 /** hold: POSTs wait until released (to look at the screen while a fix is being saved); fail: they answer 500. */
 /** look: what the server says a fix would change (null: a server without it); choices: its picker; status, detail: how a POST fails. */
-const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], fail: false, hold: null as null | Promise<void> };
+const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], same: null as any, cleared: [] as any[], fail: false, hold: null as null | Promise<void> };
 let release = () => {};
 const holdPosts = () => (fix.hold = new Promise<void>((r) => (release = r)));
 const CHOICES = ['buck', 'doe', 'deer', 'fawn', 'raccoon', 'turkey', 'coyote', 'none', 'other', 'person', 'vehicle'].map((l) => ({ label: l, name: l === 'none' ? 'No animal' : l === 'other' ? 'Something else' : l === 'deer' ? 'Deer (not sure if buck or doe)' : l[0].toUpperCase() + l.slice(1), group: ['buck', 'doe', 'deer', 'fawn'].includes(l) ? 'deer' : 'animal' }));
@@ -129,7 +129,8 @@ beforeEach(async () => {
   fix.old = false;
   LOG = startLog();
   fix.saved.length = 0;
-  fix.look = fix.choices = null;
+  fix.look = fix.choices = fix.same = null;
+  fix.cleared.length = 0;
   fix.status = 500;
   fix.detail = 'disk full';
   fix.fail = false;
@@ -186,9 +187,14 @@ beforeEach(async () => {
           if (!LOG[t.group].length) delete LOG[t.group];
           if (!['none', 'person', 'vehicle'].includes(body.label)) (LOG[body.label] ??= []).push([...v.slice(0, 6), 'checked', v[7]]);
         }
-        return res(201, { correction_id: fix.saved.length, label: body.label, name: 'Doe', photos: 1, boxes: 1, undone: false, message: 'Saved: this photo now counts as doe. The server learns from it: photos that look like this one get checked again in the background.' });
+        return res(201, { correction_id: fix.saved.length, label: body.label, name: 'Doe', photos: 1, boxes: 1, undone: false, ...(fix.same ? { same: fix.same } : {}), message: 'Saved: this photo now counts as doe. The server learns from it: photos that look like this one get checked again in the background.' });
       }
     }
+    if (u.pathname.startsWith('/api/v1/objects/')) {
+      fix.cleared.push([init.method, u.pathname, init.body ? JSON.parse(init.body).det_ids : undefined]);
+      return init.method === 'DELETE' ? res(204, null) : res(201, { batch: 5, photos: 1 });
+    }
+    if (u.pathname.startsWith('/web/api/teach/crop/')) return u.pathname.endsWith('/903') ? res(404, {}) : res(200, 'img');
     if (u.pathname === '/api/v1/visits') return res(200, [{ visit_id: 7, property_id: 1, start_ts: '2026-11-15T01:28:00', end_ts: '2026-11-15T01:36:00', photos: 3, animals_max: { raccoon: 2 }, bucks: 0, does: 0, cameras: ['cam-a'] }, { visit_id: 8, property_id: 1, start_ts: '2026-11-15T05:00:00', end_ts: '2026-11-15T05:10:00', photos: 2, animals_max: { raccoon: 1, doe: 1 }, bucks: 0, does: 1, cameras: ['cam-a'] }]);
     if (u.pathname === '/api/v1/sightings') return res(200, [{ label: 'raccoon' }]);
     if (u.pathname.startsWith('/web/api/photos/')) {
@@ -606,6 +612,90 @@ describe('two animals in one photo', () => {
     await tap('[data-test="viewer-wrong"]');
     await tap('[data-test="viewer-fix"] [data-label="raccoon"]');
     expect(fix.saved[0].target).toEqual({ photo_id: 21, from: 'deer_all' });
+  });
+});
+
+describe('after Not an animal: more photos of the same thing', () => {
+  const ph = (n: number, sure = true, object_id = 3) => ({ det_id: 900 + n, photo_id: 50 + n, object_id, ts: `2026-11-0${n}T10:49:00`, sure });
+  const none = async (same: any) => {
+    fix.same = same;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    await w.findAll('[data-test="fix-open"]')[1].trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    await w.get('[data-test="fix-sheet"] [data-label="none"]').trigger('click');
+    for (let i = 0; i < 10; i++) await flushPromises();
+    return w;
+  };
+
+  test('offered where the card was; only the sure ones with a picture are picked; cleared by thing, with Undo', async () => {
+    const w = await none({ total: 5, photos: [ph(1), ph(2, false), ph(3), ph(4, true, 4), null, { det_id: 'x' }, ph(1)] });
+    const panel = w.get('[data-test="same"]');
+    expect(panel.text()).toContain('5 more photos may show the same thing. Clear them too?');
+    expect(panel.element.previousElementSibling).toBe(w.findAll('.gallery .cardbox')[0].element);
+    const on = () => panel.findAll('.tile').filter((b: any) => b.attributes('aria-pressed') === 'true').map((b: any) => b.attributes('data-det'));
+    expect(on()).toEqual(['901', '904']);
+    expect(panel.get('[data-det="903"]').attributes('disabled')).toBeDefined();
+    // each photo is a card with its own button inside
+    expect(panel.findAll('.card')).toHaveLength(4);
+    expect(panel.findAll('.card').every((c: any) => c.find('[data-test="same-open"]').exists())).toBe(true);
+    // the whole photo, and back: the offer is as it was
+    await panel.get('[data-det="901"]').trigger('click');
+    await panel.get('[data-test="same-open"]').trigger('click');
+    await flushPromises();
+    expect(document.querySelector('[data-test="viewer"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="viewer-wrong"]')).toBeNull();
+    nav.back[nav.back.length - 1]();
+    await flushPromises();
+    expect(on()).toEqual(['904']);
+    await panel.get('[data-det="902"]').trigger('click');
+    expect(panel.get('[data-test="same-clear"]').text()).toBe('Clear 2 photos');
+    await panel.get('[data-test="same-clear"]').trigger('click');
+    for (let i = 0; i < 10; i++) await flushPromises();
+    expect(w.find('[data-test="same"]').exists()).toBe(false);
+    expect(fix.cleared).toEqual([
+      ['POST', '/api/v1/objects/3/clear', [902]],
+      ['POST', '/api/v1/objects/4/clear', [904]],
+      ['DELETE', '/api/v1/objects/cleared/5', undefined],
+      ['DELETE', '/api/v1/objects/cleared/5', undefined],
+    ]);
+    expect(nav.toasts).toEqual(['2 photos cleared. They don’t count as an animal any more.', '2 photos count again.']);
+  });
+
+  test('only photos shown can be cleared: past six, Show all picks the rest; No closes it', async () => {
+    const w = await none({ total: 8, photos: [1, 2, 4, 5, 6, 7, 8].map((n) => ph(n)) });
+    expect(w.get('[data-test="same-clear"]').text()).toBe('Clear 6 photos');
+    await w.get('[data-test="same-all"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="same-clear"]').text()).toBe('Clear 7 photos');
+    await w.get('[data-test="same-no"]').trigger('click');
+    expect(w.find('[data-test="same"]').exists()).toBe(false);
+    expect(fix.cleared).toEqual([]);
+  });
+
+  test.each([['an older server', null], ['nothing found', { total: 0, photos: [] }], ['junk', { total: 'x', photos: 'y' }]])('%s: nothing is shown', async (_n, same) => {
+    const w = await none(same);
+    expect(fix.saved).toHaveLength(1);
+    expect(w.find('[data-test="same"]').exists()).toBe(false);
+  });
+
+  test('in the viewer: under the photo; Back closes the offer first', async () => {
+    fix.same = { total: 1, photos: [ph(1)] };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    await w.findAll('[data-test="shot"]')[1].trigger('click');
+    for (const sel of ['[data-test="viewer-wrong"]', '[data-test="viewer-fix"] [data-label="none"]']) {
+      for (let i = 0; i < 4; i++) await flushPromises();
+      (document.querySelector(sel) as HTMLButtonElement).click();
+    }
+    for (let i = 0; i < 8; i++) await flushPromises();
+    expect(document.querySelector('[data-test="viewer-same"]')?.textContent).toContain('1 more photo may show the same thing. Clear it too?');
+    nav.back[nav.back.length - 1]();
+    await flushPromises();
+    expect(document.querySelector('[data-test="viewer-same"]')).toBeNull();
+    expect(document.querySelector('[data-test="viewer"]')).not.toBeNull();
   });
 });
 

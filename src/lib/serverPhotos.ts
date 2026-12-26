@@ -539,6 +539,9 @@ export const UNAVAILABLE_HEADER = 'x-chf-photo';
 
 export class PhotoUnavailable extends Error {}
 
+/** crop: just the spot a box shows (id: the box's), for the owner only. */
+export type PhotoKind = 'thumb' | 'full' | 'crop';
+
 /**
  * The note in the web app (iPhone, or any browser) where photos would be: photos are shown in the Android app only.
  * On an iPhone, the server's own web page in Safari shows them.
@@ -565,10 +568,10 @@ function sameOrigin(): boolean {
  * the caller revokes it (PhotoUrls). A share key's request asks for no caching. The server's own "not available"
  * picture (the source is offline) is turned into PhotoUnavailable so the screen can say so.
  */
-export async function fetchPhoto(id: number, kind: 'thumb' | 'full', signal?: AbortSignal): Promise<string> {
+export async function fetchPhoto(id: number, kind: PhotoKind, signal?: AbortSignal): Promise<string> {
   if (!Number.isInteger(id) || id <= 0) throw new PhotoUnavailable('No such photo.');
-  const r = await webRequest(`/photos/${id}${kind === 'thumb' ? '/thumb' : ''}`);
-  const img = await getImage(r.url, { headers: r.headers, signal, noStore: r.role !== 'admin', timeoutMs: kind === 'thumb' ? 30000 : 60000 });
+  const r = await webRequest(kind === 'crop' ? `/teach/crop/${id}` : `/photos/${id}${kind === 'thumb' ? '/thumb' : ''}`);
+  const img = await getImage(r.url, { headers: r.headers, signal, noStore: r.role !== 'admin', timeoutMs: kind === 'full' ? 60000 : 30000 });
   if (img.headers[UNAVAILABLE_HEADER] === 'unavailable') throw new PhotoUnavailable('Photo not available');
   return URL.createObjectURL(img.blob);
 }
@@ -596,7 +599,7 @@ export class PhotoUrls {
   ) {}
 
   /** Fetch a photo through the queue; resolves to an object URL owned by this set. */
-  async get(id: number, kind: 'thumb' | 'full'): Promise<string> {
+  async get(id: number, kind: PhotoKind): Promise<string> {
     if (kind === 'thumb' && this.keepThumbs > 0) {
       const had = this.thumbs.get(id);
       if (had) {
@@ -630,7 +633,7 @@ export class PhotoUrls {
     }
   }
 
-  private async fetchOne(id: number, kind: 'thumb' | 'full'): Promise<string> {
+  private async fetchOne(id: number, kind: PhotoKind): Promise<string> {
     const signal = this.ctrl.signal;
     if (this.busy >= this.atOnce) await new Promise<void>((go) => this.queue.push(go));
     this.busy++;

@@ -2379,7 +2379,7 @@ You need your server's admin access key; a share key can't fix animals.
 
 1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, in its
    [Last 14 days or another range](#see-the-last-14-days-or-any-range-of-days), or on a photo opened full size.
-2. Tap **Wrong animal?** under its photo. A picker opens right there on the screen, not as a pop-up.
+2. Tap **Wrong animal?** at the bottom of its card. A picker opens right there on the screen, not as a pop-up.
 3. Read the line on top: it says whether the fix changes **this photo only** or **the whole visit** (and how many
    photos), and which other animals in it stay as they are. For just the photo on the card, tap **Only this photo**.
 4. Tap what it really is. **Not an animal** (a stump, a salt block, a branch) is the wide button on top, then the usual
@@ -2398,6 +2398,9 @@ You need your server's admin access key; a share key can't fix animals.
 
 ![After a tap: the picker has closed and the card says Doe, Checked by you, with a small spinner while it saves](images/forecast-fix-animal-saved.webp)
 
+- **After Not an animal**, your server may show more photos of the same stump or salt block and ask whether to clear them
+  too. The ones it's sure about are picked already: tap a photo to pick it or leave it out, tap **Whole photo** to see
+  more, then **Clear**. **Undo** shows for a few seconds. **✕ No** leaves them as they are. Older servers don't ask.
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
   **All of them**. Picking Buck changes only the buck in that visit.
 - **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server

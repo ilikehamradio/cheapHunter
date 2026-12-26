@@ -32,7 +32,7 @@
  *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
  *   answers that address's /api/ and /web/api/ from the local demo server too, so the cards show their photos as
  *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards) and
- *   forecast-fix-animal-more (More animals open).
+ *   forecast-fix-animal-more (More animals open) and forecast-same-thing (the offer after Not an animal).
  * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
  *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer (the
  *   Weather screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
@@ -1141,6 +1141,18 @@ async function main() {
         await visible('[data-test="fix-saving"]').waitFor({ state: 'detached', timeout: 15000 });
       }
       await settle(1500, 15000);
+      if (process.env.SHOTS_EXTRA) {
+        // after Not an animal: more photos of the same stump (a made-up answer; the demo server isn't changed)
+        const photos = Array.from({ length: 8 }, (_, i) => ({ det_id: 900 + i, photo_id: 1 + i, object_id: 1, ts: `2026-11-${10 + i}T1${i}:35:00`, sure: i < 4 || i > 5 }));
+        const answer = (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 201, json: { correction_id: 999, label: 'none', name: 'Not an animal', photos: 1, boxes: 1, same: { total: 10, photos } } }) : r.fallback());
+        await page.route('**/api/v1/corrections', answer);
+        await visible('[data-test="fix-open"]').nth(1).click();
+        await visible('[data-test="fix-sheet"] [data-label="none"]').click();
+        await visible('[data-test="same"]').waitFor({ timeout: 15000 });
+        await scrollTo(visible('[data-test="same"]'));
+        await shot('forecast-same-thing', { wait: 1200 });
+        await page.unroute('**/api/v1/corrections', answer);
+      }
     }
 
     // ------------------------------------------------------------------------ upload photos (admin key)

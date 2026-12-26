@@ -11,6 +11,8 @@ import MdiIcon from './ui/MdiIcon.vue';
 import { isConnectionFailure } from '../lib/forecastServer';
 import { PhotoUnavailable, PhotoUrls } from '../lib/serverPhotos';
 import FixAnimalSheet from './FixAnimalSheet.vue';
+import SameOfferPanel from './SameOffer.vue';
+import type { SameOffer, SamePhoto } from '../lib/sameThing';
 import type { FixFailure } from '../composables/seasonFixes';
 import type { FixPick, FixPlace, FixTarget } from '../lib/fixAnimal';
 
@@ -19,10 +21,13 @@ import type { FixPick, FixPlace, FixTarget } from '../lib/fixAnimal';
  * visit it's from (at).
  */
 export type ViewerItem = { id: number; key: string; caption: string; fix?: { target: FixTarget; from: string | null; was: string; at: FixPlace } };
-/** saving, failed: fixes on their way or not saved, by card key. */
-const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean; saving?: Map<string, number>; failed?: Map<string, FixFailure> }>();
+/**
+ * saving, failed: fixes on their way or not saved, by card key. offer: after "Not an animal" on the photo of this key,
+ * more photos of the same thing.
+ */
+const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean; saving?: Map<string, number>; failed?: Map<string, FixFailure>; offer?: { same: SameOffer; key: string } | null }>();
 /** fix: picked in "Wrong animal?" for this photo (the screen shows it and saves it; the picker has closed). */
-const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick] }>();
+const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick]; clear: [xs: SamePhoto[]]; offerClose: [] }>();
 const fixing = ref(false);
 function closeFix() {
   fixing.value = false;
@@ -35,6 +40,9 @@ function picked(p: FixPick) {
 
 const index = ref(Math.min(Math.max(0, props.start), Math.max(0, props.items.length - 1)));
 const item = computed(() => props.items[index.value]);
+const offering = computed(() => (!fixing.value && item.value && props.offer?.key === item.value.key ? props.offer.same : null));
+/** Back and Esc close what's open under the photo first, then the viewer. */
+const leave = () => (fixing.value ? closeFix() : offering.value ? emit('offerClose') : emit('close'));
 const urls = new PhotoUrls(2);
 const loaded = reactive(new Map<number, string>());
 const noPhoto = reactive(new Map<number, string>());
@@ -146,13 +154,13 @@ const transform = computed(() => `translate(${z.x}px, ${z.y}px) scale(${z.s})`);
 function key(e: KeyboardEvent) {
   if (e.key === 'ArrowRight') go(1);
   else if (e.key === 'ArrowLeft') go(-1);
-  else if (e.key === 'Escape') (fixing.value ? closeFix() : emit('close'));
+  else if (e.key === 'Escape') leave();
 }
 let back: { unregister: () => void } | null = null;
 onMounted(() => {
   show();
   window.addEventListener('keydown', key);
-  const b = useBackButton?.(200, () => (fixing.value ? closeFix() : emit('close'))) as unknown;
+  const b = useBackButton?.(200, leave) as unknown;
   back = b && typeof (b as any).unregister === 'function' ? (b as any) : null;
 });
 onBeforeUnmount(() => {
@@ -169,7 +177,7 @@ defineExpose({ urls });
     <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="viewer">
       <div
         class="stage"
-        :class="{ fixing }"
+        :class="{ fixing: fixing || offering }"
         @pointerdown="down"
         @pointermove="move"
         @pointerup="up"
@@ -196,11 +204,11 @@ defineExpose({ urls });
         <span class="count">{{ index + 1 }} / {{ items.length }}</span>
         <button type="button" class="x" aria-label="Close" data-test="viewer-close" @click="emit('close')"><MdiIcon name="close" :size="26" color="#fff" /></button>
       </div>
-      <button v-if="index > 0 && !fixing" type="button" class="nav prev" aria-label="Previous photo" @click="go(-1)"><MdiIcon name="chevron-left" :size="30" color="#fff" /></button>
-      <button v-if="index < items.length - 1 && !fixing" type="button" class="nav next" aria-label="Next photo" data-test="viewer-next" @click="go(1)">
+      <button v-if="index > 0 && !fixing && !offering" type="button" class="nav prev" aria-label="Previous photo" @click="go(-1)"><MdiIcon name="chevron-left" :size="30" color="#fff" /></button>
+      <button v-if="index < items.length - 1 && !fixing && !offering" type="button" class="nav next" aria-label="Next photo" data-test="viewer-next" @click="go(1)">
         <MdiIcon name="chevron-right" :size="30" color="#fff" />
       </button>
-      <div v-if="!fixing" class="cap">
+      <div v-if="!fixing && !offering" class="cap">
         {{ item?.caption }}<span class="hint"> · pinch to zoom, swipe for more</span>
         <div v-if="notSaved" class="notsaved" role="alert" data-test="viewer-failed">
           {{ notSaved.text }}
@@ -209,6 +217,9 @@ defineExpose({ urls });
         <button v-if="item?.fix && !guest" type="button" class="wrong" data-test="viewer-wrong" :disabled="busy" @click="openFix">
           <span v-if="busy" class="spinner mini" role="status" aria-label="Saving the fix" data-test="viewer-saving" />Wrong animal?
         </button>
+      </div>
+      <div v-if="offering" class="fixwrap" data-test="viewer-same">
+        <SameOfferPanel :offer="offering" @close="emit('offerClose')" @clear="(xs) => emit('clear', xs)" />
       </div>
       <div v-if="fixing && item?.fix" class="fixwrap" data-test="viewer-fix">
         <FixAnimalSheet
