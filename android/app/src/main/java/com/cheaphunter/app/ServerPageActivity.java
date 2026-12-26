@@ -86,6 +86,8 @@ public class ServerPageActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> filePick;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
+    /** The "Use this phone's location?" question while it is on screen (taken down when the page withdraws its request). */
+    private AlertDialog geoDialog;
     private final ActivityResultLauncher<String[]> askLocation = registerForActivityResult(
         new ActivityResultContracts.RequestMultiplePermissions(),
         granted -> answerGeo(hasLocation())
@@ -245,7 +247,7 @@ public class ServerPageActivity extends AppCompatActivity {
         answerGeo(false); // an older question still open: no
         geoOrigin = o;
         geoCallback = callback;
-        new AlertDialog.Builder(this)
+        geoDialog = new AlertDialog.Builder(this)
             .setTitle("Use this phone's location?")
             .setMessage("Your server's settings page asks for this phone's location, to fill in where your cameras are. It goes only to your own server.")
             .setPositiveButton("Allow", (d, w) -> {
@@ -259,6 +261,11 @@ public class ServerPageActivity extends AppCompatActivity {
 
     /** Answer the page once; never remembered past this screen (retain = false). */
     private void answerGeo(boolean allow) {
+        // the question goes with its request: if the page withdrew it (onGeolocationPermissionsHidePrompt) the
+        // question is taken down too, so there is never an Allow left on screen that does nothing
+        AlertDialog shown = geoDialog;
+        geoDialog = null;
+        if (shown != null && shown.isShowing()) shown.dismiss();
         if (geoCallback == null) return;
         GeolocationPermissions.Callback cb = geoCallback;
         String o = geoOrigin;
@@ -297,6 +304,7 @@ public class ServerPageActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         clearOnce();
+        answerGeo(false); // a location question still open goes with the screen
         if (web != null) {
             web.stopLoading();
             web.destroy();

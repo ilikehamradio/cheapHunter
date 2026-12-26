@@ -12,7 +12,9 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
 2. **Where they go** says where the server saves them.
-3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
+3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name. With several
+   cameras none is picked for you: if you tap **Upload** without one, the screen goes back to the picker, marks it
+   and says **Pick the camera these photos are from.**
 4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
    called DCIM, on the phone or its SD card), then tap **⋮** and **Select all**.
 5. Tap **Upload**.

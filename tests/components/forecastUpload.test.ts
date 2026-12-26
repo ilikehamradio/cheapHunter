@@ -258,6 +258,42 @@ describe('Upload photos screen', () => {
     }
   });
 
+  test('Upload with no camera picked: said at the picker, which is brought into view and marked; gone once one is picked (L9)', async () => {
+    server.cameras = [{ camera: 'a', name: 'Brand new camera' }, { camera: 'b', name: 'Creek' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    const sel = btn(w, 'camera').element as HTMLSelectElement;
+    const seen: unknown[] = [];
+    sel.scrollIntoView = ((o: unknown) => void seen.push(o)) as any;
+    const focus = vi.spyOn(sel, 'focus');
+    expect(w.find('[data-test="camera-needed"]').exists()).toBe(false);
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    // the words are right under the picker (not under the Upload button, off screen from it on a short phone)
+    const hint = w.get('[data-test="camera-needed"]');
+    expect(hint.text()).toBe('Pick the camera these photos are from.');
+    expect(sel.nextElementSibling).toBe(hint.element);
+    expect(w.find('[data-test="message"]').exists()).toBe(false);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ block: 'center' });
+    expect(focus).toHaveBeenCalled();
+    expect(sel.classList.contains('needed')).toBe(true);
+    expect(sel.getAttribute('aria-invalid')).toBe('true');
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([]); // nothing was sent
+    // tapped again: asked again, still nothing sent
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(seen).toHaveLength(2);
+    // a camera picked: the hint and the mark go
+    await btn(w, 'camera').setValue('b');
+    await settle();
+    expect(w.find('[data-test="camera-needed"]').exists()).toBe(false);
+    expect(sel.classList.contains('needed')).toBe(false);
+    expect(sel.getAttribute('aria-invalid')).toBeNull();
+  });
+
   test('one camera: it is picked already', async () => {
     server.cameras = [{ camera: 'b', name: 'Creek' }];
     await pair(manualPairing(URL_, 'test-token'));

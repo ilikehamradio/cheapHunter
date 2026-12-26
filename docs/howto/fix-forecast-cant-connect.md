@@ -12,7 +12,8 @@ disclaimers: http
 2. Check that the server is on.
 3. Away from home, a server that's only on your home network can't be reached. The saved forecast still shows.
 4. **"Pair again"**: the key was changed or removed on the server. [Pair again](pair-a-forecast-server.md) with a new
-   pairing code.
+   pairing code. The **Server** screen then says **Not connected** and **This device was removed from your server**,
+   with **Pair again** and the ways to connect right under it.
 5. Tap **Re-check connection** to try now.
 
 ![The saved forecast shown when the server can't be reached](../images/forecast-offline.webp)

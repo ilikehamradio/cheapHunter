@@ -243,15 +243,15 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 3. Tap **I understand and agree**.
 4. When your phone asks, **allow location**. Cheap Hunter uses it to show where you are. Your location stays on your
    phone.
-5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centers on your blue dot),
-   read the three tips (press and hold to mark a spot, tap land to see who manages it, More → How to…), then tap
-   **Got it**. It only shows once.
+5. The map opens with a **Welcome** card: read the three tips (press and hold to mark a spot, tap land to see who
+   manages it, More → How to…), tap **Use my location** if it offers it (the map centers on your blue dot), then tap
+   **Got it** beside it. It only shows once.
 
 ![The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue](images/start-disclaimer.webp)
 
 ![The end of the notice with the green I understand and agree button](images/start-disclaimer-accept.webp)
 
-![The Welcome card on the map: Use my location, three tips and Got it](images/start-welcome.webp)
+![The Welcome card on the map: three tips, then Use my location and Got it](images/start-welcome.webp)
 
 You can read the notice again any time: see [Read the disclaimer](#read-the-disclaimer-and-terms).
 
@@ -2216,6 +2216,18 @@ http. See the server's
    (for about a minute after the server is updated; pull down to refresh), **Needs more weeks of photos**, or **Not reliable
    enough yet on your photos** (it checked and the percentages were off). Until then each card shows its past record or
    a short reason where the percent goes; how it compares with usual still shows.
+   - **Checked through …** (a small line under the cards): when one camera's newer photos aren't on the server yet
+     (often a card that hasn't been pulled), the server says which day its forecast is checked through, in its own
+     words, such as *Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after
+     the next card pull.* It only shows when something is waiting, and only with a server new enough to send it.
+   - **No location set** (a red banner above Best sits): the server doesn't know where your cameras are, so it has
+     no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
+     settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
+     follows when you come back. With several properties and a location on only some, the banner names the ones
+     without (such as *No location set for West Fork and North ridge*) and says which property the sits below are
+     for. With no location at all there are no sits (**No sits until the location is set**), or the cards say
+     **Location needed** in their right column. With a share key, the banner says the server's owner hasn't set it
+     yet: only the owner can.
 5. **Tap a best sit** (the whole card is one button; the **›** on its right says so)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
    under it, and it scrolls into view.
@@ -2400,8 +2412,9 @@ You need your server's admin access key; a share key can't fix animals.
 2. With no signal, or with the server down, the last forecast for each property and camera you looked at still
    shows, with a yellow note saying when it was saved.
 3. The app tries again by itself when the connection is back, or pull down to refresh.
-4. With the admin access key, the **Server** screen says **Can't reach your server right now** at the top while it's
-   down. Tap it to try again.
+4. The **Server** screen says **Can't reach your server right now** at the top while it's down (with the admin
+   access key or a share key). Tap it to try again. If the server answers but has a problem of its own, it says
+   **Your server answered with a problem** instead.
 
 ![Offline: showing the forecast saved at a given time, it won't update until you have signal or your server is back](images/forecast-offline.webp)
 
@@ -2411,7 +2424,9 @@ You need your server's admin access key; a share key can't fix animals.
 - *"Couldn't reach the server".* Check your signal. If the server is only on your home network, it can't be reached
   away from home.
 - *"Pair again".* The key was changed or removed on the server. Get a new pairing code and
-  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy.
+  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy. The **Server**
+  screen says **Not connected**: **This device was removed from your server** (with a share key: **This key no longer
+  works**: ask the owner for a new one), with the ways to connect again right under it.
 - *The web app can't connect but the phone app can.* The server must allow the web app (CORS): see the server's setup
   guide.
 </details>
@@ -2435,10 +2450,17 @@ You need your server's admin access key; a share key can't fix animals.
 3. Under **Test or disconnect**, **Test the connection** checks the address and the key now.
 4. **Turn off home-network mode** (or **Stop using the unencrypted link**) uses the server's secure link (https) if it
    has one, or disconnects.
-5. **Disconnect from this server** forgets the server and deletes the saved forecast. The server itself isn't
-   changed.
+5. **Disconnect from this server** forgets the server and deletes the saved forecast. If this device was added
+   with a pairing code, its key is also removed from your server, so connecting again needs a new pairing code (with
+   no connection at that moment, remove the device on the server later, under **Connect your phone**). An access key
+   or a share key you typed or scanned keeps working, and nothing else on the server changes.
 
 ![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
+
+If the owner removed this device (or changed the key) on the server, the screen says **Not connected** and **This
+device was removed from your server** instead, with **Pair again** and the ways to connect right under it; the tools
+that need the key are hidden until you do. If the server just can't be reached, it says **Can't reach your server right
+now**: tap it to try again.
 
 The key and the saved forecast stay on the phone and aren't in backups. To connect another server, use **Connect to
 another server** lower on the same screen. With the admin access key, the same screen also has the server's
@@ -2463,6 +2485,10 @@ Admin access key only.
 2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
+**Forecast checked through** shows under **Photos up to** only when a camera's newer photos aren't in yet (often a
+card that hasn't been pulled): it's the day the forecast learns from and is checked through. Newer photos count after
+the next card pull. Servers that don't send it show no such row.
+
 ![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](images/forecast-server.webp)
 
 Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a
@@ -2475,8 +2501,14 @@ A newer server version? See [Find out when your forecast server has a new versio
 Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
 [See your server check photos again with a better animal model](#see-your-server-check-photos-again-with-a-better-animal-model).
 
-"No location set: no weather forecast" means the server needs its location: tap it to set it in
-[Server settings](#change-your-servers-settings-from-the-app).
+**No location set: no sunrise, sunset, weather or week forecast** means the server needs its cameras' location: tap
+the row and [Server settings](#change-your-servers-settings-from-the-app) opens at **Location & time**. With several properties and a
+location on only some, the row names the ones without, such as **No location set for West Fork and North ridge**.
+The forecast shows the same as a red banner with **Set the location** (see
+[Read the trail-cam forecast](#read-the-trail-cam-forecast)).
+
+If the server can't be used, the top of the screen says why instead of **Connected**: see
+[Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server).
 
 [Back to contents](#contents)
 
@@ -2620,7 +2652,9 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
 2. **Where they go** says where the server saves them.
-3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
+3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name. With several
+   cameras none is picked for you: if you tap **Upload** without one, the screen goes back to the picker, marks it
+   and says **Pick the camera these photos are from.**
 4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
    called DCIM, on the phone or its SD card), then tap **⋮** and **Select all**.
 5. Tap **Upload**.
@@ -2787,6 +2821,12 @@ Admin access key only.
 ![The server's own Settings page, on its Cameras & properties tab](images/forecast-server-settings.webp)
 
 - Android app: the page opens inside the app. Web app: it opens in a new browser tab.
+- **Set the location** on the forecast's red **No location set** banner (and the **No location set** row under
+  Status) opens this page straight at **Location & time**.
+- **Use my location** on that page fills in where you are. In the Android app, the app asks you first (and uses
+  Android's location permission); your position goes only to your own server's page and isn't kept after the screen
+  closes. If the server is paired over plain http, Android doesn't allow a page to ask for the location and the
+  page hides the button: type the location (or paste "lat, lon") instead, or set up https on the server.
 - The app signs the page in with a one-time code. Your key is never given to the page, and the page never shows it.
 - The page comes from your server and can show your own photos.
 - Downloads (such as saving a backup) need a browser: tap **Server settings in a browser** (see [Open the web control panel](#open-your-servers-web-control-panel)).
@@ -2868,9 +2908,16 @@ web app (iPhone or Android) both ways.
 If it says **This backup is incomplete**, the file was cut short (a download or copy that didn't finish). Get the file
 again, then restore it. Nothing on the phone was changed.
 
-If part of a backup is damaged (a spot with no name or place, say, from a file edited by hand), that part is
-skipped and everything else is restored; **Backup restored** counts only what came back. Settings that make no sense
-keep this phone's own.
+If part of a backup is damaged (a spot with no name, a place that isn't on the map, a date that isn't a date, an
+area whose outline can't be read; say, from a file edited by hand), the app says so before you restore: **Damaged in
+this backup and will be left out**, with how many spots, tracks or areas. Those are left out and everything else is
+restored. **Backup restored** then lists what came back and what was left out. A track that is left out takes its
+points with it.
+
+A setting in the backup that this version of the app can't use is ignored: the phone keeps its own.
+
+A restore is all or nothing. If it can't finish, it says **Nothing on this phone was changed**: update the app and try
+again, or restore an older backup.
 
 > **Good to know**
 >
@@ -3136,7 +3183,8 @@ Said no before? Close Cheap Hunter, open it again and tap **My location**: iPhon
 2. Check that the server is on.
 3. Away from home, a server that's only on your home network can't be reached. The saved forecast still shows.
 4. **"Pair again"**: the key was changed or removed on the server. [Pair again](#connect-the-app-to-your-forecast-server) with a new
-   pairing code.
+   pairing code. The **Server** screen then says **Not connected** and **This device was removed from your server**,
+   with **Pair again** and the ways to connect right under it.
 5. Tap **Re-check connection** to try now.
 
 ![The saved forecast shown when the server can't be reached](images/forecast-offline.webp)

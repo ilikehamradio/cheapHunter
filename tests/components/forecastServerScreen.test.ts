@@ -36,13 +36,19 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));
 
-import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import { disconnectWords, forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import ForecastPairPage from '../../src/views/ForecastPairPage.vue';
 
 const URL_ = 'https://forecast.example.com';
 /** More fields GET /status answers with. */
 let statusExtra: Record<string, unknown> = {};
 let down = new Set<string>();
+/** Keys the server no longer accepts (a removed device, a changed key): 401 for everything but /health. */
+let removedKeys = new Set<string>();
+/** What GET /status answers instead of the status (a server error), or 0. */
+let statusFails = 0;
+/** What GET /forecast answers (null: 404, as before). */
+let forecastAnswer: any = null;
 /** What GET /recheck answers (null: an older server, 404), and the calls made to it. */
 let recheckState: any = null;
 const recheckCalls: { path: string; body: any; tok: string }[] = [];
@@ -61,6 +67,9 @@ beforeEach(async () => {
   forecastServer.blocked = null;
   statusExtra = {};
   down = new Set();
+  removedKeys = new Set();
+  statusFails = 0;
+  forecastAnswer = null;
   recheckState = null;
   recheckCalls.length = 0;
   alerts.length = 0;
@@ -74,6 +83,9 @@ beforeEach(async () => {
     const tok = (init.headers?.Authorization ?? '').replace('Bearer ', '');
     const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
     if (path === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
+    if (removedKeys.has(tok)) return res(401, { detail: 'Invalid or revoked access key' });
+    if (path === '/api/v1/status' && statusFails) return res(statusFails, {});
+    if (path === '/api/v1/forecast' && forecastAnswer) return res(200, forecastAnswer);
     if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
     if (path === '/api/v1/status')
       return tok === 'test-token'
@@ -189,7 +201,7 @@ test('offline: the tools still show (no status), no crash', async () => {
 
 test('A23: an http server on the home network says "Home network only", with the risk kept in plain words', async () => {
   down.add('https:');
-  await pair(manualPairing('http://192.168.1.20:8080', 'test-token'), { confirmInsecure: async () => true });
+  await pair(manualPairing('http://192.168.50.20:8080', 'test-token'), { confirmInsecure: async () => true });
   const w = await show();
   const c = w.get('[data-test="connection-row"]').text();
   expect(c).toContain('Home network only');
@@ -229,6 +241,50 @@ test('A23: Disconnect asks in plain words; canceling keeps the server', async ()
   await w.get('[data-test="disconnect"]').trigger('click');
   await flushPromises();
   expect(forecastServer.pairing).toBeNull();
+});
+
+test('a fast double tap on Disconnect or on Turn off home-network mode asks once (made-up data)', async () => {
+  down.add('https:');
+  await pair(manualPairing('http://10.0.0.20:8080', 'test-token'), { confirmInsecure: async () => true }); // a made-up private address; the fake fetch answers
+  const w = await show();
+  answer.role = 'cancel';
+  for (const [row, header] of [['disconnect', 'Disconnect from this server?'], ['http-off', '?']] as const) {
+    alerts.length = 0;
+    const el = w.get(`[data-test="${row}"]`);
+    void el.trigger('click');
+    void el.trigger('click');
+    void el.trigger('click');
+    await flushPromises();
+    expect(alerts.filter((a) => (a as { header?: string }).header?.endsWith(header))).toHaveLength(1);
+    expect(alerts).toHaveLength(1);
+  }
+  expect(forecastServer.pairing).not.toBeNull();
+  // and the row still works afterwards
+  alerts.length = 0;
+  await w.get('[data-test="disconnect"]').trigger('click');
+  await flushPromises();
+  expect(alerts).toHaveLength(1);
+});
+
+test('the Disconnect box says what really happens: a device added by code loses its key on the server; another key keeps working', async () => {
+  const words = (token: unknown) => disconnectWords({ token } as never);
+  expect(words('chd_made-up-device-key')).toContain("This device's key is also removed from your server");
+  expect(words('chd_made-up-device-key')).toContain('needs a new pairing code');
+  expect(words('chd_made-up-device-key')).toContain("If the server can't be reached right now");
+  for (const t of ['test-token', 'chs_test-share-token', '', 'CHD_x', ' chd_x']) {
+    expect(words(t)).toContain('Nothing on the server changes and the key still works');
+    expect(words(t)).not.toContain('removed from your server');
+  }
+  // junk: never a crash, never the old claim
+  for (const p of [null, undefined, {}, { token: 5 }, { token: null }] as never[]) expect(disconnectWords(p)).toContain('Nothing on the server changes');
+  for (const t of ['chd_x', 'test-token']) expect(words(t)).not.toMatch(/The server itself is not changed|undefined|null/);
+  // on the screen
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  answer.role = 'cancel';
+  await w.get('[data-test="disconnect"]').trigger('click');
+  await flushPromises();
+  expect((alerts.at(-1) as { message?: string }).message).toBe(disconnectWords({ token: 'test-token' }));
 });
 
 test('photos waiting for a camera: the status says so and leads to Server settings (admin only)', async () => {
@@ -453,5 +509,208 @@ describe('Animal model: checking photos again after a better model (BioCLIP 2)',
     w = await show();
     expect(w.find('[data-test="recheck"]').exists()).toBe(false);
     expect(recheckCalls).toEqual([]);
+  });
+});
+
+describe('one clear state when the server can\'t be used (M3, L4)', () => {
+  const sayings = ['Connected', "Can't reach your server right now", 'Tap to try again', "didn't accept this key"];
+
+  test('a device the owner removed: "Not connected", this device was removed, and the way to pair again right under it', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    removedKeys.add('test-token');
+    const w = await show();
+    const top = w.get('[data-test="connected-section"]');
+    expect(top.text()).toContain('Not connected');
+    const r = w.get('[data-test="server-removed"]');
+    expect(r.text()).toContain('This device was removed from your server');
+    expect(r.text()).toContain('Pair again below');
+    // not a row that looks like it opens something or can be tried again
+    expect(r.element.tagName).toBe('DIV');
+    // none of the three statements that disagreed
+    for (const s of sayings) expect(top.text().replace('Not connected', '')).not.toContain(s);
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    // the action: the connect choices, under "Pair again", before anything else
+    const again = w.get('[data-test="pair-again"]');
+    expect(again.text()).toContain('How do you want to pair again?');
+    expect(again.find('[data-test="connect-scan"]').exists()).toBe(true);
+    expect(again.find('[data-test="connect-type"]').exists()).toBe(true);
+    // nothing that needs the key is offered, and the choices aren't shown twice
+    expect(w.find('[data-test="server-tools"]').exists()).toBe(false);
+    expect(w.find('[data-test="server-status"]').exists()).toBe(false);
+    expect(w.find('[data-test="connection-row"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('Test the connection');
+    expect(w.text()).not.toContain('Full access to this server');
+    expect(w.findAll('[data-test="connect-choices"]')).toHaveLength(1);
+    // still a way out, and the address is still shown
+    expect(w.get('[data-test="disconnect"]').text()).toContain('Disconnect from this server');
+    expect(top.text()).toContain(URL_);
+    // picking a way opens its step (no dead end)
+    await again.get('[data-test="connect-type"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="step-type"]').exists()).toBe(true);
+  });
+
+  test('a share key the owner removed: says the key no longer works and to ask for a new one', async () => {
+    await pair(manualPairing(URL_, 'buddy-token'));
+    removedKeys.add('buddy-token');
+    const w = await show();
+    expect(w.get('[data-test="connected-section"]').text()).toContain('Not connected');
+    const r = w.get('[data-test="server-removed"]');
+    expect(r.text()).toContain('This key no longer works');
+    expect(r.text()).toContain('Ask them for a new key');
+    expect(w.get('[data-test="pair-again"]').text()).toContain('How do you want to connect again?');
+    expect(w.text()).not.toContain('Read-only share');
+  });
+
+  test('a share key with the server off: said at the top with a tap to try again, not a bare "Connected" (L4)', async () => {
+    await pair(manualPairing(URL_, 'buddy-token'));
+    down.add('https:');
+    const w = await show();
+    const r = w.get('[data-test="server-unreachable"]');
+    expect(r.text()).toContain("Can't reach your server right now");
+    expect(r.text()).toContain('Check your signal');
+    expect(w.find('[data-test="server-removed"]').exists()).toBe(false);
+    down.clear();
+    await r.trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    expect(w.text()).toContain('Read-only share');
+  });
+
+  test('a share key on a server that answers: just Connected', async () => {
+    await pair(manualPairing(URL_, 'buddy-token'));
+    const w = await show();
+    expect(w.get('[data-test="connected-section"]').text()).toContain('Connected');
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    expect(w.find('[data-test="server-removed"]').exists()).toBe(false);
+  });
+
+  test.each([500, 502, 503])('the server answers with an error of its own (HTTP %i): not "can\'t reach", and a tap tries again', async (code) => {
+    await pair(manualPairing(URL_, 'test-token'));
+    statusFails = code;
+    const w = await show();
+    const r = w.get('[data-test="server-unreachable"]');
+    expect(r.text()).toContain('Your server answered with a problem');
+    expect(r.text()).not.toContain("Can't reach");
+    expect(r.text()).toContain('Tap to try again');
+    expect(w.get('[data-test="connected-section"]').text()).toContain('Connected');
+    expect(w.find('[data-test="server-tools"]').exists()).toBe(true); // the tools still show
+    statusFails = 0;
+    await r.trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    expect(w.text()).toContain('Photo queue');
+  });
+
+  test('the try-again row carries a try-again mark, not the › of a row that opens a screen', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    down.add('https:');
+    const w = await show();
+    const r = w.get('[data-test="server-unreachable"]');
+    expect(r.element.tagName).toBe('BUTTON');
+    expect(r.html()).not.toContain('chevron-right');
+  });
+
+  test('a removed device that pairs again is Connected again', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    removedKeys.add('test-token');
+    const w = await show();
+    expect(w.find('[data-test="server-removed"]').exists()).toBe(true);
+    removedKeys.clear();
+    w.unmount();
+    const w2 = await show();
+    expect(w2.find('[data-test="server-removed"]').exists()).toBe(false);
+    expect(w2.get('[data-test="connected-section"]').text()).not.toContain('Not connected');
+  });
+});
+
+describe('no location on some properties only (M1): the Status row names them', () => {
+  const props = (...p: [string, unknown][]) => p.map(([name, location_set], i) => ({ property_id: i + 1, name, location_set, cameras: [] }));
+
+  test('a location on one of three: the two without are named, and it does not say the whole week has no forecast', async () => {
+    statusExtra = { location_set: false };
+    forecastAnswer = { status: 'ok', animals: {}, hours: [], location_missing: true, properties: props(['West Fork', false], ['Home place', true], ['North ridge', false]) };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const r = w.get('[data-test="no-location"]');
+    expect(r.text()).toContain('No location set for West Fork and North ridge');
+    expect(r.text()).toContain('No sunrise, sunset, weather or week forecast there');
+    expect(r.text()).not.toContain('No location set: no sunrise');
+    expect(r.element.tagName).toBe('BUTTON');
+  });
+
+  test.each([
+    ['no property has one', { status: 'ok', animals: {}, hours: [], location_missing: true, properties: props(['Home place', false]) }],
+    ['the forecast cannot be read (an older server, or none yet)', null],
+    ['the forecast is junk', { animals: 'x', properties: 'y', location_missing: 'maybe' }],
+    ['the properties have no names', { status: 'ok', animals: {}, properties: props(['', false], [5 as any, true]) }],
+  ])('%s: the plain row, as before', async (_what, fc) => {
+    statusExtra = { location_set: false };
+    forecastAnswer = fc;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.get('[data-test="no-location"]').text()).toContain('No location set: no sunrise, sunset, weather or week forecast');
+  });
+
+  test('a location set: no row, whatever the forecast says', async () => {
+    forecastAnswer = { status: 'ok', animals: {}, location_missing: true, properties: props(['West Fork', false], ['Home place', true]) };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="no-location"]').exists()).toBe(false);
+  });
+});
+
+describe('Status: "Forecast checked through" beside "Photos up to"', () => {
+  const day = (ts: string) => {
+    const d = new Date(+ts.slice(0, 4), +ts.slice(5, 7) - 1, +ts.slice(8, 10));
+    return d.toLocaleDateString([], { year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', month: 'short', day: 'numeric' });
+  };
+  /** A day two weeks back, as the server writes it (never today or yesterday, whatever day the tests run). */
+  const BACK = (() => {
+    const d = new Date(Date.now() - 14 * 86400e3);
+    const z = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T17:00:00`;
+  })();
+  const rows = (w: Awaited<ReturnType<typeof show>>) => w.get('[data-test="server-status"]').findAll('.row').map((r) => r.text());
+
+  test('a server that sends fit_through: the day, right after Photos up to', async () => {
+    forecastAnswer = { status: 'ok', animals: {}, hours: [], fit_through: BACK, fit_hours_left_out: 212, cameras_left_out: 1 };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const r = w.get('[data-test="fit-through"]');
+    expect(r.text()).toBe(`Forecast checked through${day(BACK)}`);
+    expect(r.text()).not.toMatch(/\d:\d\d|AM|PM/); // a day, never a time of day
+    const all = rows(w);
+    const at = all.findIndex((t) => t.startsWith('Photos up to'));
+    expect(all[at + 1]).toContain('Forecast checked through');
+    expect(all[at + 2]).toContain('Forecast built');
+  });
+
+  test.each([
+    ['a server that does not send it (v0.1.42)', { status: 'ok', animals: {}, hours: [] }],
+    ['null: nothing waits', { status: 'ok', animals: {}, hours: [], fit_through: null }],
+    ['an empty string', { status: 'ok', animals: {}, fit_through: '' }],
+    ['words', { status: 'ok', animals: {}, fit_through: 'last week' }],
+    ['a number', { status: 'ok', animals: {}, fit_through: 20261212 }],
+    ['a list', { status: 'ok', animals: {}, fit_through: [BACK] }],
+    ['Feb 30', { status: 'ok', animals: {}, fit_through: '2026-02-30T06:00:00' }],
+    ['a date years ahead', { status: 'ok', animals: {}, fit_through: '2099-01-01T00:00:00' }],
+    ['no forecast to read (404)', null],
+  ])('%s: no row, and the Status is as before', async (_what, fc) => {
+    forecastAnswer = fc;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-through"]').exists()).toBe(false);
+    const all = rows(w);
+    const at = all.findIndex((t) => t.startsWith('Photos up to'));
+    expect(all[at + 1]).toContain('Forecast built');
+    expect(w.get('[data-test="server-status"]').text()).not.toMatch(/\bNaN\b|Invalid Date|\bundefined\b|—Forecast checked/);
+  });
+
+  test('a share key has no Status, so no row', async () => {
+    forecastAnswer = { status: 'ok', animals: {}, fit_through: BACK };
+    await pair(manualPairing(URL_, 'buddy-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-through"]').exists()).toBe(false);
   });
 });

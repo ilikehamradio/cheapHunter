@@ -502,6 +502,57 @@ test('a restore is saved (flushed) before it reports done, so a reload or closed
   await restoreBackup(bytes).then(() => order.push('done'));
   expect(order).toEqual(['flush', 'done']);
   delete (db as { flush?: () => Promise<void> }).flush;
+  // the source says so too: the last thing restoreBackup does before it answers is the save (a merge that drops
+  // the line, or moves a write after it, fails here even if the test above is edited away)
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync('src/lib/backup.ts', 'utf8');
+  const body = src.slice(src.indexOf('export async function restoreBackup('), src.indexOf('/** Save the backup (.zip'));
+  expect(body).toMatch(/await db\.flush\?\.\(\);\n(\s*\/\/[^\n]*\n)*\s*return \{/);
   // a database with no flush (a phone): the restore still works
   await expect(restoreBackup(bytes)).resolves.toBeTruthy();
+});
+
+describe('the save comes after every write of a restore (M7: a merge must not lose it or move it)', () => {
+  /** The database with every write and the save noted in the order they finish. */
+  async function watched() {
+    const db = await getDb();
+    const order: string[] = [];
+    const real = { run: db.run, exec: db.exec, batch: db.batch };
+    db.run = async (...a) => { await real.run(...a); order.push('write'); };
+    db.exec = async (...a) => { await real.exec(...a); order.push('write'); };
+    db.batch = async (...a) => { await real.batch(...a); if (a[0].length) order.push('write'); };
+    // slow, like the browser's own save: the restore has to wait for it, not just start it
+    db.flush = async () => { await new Promise((r) => setTimeout(r, 15)); order.push('flush'); };
+    return { order, undo: () => { Object.assign(db, real); delete db.flush; } };
+  }
+  const junk = () => zipSync({ 'cheap-hunter-backup.json': strToU8(JSON.stringify({ format: 'cheap-hunter-backup', version: 1, created: 1, tables: {
+    waypoints: [{ id: 'a', name: 'Good', icon: 'stand', color: '#f00', lat: 33.3, lon: -108.45, created: 1 }, { id: 'b', name: 'Text place', icon: 'stand', color: '#f00', lat: 'abc', lon: 'def', created: 1 }],
+    tracks: [{ id: 'tx', color: '#00f', started: 1 }],
+    track_points: [{ track_id: 'tx', t: 1, lat: 33.3, lon: -108.45 }],
+  }, settings: { parcelOpacity: 0.4 } })) });
+
+  test.each([
+    ['a full backup', async () => (await createBackup()).bytes, {}],
+    ['keeping mine', async () => (await createBackup()).bytes, { keepMine: true }],
+    ['a damaged backup', async () => junk(), {}],
+    ['an empty backup', async () => zipSync({ 'cheap-hunter-backup.json': strToU8(JSON.stringify({ format: 'cheap-hunter-backup', version: 1, created: 1, tables: {} })) }), {}],
+  ])('%s', async (_what, make, opts) => {
+    await seed();
+    const bytes = await make();
+    const w = await watched();
+    await restoreBackup(bytes, '', opts).then(() => w.order.push('done'));
+    w.undo();
+    expect(w.order.slice(-2)).toEqual(['flush', 'done']);
+    expect(w.order.filter((o) => o === 'flush')).toHaveLength(1);
+    expect(w.order.indexOf('flush')).toBeGreaterThan(w.order.lastIndexOf('write'));
+  });
+
+  test('a restore the database refuses says so, not "done"', async () => {
+    const db = await getDb();
+    await db.exec(`CREATE TRIGGER refuse BEFORE INSERT ON waypoints BEGIN SELECT RAISE(ABORT, 'no'); END;`);
+    const w = await watched();
+    await expect(restoreBackup(junk())).rejects.toThrow(/Nothing on this phone was changed/);
+    w.undo();
+    expect(w.order).not.toContain('flush');
+  });
 });

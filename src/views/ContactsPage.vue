@@ -5,7 +5,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
 import { useNav } from '../composables/nav';
-import { CONTACT_STATUSES, listContacts } from '../lib/markups';
+import { CONTACT_STATUSES, listContacts, shortDate } from '../lib/markups';
 import { formatAcres } from '../lib/geo';
 
 type Item = Awaited<ReturnType<typeof listContacts>>[number];
@@ -44,7 +44,7 @@ const statusOf = (i: Item) => CONTACT_STATUSES.find((c) => c.id === i.status) ??
         <div v-if="item.notes" class="muted one">{{ item.notes }}</div>
         <div v-if="item.docs" class="muted" style="color: var(--ch-brand-ink)">📎 {{ item.docs }} permission document{{ item.docs > 1 ? 's' : '' }}</div>
       </div>
-      <span class="muted">{{ new Date(item.updated).toLocaleDateString() }}</span>
+      <span class="muted">{{ shortDate(item.updated) }}</span>
     </div>
   </AppPage>
 </template>

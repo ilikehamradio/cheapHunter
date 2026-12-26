@@ -15,8 +15,9 @@
  * nothing, and things made on this phone since are kept.
  */
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { cleanRows, dateOrNull, type CheckedTable } from './backupClean';
 import { copiedFromData, fillWaypointPhotos, getDb, purgePrivateData } from './db';
-import { parsePhotos } from './markups';
+import { CONTACT_STATUSES, iconFor, parsePhotos } from './markups';
 import { readBytes, writeBytes } from './platform/files';
 import type { SqlValue } from './platform/sql';
 import { cleanSettings, migrateSettings, setSettings, settings, type SettingsData } from './settings';
@@ -47,14 +48,21 @@ export type BackupCounts = {
   documents: number;
   photos: number;
   sources: number;
+  /** Items in the backup that can't be restored (damaged: see backupClean.ts). Absent or all zero: none. */
+  skipped?: SkippedCounts;
 };
+
+/** Damaged items a restore leaves out, by what the user calls them. */
+export type SkippedCounts = { spots: number; tracks: number; points: number; areas: number; contacts: number; documents: number; parcels: number };
+const NONE_SKIPPED: SkippedCounts = { spots: 0, tracks: 0, points: 0, areas: 0, contacts: 0, documents: 0, parcels: 0 };
 
 /** Only app files may be in a backup: no "../", no absolute paths. */
 const SAFE_FILE = /^(photos|permission)\/[A-Za-z0-9._-]+$/;
 
-function counts(b: Backup, files: number): BackupCounts {
+function counts(b: Backup, files: number, skipped?: SkippedCounts): BackupCounts {
   const t = b.tables;
   return {
+    ...(skipped && Object.values(skipped).some((n) => n > 0) ? { skipped } : {}),
     waypoints: t.waypoints?.length ?? 0,
     tracks: t.tracks?.length ?? 0,
     shapes: t.shapes?.length ?? 0,
@@ -77,6 +85,37 @@ export function describeCounts(c: BackupCounts): string {
   ];
   const s = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
   return s.length ? s.join(', ') : 'nothing saved yet';
+}
+
+/** "2 spots, 1 track": the damaged items a restore leaves out. Empty when there are none. */
+export function describeSkipped(k: SkippedCounts | undefined): string {
+  if (!k) return '';
+  const parts: [number, string, string][] = [
+    [k.spots, 'spot', 'spots'],
+    [k.tracks, 'track', 'tracks'],
+    [k.points, 'track point', 'track points'],
+    [k.areas, 'area or line', 'areas or lines'],
+    [k.contacts, 'landowner contact', 'landowner contacts'],
+    [k.documents, 'permission document', 'permission documents'],
+    [k.parcels, 'parcel outline', 'parcel outlines'],
+  ];
+  return parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(', ');
+}
+
+/** What the "Restore this backup?" question says about damaged items, before anything is changed. Empty: none. */
+export function skippedWarning(c: BackupCounts): string {
+  const s = describeSkipped(c.skipped);
+  return s ? `Damaged in this backup and will be left out: ${s}.` : '';
+}
+
+/** The words under "Backup restored": what came back, and what was left out because it was damaged. */
+export function describeRestored(c: BackupCounts): string {
+  const { skipped, ...kept } = c;
+  const any = Object.values(kept).some((n) => n > 0);
+  const s = describeSkipped(skipped);
+  const left = s ? `Left out because the backup's copy was damaged: ${s}. Everything else in the backup was restored.` : '';
+  if (!any) return s ? `Nothing was restored. Left out because the backup's copy was damaged: ${s}.` : 'This backup had nothing in it to restore.';
+  return [`Restored ${describeCounts(c)}.`, left].filter(Boolean).join(' ');
 }
 
 /** Encrypted backup file layout: MAGIC + salt + iv + ciphertext. */
@@ -205,31 +244,61 @@ export async function createBackup(
   return { bytes: enc, filename: `${name}.chbk`, counts: c };
 }
 
+/** The database refused the backup's rows as a whole (it shouldn't, after the checks): say what that means and what to do. */
+export const RESTORE_STOPPED =
+  "This backup couldn't be restored: something in it doesn't fit this version of the app. Nothing on this phone was changed. Update the app and try again, or restore an older backup.";
+
 export const INCOMPLETE_BACKUP =
   "This backup is incomplete: the file was cut short, as when a download or copy doesn't finish. Get the file again (download or copy it once more), then restore it. Nothing on this phone was changed.";
 
 /** A zip file's first bytes ("PK", 3, 4). */
 const looksLikeZip = (b: Uint8Array) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
 
-/** A value a database row can hold: text, a finite number or empty (true/false as 1/0); anything else is empty. */
-const cell = (v: unknown): SqlValue =>
-  typeof v === 'string' ? v : typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'boolean' ? (v ? 1 : 0) : null;
-
 /**
- * The backup's tables as rows the restore can write: a table that isn't a list is left out, a row that isn't an
- * item is skipped, and a value that isn't text or a number is left empty (a damaged or hand-edited backup, or one
- * from another version). The items that are fine are still restored.
+ * The backup's tables as rows the restore can write, and how many damaged items were left out (a damaged or
+ * hand-edited backup, or one from another version). A table that isn't a list is left out; an item that is missing
+ * or has wrong something it can't be without (see backupClean.ts) is left out and counted; the items that are fine
+ * are still restored.
  */
-function cleanTables(raw: unknown): Backup['tables'] {
+function cleanTables(raw: unknown): { tables: Backup['tables']; skipped: SkippedCounts } {
+  const src = raw as Record<string, unknown>;
   const out: Backup['tables'] = {};
-  for (const [name, rows] of Object.entries(raw as Record<string, unknown>)) {
-    if (!(TABLES as readonly string[]).includes(name) && name !== 'features') continue;
-    if (!Array.isArray(rows)) continue;
-    out[name as Table] = rows
-      .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r))
-      .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cell(v)])));
+  const skipped = { ...NONE_SKIPPED };
+  const names: [CheckedTable, keyof SkippedCounts][] = [
+    ['waypoints', 'spots'], ['tracks', 'tracks'], ['shapes', 'areas'], ['landowner_contacts', 'contacts'],
+    ['permission_docs', 'documents'], ['features', 'parcels'],
+  ];
+  for (const [table, what] of names) {
+    if (!Array.isArray(src[table])) continue;
+    const c = cleanRows(table, src[table]);
+    out[table] = c.rows;
+    skipped[what] = c.skipped;
   }
-  return out;
+  for (const w of out.waypoints ?? []) {
+    // a type this version doesn't have shows as a Pin; a color that wasn't one becomes the type's own
+    if (typeof w.icon !== 'string' || iconFor(w.icon).id !== w.icon) w.icon = 'pin';
+    if (typeof w.color !== 'string') w.color = iconFor(w.icon).color;
+  }
+  for (const c of out.landowner_contacts ?? []) if (!CONTACT_STATUSES.some((s) => s.id === c.status)) c.status = 'none';
+  // a track's points go with their track: none are restored without it (and none are counted apart from it)
+  if (Array.isArray(src.track_points)) {
+    const good = new Set((out.tracks ?? []).map((t) => t.id));
+    const bad = new Set(
+      (Array.isArray(src.tracks) ? src.tracks : [])
+        .map((t: any) => (t && typeof t === 'object' ? t.id : null))
+        .filter((id: unknown) => typeof id === 'string' && !good.has(id)),
+    );
+    const mine = src.track_points.filter((p: any) => !(p && typeof p === 'object' && bad.has(p.track_id)));
+    const c = cleanRows('track_points', mine);
+    out.track_points = c.rows.filter((p) => good.has(p.track_id));
+    skipped.points = mine.length - out.track_points.length;
+  }
+  if (Array.isArray(src.custom_sources)) {
+    const rows = src.custom_sources.filter((r): r is Row => !!r && typeof r === 'object' && !Array.isArray(r));
+    // only sources the app may use (private parcels, safe fields); the others are dropped, as before
+    out.custom_sources = safeCustomSources(rows);
+  }
+  return { tables: out, skipped };
 }
 
 /** Read and check a backup zip (already decrypted) without changing anything. */
@@ -255,10 +324,12 @@ export function readBackup(bytes: Uint8Array): { backup: Backup; files: Record<s
     throw new Error("That file isn't a Cheap Hunter backup.");
   }
   if (backup.version > BACKUP_VERSION) throw new Error('This backup was made by a newer version of Cheap Hunter. Update the app, then try again.');
-  backup.tables = cleanTables(backup.tables);
+  const { tables, skipped } = cleanTables(backup.tables);
+  backup.tables = tables;
+  backup.created = dateOrNull(backup.created) ?? 0; // 0: the file doesn't say when it was made
   const files: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(entries)) if (SAFE_FILE.test(name)) files[name] = data;
-  return { backup, files, counts: counts(backup, Object.keys(files).length) };
+  return { backup, files, counts: counts(backup, Object.keys(files).length, skipped) };
 }
 
 async function columnsOf(table: Table): Promise<Set<string>> {
@@ -270,8 +341,13 @@ async function tableInfo(table: Table) {
   return db.all<{ name: string; notnull: number; dflt_value: SqlValue; pk: number }>(`PRAGMA table_info(${table})`);
 }
 
-/** Insert rows in chunks of multi-row INSERTs (fast for thousands of track points). */
-async function insertRows(table: Table, rows: Row[], verb: 'INSERT OR REPLACE' | 'INSERT OR IGNORE' | 'INSERT'): Promise<number> {
+type Statement = [string, SqlValue[]];
+
+/**
+ * The statements that insert rows, in chunks of multi-row INSERTs (fast for thousands of track points), added to
+ * `stmts`. Nothing is written here: the restore runs every table's statements together, all or nothing.
+ */
+async function insertRows(stmts: Statement[], table: Table, rows: Row[], verb: 'INSERT OR REPLACE' | 'INSERT OR IGNORE' | 'INSERT'): Promise<number> {
   if (!rows?.length) return 0;
   const info = await tableInfo(table);
   const known = new Set(info.map((c) => c.name));
@@ -283,16 +359,13 @@ async function insertRows(table: Table, rows: Row[], verb: 'INSERT OR REPLACE' |
   // only columns this version of the app has (ignores unknown keys from other versions)
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((c) => known.has(c));
   if (!cols.length) return 0;
-  const db = await getDb();
   const per = Math.max(1, Math.floor(900 / cols.length));
-  const stmts: [string, SqlValue[]][] = [];
   for (let i = 0; i < rows.length; i += per) {
     const chunk = rows.slice(i, i + per);
     const ph = `(${cols.map(() => '?').join(',')})`;
     const params = chunk.flatMap((r) => cols.map((c) => (r[c] === undefined ? null : (r[c] as SqlValue))));
     stmts.push([`${verb} INTO ${table} (${cols.join(',')}) VALUES ${chunk.map(() => ph).join(',')}`, params]);
   }
-  await db.batch(stmts);
   return rows.length;
 }
 
@@ -399,25 +472,34 @@ export async function restoreBackup(bytes: Uint8Array, password = '', opts: { ke
   for (const [path, data] of Object.entries(files)) await writeBytes(path, data);
 
   const db = await getDb();
-  await insertRows('features', t.features ?? [], 'INSERT OR IGNORE'); // never overwrite fresher downloaded data
-  const waypoints = await insertRows('waypoints', t.waypoints ?? [], merge);
-  await fillWaypointPhotos(db); // backups from before several photos per spot
+  // every row goes in together, all or nothing: a restore that can't finish leaves the phone as it was
+  const stmts: Statement[] = [];
+  await insertRows(stmts, 'features', t.features ?? [], 'INSERT OR IGNORE'); // never overwrite fresher downloaded data
+  const waypoints = await insertRows(stmts, 'waypoints', t.waypoints ?? [], merge);
   // keeping mine: a track already on this phone keeps its own points too
   const had = new Set<string>();
   if (opts.keepMine) for (const r of await db.all<{ id: string }>('SELECT id FROM tracks')) had.add(r.id);
-  const tracks = await insertRows('tracks', t.tracks ?? [], merge);
+  const tracks = await insertRows(stmts, 'tracks', t.tracks ?? [], merge);
   // a restored track's points replace the ones already here (no duplicates on a second restore)
-  const trackIds = (t.tracks ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string' && !had.has(id));
+  const trackIds = [...new Set((t.tracks ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string' && !had.has(id)))];
   for (let i = 0; i < trackIds.length; i += 500) {
     const ids = trackIds.slice(i, i + 500);
-    await db.run(`DELETE FROM track_points WHERE track_id IN (${ids.map(() => '?').join(',')})`, ...ids);
+    stmts.push([`DELETE FROM track_points WHERE track_id IN (${ids.map(() => '?').join(',')})`, ids]);
   }
+  // only the points of a track this restore writes: a point is never left without its track
   const restoredTracks = new Set(trackIds);
-  await insertRows('track_points', (t.track_points ?? []).filter((p) => restoredTracks.has(p.track_id as string)), 'INSERT');
-  const shapes = await insertRows('shapes', t.shapes ?? [], merge);
-  const contacts = await insertRows('landowner_contacts', withoutCopiedOwners(t.landowner_contacts ?? [], t.features ?? []), merge);
-  const documents = await insertRows('permission_docs', t.permission_docs ?? [], merge);
-  const sources = await insertRows('custom_sources', safeCustomSources(t.custom_sources ?? []), 'INSERT OR REPLACE');
+  await insertRows(stmts, 'track_points', (t.track_points ?? []).filter((p) => restoredTracks.has(p.track_id as string)), 'INSERT');
+  const shapes = await insertRows(stmts, 'shapes', t.shapes ?? [], merge);
+  const contacts = await insertRows(stmts, 'landowner_contacts', withoutCopiedOwners(t.landowner_contacts ?? [], t.features ?? []), merge);
+  const documents = await insertRows(stmts, 'permission_docs', t.permission_docs ?? [], merge);
+  const sources = await insertRows(stmts, 'custom_sources', t.custom_sources ?? [], 'INSERT OR REPLACE');
+  try {
+    await db.batch(stmts);
+  } catch (e) {
+    console.warn('Restore stopped; nothing was changed', e);
+    throw new Error(RESTORE_STOPPED);
+  }
+  await fillWaypointPhotos(db); // backups from before several photos per spot
   // a backup from an older version may hold owner data the app no longer keeps
   await purgePrivateData(db, { force: true });
 

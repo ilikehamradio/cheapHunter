@@ -20,7 +20,7 @@ vi.mock('@capacitor/preferences', () => ({
   },
 }));
 
-import { loadForecast, loadPairing, pair, parsePairing, unpair } from '../../src/lib/forecastServer';
+import { cachedForecast, loadForecast, loadPairing, pair, parsePairing, unpair } from '../../src/lib/forecastServer';
 
 const URL_ = process.env.FORECAST_E2E_URL;
 const ADMIN = process.env.FORECAST_E2E_ADMIN ?? '';
@@ -76,9 +76,12 @@ d('live forecast server: devices and offline', () => {
     const qr = JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: URL_, code: await newCode(), role: 'admin' });
     await pair(parsePairing(qr), { confirmInsecure: async () => true });
     expect((await loadForecast()).stale).toBe(false);
+    expect(await cachedForecast()).not.toBeNull();            // a copy was saved while the key worked
     const mine = (await devices()).at(-1)!;
     expect((await fetch(`${URL_}/web/api/devices/${mine.device_id}`, { method: 'DELETE', headers: admin })).status).toBe(200);
     await expect(loadForecast()).rejects.toMatchObject({ status: 401 });
+    expect(await cachedForecast()).toBeNull();                // and it's gone: a removed device shows no old data
+    expect(await loadPairing()).not.toBeNull();               // still paired, so the app can say "pair again"
     await unpair();
   });
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter, useBackButton } from '@ionic/vue';
-import { computed, nextTick, onUnmounted, ref, toRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
@@ -20,7 +20,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, locationMissing, noPctLabel, openServerSettings, pctNote, recordNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, fitNote, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recordNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -240,17 +240,42 @@ async function setLocation() {
   if (openingLoc.value) return;
   openingLoc.value = true;
   try {
-    await openServerSettings('location');
-    void load(); // back from Server settings: the forecast with the new location follows shortly
+    // the app: back from Server settings, the forecast with the new location follows. The web app: the settings
+    // are in a new tab and nothing is set yet, so the forecast is asked for again when this page is looked at again
+    if (await openServerSettings('location')) void load();
+    else whenBack(() => void load());
   } catch (e) {
-    await showAlert("Couldn't open the server's settings", explainError(e));
+    // the same words as the Server screen for a connection that can't be trusted
+    if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
+    else await showAlert("Couldn't open the server's settings", explainError(e));
   } finally {
     openingLoc.value = false;
   }
 }
+/** Run `f` once, the next time this page is looked at again (a tab switched back to). */
+let offBack: (() => void) | null = null;
+function whenBack(f: () => void) {
+  offBack?.();
+  const on = () => {
+    if (document.visibilityState !== 'visible') return;
+    offBack?.();
+    f();
+  };
+  offBack = () => {
+    document.removeEventListener('visibilitychange', on);
+    offBack = null;
+  };
+  document.addEventListener('visibilitychange', on);
+}
+onBeforeUnmount(() => offBack?.());
+/** The no-location banner's words: which properties, and only what is true of the sits shown under it. */
+const locationNote = computed(() => locationBanner(fc.value, { admin: admin.value, sits: windows.value.length }));
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
-const notes = computed(() => fc.value?.notes ?? []);
+/** Notes, without the "checked through" sentence when it already shows under the best sits. */
+const notes = computed(() => notesWithoutFit(fc.value));
+/** The server's sentence about photos that aren't in yet (a card not pulled): which day the forecast is checked through. */
+const fitLine = computed(() => fitNote(fc.value));
 
 function pickAnimal() {
   const list = animals.value;
@@ -566,12 +591,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 
       <template v-if="fc">
         <!-- no location: the real reason there are no percentages, named first, with the way to fix it (the owner) -->
-        <div v-if="locationMissing(fc)" class="banner bad loc-banner" data-test="no-location">
-          <template v-if="admin">
-            <span>No location set: set your cameras’ location in Server settings → Location &amp; time for sunrise, sunset and weather. Until then there’s no forecast for the coming week.</span>
-            <UiButton title="Set the location" kind="secondary" icon="map-marker" :loading="openingLoc" data-test="set-location" @click="setLocation" />
-          </template>
-          <span v-else>The server’s owner hasn’t set the cameras’ location yet, so there are no sunrise, sunset or weather times and no forecast for the coming week.</span>
+        <div v-if="locationNote" class="banner bad loc-banner" data-test="no-location">
+          <span data-test="no-location-words">{{ locationNote }}</span>
+          <UiButton v-if="admin" title="Set the location" kind="secondary" icon="map-marker" :loading="openingLoc" data-test="set-location" @click="setLocation" />
         </div>
         <div v-if="statusNote" class="banner">{{ statusNote }}</div>
 
@@ -608,7 +630,8 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             <!-- no percentage yet: the server says why ("Checking the forecast against your photos… (about 1 min)" or
                  "Needs more weeks of photos…"); the sits and the grid still show, ranked by how they compare with usual -->
             <div v-if="pctNote(current)" class="pad muted small" data-test="pct-note">{{ pctNote(current) }}</div>
-            <div v-if="current?.usual" class="pad muted small">
+            <!-- only with sits on screen: it explains their numbers -->
+            <div v-if="current?.usual && windows.length" class="pad muted small" data-test="sits-explained">
               <template v-if="windows.some((w) => shownPct(w) !== null)">
                 The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours
                 in shooting light. A rough guide, not a promise.
@@ -624,6 +647,8 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 <span v-if="recordNote(w)" class="rec-note">{{ i + 1 }}. {{ recordNote(w) }}</span>
               </template>
             </div>
+            <!-- which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
+            <div v-if="fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
           </UiSection>
 
           <UiSection v-if="grid.length" :title="`Next ${grid.length} days`">
@@ -916,6 +941,14 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 .rec-note {
   display: block;
   margin-top: 4px;
+}
+/* its own line under the sits and their notes */
+.fit-note {
+  overflow-wrap: anywhere;
+}
+/* under another note: a clear 10px between the two (their paddings alone would leave 28px) */
+.pad + .fit-note {
+  margin-top: -18px;
 }
 .grid {
   padding: 6px 8px 10px;

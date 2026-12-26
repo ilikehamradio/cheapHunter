@@ -2,54 +2,103 @@
 import { actionSheetController, alertController, toastController, type ToastOptions } from '@ionic/vue';
 import { iconDataUrl } from '../components/icons';
 
+/** The dialogs open (or coming up) right now, by what they ask. */
+const open = new Set<string>();
+
+/**
+ * One of each dialog at a time. A fast second tap on a button asks for its dialog again while the first is still
+ * coming up, and two identical boxes would stack. The second ask is dropped and answers as Cancel does
+ * (`canceled`), so nothing is asked twice and nothing is done twice. A different dialog (other words) still
+ * opens over this one. Every dialog in this file goes through here; no button needs its own guard.
+ */
+async function single<T>(key: string, canceled: T, show: () => Promise<T>): Promise<T> {
+  if (open.has(key)) return canceled;
+  open.add(key);
+  try {
+    return await show();
+  } finally {
+    open.delete(key);
+  }
+}
+
+/** Tests only: forget the dialogs a test left open. */
+export function resetDialogsForTests() {
+  open.clear();
+}
+
+/**
+ * A one-shot action (disconnect, delete, send): taps while it's still running are dropped (they answer undefined),
+ * so it never runs twice at once. Wrap the handler once: `const forget = once(async () => { ... })`.
+ */
+export function once<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args: A) => Promise<R | undefined> {
+  let running = false;
+  return async (...args: A) => {
+    if (running) return undefined;
+    running = true;
+    try {
+      return await fn(...args);
+    } finally {
+      running = false;
+    }
+  };
+}
+
 export async function showAlert(header: string, message?: string) {
-  const a = await alertController.create({ header, message, buttons: ['OK'] });
-  await a.present();
-  await a.onDidDismiss();
+  return single<void>(`alert|${header}|${message ?? ''}`, undefined, async () => {
+    const a = await alertController.create({ header, message, buttons: ['OK'] });
+    await a.present();
+    await a.onDidDismiss();
+  });
 }
 
 export async function confirmDialog(header: string, message: string, okText = 'OK', destructive = false): Promise<boolean> {
-  const a = await alertController.create({
-    header,
-    message,
-    buttons: [
-      { text: 'Cancel', role: 'cancel' },
-      { text: okText, role: destructive ? 'destructive' : 'confirm', cssClass: destructive ? 'alert-danger' : undefined },
-    ],
+  return single<boolean>(`confirm|${header}|${message}`, false, async () => {
+    const a = await alertController.create({
+      header,
+      message,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: okText, role: destructive ? 'destructive' : 'confirm', cssClass: destructive ? 'alert-danger' : undefined },
+      ],
+    });
+    await a.present();
+    const { role } = await a.onDidDismiss();
+    return role === 'confirm' || role === 'destructive';
   });
-  await a.present();
-  const { role } = await a.onDidDismiss();
-  return role === 'confirm' || role === 'destructive';
 }
 
 export async function promptDialog(header: string, opts: { value?: string; placeholder?: string; okText?: string } = {}): Promise<string | null> {
-  const a = await alertController.create({
-    header,
-    inputs: [{ name: 'v', value: opts.value ?? '', placeholder: opts.placeholder }],
-    buttons: [
-      { text: 'Cancel', role: 'cancel' },
-      { text: opts.okText ?? 'Save', role: 'confirm' },
-    ],
+  return single(`prompt|${header}`, null, async () => {
+    const a = await alertController.create({
+      header,
+      inputs: [{ name: 'v', value: opts.value ?? '', placeholder: opts.placeholder }],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: opts.okText ?? 'Save', role: 'confirm' },
+      ],
+    });
+    await a.present();
+    const { role, data } = await a.onDidDismiss();
+    return role === 'confirm' ? String(data?.values?.v ?? '') : null;
   });
-  await a.present();
-  const { role, data } = await a.onDidDismiss();
-  return role === 'confirm' ? String(data?.values?.v ?? '') : null;
 }
 
 /** Ask for a password (hidden input). Returns '' when left blank, null when canceled. */
 export async function passwordDialog(header: string, opts: { message?: string; placeholder?: string; okText?: string } = {}): Promise<string | null> {
-  const a = await alertController.create({
-    header,
-    message: opts.message,
-    inputs: [{ name: 'v', type: 'password', placeholder: opts.placeholder, attributes: { autocomplete: 'new-password' } }],
-    buttons: [
-      { text: 'Cancel', role: 'cancel' },
-      { text: opts.okText ?? 'OK', role: 'confirm' },
-    ],
+  return single(`password|${header}`, null, async () => {
+    const a = await alertController.create({
+      header,
+      message: opts.message,
+      inputs: [{ name: 'v', type: 'password', placeholder: opts.placeholder, attributes: { autocomplete: 'new-password' } }],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: opts.okText ?? 'OK', role: 'confirm' },
+      ],
+    });
+    await a.present();
+    const { role, data } = await a.onDidDismiss();
+    return role === 'confirm' ? String(data?.values?.v ?? '') : null;
   });
-  await a.present();
-  const { role, data } = await a.onDidDismiss();
-  return role === 'confirm' ? String(data?.values?.v ?? '') : null;
 }
 
 /**
@@ -61,18 +110,20 @@ export async function checklistDialog<T extends string>(
   items: { label: string; value: T; checked?: boolean }[],
   opts: { message?: string; okText?: string } = {},
 ): Promise<T[] | null> {
-  const a = await alertController.create({
-    header,
-    message: opts.message,
-    inputs: items.map((i) => ({ type: 'checkbox' as const, label: i.label, value: i.value, checked: i.checked ?? true })),
-    buttons: [
-      { text: 'Cancel', role: 'cancel' },
-      { text: opts.okText ?? 'OK', role: 'confirm' },
-    ],
+  return single(`checklist|${header}`, null, async () => {
+    const a = await alertController.create({
+      header,
+      message: opts.message,
+      inputs: items.map((i) => ({ type: 'checkbox' as const, label: i.label, value: i.value, checked: i.checked ?? true })),
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: opts.okText ?? 'OK', role: 'confirm' },
+      ],
+    });
+    await a.present();
+    const { role, data } = await a.onDidDismiss();
+    return role === 'confirm' ? ((data?.values as T[] | undefined) ?? []) : null;
   });
-  await a.present();
-  const { role, data } = await a.onDidDismiss();
-  return role === 'confirm' ? ((data?.values as T[] | undefined) ?? []) : null;
 }
 
 /**
@@ -80,22 +131,24 @@ export async function checklistDialog<T extends string>(
  * whether the box was checked.
  */
 export async function confirmWithBox(header: string, message: string, okText: string, boxLabel: string): Promise<{ checked: boolean } | null> {
-  const a = await alertController.create({
-    header,
-    message,
-    // Start or Cancel only: a stray tap beside the box neither starts nor silently cancels
-    backdropDismiss: false,
-    inputs: [{ type: 'checkbox', label: boxLabel, value: 'checked', checked: false }],
-    buttons: [
-      { text: 'Cancel', role: 'cancel' },
-      { text: okText, role: 'confirm' },
-    ],
+  return single(`box|${header}|${message}`, null, async () => {
+    const a = await alertController.create({
+      header,
+      message,
+      // Start or Cancel only: a stray tap beside the box neither starts nor silently cancels
+      backdropDismiss: false,
+      inputs: [{ type: 'checkbox', label: boxLabel, value: 'checked', checked: false }],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: okText, role: 'confirm' },
+      ],
+    });
+    await a.present();
+    const { role, data } = await a.onDidDismiss();
+    if (role !== 'confirm') return null;
+    const values = (data?.values as string[] | undefined) ?? [];
+    return { checked: values.includes('checked') };
   });
-  await a.present();
-  const { role, data } = await a.onDidDismiss();
-  if (role !== 'confirm') return null;
-  const values = (data?.values as string[] | undefined) ?? [];
-  return { checked: values.includes('checked') };
 }
 
 /**
@@ -107,25 +160,27 @@ export async function choose<T extends string>(
   options: { text: string; value: T; destructive?: boolean; icon?: string; sub?: string }[],
   opts: { subHeader?: string } = {},
 ): Promise<T | null> {
-  const twoLine = options.some((o) => o.sub);
-  const s = await actionSheetController.create({
-    header,
-    subHeader: opts.subHeader,
-    // rows with a second line keep it (see .ch-sheet-2line in app.css)
-    cssClass: twoLine ? 'ch-sheet-2line' : undefined,
-    buttons: [
-      ...options.map((o) => ({
-        text: o.sub ? `${o.text}\n${o.sub}` : o.text,
-        role: o.destructive ? 'destructive' : undefined,
-        data: o.value,
-        ...(o.icon ? { icon: iconDataUrl(o.icon) } : {}),
-      })),
-      { text: 'Cancel', role: 'cancel' },
-    ],
+  return single(`choose|${header}`, null, async () => {
+    const twoLine = options.some((o) => o.sub);
+    const s = await actionSheetController.create({
+      header,
+      subHeader: opts.subHeader,
+      // rows with a second line keep it (see .ch-sheet-2line in app.css)
+      cssClass: twoLine ? 'ch-sheet-2line' : undefined,
+      buttons: [
+        ...options.map((o) => ({
+          text: o.sub ? `${o.text}\n${o.sub}` : o.text,
+          role: o.destructive ? 'destructive' : undefined,
+          data: o.value,
+          ...(o.icon ? { icon: iconDataUrl(o.icon) } : {}),
+        })),
+        { text: 'Cancel', role: 'cancel' },
+      ],
+    });
+    await s.present();
+    const { data, role } = await s.onDidDismiss();
+    return role === 'cancel' || role === 'backdrop' ? null : ((data as T) ?? null);
   });
-  await s.present();
-  const { data, role } = await s.onDidDismiss();
-  return role === 'cancel' || role === 'backdrop' ? null : ((data as T) ?? null);
 }
 
 /**

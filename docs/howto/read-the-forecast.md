@@ -37,6 +37,18 @@ disclaimers: forecast-limits, regs, weather-credit
    (for about a minute after the server is updated; pull down to refresh), **Needs more weeks of photos**, or **Not reliable
    enough yet on your photos** (it checked and the percentages were off). Until then each card shows its past record or
    a short reason where the percent goes; how it compares with usual still shows.
+   - **Checked through …** (a small line under the cards): when one camera's newer photos aren't on the server yet
+     (often a card that hasn't been pulled), the server says which day its forecast is checked through, in its own
+     words, such as *Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after
+     the next card pull.* It only shows when something is waiting, and only with a server new enough to send it.
+   - **No location set** (a red banner above Best sits): the server doesn't know where your cameras are, so it has
+     no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
+     settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
+     follows when you come back. With several properties and a location on only some, the banner names the ones
+     without (such as *No location set for West Fork and North ridge*) and says which property the sits below are
+     for. With no location at all there are no sits (**No sits until the location is set**), or the cards say
+     **Location needed** in their right column. With a share key, the banner says the server's owner hasn't set it
+     yet: only the owner can.
 5. **Tap a best sit** (the whole card is one button; the **›** on its right says so)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
    under it, and it scrolls into view.

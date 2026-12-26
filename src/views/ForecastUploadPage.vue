@@ -7,7 +7,7 @@
 // any folder or SD card), the screen stays on while they upload, and with several storages, Save to picks one.
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { onIonViewDidEnter, onIonViewWillLeave } from '@ionic/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiSection from '../components/ui/UiSection.vue';
@@ -39,6 +39,9 @@ const run = ref<RunState | null>(null);
 const last = ref<RunState | null>(null);
 const busy = ref(false);
 const message = ref<string | null>(null);
+/** Upload was tapped with no camera picked: said under the picker until one is. */
+const needCamera = ref(false);
+const cameraEl = ref<HTMLSelectElement | null>(null);
 /** The last run, cut off by the app closing (see markRun): told once, until dismissed or the next upload. */
 const cutOff = ref<RunMark | null>(null);
 let ctrl: AbortController | null = null;
@@ -91,6 +94,7 @@ function followCamera(): boolean {
 }
 
 watch(camera, () => {
+  needCamera.value = false;
   if (!busy.value && followCamera()) void load();
 });
 
@@ -161,7 +165,14 @@ async function upload() {
   const i = info.value;
   if (!i || !picked.value.length || busy.value) return;
   if (!camera.value) {
-    message.value = 'Pick the camera these photos are from.';
+    // said at the picker itself, and the picker is brought back into view: on a short phone it has scrolled off
+    // the top by the time Upload is tapped, and a message under the button would point at something out of sight
+    message.value = null;
+    needCamera.value = true;
+    await nextTick();
+    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cameraEl.value?.scrollIntoView?.({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    cameraEl.value?.focus?.({ preventScroll: true });
     return;
   }
   let name = camName.value;
@@ -299,11 +310,12 @@ function again() {
 
         <UiSection title="Which camera are they from?">
           <div class="pad col">
-            <select v-model="camera" class="field" aria-label="Camera" data-test="camera" :disabled="busy">
+            <select ref="cameraEl" v-model="camera" class="field" :class="{ needed: needCamera }" aria-label="Camera" data-test="camera" :disabled="busy" :aria-invalid="needCamera || undefined">
               <option v-if="!camera" value="" disabled>Pick a camera…</option>
               <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}</option>
               <option :value="NEW">New camera…</option>
             </select>
+            <p v-if="needCamera" class="err small" role="alert" data-test="camera-needed">Pick the camera these photos are from.</p>
             <input
               v-if="camera === NEW"
               v-model="newName"
@@ -458,6 +470,9 @@ function again() {
 }
 .err {
   color: var(--ch-danger);
+}
+.field.needed {
+  border-color: var(--ch-danger);
 }
 .field {
   font: inherit;
