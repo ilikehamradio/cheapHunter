@@ -4,7 +4,7 @@
  * models (the server downloads and checks them itself), a progress bar with the time left, Stop, and the files.
  * Your own species model and the re-check after a model change open the server's usual page.
  */
-import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
+import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
@@ -72,7 +72,8 @@ async function act(what: 'download' | 'stop' | 'check') {
     busy.value = '';
   }
 }
-const usualPage = () => location.assign('/#settings/advanced');
+const router = useIonRouter();
+const speciesPage = () => router.push('/settings/models/species');
 </script>
 
 <template>
@@ -122,7 +123,7 @@ const usualPage = () => location.assign('/#settings/advanced');
         Made by Microsoft AI for Good Lab (MegaDetector, Apache-2.0) and the Imageomics Institute (BioCLIP 2, MIT)<template v-if="data.embedder">. Telling species apart with: {{ data.embedder }}</template>. The server downloads them from this project’s GitHub releases and checks every file before using it. Nothing about you, your location or your photos is sent.
       </p>
       <UiSection title="More">
-        <UiRow label="Your own species model, and checking photos again" sub="Opens the server’s usual page. You stay signed in." icon="cog-outline" data-test="models-usual" @click="usualPage" />
+        <UiRow label="Species model and re-check" sub="Your own species model, and checking photos again" icon="cog-outline" data-test="models-species" @click="speciesPage" />
       </UiSection>
     </template>
   </AppPage>

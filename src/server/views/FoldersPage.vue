@@ -103,7 +103,7 @@ async function save() {
           <UiButton title="Save" :disabled="!changed.length" :loading="saving" data-test="folders-save" @click="save" />
           <UiButton title="Look again" kind="ghost" icon="refresh" :disabled="saving" data-test="folders-fresh" @click="load(true)" />
         </div>
-        <p class="hint">Moving loose photos into a camera’s folder (tidying) still opens on the server’s usual page.</p>
+        
       </div>
     </template>
   </AppPage>

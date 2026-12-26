@@ -32,6 +32,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/settings/photos/add', component: () => import('./views/PhotoAddPage.vue'), meta: { admin: true } },
   { path: '/settings/photos/folders', component: () => import('./views/FoldersPage.vue'), meta: { admin: true } },
   { path: '/settings/models', component: () => import('./views/ModelsPage.vue'), meta: { admin: true } },
+  { path: '/settings/models/species', component: () => import('./views/SpeciesModelPage.vue'), meta: { admin: true } },
   { path: '/settings/sync', component: () => import('./views/SyncPage.vue'), meta: { admin: true } },
   { path: '/setup', component: () => import('./views/SetupPage.vue'), meta: { open: true } },
   { path: '/teach', component: () => import('./views/TeachPage.vue'), meta: { admin: true } },

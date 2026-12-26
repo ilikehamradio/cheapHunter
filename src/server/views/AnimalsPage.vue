@@ -5,7 +5,7 @@
  * flips go to the server as one save, and a save the server turns down flips back with the reason. The server then
  * relabels the stored photos by itself; one line says how that's going.
  */
-import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
+import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, reactive, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiRow from '../../components/ui/UiRow.vue';
@@ -103,7 +103,8 @@ onIonViewDidLeave(() => {
   pollTimer = null;
 });
 
-const usualPage = () => location.assign('/#settings/advanced');
+const router = useIonRouter();
+const modelsPage = () => router.push('/settings/models');
 const relabel = computed(() => (data.value ? relabelLine(data.value) : ''));
 </script>
 
@@ -118,7 +119,7 @@ const relabel = computed(() => (data.value ? relabelLine(data.value) : ''));
     <p v-if="error" class="err" role="alert" data-test="animals-error">{{ error }}</p>
     <template v-if="data">
       <UiSection v-if="!data.classified" title="Needs a look">
-        <UiRow label="Download the animal models" sub="Animals aren’t told apart until then. Your choices here apply once they are." icon="alert-outline" icon-color="var(--ch-accent)" data-test="animals-nomodel" @click="usualPage" />
+        <UiRow label="Download the animal models" sub="Animals aren’t told apart until then. Your choices here apply once they are." icon="alert-outline" icon-color="var(--ch-accent)" data-test="animals-nomodel" @click="modelsPage" />
       </UiSection>
       <UiSection title="In your area">
         <div class="grid" data-test="animals-list">
