@@ -614,8 +614,9 @@ export function explainError(e: unknown): string {
   // Android's certificate check: a self-signed certificate, or one for another name
   if (/trust anchor|certpath|certification path|self.signed|hostname .* not verified|SSLHandshake|SSLPeerUnverified|ERR_CERT/i.test(m))
     return "The server's https certificate isn't one this phone trusts (self-signed, expired or for another name). Cheap Hunter needs a real certificate: see the server's setup guide.";
-  // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …")
-  if (/failed to fetch|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
+  // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …"); a
+  // desktop runtime's fetch (Electron, Node's undici) says "fetch failed"
+  if (/failed to fetch|fetch failed|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
   return m;
 }
 
