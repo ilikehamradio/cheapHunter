@@ -15,6 +15,9 @@ export const PHOTO_ROUTES = [
   'GET /web/api/admin/sources',
   'POST /web/api/admin/sources/remotes',
   'DELETE /web/api/admin/sources/remotes/{name}',
+  'GET /web/api/admin/sources/remotes/{name}',
+  'PUT /web/api/admin/sources/remotes/{name}',
+  'POST /web/api/admin/sources/sharelink/change',
   'POST /web/api/admin/sources/sftp/hostkey',
   'GET /web/api/admin/sources/plain-warning',
   'POST /web/api/admin/sources/oauth/start',
@@ -53,7 +56,7 @@ const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 // ---------------------------------------------------------------- what the server reads now, and what it offers
 
 export type Storage = { id: number; name: string; where: string; isDefault: boolean; reading: boolean; ok: boolean; error: string; photos: number; writable: boolean; spec: string };
-export type Remote = { name: string; label: string; kind: 'link' | 'oauth' | 'form' | 'other'; connected: boolean; current: boolean; problem: string };
+export type Remote = { name: string; label: string; kind: 'link' | 'oauth' | 'form' | 'other'; connected: boolean; current: boolean; problem: string; provider: string; hasPassword: boolean; ownApp: boolean };
 export type Choice = { key: string; kind: 'here' | 'form' | 'oauth'; label: string; blurb: string; group: string };
 export type Field = { name: string; label: string; kind: 'text' | 'password' | 'check' | 'select' | 'textarea'; required: boolean; value: string; placeholder: string; help: string; choices: { value: string; label: string }[]; secret: boolean };
 export type Provider = { label: string; fields: Field[]; note: string; tip: string; hostkey: boolean; plain: string };
@@ -144,7 +147,7 @@ export function normalizeSources(raw: unknown): Sources {
       .map(obj)
       .filter((x) => NAME.test(text(x.name)))
       .slice(0, 50)
-      .map((x) => ({ name: text(x.name), label: text(x.label, 120) || text(x.name), kind: x.edit === 'link' || x.share_link ? 'link' : x.edit === 'oauth' ? 'oauth' : x.edit === 'form' ? 'form' : 'other', connected: x.connected !== false, current: x.current === true, problem: text(x.problem, 300) })),
+      .map((x) => ({ name: text(x.name), label: text(x.label, 120) || text(x.name), kind: x.edit === 'link' || x.share_link ? 'link' : x.edit === 'oauth' ? 'oauth' : x.edit === 'form' ? 'form' : 'other', connected: x.connected !== false, current: x.current === true, problem: text(x.problem, 300), provider: KEY.test(text(x.provider)) ? text(x.provider) : '', hasPassword: x.has_password === true, ownApp: text(x.client_id, 300) !== '' })),
     choices,
     groups: arr(r.groups).map((g) => text(g, 60)).filter(Boolean).slice(0, 12),
     providers,
@@ -167,19 +170,33 @@ export function storageLine(s: Storage): string {
 }
 
 /** The values to send for a connection form, or the first thing that's missing. Check boxes go as true/false. */
-export function formValues(p: Provider, typed: Record<string, string>): { fields: Record<string, unknown> } | { problem: string } {
+export function formValues(p: Provider, typed: Record<string, string>, saved: string[] = []): { fields: Record<string, unknown> } | { problem: string } {
   const fields: Record<string, unknown> = {};
   for (const f of p.fields) {
     const v = typed[f.name] ?? '';
     if (f.kind === 'check') fields[f.name] = v === 'true';
     else {
-      if (f.required && !v.trim()) return { problem: `Fill in “${f.label}”.` };
+      if (f.required && !v.trim() && !(f.secret && saved.includes(f.name))) return { problem: `Fill in “${f.label}”.` };
       if (v.length > 20000) return { problem: `“${f.label}” is too long.` };
       fields[f.name] = f.secret ? v : v.trim();
     }
   }
   return { fields };
 }
+/** A saved connection's values for its Change form: never a secret, only which ones are saved. */
+export type EditForm = { provider: string; values: Record<string, string>; saved: string[] };
+export function normalizeEdit(raw: unknown): EditForm | null {
+  const r = obj(raw), provider = text(r.provider);
+  if (!KEY.test(provider)) return null;
+  const values: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj(r.values)).slice(0, 60)) {
+    if (!KEY.test(k)) continue;
+    values[k] = v === true ? 'true' : typeof v === 'number' && Number.isFinite(v) ? String(v) : typeof v === 'string' ? v.slice(0, 20000) : '';
+  }
+  return { provider, values, saved: arr(r.saved).map((x) => text(x)).filter((k) => KEY.test(k)).slice(0, 30) };
+}
+/** What changing a share link did. */
+export type LinkChanged = { linkChanged: boolean; changed: boolean; start: string };
 /** The host of an address typed with http:// (sent unencrypted: the server's warning is shown), '' when unreadable, null when it isn't one. */
 export function plainHost(typed: Record<string, string>): string | null {
   const v = (typed.url || typed.endpoint || '').trim();
@@ -344,8 +361,18 @@ export function createPhotosClient(base: string, http: PhotosHttp = { getJson, p
     },
     removeConnection: async (name: string) => void (await http.deleteJson(at(`/sources/remotes/${enc(name)}`), opts(60000))),
     // cloud sign-in: the server makes the address of the service's own sign-in page; this page never opens it by itself
-    signInStart: async (provider: string) => text(obj(await http.postJson(at('/sources/oauth/start'), { provider, client_id: '', client_secret: '', replace: '' }, opts(60000))).auth_url, 4000),
-    signInFinish: async (url: string) => text(obj(await http.postJson(at('/sources/oauth/finish'), { url }, opts(120000))).name, 64),
+    signInStart: async (provider: string, own: { id: string; secret: string } = { id: '', secret: '' }, replace = '') => text(obj(await http.postJson(at('/sources/oauth/start'), { provider, client_id: own.id.trim().slice(0, 300), client_secret: own.secret.slice(0, 300), replace }, opts(60000))).auth_url, 4000),
+    signInFinish: async (url: string) => {
+      const r = obj(await http.postJson(at('/sources/oauth/finish'), { url }, opts(120000)));
+      return { name: text(r.name, 64), changed: r.changed === true };
+    },
+    // change a saved connection: tested by the server before it's kept
+    editForm: async (name: string) => normalizeEdit(await http.getJson(at(`/sources/remotes/${enc(name)}`), opts())),
+    saveConnection: async (name: string, provider: string, fields: Record<string, unknown>, clear: string[]) => void (await http.putJson(at(`/sources/remotes/${enc(name)}`), { provider, fields, clear }, opts(SLOW))),
+    linkChange: async (name: string, url: string, password: string, version: number, accept: boolean, plainOk: boolean): Promise<LinkChanged> => {
+      const r = obj(await http.postJson(at('/sources/sharelink/change'), { name, url, password, accept, disclaimer_version: version, plain_ok: plainOk }, opts(SLOW)));
+      return { linkChanged: r.link_changed === true, changed: r.changed === true, start: text(r.start, 1000) };
+    },
     signInCancel: async () => void (await http.postJson(at('/sources/oauth/cancel'), {}, opts())),
     // a share link
     linkCheck: async (url: string) => normalizeLink(await http.postJson(at('/sources/sharelink/check'), { url }, opts())),

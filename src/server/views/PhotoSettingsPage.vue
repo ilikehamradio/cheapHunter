@@ -161,9 +161,11 @@ async function addKey() {
             </div>
             <div v-else class="btns">
               <UiButton v-if="r.connected" title="Choose a folder" kind="secondary" icon="folder-outline" data-test="remote-folder" @click="router.push(`/settings/photos/add?connection=${encodeURIComponent(r.name)}`)" />
+              <UiButton v-if="r.kind !== 'other'" :title="r.kind === 'oauth' ? 'Sign in again' : 'Change'" kind="secondary" icon="key-outline" data-test="remote-change" @click="router.push(`/settings/photos/add?change=${encodeURIComponent(r.name)}`)" />
               <UiButton title="Remove" kind="ghost" data-test="remote-remove" @click="removing = `r:${r.name}`" />
             </div>
-            <p class="hint">To change a password or sign in again, remove the connection and add it again.</p>
+            <p v-if="r.kind === 'oauth'" class="hint" data-test="remote-app">{{ r.ownApp ? 'Signed in with your own sign-in app.' : 'Signed in with the standard sign-in app.' }}</p>
+            <p v-else-if="r.kind === 'other'" class="hint">To change this one, remove it and add it again.</p>
             <p v-if="problem" class="bad" role="alert">{{ problem }}</p>
           </div>
         </template>

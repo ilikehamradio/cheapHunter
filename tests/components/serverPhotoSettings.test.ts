@@ -11,7 +11,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 }));
 
 import { SERVER_SECTIONS } from '../../src/server/nav';
-import { choiceGroups, firstCamera, folderPicks, formValues, gb, lookedLine, NEW_CAMERA, normalizeFolders, normalizeKeeping, normalizeLink, normalizeListing, normalizeSources, normalizeTest, PHOTO_ROUTES, plainHost, specFor, storageLine } from '../../src/server/photos';
+import { choiceGroups, firstCamera, folderPicks, formValues, gb, lookedLine, NEW_CAMERA, normalizeEdit, normalizeFolders, normalizeKeeping, normalizeLink, normalizeListing, normalizeSources, normalizeTest, PHOTO_ROUTES, plainHost, specFor, storageLine } from '../../src/server/photos';
 import FoldersPage from '../../src/server/views/FoldersPage.vue';
 import PhotoAddPage from '../../src/server/views/PhotoAddPage.vue';
 import PhotoSettingsPage from '../../src/server/views/PhotoSettingsPage.vue';
@@ -395,5 +395,153 @@ describe('place names', () => {
     expect(placeName({ short: 'Example Drive', name: 'Example Drive' })).toBe('Example Drive');
     expect(placeName({ name: 'x'.repeat(300) }).length).toBeLessThan(61);
     expect([placeName(null), placeName(7), placeName({ short: 4, name: [] })]).toEqual(['', '', '']);
+  });
+});
+
+describe('Change a saved connection', () => {
+  const REMOTES = [
+    { name: 'nas', label: 'Home NAS', edit: 'form', connected: true },
+    { name: 'drive', label: 'Example Drive', edit: 'oauth', provider: 'drive', connected: true, client_id: '' },
+    { name: 'link1', label: 'Shared folder', edit: 'link', share_link: true, has_password: true, connected: true },
+    { name: 'odd', label: 'Old kind', edit: null, connected: true },
+  ];
+  const sources = (c: Call) => (c.path === '/sources' && c.method === 'GET' ? { body: { ...SOURCES, remotes: REMOTES } } : undefined);
+  const EDIT = { name: 'nas', provider: 'sftp', values: { host: 'nas.example.com', port: 22, pass: 'never-sent' }, saved: ['pass'] };
+  const page = async (change: unknown, more: (c: Call) => { status?: number; body?: unknown } | undefined = () => undefined) => {
+    nav.query = { change };
+    answer = (c) => more(c) ?? sources(c) ?? (c.path === '/sources/remotes/nas' && c.method === 'GET' ? { body: EDIT } : undefined);
+    const w = mount(PhotoAddPage);
+    await flushPromises();
+    return w;
+  };
+  test('what the server sends for the form is cleaned: no junk, never a secret it didn’t mark', () => {
+    for (const j of JUNK) expect(normalizeEdit(j)).toBeNull();
+    expect(normalizeEdit({ provider: 'NOT OK' })).toBeNull();
+    expect(normalizeEdit({ provider: 'sftp', values: { host: 'h', port: 22, ok: true, 'bad key': 'x', odd: { a: 1 } }, saved: ['pass', 5, 'bad key'] })).toEqual({ provider: 'sftp', values: { host: 'h', port: '22', ok: 'true', odd: '' }, saved: ['pass'] });
+    const p = normalizeSources({ providers: { x: { fields: [{ name: 'pass', label: 'Password', kind: 'password', required: true }] } } }).providers.x;
+    expect(formValues(p, {})).toEqual({ problem: 'Fill in “Password”.' });
+    expect(formValues(p, {}, ['pass'])).toEqual({ fields: { pass: '' } });
+  });
+  test('the Photos screen offers Change on a connection, by its kind', async () => {
+    answer = sources;
+    nav.query = {};
+    const w = mount(PhotoSettingsPage);
+    await flushPromises();
+    await w.get('[data-test="remote-drive"]').trigger('click');
+    expect(w.get('[data-test="remote-change"]').text()).toBe('Sign in again');
+    expect(w.get('[data-test="remote-app"]').text()).toBe('Signed in with the standard sign-in app.');
+    await w.get('[data-test="remote-change"]').trigger('click');
+    expect(nav.push).toHaveBeenCalledWith('/settings/photos/add?change=drive');
+    await w.get('[data-test="remote-odd"]').trigger('click');
+    expect(w.find('[data-test="remote-change"]').exists()).toBe(false);
+  });
+  test('a form connection: saved values are filled in, a saved password is kept when left empty, the same server isn’t asked for its key again', async () => {
+    const w = await page('nas');
+    expect(w.get('[data-test="change-note"]').text()).toContain('if the test fails, the saved settings stay');
+    expect((w.get('[data-test="field-host"]').element as HTMLInputElement).value).toBe('nas.example.com');
+    const pass = w.get('[data-test="field-pass"]').element as HTMLInputElement;
+    expect([pass.value, pass.placeholder]).toEqual(['', 'Saved: leave empty to keep it']);
+    await w.get('[data-test="add-form"]').trigger('submit');
+    await flushPromises();
+    expect(of('POST', '/sources/sftp/hostkey')).toHaveLength(0);
+    expect(of('PUT', '/sources/remotes/nas')[0].body).toEqual({ provider: 'sftp', fields: { host: 'nas.example.com', port: '22', pass: '' }, clear: [] });
+    expect(of('POST', '/sources/remotes')).toHaveLength(0);
+    expect(nav.navigate).toHaveBeenCalledWith('/settings/photos', 'back', 'replace');
+  });
+  test('another address is another server: its key is shown and trusted first; “Remove the saved password” is sent', async () => {
+    const w = await page('nas', (c) => (c.path === '/sources/sftp/hostkey' ? { body: { host: 'other.example.com', port: 22, fingerprint: 'SHA256:madeup', key_type: 'ed25519' } } : undefined));
+    await w.get('[data-test="field-host"]').setValue('other.example.com');
+    await w.get('[data-test="clear-pass"]').setValue(true);
+    await w.get('[data-test="add-form"]').trigger('submit');
+    await flushPromises();
+    expect(w.get('[data-test="add-hostkey"]').text()).toContain('SHA256:madeup');
+    expect(of('PUT', '/sources/remotes/nas')).toHaveLength(0);
+    await w.get('[data-test="add-trust"]').setValue(true);
+    await w.get('[data-test="add-form"]').trigger('submit');
+    await flushPromises();
+    expect(of('PUT', '/sources/remotes/nas')[0].body).toEqual({ provider: 'sftp', fields: { host: 'other.example.com', port: '22', pass: '', host_key_fingerprint: 'SHA256:madeup' }, clear: ['pass'] });
+  });
+  test('a failed test keeps the saved settings and clears what was typed as a password', async () => {
+    const w = await page('nas', (c) => (c.method === 'PUT' ? { status: 400, body: { detail: 'the password was refused' } } : undefined));
+    await w.get('[data-test="field-pass"]').setValue('typed-secret');
+    await w.get('[data-test="add-form"]').trigger('submit');
+    await flushPromises();
+    expect(w.get('[data-test="add-problem"]').text()).toBe('Not changed: the saved settings are kept. The password was refused.');
+    expect((w.get('[data-test="field-pass"]').element as HTMLInputElement).value).toBe('');
+    expect(nav.navigate).not.toHaveBeenCalled();
+  });
+  test.each(['gone', 'odd', ['nas'], 7, '../x'])('a connection that can’t be changed (%j) says so or shows the first screen, and sends nothing', async (change) => {
+    const w = await page(change);
+    expect(w.find('[data-test="add-form"]').exists()).toBe(false);
+    expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
+  });
+  test('a form the server no longer knows says so', async () => {
+    const w = await page('nas', (c) => (c.path === '/sources/remotes/nas' ? { body: { provider: 'gopher', values: {} } } : undefined));
+    expect(w.get('[data-test="add-error"]').text()).toContain('can’t be changed here');
+    expect(w.find('[data-test="add-form"]').exists()).toBe(false);
+  });
+  test('a cloud connection signs in again under its own name; your own app’s ID is under Advanced', async () => {
+    const w = await page('drive', (c) => (c.path === '/sources/oauth/start' ? { body: { auth_url: 'https://accounts.example.com/auth?made=up' } } : c.path === '/sources/oauth/finish' ? { body: { name: 'drive', changed: true } } : undefined));
+    expect(w.get('[data-test="add-signin"]').text()).toContain('Sign in again: Example Drive');
+    expect(w.find('[data-test="signin-client-id"]').exists()).toBe(false);
+    await w.get('[data-test="signin-advanced"]').trigger('click');
+    expect(w.get('[data-test="signin-drive-note"]').text()).toContain('retired during 2026');
+    await w.get('[data-test="signin-client-secret"]').setValue('made-up-secret');
+    await w.get('[data-test="signin-start"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="add-problem"]').text()).toBe('Type your app’s client ID too, or clear the secret.');
+    expect(of('POST', '/sources/oauth/start')).toHaveLength(0);
+    await w.get('[data-test="signin-client-id"]').setValue(' made-up-id.apps.example.com ');
+    await w.get('[data-test="signin-start"]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/sources/oauth/start')[0].body).toEqual({ provider: 'drive', client_id: 'made-up-id.apps.example.com', client_secret: 'made-up-secret', replace: 'drive' });
+    expect(opened).not.toHaveBeenCalled();
+    await w.get('[data-test="signin-pasted"]').setValue('http://localhost:53682/?state=made&code=up');
+    await w.get('[data-test="signin-finish"]').trigger('click');
+    await flushPromises();
+    expect(of('GET', '/sources/browse')).toHaveLength(0);
+    expect(nav.navigate).toHaveBeenCalledWith('/settings/photos', 'back', 'replace');
+  });
+  test('a new sign-in without Advanced sends no app of its own', async () => {
+    nav.query = {};
+    answer = (c) => (c.path === '/sources/oauth/start' ? { body: { auth_url: 'https://accounts.example.com/auth' } } : undefined);
+    const w = mount(PhotoAddPage);
+    await flushPromises();
+    await w.get('[data-test="add-oauth-drive"]').trigger('click');
+    await w.get('[data-test="signin-start"]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/sources/oauth/start')[0].body).toEqual({ provider: 'drive', client_id: '', client_secret: '', replace: '' });
+  });
+  test('a share link: only a password needs no warning; a new link needs it accepted, then its folder is chosen', async () => {
+    const w = await page('link1', (c) => (c.path === '/sources/sharelink/change' ? { body: c.body.url ? { name: 'link1', changed: true, link_changed: true, start: '' } : { name: 'link1', changed: true } } : c.path === '/sources/browse' ? { body: { path: '', dirs: [], jpgs: 2 } } : undefined));
+    expect(w.get('[data-test="add-relink"]').text()).toContain('one is saved: leave empty to keep it');
+    await w.get('[data-test="add-relink"]').trigger('submit');
+    expect(w.get('[data-test="add-problem"]').text()).toBe('Paste a new link or type its password first.');
+    expect(w.find('[data-test="link-warning"]').exists()).toBe(false);
+    await w.get('[data-test="relink-password"]').setValue('made-up');
+    await w.get('[data-test="add-relink"]').trigger('submit');
+    await flushPromises();
+    expect(of('POST', '/sources/sharelink/change')[0].body).toEqual({ name: 'link1', url: '', password: 'made-up', accept: false, disclaimer_version: 3, plain_ok: false });
+    expect(nav.navigate).toHaveBeenCalledWith('/settings/photos', 'back', 'replace');
+
+    await w.get('[data-test="relink-url"]').setValue('http://cloud.example.com/s/madeup');
+    expect(w.get('[data-test="relink-save"]').attributes('disabled')).toBeDefined();
+    await w.get('[data-test="link-accept"]').setValue(true);
+    await w.get('[data-test="add-relink"]').trigger('submit');
+    expect(w.get('[data-test="add-problem"]').text()).toContain('Send it unencrypted');
+    await w.get('[data-test="relink-plain"]').setValue(true);
+    await w.get('[data-test="add-relink"]').trigger('submit');
+    await flushPromises();
+    expect(of('POST', '/sources/sharelink/change')[1].body).toEqual({ name: 'link1', url: 'http://cloud.example.com/s/madeup', password: '', accept: true, disclaimer_version: 3, plain_ok: true });
+    expect(of('GET', '/sources/browse')[0].query).toBe('?remote=link1&path=');
+    expect(w.text()).toContain('2 photos right in this folder');
+  });
+  test('a refused link keeps the saved one and says why', async () => {
+    const w = await page('link1', (c) => (c.path === '/sources/sharelink/change' ? { status: 400, body: { detail: 'that link has no shared folder' } } : undefined));
+    await w.get('[data-test="relink-password"]').setValue('made-up');
+    await w.get('[data-test="add-relink"]').trigger('submit');
+    await flushPromises();
+    expect(w.get('[data-test="add-problem"]').text()).toBe('Not changed: the saved link is kept. That link has no shared folder.');
+    expect((w.get('[data-test="relink-password"]').element as HTMLInputElement).value).toBe('');
   });
 });

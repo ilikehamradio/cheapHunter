@@ -18,7 +18,7 @@ import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
 import { choiceGroups, createPhotosClient, formValues, lookedLine, plainHost, specFor, type Choice, type LinkLook, type Listing, type Looked, type Sources } from '../photos';
 
-type Step = 'choose' | 'form' | 'signin' | 'link' | 'folder';
+type Step = 'choose' | 'form' | 'signin' | 'link' | 'relink' | 'folder';
 const router = useIonRouter();
 const route = useRoute();
 const api = createPhotosClient(origin());
@@ -32,6 +32,17 @@ let localBase = '';
 
 const why = (e: unknown) => (e instanceof HttpError && e.detail ? `${e.detail[0].toUpperCase()}${e.detail.slice(1)}${/[.!?]$/.test(e.detail) ? '' : '.'}` : explainError(e));
 const groups = computed(() => (src.value ? choiceGroups(src.value) : []));
+
+// ---- changing a saved connection (?change=NAME): the same steps, kept under its name so the photos stay
+const change = ref('');
+const saved = ref<string[]>([]);
+const clear = reactive<Record<string, boolean>>({});
+const changing = computed(() => src.value?.remotes.find((r) => r.name === change.value) ?? null);
+const title = computed(() => (change.value ? 'Change a connection' : 'Add a place for photos'));
+const done = () => router.navigate('/settings/photos', 'back', 'replace');
+// ---- your own sign-in app (Advanced)
+const advanced = ref(false);
+const own = reactive({ id: '', secret: '' });
 
 // ---- a connection form (the server's fields)
 const provider = ref('');
@@ -61,6 +72,11 @@ const keepResults = ref(true);
 
 function reset() {
   for (const k of Object.keys(typed)) delete typed[k];
+  for (const k of Object.keys(clear)) delete clear[k];
+  saved.value = [];
+  advanced.value = false;
+  own.id = '';
+  own.secret = '';
   hostKey.value = null;
   trust.value = false;
   plainText.value = '';
@@ -78,10 +94,13 @@ function reset() {
 onIonViewWillEnter(async () => {
   open = true;
   reset();
+  change.value = '';
   step.value = 'choose';
   try {
     src.value = await api.sources();
     error.value = '';
+    const ch = typeof route.query.change === 'string' ? route.query.change : '';
+    if (ch) return void (await openChange(ch));
     const c = typeof route.query.connection === 'string' ? route.query.connection : '';
     if (c && src.value.remotes.some((r) => r.name === c)) await openFolder(c, '');
   } catch (e) {
@@ -93,7 +112,33 @@ onIonViewDidLeave(() => {
   reset();
 });
 
+/** Change on a connection: the form it was made with, a new sign-in that replaces the old one, or the share link's own step. */
+async function openChange(name: string) {
+  const r = src.value?.remotes.find((x) => x.name === name);
+  if (!r || r.kind === 'other') return void (error.value = 'That connection can’t be changed here. Remove it and add it again.');
+  change.value = name;
+  if (r.kind === 'link') return void (step.value = 'relink');
+  if (r.kind === 'oauth') {
+    cloud.value = src.value?.choices.find((c) => c.kind === 'oauth' && c.key === r.provider) ?? { key: r.provider, kind: 'oauth', label: r.label, blurb: '', group: '' };
+    if (!cloud.value.key) return void ((change.value = ''), (error.value = 'That connection can’t be changed here. Remove it and add it again.'));
+    return void (step.value = 'signin');
+  }
+  const f = await api.editForm(name);
+  const p = f && src.value?.providers[f.provider];
+  if (!f || !p) return void ((change.value = ''), (error.value = 'That connection can’t be changed here. Remove it and add it again.'));
+  provider.value = f.provider;
+  for (const x of p.fields) typed[x.name] = x.secret ? '' : (f.values[x.name] ?? '');
+  saved.value = f.saved;
+  savedServer = serverOf();
+  step.value = 'form';
+  void checkPlain();
+}
+/** SFTP: the same server and port as saved keeps the key it trusts; another one is confirmed again. */
+let savedServer = '';
+const serverOf = () => `${(typed.host ?? '').trim()}:${(typed.port ?? '').trim() || '22'}`;
+
 function back() {
+  if (change.value) return step.value === 'folder' && looked.value ? void (looked.value = null) : router.back();
   if (step.value === 'choose') return router.back();
   if (step.value === 'folder' && looked.value) return void (looked.value = null);
   reset();
@@ -126,25 +171,31 @@ async function checkPlain() {
 async function connect() {
   const p = spec.value;
   if (!p || busy.value) return;
-  const v = formValues(p, typed);
+  const v = formValues(p, typed, saved.value);
   if ('problem' in v) return void (problem.value = v.problem);
   await checkPlain();
   if (plainText.value && !plainOk.value) return void (problem.value = 'Read the warning above and turn on “Send it unencrypted”, or use an https:// address.');
   problem.value = '';
   busy.value = 'connect';
   try {
-    if (p.hostkey && !hostKey.value) {
+    if (p.hostkey && !hostKey.value && !(change.value && serverOf() === savedServer)) {
       hostKey.value = await api.hostKey(String(v.fields.host ?? ''), String(v.fields.port ?? ''));
       trust.value = false;
       return;
     }
-    if (p.hostkey && !trust.value) return void (problem.value = 'Compare the key above with your server’s, then turn on “It matches”.');
+    if (p.hostkey && hostKey.value && !trust.value) return void (problem.value = 'Compare the key above with your server’s, then turn on “It matches”.');
     const fields = { ...v.fields, ...(p.plain ? { plain_ok: plainOk.value } : {}), ...(hostKey.value ? { host_key_fingerprint: hostKey.value.fingerprint } : {}) };
+    if (change.value) {
+      await api.saveConnection(change.value, provider.value, fields, p.fields.filter((f) => f.secret && clear[f.name]).map((f) => f.name));
+      for (const f of p.fields) if (f.secret) typed[f.name] = '';
+      return done();
+    }
     const r = await api.connect(provider.value, fields);
     for (const f of p.fields) if (f.secret) typed[f.name] = '';
     await openFolder(r.name, r.start);
   } catch (e) {
-    problem.value = `Couldn’t connect. ${why(e)}`;
+    for (const f of spec.value?.fields ?? []) if (change.value && f.secret) typed[f.name] = '';
+    problem.value = change.value ? `Not changed: the saved settings are kept. ${why(e)}` : `Couldn’t connect. ${why(e)}`;
   } finally {
     busy.value = '';
   }
@@ -155,7 +206,9 @@ async function startSignIn() {
   busy.value = 'signin';
   problem.value = '';
   try {
-    const url = await api.signInStart(cloud.value.key);
+    if (advanced.value && !own.id.trim() && own.secret) throw new HttpError(400, 'Type your app’s client ID too, or clear the secret.');
+    const url = await api.signInStart(cloud.value.key, advanced.value ? { id: own.id, secret: own.secret } : undefined, change.value);
+    own.secret = '';
     if (!/^https:\/\//i.test(url)) throw new Error('The server didn’t give a sign-in address. Try again in a minute.');
     signInUrl.value = url;
   } catch (e) {
@@ -170,10 +223,11 @@ async function finishSignIn() {
   busy.value = 'finish';
   problem.value = '';
   try {
-    const name = await api.signInFinish(pasted.value.trim());
+    const r = await api.signInFinish(pasted.value.trim());
     pasted.value = '';
     signInUrl.value = '';
-    await openFolder(name, '');
+    if (r.changed || change.value) return done();
+    await openFolder(r.name, '');
   } catch (e) {
     problem.value = `Not signed in. ${why(e)}`;
   } finally {
@@ -219,6 +273,30 @@ async function addLink() {
     await openFolder(r.name, r.start);
   } catch (e) {
     problem.value = `Couldn’t connect. ${why(e)}`;
+  } finally {
+    busy.value = '';
+  }
+}
+
+/** A saved share link: a new link (its warning read again) or only its password. The server tests it before keeping it. */
+const newLink = computed(() => link.value.trim() !== '');
+async function saveLink() {
+  const d = src.value?.disclaimer;
+  if (busy.value || !change.value) return;
+  if (!newLink.value && !linkPassword.value) return void (problem.value = 'Paste a new link or type its password first.');
+  if (newLink.value && (!d || !accepted.value)) return void (problem.value = 'Read the warning and check the box under it first.');
+  if (newLink.value && /^http:\/\//i.test(link.value.trim()) && !plainOk.value) return void (problem.value = 'Check “Send it unencrypted”, or use an https:// link.');
+  busy.value = 'relink';
+  problem.value = '';
+  try {
+    const r = await api.linkChange(change.value, link.value.trim(), linkPassword.value, d?.version ?? 0, newLink.value && accepted.value, plainOk.value);
+    link.value = '';
+    linkPassword.value = '';
+    if (r.linkChanged) await openFolder(change.value, r.start);
+    else done();
+  } catch (e) {
+    linkPassword.value = '';
+    problem.value = `Not changed: the saved link is kept. ${why(e)}`;
   } finally {
     busy.value = '';
   }
@@ -278,7 +356,7 @@ async function finish(how: 'add' | 'use') {
 </script>
 
 <template>
-  <AppPage title="Add a place for photos" :on-back="back">
+  <AppPage :title="title" :on-back="back">
     <p v-if="error" class="err" role="alert" data-test="add-error">{{ error }}</p>
     <template v-if="src">
       <!-- 1: what kind of place -->
@@ -295,8 +373,9 @@ async function finish(how: 'add' | 'use') {
 
       <!-- 2a: your own server: the fields the server asks for -->
       <form v-else-if="step === 'form' && spec" class="card" data-test="add-form" @submit.prevent="connect">
-        <h2>{{ spec.label }}</h2>
-        <p v-if="spec.note" class="hint first">{{ spec.note }}</p>
+        <h2>{{ change ? `Change: ${spec.label}` : spec.label }}</h2>
+        <p v-if="change" class="hint first" data-test="change-note">Change what’s different, such as a new password. A saved password or key stays unless you type a new one. The server tests the connection before keeping it; if the test fails, the saved settings stay.</p>
+        <p v-else-if="spec.note" class="hint first">{{ spec.note }}</p>
         <template v-for="f in spec.fields" :key="f.name">
           <label v-if="f.kind === 'check'" class="check"><input v-model="typed[f.name]" type="checkbox" true-value="true" false-value="" :data-test="`field-${f.name}`" /> {{ f.label }}</label>
           <label v-else class="q">
@@ -304,10 +383,11 @@ async function finish(how: 'add' | 'use') {
             <select v-if="f.kind === 'select'" v-model="typed[f.name]" class="wide" :data-test="`field-${f.name}`">
               <option v-for="o in f.choices" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
-            <textarea v-else-if="f.kind === 'textarea'" v-model="typed[f.name]" class="ch-input mono" rows="4" spellcheck="false" autocapitalize="off" :placeholder="f.placeholder" :data-test="`field-${f.name}`" />
-            <input v-else v-model="typed[f.name]" class="ch-input" :type="f.kind === 'password' ? 'password' : 'text'" :autocomplete="f.kind === 'password' ? 'new-password' : 'off'" autocapitalize="off" spellcheck="false" :placeholder="f.placeholder" :data-test="`field-${f.name}`" @input="hostKey = null" />
+            <textarea v-else-if="f.kind === 'textarea'" v-model="typed[f.name]" class="ch-input mono" rows="4" spellcheck="false" autocapitalize="off" :placeholder="saved.includes(f.name) ? 'Saved: leave empty to keep it' : f.placeholder" :data-test="`field-${f.name}`" />
+            <input v-else v-model="typed[f.name]" class="ch-input" :type="f.kind === 'password' ? 'password' : 'text'" :autocomplete="f.kind === 'password' ? 'new-password' : 'off'" autocapitalize="off" spellcheck="false" :placeholder="saved.includes(f.name) ? 'Saved: leave empty to keep it' : f.placeholder" :data-test="`field-${f.name}`" @input="hostKey = null" />
             <span v-if="f.help" class="hint">{{ f.help }}</span>
           </label>
+          <label v-if="f.kind !== 'check' && f.secret && saved.includes(f.name) && !f.required" class="check"><input v-model="clear[f.name]" type="checkbox" :data-test="`clear-${f.name}`" /> Remove the saved {{ f.label.toLowerCase() }}</label>
         </template>
         <div v-if="plainText" class="box bad" data-test="add-plain">
           <p>{{ plainText }}</p>
@@ -322,17 +402,27 @@ async function finish(how: 'add' | 'use') {
         <p v-if="spec.tip" class="hint">{{ spec.tip }}</p>
         <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
         <div class="btns">
-          <UiButton :title="hostKey ? 'Trust and connect' : 'Connect'" :loading="busy === 'connect'" data-test="add-connect" />
+          <UiButton :title="change ? (hostKey ? 'Trust, test and save' : 'Test and save') : hostKey ? 'Trust and connect' : 'Connect'" :loading="busy === 'connect'" data-test="add-connect" />
           <UiButton title="Back" kind="ghost" type="button" @click="back" />
         </div>
       </form>
 
       <!-- 2b: a cloud service: its own sign-in page, opened by you -->
       <div v-else-if="step === 'signin' && cloud" class="card" data-test="add-signin">
-        <h2>{{ cloud.label }}</h2>
+        <h2>{{ change ? `Sign in again: ${cloud.label}` : cloud.label }}</h2>
         <template v-if="!signInUrl">
+          <p v-if="change" class="hint first" data-test="change-note">For a new account, a password change or your own app: sign in again. The connection keeps its place, so your photos and results stay; the old sign-in is replaced once the new one works.</p>
           <p>You sign in on {{ cloud.label }}’s own page, so your password never reaches this server. The server asks only to read: it can’t change or delete anything.</p>
           <p v-if="src.revoke[cloud.key]" class="hint">{{ src.revoke[cloud.key] }}</p>
+          <div class="adv">
+            <UiButton :title="advanced ? 'Use the standard sign-in app' : 'Advanced: use your own sign-in app'" kind="ghost" icon="cog-outline" data-test="signin-advanced" @click="advanced = !advanced" />
+            <template v-if="advanced">
+              <p class="hint">Only if you made your own app with {{ cloud.label }} (an “OAuth client”, type Desktop app). The steps are in the photo sources guide. Leave this closed to use the standard app.</p>
+              <p v-if="cloud.key === 'drive'" class="hint" data-test="signin-drive-note">The standard shared Google sign-in app is being retired during 2026. For a connection that keeps working, use your own app here.</p>
+              <label class="q"><span class="lab">Client ID</span><input v-model="own.id" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="300" data-test="signin-client-id" /></label>
+              <label class="q"><span class="lab">Client secret <span class="dim">(if your app has one)</span></span><input v-model="own.secret" class="ch-input" type="password" autocomplete="new-password" maxlength="300" data-test="signin-client-secret" /><span class="hint">Sent to this server once and kept there, never shown again.</span></label>
+            </template>
+          </div>
           <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
           <div class="btns">
             <UiButton title="Get the sign-in link" :loading="busy === 'signin'" data-test="signin-start" @click="startSignIn" />
@@ -385,7 +475,30 @@ async function finish(how: 'add' | 'use') {
         </div>
       </div>
 
-      <!-- 3: which folder, then what's in it -->
+<!-- a saved share link: a new link or its password -->
+      <form v-else-if="step === 'relink' && changing" class="card" data-test="add-relink" @submit.prevent="saveLink">
+        <h2>Change the share link</h2>
+        <p class="hint first">Paste a new link if the share was made again, or type its password if that changed. The server tests it before keeping it; if the test fails, the saved link stays. “{{ changing.label }}” keeps its place, so your photos and results stay.</p>
+        <label class="q"><span class="lab">New link <span class="dim">(leave empty to keep the saved one)</span></span><input v-model="link" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="https://cloud.example.com/s/…" data-test="relink-url" /></label>
+        <label class="q"><span class="lab">Link password <span class="dim">({{ changing.hasPassword ? 'one is saved: leave empty to keep it' : 'none saved' }})</span></span><input v-model="linkPassword" class="ch-input" type="password" autocomplete="new-password" data-test="relink-password" /></label>
+        <template v-if="newLink">
+          <label v-if="/^http:\/\//i.test(link.trim())" class="check"><input v-model="plainOk" type="checkbox" data-test="relink-plain" /> Send it unencrypted (this link starts with http://, so anyone on the way can read it)</label>
+          <div v-if="src.disclaimer" class="box bad" data-test="link-warning">
+            <h3>{{ src.disclaimer.title }}</h3>
+            <ul>
+              <li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li>
+            </ul>
+            <label class="check"><input v-model="accepted" type="checkbox" data-test="link-accept" /> {{ src.disclaimer.accept }}</label>
+          </div>
+        </template>
+        <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+        <div class="btns top">
+          <UiButton title="Test and save" :disabled="newLink && !accepted" :loading="busy === 'relink'" data-test="relink-save" />
+          <UiButton title="Back" kind="ghost" type="button" @click="back" />
+        </div>
+      </form>
+
+            <!-- 3: which folder, then what's in it -->
       <template v-else-if="step === 'folder'">
         <template v-if="!looked">
           <p class="lead">Open folders until you’re in the one that holds a folder per camera, then use it.</p>
@@ -452,6 +565,9 @@ async function finish(how: 'add' | 'use') {
 }
 .card p {
   margin: 0 0 10px;
+}
+.adv {
+  margin: 4px 0 10px;
 }
 .q {
   display: flex;
