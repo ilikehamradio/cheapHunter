@@ -116,11 +116,17 @@ export async function readBytes(path: string): Promise<ArrayBuffer | null> {
   }
   try {
     const r = await Filesystem.readFile({ path, directory: DIR });
-    return typeof r.data === 'string' ? fromBase64(r.data).buffer : await r.data.arrayBuffer();
+    if (typeof r.data !== 'string') return await r.data.arrayBuffer();
+    // In a browser a file written as text (writeText: a GPX export) comes back as that text, not as base64.
+    // Reading it as base64 failed, and every GPX export in the web app said "File not found".
+    return (isBase64(r.data) ? fromBase64(r.data) : new TextEncoder().encode(r.data)).buffer as ArrayBuffer;
   } catch {
     return null;
   }
 }
+
+/** Base64 as writeBytes stores it: only its letters, padded to a multiple of four. Text files (XML, JSON) never are. */
+export const isBase64 = (s: string) => s.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(s);
 
 /**
  * Copy a picked file (camera photo, gallery image, PDF) into app storage.
