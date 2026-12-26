@@ -366,7 +366,8 @@ async function main() {
       ...(LOCAL ? { proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } } : {}),
       headless: true, viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
       colorScheme: 'light', timezoneId: ZONE, locale: 'en-US', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
-      args: [`--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,${Buffer.from(NO_PRIVATE_TRAFFIC).toString('base64')}`],
+      // never both: Chromium would follow this rule and ignore the dead proxy above, which stops more
+      args: LOCAL ? [] : [`--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,${Buffer.from(NO_PRIVATE_TRAFFIC).toString('base64')}`],
     });
     await ctx.addInitScript(PHONE_CHROME);
     if (mockStorage) await ctx.addInitScript(MOCK_IMPORT_STREAM);
