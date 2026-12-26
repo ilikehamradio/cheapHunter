@@ -14,7 +14,7 @@ export const SETUP_ROUTES = [
   'GET /web/api/setup/check-url',
   'POST /web/api/setup/finish',
   'PUT /web/api/admin/settings',
-  'PATCH /api/v1/properties/{pid}',
+  'PATCH /api/v1/properties/{property_id}',
   'POST /web/api/admin/sources/test',
   'GET /web/api/admin/species',
   'GET /web/api/pairing',
