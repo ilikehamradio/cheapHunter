@@ -26,5 +26,11 @@ A newer server version? See [Find out when your forecast server has a new versio
 Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
 [See your server check photos again with a better animal model](see-photos-checked-again.md).
 
-"No location set: no weather forecast" means the server needs its location: tap it to set it in
-[Server settings](open-server-settings.md).
+**No location set: no sunrise, sunset, weather or week forecast** means the server needs its cameras' location: tap
+the row and [Server settings](open-server-settings.md) opens at **Location & time**. With several properties and a
+location on only some, the row names the ones without, such as **No location set for West Fork and North ridge**.
+The forecast shows the same as a red banner with **Set the location** (see
+[Read the trail-cam forecast](read-the-forecast.md)).
+
+If the server can't be used, the top of the screen says why instead of **Connected**: see
+[Test or disconnect your forecast server](check-or-change-the-pairing.md).

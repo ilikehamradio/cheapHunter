@@ -26,6 +26,14 @@ disclaimers: forecast-limits, regs, weather-credit
    enough yet on your photos** (it checked and the percentages were off). When deer activity swings a lot week to week, a card shows a range such as **about 15–43%** instead (the note says how
    wide and how often a range that wide held). Otherwise each card says **Checking…**,
    **More weeks needed** or **Not reliable yet** where the percent goes; how it compares with usual still shows.
+   - **No location set** (a red banner above Best sits): the server doesn't know where your cameras are, so it has
+     no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
+     settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
+     follows when you come back. With several properties and a location on only some, the banner names the ones
+     without (such as *No location set for West Fork and North ridge*) and says which property the sits below are
+     for. With no location at all there are no sits (**No sits until the location is set**), or the cards say
+     **Location needed** where the percent goes. With a share key, the banner says the server's owner hasn't set it
+     yet: only the owner can.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
    says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open

@@ -47,6 +47,8 @@ let down = new Set<string>();
 let removedKeys = new Set<string>();
 /** What GET /status answers instead of the status (a server error), or 0. */
 let statusFails = 0;
+/** What GET /forecast answers (null: 404, as before). */
+let forecastAnswer: any = null;
 /** What GET /recheck answers (null: an older server, 404), and the calls made to it. */
 let recheckState: any = null;
 const recheckCalls: { path: string; body: any; tok: string }[] = [];
@@ -67,6 +69,7 @@ beforeEach(async () => {
   down = new Set();
   removedKeys = new Set();
   statusFails = 0;
+  forecastAnswer = null;
   recheckState = null;
   recheckCalls.length = 0;
   alerts.length = 0;
@@ -82,6 +85,7 @@ beforeEach(async () => {
     if (path === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
     if (removedKeys.has(tok)) return res(401, { detail: 'Invalid or revoked access key' });
     if (path === '/api/v1/status' && statusFails) return res(statusFails, {});
+    if (path === '/api/v1/forecast' && forecastAnswer) return res(200, forecastAnswer);
     if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
     if (path === '/api/v1/status')
       return tok === 'test-token'
@@ -573,5 +577,41 @@ describe('one clear state when the server can\'t be used (M3, L4)', () => {
     const w2 = await show();
     expect(w2.find('[data-test="server-removed"]').exists()).toBe(false);
     expect(w2.get('[data-test="connected-section"]').text()).not.toContain('Not connected');
+  });
+});
+
+describe('no location on some properties only (M1): the Status row names them', () => {
+  const props = (...p: [string, unknown][]) => p.map(([name, location_set], i) => ({ property_id: i + 1, name, location_set, cameras: [] }));
+
+  test('a location on one of three: the two without are named, and it does not say the whole week has no forecast', async () => {
+    statusExtra = { location_set: false };
+    forecastAnswer = { status: 'ok', animals: {}, hours: [], location_missing: true, properties: props(['West Fork', false], ['Home place', true], ['North ridge', false]) };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const r = w.get('[data-test="no-location"]');
+    expect(r.text()).toContain('No location set for West Fork and North ridge');
+    expect(r.text()).toContain('No sunrise, sunset, weather or week forecast there');
+    expect(r.text()).not.toContain('No location set: no sunrise');
+    expect(r.element.tagName).toBe('BUTTON');
+  });
+
+  test.each([
+    ['no property has one', { status: 'ok', animals: {}, hours: [], location_missing: true, properties: props(['Home place', false]) }],
+    ['the forecast cannot be read (an older server, or none yet)', null],
+    ['the forecast is junk', { animals: 'x', properties: 'y', location_missing: 'maybe' }],
+    ['the properties have no names', { status: 'ok', animals: {}, properties: props(['', false], [5 as any, true]) }],
+  ])('%s: the plain row, as before', async (_what, fc) => {
+    statusExtra = { location_set: false };
+    forecastAnswer = fc;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.get('[data-test="no-location"]').text()).toContain('No location set: no sunrise, sunset, weather or week forecast');
+  });
+
+  test('a location set: no row, whatever the forecast says', async () => {
+    forecastAnswer = { status: 'ok', animals: {}, location_missing: true, properties: props(['West Fork', false], ['Home place', true]) };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="no-location"]').exists()).toBe(false);
   });
 });

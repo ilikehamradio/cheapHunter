@@ -14,7 +14,8 @@ import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
-  dayOnly, DowngradeBlocked, explainError, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadPairing, pair, refreshRole, waitingForCameraNote, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
+  dayOnly, DowngradeBlocked, explainError, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, pair, refreshRole, waitingForCameraNote,
+  type ForecastResponse, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
   openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
@@ -102,8 +103,19 @@ async function loadStatus() {
   } catch (e) {
     status.value = null; // offline: the tools below still show
     trouble.value = troubleOf(e);
+    return;
+  }
+  // the forecast itself, for what the status doesn't say (which properties have no location). Best effort: the
+  // saved copy when the server can't be asked, nothing when there is none; the rows that need it just aren't shown
+  try {
+    forecast.value = (await loadForecast()).forecast;
+  } catch {
+    forecast.value = null;
   }
 }
+/** The whole-server forecast, when it could be read (see loadStatus). */
+const forecast = ref<ForecastResponse | null>(null);
+const noLocation = computed(() => locationRow(status.value, forecast.value));
 
 async function retryStatus() {
   checking.value = true;
@@ -565,7 +577,7 @@ const cameras = computed(() => {
           <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
         </button>
       </div>
-      <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no sunrise, sunset, weather or week forecast" sub="Tap to set your cameras’ location in Server settings → Location & time." data-test="no-location" @click="busy || settings('location')" />
+      <UiRow v-if="noLocation" icon="alert-outline" :label="noLocation.label" :sub="noLocation.sub" data-test="no-location" @click="busy || settings('location')" />
       <UiRow
         v-if="waitingNote"
         icon="alert-outline"

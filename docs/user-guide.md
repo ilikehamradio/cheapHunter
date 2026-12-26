@@ -2205,6 +2205,14 @@ http. See the server's
    enough yet on your photos** (it checked and the percentages were off). When deer activity swings a lot week to week, a card shows a range such as **about 15–43%** instead (the note says how
    wide and how often a range that wide held). Otherwise each card says **Checking…**,
    **More weeks needed** or **Not reliable yet** where the percent goes; how it compares with usual still shows.
+   - **No location set** (a red banner above Best sits): the server doesn't know where your cameras are, so it has
+     no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
+     settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
+     follows when you come back. With several properties and a location on only some, the banner names the ones
+     without (such as *No location set for West Fork and North ridge*) and says which property the sits below are
+     for. With no location at all there are no sits (**No sits until the location is set**), or the cards say
+     **Location needed** where the percent goes. With a share key, the banner says the server's owner hasn't set it
+     yet: only the owner can.
 5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
    says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
@@ -2473,8 +2481,14 @@ A newer server version? See [Find out when your forecast server has a new versio
 Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
 [See your server check photos again with a better animal model](#see-your-server-check-photos-again-with-a-better-animal-model).
 
-"No location set: no weather forecast" means the server needs its location: tap it to set it in
-[Server settings](#change-your-servers-settings-from-the-app).
+**No location set: no sunrise, sunset, weather or week forecast** means the server needs its cameras' location: tap
+the row and [Server settings](#change-your-servers-settings-from-the-app) opens at **Location & time**. With several properties and a
+location on only some, the row names the ones without, such as **No location set for West Fork and North ridge**.
+The forecast shows the same as a red banner with **Set the location** (see
+[Read the trail-cam forecast](#read-the-trail-cam-forecast)).
+
+If the server can't be used, the top of the screen says why instead of **Connected**: see
+[Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server).
 
 [Back to contents](#contents)
 
@@ -2785,6 +2799,12 @@ Admin access key only.
 ![The server's own Settings page, on its Cameras & properties tab](images/forecast-server-settings.webp)
 
 - Android app: the page opens inside the app. Web app: it opens in a new browser tab.
+- **Set the location** on the forecast's red **No location set** banner (and the **No location set** row under
+  Status) opens this page straight at **Location & time**.
+- **Use my location** on that page fills in where you are. In the Android app, the app asks you first (and uses
+  Android's location permission); your position goes only to your own server's page and isn't kept after the screen
+  closes. If the server is paired over plain http, Android doesn't allow a page to ask for the location and the
+  page hides the button: type the location (or paste "lat, lon") instead, or set up https on the server.
 - The app signs the page in with a one-time code. Your key is never given to the page, and the page never shows it.
 - The page comes from your server and can show your own photos.
 - Downloads (such as saving a backup) need a browser: tap **Server settings in a browser** (see [Open the web control panel](#open-your-servers-web-control-panel)).

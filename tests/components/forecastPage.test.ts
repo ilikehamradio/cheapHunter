@@ -44,6 +44,16 @@ vi.mock('@ionic/vue', () => {
     actionSheetController: { create: vi.fn() },
   };
 });
+/** Server settings: how the page was opened (true: the in-app screen, closed again; false: a new tab), or the error it throws. */
+const serverPage = vi.hoisted(() => ({ closed: true as boolean, fails: null as Error | null, opened: [] as { url: string; section: string }[] }));
+vi.mock('../../src/lib/platform/serverPage', () => ({
+  openServerPage: vi.fn(async (url: string, _code: string, _title: string, section = '') => {
+    if (serverPage.fails) throw serverPage.fails;
+    serverPage.opened.push({ url, section });
+    return serverPage.closed;
+  }),
+  clearServerPage: vi.fn(async () => {}),
+}));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));
@@ -81,6 +91,9 @@ let unclaimed = false;
 let refuse = 0;
 /** What POST /refills got ("I was at a camera"). */
 let posts: any[] = [];
+/** How many times the forecast was asked for, and what POST /admin/web-signin answers. */
+let forecastAsked = 0;
+let signinStatus = 200;
 /** A photo a few minutes ago, in the server's local-time form. */
 const recentTs = (() => {
   const now = new Date();
@@ -102,6 +115,9 @@ beforeEach(async () => {
   unclaimed = false;
   refuse = 0;
   posts = [];
+  forecastAsked = 0;
+  signinStatus = 200;
+  Object.assign(serverPage, { closed: true, fails: null, opened: [] });
   forecastServer.blocked = null;
   resetLaunchStateForTests();
   (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
@@ -113,7 +129,11 @@ beforeEach(async () => {
     if (unclaimed) return res(503, { detail: "This server isn't set up yet.", setup_required: true, setup_url: '/setup' });
     if (refuse) return res(refuse, { detail: 'not allowed' });
     if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
-    if (path === '/api/v1/forecast') return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
+    if (path === '/api/v1/forecast') {
+      forecastAsked++;
+      return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
+    }
+    if (path === '/api/v1/admin/web-signin') return init.method === 'DELETE' ? res(200, {}) : res(tok === 'test-token' ? signinStatus : 403, { code: 'abc123', expires_in: 60 });
     if (path === '/api/v1/properties') return res(properties.status, properties.body);
     if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }], ...statusExtra }) : res(403, {});
     if (path === '/api/v1/refills' && init.method === 'POST') {
@@ -991,4 +1011,130 @@ test('no location set: a banner names it; the owner gets "Set the location", a s
   const g = await show();
   expect(g.get('[data-test="no-location"]').text()).toContain('owner hasn’t set');
   expect(g.find('[data-test="set-location"]').exists()).toBe(false);
+});
+
+describe('the no-location banner matches what is under it (M1, L5, L8)', () => {
+  const sit = (h: number, extra: Record<string, unknown> = {}) => ({ start: `${TOMORROW}T${String(h).padStart(2, '0')}:00:00`, end: `${TOMORROW}T${String(h + 2).padStart(2, '0')}:00:00`, p: 0.5, pct: 53, ratio: 4, ...extra });
+  /** Made-up: three properties, a location on one only; the sits (with percentages) are that one's. */
+  function mixed(windows = [sit(6, { property_id: 2, property: 'Home place' }), sit(16, { property_id: 2, property: 'Home place' })]) {
+    const saved = { deer: forecast.animals.deer_all, props: (forecast as any).properties };
+    onTestFinished(() => {
+      forecast.animals.deer_all = saved.deer;
+      (forecast as any).properties = saved.props;
+      delete (forecast as any).location_missing;
+      if (saved.props === undefined) delete (forecast as any).properties;
+    });
+    (forecast as any).location_missing = true;
+    (forecast as any).properties = [
+      { property_id: 1, name: 'West Fork', location_set: false, cameras: [] },
+      { property_id: 2, name: 'Home place', location_set: true, cameras: [] },
+      { property_id: 3, name: 'North ridge', location_set: false, cameras: [] },
+    ];
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: true, windows } as any;
+  }
+
+  test('a location on one of three properties: the banner names the two without, and does not say "no forecast" above sits with percentages', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const words = w.get('[data-test="no-location-words"]').text();
+    expect(words).toContain('No location set for West Fork and North ridge');
+    expect(words).toContain('The forecast below is for Home place.');
+    expect(words).not.toContain('Until then there’s no forecast for the coming week');
+    expect(w.findAll('[data-test="win"]')).toHaveLength(2);
+    expect(w.findAll('[data-test="win-p"]').map((p) => p.text())).toEqual(['53%', '53%']);
+    expect(w.find('[data-test="set-location"]').exists()).toBe(true);
+    expect(w.find('[data-test="sits-explained"]').exists()).toBe(true);
+  });
+
+  test('the same with a share key: the owner is named as the one to set it, no button', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    const words = w.get('[data-test="no-location-words"]').text();
+    expect(words).toContain('The server’s owner hasn’t set the location for West Fork and North ridge yet');
+    expect(words).toContain('The forecast below is for Home place.');
+    expect(w.find('[data-test="set-location"]').exists()).toBe(false);
+  });
+
+  test('no location anywhere and no sits: "no forecast for the coming week" is true, and nothing explains numbers that are not there (L8)', async () => {
+    mixed([]);
+    (forecast as any).properties = [{ property_id: 1, name: 'Home place', location_set: false, cameras: [] }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.get('[data-test="no-location-words"]').text()).toContain('Until then there’s no forecast for the coming week.');
+    expect(w.get('[data-test="no-sits-location"]').text()).toContain('No sits until the location is set');
+    expect(w.find('[data-test="sits-explained"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('Compared with a usual 2 hours');
+    expect(w.text()).not.toContain('the sits it rated best');
+  });
+
+  test('every property has its location: no banner at all', async () => {
+    mixed();
+    (forecast as any).location_missing = false;
+    (forecast as any).properties = [{ property_id: 2, name: 'Home place', location_set: true, cameras: [] }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="no-location"]').exists()).toBe(false);
+  });
+
+  test('Set the location in the app: opens Location & time, and the forecast is asked for again once the settings close', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const before = forecastAsked;
+    serverPage.closed = true;
+    await w.get('[data-test="set-location"]').trigger('click');
+    await flushPromises();
+    expect(serverPage.opened).toEqual([{ url: `${URL_}/app-signin`, section: 'location' }]);
+    expect(forecastAsked).toBe(before + 1);
+    expect(alerts).toEqual([]);
+  });
+
+  test('Set the location in the web app (a new tab): the forecast is not asked for until this page is looked at again (L5)', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const before = forecastAsked;
+    serverPage.closed = false;
+    await w.get('[data-test="set-location"]').trigger('click');
+    await flushPromises();
+    expect(serverPage.opened).toHaveLength(1);
+    expect(forecastAsked).toBe(before); // nothing has been set yet
+    // away in the settings tab, then back
+    const see = (v: 'hidden' | 'visible') => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    onTestFinished(() => see('visible'));
+    see('hidden');
+    await flushPromises();
+    expect(forecastAsked).toBe(before);
+    see('visible');
+    await flushPromises();
+    expect(forecastAsked).toBe(before + 1);
+    // once only
+    see('hidden');
+    see('visible');
+    await flushPromises();
+    expect(forecastAsked).toBe(before + 1);
+  });
+
+  test.each([
+    ['a server too old to open its settings', () => { signinStatus = 404; }, "Couldn't open the server's settings", /too old to open its settings here/],
+    ['a server error', () => { signinStatus = 500; }, "Couldn't open the server's settings", /The server had a problem/],
+    ['the page failing to open', () => { serverPage.fails = new Error('Failed to fetch'); }, "Couldn't open the server's settings", /Couldn't reach the server/],
+  ])('Set the location with %s: its own words, and the button works again (L5)', async (_what, arrange, header, message) => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    arrange();
+    const before = forecastAsked;
+    await w.get('[data-test="set-location"]').trigger('click');
+    await flushPromises();
+    expect(alerts.map((a) => a.header)).toEqual([header]);
+    expect(alerts[0].message).toMatch(message);
+    expect(forecastAsked).toBe(before);
+    expect(w.get('[data-test="set-location"]').attributes('disabled')).toBeUndefined();
+  });
 });
