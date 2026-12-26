@@ -88,6 +88,51 @@ export function migrateSettings(saved: Record<string, unknown>): Partial<Setting
   return out;
 }
 
+const CHOICES: Partial<Record<keyof SettingsData, readonly string[]>> = {
+  appearance: ['system', 'light', 'dark'],
+  basemap: ['topo', 'imagery', 'relief'],
+  units: ['imperial', 'metric'],
+  coordFormat: ['dd', 'dms', 'mgrs'],
+  navOrientation: ['north', 'facing'],
+  lastFollow: ['off', 'follow', 'headingUp'],
+};
+const RANGES: Partial<Record<keyof SettingsData, [number, number]>> = {
+  parcelOpacity: [0, 1],
+  shootingOffsetMin: [0, 120],
+  scentConeLengthM: [1, 10000],
+  lastZoom: [0, 24],
+  lastBearing: [-360, 360],
+  acceptedDisclaimerVersion: [0, 1e6],
+};
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * Only the saved values this version can use: each the same kind as its default (a number a finite number, a
+ * choice one of the choices), so a damaged copy, a hand-edited file or a backup from another version can't leave a
+ * setting the screens can't read. Anything else keeps its default.
+ */
+export function cleanSettings(saved: unknown): Partial<SettingsData> {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(saved as Record<string, unknown>)) {
+    if (!(k in DEFAULT_SETTINGS)) continue;
+    const key = k as keyof SettingsData;
+    const def = DEFAULT_SETTINGS[key];
+    if (key === 'lastCenter') {
+      if (Array.isArray(v) && v.length === 2 && finite(v[0]) && finite(v[1]) && Math.abs(v[0]) <= 180 && Math.abs(v[1]) <= 90) out[k] = [v[0], v[1]];
+    } else if (key === 'enabledSources') {
+      if (v && typeof v === 'object' && !Array.isArray(v))
+        out[k] = Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, b]) => typeof b === 'boolean'));
+    } else if (typeof def === 'number') {
+      const r = RANGES[key];
+      if (finite(v) && (!r || (v >= r[0] && v <= r[1]))) out[k] = v;
+    } else if (typeof def === 'string') {
+      if (typeof v === 'string' && (CHOICES[key] ?? [v]).includes(v)) out[k] = v;
+    } else if (typeof v === typeof def) out[k] = v;
+  }
+  return out as Partial<SettingsData>;
+}
+
 /** App settings. Reactive; changes are saved automatically once loaded. */
 export const settings = reactive<SettingsData>(structuredClone(DEFAULT_SETTINGS));
 
@@ -104,7 +149,7 @@ export async function loadSettings() {
   stopSaving?.();
   try {
     const { value } = await Preferences.get({ key: KEY });
-    Object.assign(settings, structuredClone(DEFAULT_SETTINGS), value ? migrateSettings(JSON.parse(value)) : {});
+    Object.assign(settings, structuredClone(DEFAULT_SETTINGS), value ? cleanSettings(migrateSettings(JSON.parse(value))) : {});
   } catch {
     Object.assign(settings, structuredClone(DEFAULT_SETTINGS));
   }

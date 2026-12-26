@@ -19,7 +19,7 @@ import { copiedFromData, fillWaypointPhotos, getDb, purgePrivateData } from './d
 import { parsePhotos } from './markups';
 import { readBytes, writeBytes } from './platform/files';
 import type { SqlValue } from './platform/sql';
-import { setSettings, settings, type SettingsData } from './settings';
+import { cleanSettings, migrateSettings, setSettings, settings, type SettingsData } from './settings';
 import { sanitizeCustomSource } from './sources';
 
 export const BACKUP_FORMAT = 'cheap-hunter-backup';
@@ -211,6 +211,27 @@ export const INCOMPLETE_BACKUP =
 /** A zip file's first bytes ("PK", 3, 4). */
 const looksLikeZip = (b: Uint8Array) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
 
+/** A value a database row can hold: text, a finite number or empty (true/false as 1/0); anything else is empty. */
+const cell = (v: unknown): SqlValue =>
+  typeof v === 'string' ? v : typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'boolean' ? (v ? 1 : 0) : null;
+
+/**
+ * The backup's tables as rows the restore can write: a table that isn't a list is left out, a row that isn't an
+ * item is skipped, and a value that isn't text or a number is left empty (a damaged or hand-edited backup, or one
+ * from another version). The items that are fine are still restored.
+ */
+function cleanTables(raw: unknown): Backup['tables'] {
+  const out: Backup['tables'] = {};
+  for (const [name, rows] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(TABLES as readonly string[]).includes(name) && name !== 'features') continue;
+    if (!Array.isArray(rows)) continue;
+    out[name as Table] = rows
+      .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r))
+      .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cell(v)])));
+  }
+  return out;
+}
+
 /** Read and check a backup zip (already decrypted) without changing anything. */
 export function readBackup(bytes: Uint8Array): { backup: Backup; files: Record<string, Uint8Array>; counts: BackupCounts } {
   if (isEncryptedBackup(bytes)) throw new Error('This backup is password protected.');
@@ -234,23 +255,34 @@ export function readBackup(bytes: Uint8Array): { backup: Backup; files: Record<s
     throw new Error("That file isn't a Cheap Hunter backup.");
   }
   if (backup.version > BACKUP_VERSION) throw new Error('This backup was made by a newer version of Cheap Hunter. Update the app, then try again.');
+  backup.tables = cleanTables(backup.tables);
   const files: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(entries)) if (SAFE_FILE.test(name)) files[name] = data;
   return { backup, files, counts: counts(backup, Object.keys(files).length) };
 }
 
 async function columnsOf(table: Table): Promise<Set<string>> {
+  return new Set((await tableInfo(table)).map((c) => c.name));
+}
+
+async function tableInfo(table: Table) {
   const db = await getDb();
-  return new Set((await db.all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
+  return db.all<{ name: string; notnull: number; dflt_value: SqlValue; pk: number }>(`PRAGMA table_info(${table})`);
 }
 
 /** Insert rows in chunks of multi-row INSERTs (fast for thousands of track points). */
-async function insertRows(table: Table, rows: Row[], verb: 'INSERT OR REPLACE' | 'INSERT OR IGNORE' | 'INSERT') {
-  if (!rows?.length) return;
-  const known = await columnsOf(table);
+async function insertRows(table: Table, rows: Row[], verb: 'INSERT OR REPLACE' | 'INSERT OR IGNORE' | 'INSERT'): Promise<number> {
+  if (!rows?.length) return 0;
+  const info = await tableInfo(table);
+  const known = new Set(info.map((c) => c.name));
+  // an item missing something it can't be without (a spot with no name, a damaged or hand-edited backup) is
+  // skipped, so the rest still restore instead of the whole restore stopping on a database error
+  const needed = info.filter((c) => c.notnull && c.dflt_value === null).map((c) => c.name);
+  rows = rows.filter((r) => needed.every((c) => r[c] !== null && r[c] !== undefined));
+  if (!rows.length) return 0;
   // only columns this version of the app has (ignores unknown keys from other versions)
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((c) => known.has(c));
-  if (!cols.length) return;
+  if (!cols.length) return 0;
   const db = await getDb();
   const per = Math.max(1, Math.floor(900 / cols.length));
   const stmts: [string, SqlValue[]][] = [];
@@ -261,6 +293,7 @@ async function insertRows(table: Table, rows: Row[], verb: 'INSERT OR REPLACE' |
     stmts.push([`${verb} INTO ${table} (${cols.join(',')}) VALUES ${chunk.map(() => ph).join(',')}`, params]);
   }
   await db.batch(stmts);
+  return rows.length;
 }
 
 /**
@@ -367,12 +400,12 @@ export async function restoreBackup(bytes: Uint8Array, password = '', opts: { ke
 
   const db = await getDb();
   await insertRows('features', t.features ?? [], 'INSERT OR IGNORE'); // never overwrite fresher downloaded data
-  await insertRows('waypoints', t.waypoints ?? [], merge);
+  const waypoints = await insertRows('waypoints', t.waypoints ?? [], merge);
   await fillWaypointPhotos(db); // backups from before several photos per spot
   // keeping mine: a track already on this phone keeps its own points too
   const had = new Set<string>();
   if (opts.keepMine) for (const r of await db.all<{ id: string }>('SELECT id FROM tracks')) had.add(r.id);
-  await insertRows('tracks', t.tracks ?? [], merge);
+  const tracks = await insertRows('tracks', t.tracks ?? [], merge);
   // a restored track's points replace the ones already here (no duplicates on a second restore)
   const trackIds = (t.tracks ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string' && !had.has(id));
   for (let i = 0; i < trackIds.length; i += 500) {
@@ -381,19 +414,20 @@ export async function restoreBackup(bytes: Uint8Array, password = '', opts: { ke
   }
   const restoredTracks = new Set(trackIds);
   await insertRows('track_points', (t.track_points ?? []).filter((p) => restoredTracks.has(p.track_id as string)), 'INSERT');
-  await insertRows('shapes', t.shapes ?? [], merge);
-  await insertRows('landowner_contacts', withoutCopiedOwners(t.landowner_contacts ?? [], t.features ?? []), merge);
-  await insertRows('permission_docs', t.permission_docs ?? [], merge);
-  await insertRows('custom_sources', safeCustomSources(t.custom_sources ?? []), 'INSERT OR REPLACE');
+  const shapes = await insertRows('shapes', t.shapes ?? [], merge);
+  const contacts = await insertRows('landowner_contacts', withoutCopiedOwners(t.landowner_contacts ?? [], t.features ?? []), merge);
+  const documents = await insertRows('permission_docs', t.permission_docs ?? [], merge);
+  const sources = await insertRows('custom_sources', safeCustomSources(t.custom_sources ?? []), 'INSERT OR REPLACE');
   // a backup from an older version may hold owner data the app no longer keeps
   await purgePrivateData(db, { force: true });
 
   if (backup.settings && typeof backup.settings === 'object') {
     const { acceptedDisclaimerVersion: _skip, ...prefs } = backup.settings as SettingsData;
-    const patch = Object.fromEntries(Object.entries(prefs).filter(([k]) => k in settings));
-    setSettings(patch as Partial<SettingsData>);
+    // only values this version can use (cleanSettings), so a damaged or other-version backup can't break a screen
+    setSettings(cleanSettings(migrateSettings(prefs)));
   }
-  return c;
+  // what was restored: items skipped as damaged aren't counted
+  return { ...c, waypoints, tracks, shapes, contacts, documents, sources };
 }
 
 /** Save the backup (.zip, or .chbk with a password) into app storage (exports/), for sharing. Returns its path. */
