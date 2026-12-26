@@ -955,3 +955,31 @@ test('I was at a camera: starts on the picked camera; Cancel closes it without s
   forecastPick.propertyId = undefined;
   forecastPick.cameraId = undefined;
 });
+
+test('no location set: a banner names it; the owner gets "Set the location", a share key only the words', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; delete (forecast as any).location_missing; });
+  (forecast as any).location_missing = true;
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras’ location…',
+    windows: [{ start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const b = w.get('[data-test="no-location"]');
+  expect(b.text()).toContain('Location & time');
+  expect(b.find('[data-test="set-location"]').exists()).toBe(true);
+  expect(w.get('[data-test="win-nodata"]').text()).toBe('Location needed');
+  expect(w.text()).not.toContain('Not reliable yet');
+  expect(w.find('[data-test="pct-note"]').exists()).toBe(false);          // said once, in the banner
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, windows: [] } as any;   // no weather: no sits at all
+  const w0 = await show();
+  expect(w0.get('[data-test="no-sits-location"]').text()).toContain('until the location is set');
+  expect(w0.text()).not.toContain('No good windows in shooting light');
+  w0.unmount();
+  mounted.splice(mounted.indexOf(w0), 1);
+  w.unmount();
+  mounted.splice(mounted.indexOf(w), 1);
+  await pair(manualPairing(URL_, 'chs_test-share-token'));
+  const g = await show();
+  expect(g.get('[data-test="no-location"]').text()).toContain('owner hasn’t set');
+  expect(g.find('[data-test="set-location"]').exists()).toBe(false);
+});

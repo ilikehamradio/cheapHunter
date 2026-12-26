@@ -19,7 +19,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, noPctLabel, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, locationMissing, noPctLabel, openServerSettings, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -226,6 +226,20 @@ async function goSit(w: ForecastWindow) {
 }
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 const statusNote = computed(() => statusMessage(fc.value?.status));
+/** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
+const openingLoc = ref(false);
+async function setLocation() {
+  if (openingLoc.value) return;
+  openingLoc.value = true;
+  try {
+    await openServerSettings('location');
+    void load(); // back from Server settings: the forecast with the new location follows shortly
+  } catch (e) {
+    await showAlert("Couldn't open the server's settings", explainError(e));
+  } finally {
+    openingLoc.value = false;
+  }
+}
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
 const notes = computed(() => fc.value?.notes ?? []);
@@ -543,6 +557,14 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
       <div v-if="loading && !fc" class="loading"><span class="spinner" /> Loading forecast…</div>
 
       <template v-if="fc">
+        <!-- no location: the real reason there are no percentages, named first, with the way to fix it (the owner) -->
+        <div v-if="locationMissing(fc)" class="banner bad loc-banner" data-test="no-location">
+          <template v-if="admin">
+            <span>No location set: set your cameras’ location in Server settings → Location &amp; time for sunrise, sunset and weather. Until then there’s no forecast for the coming week.</span>
+            <UiButton title="Set the location" kind="secondary" icon="map-marker" :loading="openingLoc" data-test="set-location" @click="setLocation" />
+          </template>
+          <span v-else>The server’s owner hasn’t set the cameras’ location yet, so there are no sunrise, sunset or weather times and no forecast for the coming week.</span>
+        </div>
         <div v-if="statusNote" class="banner">{{ statusNote }}</div>
 
         <template v-if="animals.length">
@@ -575,6 +597,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               </span>
             </button>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
+            <div v-else-if="!windows.length && locationMissing(fc)" class="pad muted" data-test="no-sits-location">No sits until the location is set (see above).</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <!-- no percentage yet: the server says why ("Checking the forecast against your photos… (about 1 min)" or
                  "Needs more weeks of photos…"); the sits and the grid still show, ranked by how they compare with usual -->

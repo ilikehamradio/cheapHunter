@@ -163,7 +163,7 @@ export type ForecastResponse = {
   selection?: { all?: boolean; cameras?: string[]; properties?: number[] };
   /** Newer servers: the forecast's own check against the photos; pending while the first one runs. */
   self_check?: { pending?: boolean; checked_at?: string | null; eta_minutes?: number };
-  /** Newer servers: some property in the selection has no location (no sunrise, sunset, weather or percentages). */
+  /** Newer servers: some property in the selection has no location (no sunrise, sunset, weather or week forecast). */
   location_missing?: boolean;
 };
 
@@ -1515,12 +1515,13 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
 
 /** Why there's no percentage (the server's pct_note), or null when there is one or the server is older. */
 export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct' | 'pct_reason'> | undefined): string | null {
+  if (a?.pct_reason === 'no_location') return null; // the page's location banner says it, with the way to fix it
   return a && a.show_pct === false && typeof a.pct_note === 'string' && a.pct_note ? a.pct_note : null;
 }
 
 /**
  * No location is set for some property in the forecast (newer servers: location_missing; older ones: a property's
- * location_set false), so no sunrise, sunset or weather and no percentages.
+ * location_set false), so no sunrise, sunset or weather and no week forecast.
  */
 export function locationMissing(fc: Pick<ForecastResponse, 'location_missing' | 'properties'> | null | undefined): boolean {
   if (!fc) return false;

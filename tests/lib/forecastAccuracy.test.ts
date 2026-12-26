@@ -90,7 +90,7 @@ test('no location: the real cause first, never "Not reliable yet" or "Checking�
   const { locationMissing, pctNote } = await import('../../src/lib/forecastServer');
   expect(noPctLabel(null, { pct_reason: 'no_location', pct_note: 'x' })).toBe('Location needed');
   expect(noPctLabel({ self_check: { pending: true } } as any, { pct_reason: 'no_location', pct_note: 'x' })).toBe('Location needed');
-  expect(pctNote({ show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras…' })).toBe('Set your cameras…');
+  expect(pctNote({ show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras…' })).toBeNull();   // the banner says it
   expect(locationMissing({ location_missing: true } as any)).toBe(true);
   expect(locationMissing({ location_missing: false, properties: [{ location_set: false }] } as any)).toBe(false);
   expect(locationMissing({ properties: [{ property_id: 1, name: 'A', location_set: false }] } as any)).toBe(true);   // an older server
