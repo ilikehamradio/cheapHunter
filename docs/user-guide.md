@@ -2165,7 +2165,7 @@ Cheap Hunter always tries a secure **https://** connection first. Nothing is sen
 2. **Anywhere else** (an internet address or a host name) you get a strong warning in two steps: **Continue**, then
    **Use http anyway**. Better: tap **Cancel** and set up https on the server.
 
-![Use an unencrypted connection? 192.168.1.50 didn't answer over https, but it does over plain http](images/forecast-http-home.webp)
+![Use an unencrypted connection? The server's home address didn't answer over https, but it does over plain http](images/forecast-http-home.webp)
 
 ![Unencrypted connection: not safe on the internet, with Cancel and Continue](images/forecast-http-strong-1.webp)
 

@@ -60,11 +60,18 @@ const FC_PORT = Number(process.env.SHOTS_FORECAST_PORT ?? 8775);
 const FC_LOCAL = `http://127.0.0.1:${FC_PORT}`;
 const FC_HOME = 'http://192.168.50.50'; // example home-network address, answered from FC_LOCAL
 /**
- * Nothing in this script may ever send a packet to a home network. The example home address is answered by the
- * browser driver (ctx.route below), and as a second lock the browser itself sends every private or link-local
- * address to a proxy that doesn't exist (this rule), so a request the routes miss (a service worker's, a socket)
- * fails on this machine at once instead of going out. Loopback (the app and the demo server) stays direct.
- * Never use 192.168.1.x here or in a test: tests/lib/noHomeNetworkAddress.test.ts fails on it.
+ * Nothing in this script may ever send a packet to a home network. Three things keep it so:
+ *  1. the example home address is answered by the browser driver (ctx.route below), which also blocks every host
+ *     the script doesn't name;
+ *  2. tests/lib/noHomeNetworkAddress.test.ts fails if 192.168.1.x is written in any script, test or source file,
+ *     in any spelling;
+ *  3. this rule, a second lock for requests the routes might miss (a service worker's, a socket): the browser
+ *     sends private IPv4 addresses (10.x, 172.16-31.x, 192.168.x, in dotted, decimal, hex or short spellings) to a
+ *     proxy that doesn't exist, so they fail on this machine at once. Loopback (the app and the demo server) stays
+ *     direct.
+ * What the rule does NOT cover (checked in review): link-local addresses (169.254.x), IPv6 forms of a private
+ * address ([::ffff:192.168.50.50], [fd00::1]) and names that resolve to one (router.lan). Those rely on 1 and 2
+ * alone, so never add such an address or name to this script.
  */
 const NO_PRIVATE_TRAFFIC = `function FindProxyForURL(url, host) {
   if (isInNet(host, '127.0.0.0', '255.0.0.0') || host === 'localhost') return 'DIRECT';

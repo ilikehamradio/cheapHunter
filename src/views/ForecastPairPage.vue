@@ -462,8 +462,9 @@ const cameras = computed(() => {
     </template>
 
     <template v-else>
-    <!-- one state at a time: Connected, or Not connected with the one reason and what to do about it -->
-    <UiSection v-if="paired" :title="removed ? 'Not connected' : 'Connected'" data-test="connected-section">
+    <!-- one state at a time: Connected, or Not connected with the one reason and what to do about it. While the
+         server can't be reached the heading doesn't claim either: "Connected" over "Can't reach your server" disagreed -->
+    <UiSection v-if="paired" :title="removed ? 'Not connected' : trouble?.kind === 'unreachable' ? 'Your server' : 'Connected'" data-test="connected-section">
       <UiRow
         v-if="removed"
         icon="link-variant-off"

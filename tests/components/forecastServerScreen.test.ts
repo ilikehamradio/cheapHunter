@@ -570,10 +570,14 @@ describe('one clear state when the server can\'t be used (M3, L4)', () => {
     expect(r.text()).toContain("Can't reach your server right now");
     expect(r.text()).toContain('Check your signal');
     expect(w.find('[data-test="server-removed"]').exists()).toBe(false);
+    // round 2, N8: the heading over it doesn't say "Connected" while the server can't be reached
+    const heading = () => w.get('[data-test="connected-section"] h2').text();
+    expect(heading()).toBe('Your server');
     down.clear();
     await r.trigger('click');
     await flushPromises();
     expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    expect(heading()).toBe('Connected');
     expect(w.text()).toContain('Read-only share');
   });
 
