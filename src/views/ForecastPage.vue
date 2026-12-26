@@ -4,6 +4,7 @@ import { computed, nextTick, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
+import BestSitCard from '../components/BestSitCard.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -552,33 +553,22 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             <!-- each card is a button (as on the web app): it shows that sit in the grid below, "See this morning ›" says so -->
             <!-- a tablet: the cards side by side (two or more columns), no wide empty gap between the words and the % -->
             <div class="wins">
-              <button
+              <BestSitCard
                 v-for="(w, i) in windows"
                 :key="`${w.start}-${w.property_id ?? ''}`"
-                type="button"
-                class="win"
-                data-test="win"
-                @click="goSit(w)"
-              >
-                <span class="rank">{{ i + 1 }}</span>
-                <span class="win-body">
-                  <!-- the day and the two hours on one line (each part kept whole, so a narrow phone wraps at the " · ") -->
-                  <span class="win-when"><span class="win-day">{{ fmtWindow(w).day }}</span> · <span class="win-time">{{ sitTime(w) }}</span></span>
-                  <span v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)" class="muted small win-where">{{ w.property }}</span>
-                  <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
-                  <span v-else-if="shownPct(w) !== null" class="win-odds" data-test="win-odds">chance of a visit</span>
-                  <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
-                  <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
-                </span>
-                <!-- the chance as the headline number (the server's own, calibrated pct), big, in its own column on the
-                     card's right, vertically centered, so the card stays short. No reliable % yet: the reason
-                     (noPctLabel) there, small, two short lines at most, never an uncalibrated number -->
-                <span class="win-chance" data-test="win-chance">
-                  <b v-if="shownPct(w) !== null" class="win-pct" data-test="win-p">{{ shownPct(w) }}%</b>
-                  <b v-else class="win-nodata" data-test="win-nodata">{{ noPctLabel(fc, current) }}</b>
-                  <span class="sr-only">{{ shownPct(w) !== null ? ' chance of a visit' : ' for a percentage' }}</span>
-                </span>
-              </button>
+                :rank="i + 1"
+                :day="fmtWindow(w).day"
+                :time="sitTime(w)"
+                :where="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1) ? w.property : null"
+                :odds="sitSays(w).odds"
+                :weather="sitSays(w).weather"
+                :see="sitSee(w)"
+                :pct="shownPct(w)"
+                :pct-low="w.pct_low ?? null"
+                :pct-high="w.pct_high ?? null"
+                :reason="noPctLabel(fc, current)"
+                @select="goSit(w)"
+              />
             </div>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
@@ -758,81 +748,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   border-radius: 50%;
   background: var(--ch-danger);
 }
-.win-odds {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ch-brand-ink);
-}
-/* the chance: the card's headline number, in its own column on the right, vertically centered (the card stays short) */
-.win-chance {
-  flex: none;
-  align-self: center;
-  max-width: 80px;
-  text-align: right;
-}
-.win-chance > b {
-  display: block;
-}
-.win-pct {
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  color: var(--ch-brand-ink);
-}
-/* a range ("about 15–43%", coming): "about" small on top, the range a little smaller than a single % so it fits */
-.win-pct.win-range {
-  font-size: 20px;
-  white-space: nowrap;
-}
-.win-range .about {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--ch-sub);
-}
-.win-nodata {
-  max-width: 6.2em; /* small, two short lines ("Not enough / data yet"), never a headline */
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--ch-sub);
-}
-.win-chance > .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-.win-when > span {
-  white-space: nowrap;
-}
 @media (min-width: 600px) {
   .wins {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  }
-}
-@media (max-width: 360px) {
-  button.win { /* button.*: after the base rules below */
-    gap: 8px;
-    padding: 10px;
-  }
-  .win-pct {
-    font-size: 28px;
-  }
-  .win-pct.win-range {
-    font-size: 18px;
-  }
-  .win-odds {
-    font-size: 13px;
-  }
-  button.win .win-body > .win-see {
-    font-size: 13px;
   }
 }
 .unpaired {
@@ -951,67 +870,6 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   to {
     transform: rotate(360deg);
   }
-}
-.win {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  border: 0;
-  border-bottom: 1px solid var(--ch-line);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-/* each best-sit card is a button: a press shows, the keyboard ring shows */
-.win:active {
-  background: var(--ch-soft);
-}
-.win:focus-visible {
-  outline: 3px solid var(--ch-brand-ink);
-  outline-offset: -3px;
-}
-.win-body > span {
-  display: block;
-}
-/* the card's link: what a tap does ("See this morning ›") */
-.win-body > .win-see {
-  display: inline-block;
-  margin-top: 4px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--ch-brand);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-}
-.rank {
-  width: 24px;
-  height: 24px;
-  border-radius: 12px;
-  background: var(--ch-brand);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.win-body {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere; /* a long name without spaces wraps, never under the chance */
-}
-.win-when {
-  font-size: 15px;
-  font-weight: 600;
-}
-.win-time {
-  font-weight: 400;
-  color: var(--ch-sub);
 }
 .small {
   font-size: 12px;

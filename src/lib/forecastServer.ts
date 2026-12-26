@@ -91,6 +91,9 @@ export type ForecastWindow = {
   ratio?: number;
   /** The chance as a whole percentage, 1..99, or null like p (newer servers). */
   pct?: number | null;
+  /** An honest range around pct ("about 15–43%"), whole percentages, when the server sends one (newer servers). */
+  pct_low?: number | null;
+  pct_high?: number | null;
   /** Multi-property servers only. */
   property_id?: number;
   property?: string;

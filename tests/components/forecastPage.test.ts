@@ -324,7 +324,7 @@ test("best sits use the server's own window numbers and its 'how often it was ri
 });
 
 test('best sits: the % is big in its own right column, vertically centered; no-% reasons small; long names wrap', () => {
-  const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
+  const css = readFileSync('src/components/BestSitCard.vue', 'utf8');
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
   expect(css).toMatch(/\.win-pct \{\s*font-size: 30px;\s*font-weight: 800;/);
   expect(css).toMatch(/@media \(max-width: 360px\) \{[^}]*\}\s*\.win-pct \{\s*font-size: 28px;/);
