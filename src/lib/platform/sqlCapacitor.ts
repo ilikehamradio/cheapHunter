@@ -40,6 +40,14 @@ export async function openCapacitorDb(name: string): Promise<SqlDb> {
     clearTimeout(timer);
     timer = setTimeout(save, 800);
   };
+  // something the user made (a spot, an area, a track, a contact): saved before the write reports done, so the
+  // screen never says saved while a reload or a closed tab could still lose it. The browser doesn't wait for a save
+  // started as the page closes, so the save on hide alone isn't enough. Map data and settings keep the short timer.
+  const wrote = async (userData: boolean) => {
+    if (!web) return;
+    if (userData) await save();
+    else persist();
+  };
   if (web) flushWhenHidden(() => (timer !== undefined ? save() : undefined));
 
   const all = async <T>(sql: string, ...params: SqlValue[]) => ((await conn.query(sql, params)).values ?? []) as T[];
@@ -48,7 +56,7 @@ export async function openCapacitorDb(name: string): Promise<SqlDb> {
     first: async <T>(sql: string, ...params: SqlValue[]) => ((await all<T>(sql, ...params))[0] ?? null) as T | null,
     run: async (sql, ...params) => {
       await conn.run(sql, params, false);
-      persist();
+      await wrote(isUserDataWrite(sql));
     },
     exec: async (sql) => {
       await conn.execute(sql, false);
@@ -57,12 +65,27 @@ export async function openCapacitorDb(name: string): Promise<SqlDb> {
     batch: async (statements) => {
       if (!statements.length) return;
       await conn.executeSet(statements.map(([statement, values]) => ({ statement, values })), true);
-      persist();
+      await wrote(statements.some(([sql]) => isUserDataWrite(sql)));
     },
     flush: async () => {
       if (web && timer !== undefined) await save();
     },
   };
+}
+
+/** The tables that hold what the user made (the same ones a backup holds and the change counter in db.ts watches). */
+const USER_TABLES = 'waypoints|tracks|shapes|landowner_contacts|permission_docs|custom_sources';
+const USER_WRITE = new RegExp(`^\\s*(INSERT(\\s+OR\\s+\\w+)?\\s+INTO|REPLACE\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+(${USER_TABLES})\\b`, 'i');
+/** A track's length grows with every GPS fix while recording: not worth a save each time (stopping the recording is). */
+const TRACK_PROGRESS = /^\s*UPDATE\s+tracks\s+SET\s+distance\s*=/i;
+
+/**
+ * Does this statement change something the user made? Those are saved to the browser at once (see `wrote`), not a
+ * moment later. A track's points and its growing length while recording are not: they're saved by the timer, when
+ * the page is hidden, and when the recording stops.
+ */
+export function isUserDataWrite(sql: string): boolean {
+  return USER_WRITE.test(sql) && !TRACK_PROGRESS.test(sql);
 }
 
 /**

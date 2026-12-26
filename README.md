@@ -85,7 +85,8 @@ public land, spots, offline areas, a map that turns with you, Weather. Compared 
 - It can't appear in the phone's share sheet / "open with" lists.
 - Everything is stored in the browser's storage for the web app. Very large offline downloads use a lot of
   memory on older phones: download the areas you hunt rather than whole counties, and use
-  *More → Back up my data* now and then.
+  *More → Back up my data* now and then. A spot, area, track or contact you save is in that storage before the
+  app shows it as saved, so reloading or closing the page right after doesn't lose it.
 - No automatic backup: browsers don't let web apps save files on their own (iPhone or Android), so it's in the Android app only.
 - No trail-camera photos from your forecast server: the Season log lists the visits as text. Photos show in the Android app only. On an iPhone, open your server's own web page in Safari to see them.
 - The web app and the full app keep **separate** data. To switch, back up in one and restore in the other.
