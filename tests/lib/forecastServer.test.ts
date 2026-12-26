@@ -8,7 +8,7 @@ import {
   recheckConnection, upgradeToHttpsInBackground, withdrawHttp, insecureWarning, PairingCanceled, DowngradeBlocked, DOWNGRADE_MESSAGE,
   type InsecurePrompt, parseSetupLink, normalizeSetupCode, readPairingInput, readManualInput, isSetupRequired, replaceQuestion, sameServer,
   SETUP_REQUIRED_MESSAGE, SETUP_BAD_CODE, MISTYPED_SCHEME, cachedProperties, isRefused, MAX_SAVED_FORECASTS, serverCacheId, upcomingWindows,
-  waitingForCameraNote, pct, sitPct,
+  waitingForCameraNote, pct, sitPct, UNREACHABLE,
 } from '../../src/lib/forecastServer';
 import { getDb } from '../../src/lib/db';
 import { HttpError, InsecureRefused } from '../../src/lib/platform/http';
@@ -417,6 +417,9 @@ describe('API client', () => {
     expect(explainError(new HttpError(500))).toMatch(/problem/);
     expect(explainError(new HttpError(404, "no forecast for 'elk'"))).toBe("no forecast for 'elk'");
     expect(explainError(new TypeError('Failed to fetch'))).toMatch(/Couldn't reach/);
+    // other runtimes' words for no answer at all: Firefox, Safari, Node's undici
+    for (const m of ['NetworkError when attempting to fetch resource.', 'Load failed', 'fetch failed'])
+      expect(explainError(new TypeError(m))).toBe(UNREACHABLE);
   });
 });
 
