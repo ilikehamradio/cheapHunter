@@ -8,7 +8,8 @@
  * A tap on a row opens that spot's or land's card. Cancel (or Android back) closes it. Taps stay on the card: none
  * reach the map below.
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useDialogFocus } from '../composables/dialogFocus';
 import { isLandChoice, type LandChoice } from '../lib/landCard';
 import { iconFor, spotSummary, type Waypoint } from '../lib/markups';
 import MdiIcon from './ui/MdiIcon.vue';
@@ -17,10 +18,14 @@ export type ChooserRow = Waypoint | LandChoice;
 const props = defineProps<{ rows: ChooserRow[] }>();
 const emit = defineEmits<{ pick: [row: ChooserRow]; cancel: [] }>();
 const title = computed(() => (props.rows.some(isLandChoice) ? 'Which one?' : 'Which spot?'));
+// the keyboard starts on the first row and Esc cancels; not a trap: the map stays usable around the card
+const card = ref<HTMLElement | null>(null);
+useDialogFocus(card, { onEscape: () => emit('cancel'), first: () => card.value?.querySelector<HTMLElement>('.item') });
 </script>
 
 <template>
   <div
+    ref="card"
     class="map-card chooser"
     role="dialog"
     :aria-label="title"
@@ -35,7 +40,7 @@ const title = computed(() => (props.rows.some(isLandChoice) ? 'Which one?' : 'Wh
   >
     <div class="head">
       <div class="title">{{ title }}</div>
-      <button class="cancel" data-test="chooser-cancel" @click="emit('cancel')">Cancel</button>
+      <button type="button" class="cancel" data-test="chooser-cancel" @click="emit('cancel')">Cancel</button>
     </div>
     <div class="list">
       <template v-for="r in rows" :key="isLandChoice(r) ? `land:${r.key}` : r.id">

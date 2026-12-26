@@ -9,9 +9,9 @@ export function isTurned(bearing: number): boolean {
   return Math.abs((((bearing % 360) + 540) % 360) - 180) > 0.5;
 }
 
-/** What the compass says under it, and to screen readers. `turns` = the saved choice; `turned` = isTurned(now). */
+/** What the compass says under it, and to screen readers (starting with the words shown, for voice control). `turns` = the saved choice; `turned` = isTurned(now). */
 export function compassText(turns: boolean, turned: boolean): { label: string; aria: string } {
-  if (turns) return { label: 'Turns with me', aria: 'Map turns with you. Tap for north up.' };
-  if (turned) return { label: 'Set north up', aria: 'The map is turned. Tap for north up.' };
-  return { label: 'North up', aria: 'Map is north up. Tap to have it turn with you.' };
+  if (turns) return { label: 'Turns with me', aria: 'Turns with me: the map turns with you. Tap for north up.' };
+  if (turned) return { label: 'Set north up', aria: 'Set north up: the map is turned. Tap for north up.' };
+  return { label: 'North up', aria: 'North up: the map is north up. Tap to have it turn with you.' };
 }

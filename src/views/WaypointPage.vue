@@ -35,6 +35,7 @@ import { lastKnownFix } from '../lib/platform/location';
 import { copyText } from '../lib/platform/share';
 import { settings } from '../lib/settings';
 import { camerasWithPlace, linkedCameras, linkState, serverIdOf, suggestLink } from '../lib/spotLink';
+import { useDialogFocus } from '../composables/dialogFocus';
 
 const route = useRoute();
 const { back, push, toMap } = useNav();
@@ -48,6 +49,9 @@ const here = ref<[number, number] | null>(null);
 const travel = ref<TravelMode>('walk');
 const photoUrls = ref<string[]>([]);
 const viewing = ref<string | null>(null);
+// the photo, full screen: the keyboard goes to its ✕ and stays there, Esc closes it, the focus goes back to the photo
+const viewerEl = ref<HTMLElement | null>(null);
+useDialogFocus(viewerEl, { trap: true, active: viewing, onEscape: () => (viewing.value = null) });
 /** Photo files added / taken out since the screen opened: kept or deleted only on Save. */
 const added = new Set<string>();
 const removed = new Set<string>();
@@ -486,9 +490,9 @@ function scentHere() {
         <UiRow label="Show scent cone from here" icon="weather-windy" @click="scentHere" />
         <UiRow v-if="!isNew" label="Delete spot" icon="trash-can-outline" icon-color="var(--ch-danger)" data-test="spot-delete" @click="remove" />
       </UiSection>
-      <div v-if="viewing" class="viewer" role="dialog" aria-label="Photo" @click="viewing = null">
+      <div v-if="viewing" ref="viewerEl" class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="spot-photo-viewer" @click="viewing = null">
         <img :src="viewing" alt="" />
-        <button class="viewer-x" aria-label="Close"><MdiIcon name="close" :size="26" color="#fff" /></button>
+        <button class="viewer-x" type="button" aria-label="Close" data-test="spot-photo-close"><MdiIcon name="close" :size="26" color="#fff" /></button>
       </div>
     </template>
     <UiEmpty

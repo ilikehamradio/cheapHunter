@@ -2324,7 +2324,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 - "No animal photos found" means none came in for that day. The cameras may still have been running.
 - A month with no photos says so ("No photos came in this month, or they haven't been added to the server yet") and
   offers buttons to the nearest months that have some.
-- With a keyboard: the arrow keys move between days, Enter opens one, and Page Up or Page Down change the month.
+- With a keyboard: the arrow keys move between days, Enter opens one, and Page Up or Page Down change the month. In
+  the photo viewer, Tab stays inside it, the arrow keys go to the next or previous photo and Esc closes it.
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
 - Photos are shown while the screen is open, never saved on the phone, and have no save or share button.

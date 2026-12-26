@@ -4,7 +4,8 @@
  * camera list for the key). With the admin access key, each camera's distance from the spot when the server has its
  * location, nearest first. A camera already linked to another spot says so (it can still be picked).
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useDialogFocus } from '../composables/dialogFocus';
 import { facingLabel } from '../lib/facing';
 import { formatDistance } from '../lib/geo';
 import type { Waypoint } from '../lib/markups';
@@ -22,6 +23,10 @@ const props = defineProps<{
   error?: string | null;
 }>();
 const emit = defineEmits<{ pick: [camera: string]; close: [] }>();
+
+// a modal sheet: the keyboard starts in it and stays there, Esc closes it, the focus goes back to Link to forecast camera
+const sheet = ref<HTMLElement | null>(null);
+useDialogFocus(sheet, { trap: true, onEscape: () => emit('close') });
 
 const groups = computed(() => {
   const cams = camerasWithPlace(props.properties).map((c) => ({ ...c, meters: cameraDistance(props.spot, c) }));
@@ -47,10 +52,10 @@ const sub = (c: { camera: string; meters: number | null; facing?: number | null 
 </script>
 
 <template>
-  <div class="sheet-bg" role="dialog" aria-label="Link to forecast camera" data-test="camlink-picker" @click.self="emit('close')">
-    <div class="sheet" data-toast-anchor>
+  <div class="sheet-bg" role="dialog" aria-modal="true" aria-labelledby="camlink-h" data-test="camlink-picker" @click.self="emit('close')">
+    <div ref="sheet" class="sheet" data-toast-anchor>
       <div class="top">
-        <h2>Link to forecast camera</h2>
+        <h2 id="camlink-h">Link to forecast camera</h2>
         <button class="x" aria-label="Close" @click="emit('close')"><MdiIcon name="close" :size="22" /></button>
       </div>
       <p class="muted intro">Cameras on your forecast server that this key can see. The link stays on this phone and is never shared with the spot.</p>

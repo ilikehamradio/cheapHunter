@@ -2,7 +2,7 @@
 // One visit on the Season log's day: its best photo's thumbnail (when this key may open it), the badge, the time and
 // the camera. The thumbnail is fetched only when the card comes near the screen, through the screen's PhotoUrls
 // (a few at a time, with the key in a header), and its object URL is revoked when the card goes away.
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { badge, cardTime, PhotoUnavailable, sureNote, type DayCard, type PhotoUrls } from '../lib/serverPhotos';
 import { isConnectionFailure } from '../lib/forecastServer';
 
@@ -21,6 +21,16 @@ const props = defineProps<{
   saving?: boolean;
 }>();
 const emit = defineEmits<{ open: []; fix: [] }>();
+
+// what a screen reader says, in the order the card shows it (badge, animal · time, cameras), so its words match what's
+// on screen (voice control: "tap Probably turkey"); the animal comes last when the card doesn't show it
+const shotLabel = computed(() => {
+  const c = props.card;
+  const sure = c.checked ? '' : sureNote(c);
+  return [badge(c), props.named ? `${c.name} · ${cardTime(c)}` : cardTime(c), props.cameras, props.named ? '' : c.name, sure ? `(${sure})` : '', 'open the photo']
+    .filter(Boolean)
+    .join(', ');
+});
 
 const el = ref<HTMLElement | null>(null);
 const src = ref<string | null>(null);
@@ -85,7 +95,7 @@ defineExpose({ retry: load });
     type="button"
     class="shot"
     data-test="shot"
-    :aria-label="`${card.name}, ${badge(card)}${card.checked ? '' : ` (${sureNote(card)})`}, ${cardTime(card)}, open the photo`"
+    :aria-label="shotLabel"
     @click="emit('open')"
     @contextmenu="guest && $event.preventDefault()"
   >

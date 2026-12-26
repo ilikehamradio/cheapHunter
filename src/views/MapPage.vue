@@ -1670,7 +1670,7 @@ function fly(t: typeof mapBus.flyTarget) {
               <button
                 class="pill coord"
                 :class="coordSrc"
-                :aria-label="`${SOURCE_CAPTION[coordSrc]}: ${pillText}. Share, copy or put on a photo`"
+                :aria-label="`${SOURCE_CAPTION[coordSrc]} ${pillText}. Share, copy or put on a photo`"
                 data-test="coord-pill"
                 @click="coordMenu"
               >

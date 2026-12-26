@@ -12,6 +12,7 @@ import { isConnectionFailure } from '../lib/forecastServer';
 import { PhotoUnavailable, PhotoUrls } from '../lib/serverPhotos';
 import FixAnimalSheet from './FixAnimalSheet.vue';
 import type { FixPick, FixTarget } from '../lib/fixAnimal';
+import { useDialogFocus } from '../composables/dialogFocus';
 
 /** fix: for the owner, what "Wrong animal?" fixes (this photo, as the animal it was shown as). */
 export type ViewerItem = { id: number; caption: string; fix?: { target: FixTarget; from: string | null; was: string } };
@@ -19,6 +20,9 @@ const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean }
 /** fix: picked in "Wrong animal?" for this photo (the screen shows it and saves it; the picker has closed). */
 const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick] }>();
 const fixing = ref(false);
+// the keyboard starts on Close and stays in the viewer (the page behind is covered); Esc is handled by key() below
+const box = ref<HTMLElement | null>(null);
+useDialogFocus(box, { trap: true, first: () => box.value?.querySelector<HTMLElement>('[data-test="viewer-close"]') });
 function closeFix() {
   fixing.value = false;
 }
@@ -155,7 +159,7 @@ defineExpose({ urls });
 
 <template>
   <Teleport to="body">
-    <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="viewer">
+    <div ref="box" class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="viewer">
       <div
         class="stage"
         :class="{ fixing }"

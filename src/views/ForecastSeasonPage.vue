@@ -620,7 +620,7 @@ async function refresh(ev: CustomEvent) {
               <section v-for="g in recentShown" :key="g.day" class="rday" data-test="recent-day">
                 <div class="rdayhead">
                   <h4>{{ fmtDay(g.day) }}{{ g.day === today ? ' (today)' : '' }}</h4>
-                  <button type="button" class="link" data-test="recent-see-day" :aria-label="`See ${fmtDay(g.day)} on the calendar`" @click="showDay(g.day)">See this day</button>
+                  <button type="button" class="link" data-test="recent-see-day" :aria-label="`See this day, ${fmtDay(g.day)}, on the calendar`" @click="showDay(g.day)">See this day</button>
                 </div>
                 <div class="gallery">
                   <template v-for="c in g.cards" :key="c.key">
