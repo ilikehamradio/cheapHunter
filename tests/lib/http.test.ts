@@ -144,7 +144,7 @@ describe('keys over plain http only with an agreement for that exact origin', ()
   });
   afterAll(() => setInsecureOriginCheck(() => false));
 
-  test.each(['http://192.168.1.20:8080/api/v1/whoami', 'http://localhost:8080/x', 'http://forecast.example.com/x'])(
+  test.each(['http://192.168.50.20:8080/api/v1/whoami', 'http://localhost:8080/x', 'http://forecast.example.com/x'])(
     'no agreement: no key to %s, on the browser or the phone',
     async (url) => {
       for (const headers of keyHeaders) {
@@ -160,19 +160,19 @@ describe('keys over plain http only with an agreement for that exact origin', ()
   );
 
   test('an agreement covers exactly its scheme, host and port', async () => {
-    agreed = ['http://192.168.1.20:8080'];
+    agreed = ['http://192.168.50.20:8080'];
     const auth = { headers: { Authorization: 'Bearer test-token' } };
-    await getJson('http://192.168.1.20:8080/api/v1/whoami', auth);
+    await getJson('http://192.168.50.20:8080/api/v1/whoami', auth);
     expect(fetch).toHaveBeenCalledTimes(1);
-    for (const other of ['http://192.168.1.20:8081/x', 'http://192.168.1.21:8080/x', 'http://192.168.1.20/x'])
+    for (const other of ['http://192.168.50.20:8081/x', 'http://192.168.50.21:8080/x', 'http://192.168.50.20/x'])
       await expect(getJson(other, auth)).rejects.toBeInstanceOf(InsecureRefused);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  test.each(['http://0xC0A80101/x', 'http://192.168.1.1@evil.example.com/x', '/forecast-dev/x', 'ftp://192.168.1.20/x', 'https://user@forecast.example.com/x'])(
+  test.each(['http://0xC0A83201/x', 'http://192.168.50.1@evil.example.com/x', '/forecast-dev/x', 'ftp://192.168.50.20/x', 'https://user@forecast.example.com/x'])(
     'disguised or odd addresses never get a key, agreement or not: %s',
     async (url) => {
-      agreed = ['http://192.168.1.1', 'http://evil.example.com', 'http://0xc0a80101'];
+      agreed = ['http://192.168.50.1', 'http://evil.example.com', 'http://0xc0a83201'];
       await expect(getJson(url, { headers: { Authorization: 'Bearer test-token' } })).rejects.toBeInstanceOf(InsecureRefused);
       expect(fetch).not.toHaveBeenCalled();
     },

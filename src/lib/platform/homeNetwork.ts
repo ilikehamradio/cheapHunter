@@ -5,11 +5,11 @@
  * anywhere else a strong one. Home means only these IP literals:
  *   IPv4 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, loopback 127.0.0.0/8, link-local 169.254.0.0/16
  *   IPv6 loopback ::1, link-local fe80::/10, unique-local fc00::/7
- * Everything else is "public": public IPs, every other host name (192.168.1.1.example.com, nas.local mDNS names),
- * CGNAT / Tailscale 100.64.0.0/10, IPv4-mapped IPv6 ([::ffff:192.168.1.1]).
+ * Everything else is "public": public IPs, every other host name (192.168.50.1.example.com, nas.local mDNS names),
+ * CGNAT / Tailscale 100.64.0.0/10, IPv4-mapped IPv6 ([::ffff:192.168.50.1]).
  *
  * Addresses are parsed as numbers, never matched as text prefixes. IPv4 must be plain dotted decimal exactly as
- * typed: hex, octal, decimal-integer and short forms (0xC0A80101, 3232235777, 0300.0250.1.1, 192.168.257) are
+ * typed: hex, octal, decimal-integer and short forms (0xC0A83201, 3232248321, 0300.0250.062.1, 192.168.12801) are
  * refused, because the browser and the phone's native HTTP stack don't agree on what they mean. Addresses with a
  * user name or password (user@host) are refused outright.
  */
@@ -89,7 +89,7 @@ export type UrlProblem = 'not-a-url' | 'scheme' | 'user-info' | 'backslash' | 'd
 /**
  * Parse an absolute http(s) URL, refusing the forms parsers disagree about: backslashes (WHATWG reads them as /),
  * user info (user@host hides the real host), and hosts not written the way the parser reads them (hex, octal,
- * integer or short IPv4 such as 0xC0A80101 or 192.168.257). The browser and the phone's native HTTP stack could
+ * integer or short IPv4 such as 0xC0A83201 or 192.168.12801). The browser and the phone's native HTTP stack could
  * otherwise connect to different places.
  */
 export function inspectUrl(url: string): { ok: true; url: URL } | { ok: false; problem: UrlProblem } {

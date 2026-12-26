@@ -158,7 +158,7 @@ describe('parsePairing', () => {
     ['broken JSON', '{"v":1,"kind":', /valid pairing data/],
     ['random text', 'hello there you', /isn't a CheapHunter Forecast/],
     ['empty', '   ', /Nothing to read/],
-    ['a disguised IP', qr({ url: 'http://0xC0A80101:8080' }), /normal IP address/],
+    ['a disguised IP', qr({ url: 'http://0xC0A83201:8080' }), /normal IP address/],
     ['another scheme', qr({ url: 'ftp://forecast.example.com' }), /https:\/\/ or http:\/\//],
   ])('rejects %s', (_, text, msg) => {
     expect(() => parsePairing(text)).toThrow(PairingError);
@@ -172,7 +172,7 @@ describe('parsePairing', () => {
   });
 
   test('http addresses are accepted from a QR, a paste or by hand (the connection is decided when pairing)', () => {
-    expect(parsePairing(qr({ url: 'http://192.168.1.20:8080' }))).toMatchObject({ url: 'http://192.168.1.20:8080', explicit: 'http' });
+    expect(parsePairing(qr({ url: 'http://192.168.50.20:8080' }))).toMatchObject({ url: 'http://192.168.50.20:8080', explicit: 'http' });
     expect(parsePairing(`http://forecast.example.com ${ADMIN_TOKEN}`).url).toBe('http://forecast.example.com');
     expect(manualPairing('http://100.64.0.1:8080', ADMIN_TOKEN).url).toBe('http://100.64.0.1:8080');
   });
@@ -182,45 +182,45 @@ describe('server addresses', () => {
   test('tidied: lower-case scheme and host, no trailing slash, path kept', () => {
     expect(normalizeServerUrl(' https://forecast.example.com:8443/sub/ ')).toBe('https://forecast.example.com:8443/sub');
     expect(normalizeServerUrl('HTTPS://Forecast.Example.com')).toBe(URL_);
-    expect(normalizeServerUrl('http://192.168.1.20:8080/')).toBe('http://192.168.1.20:8080');
+    expect(normalizeServerUrl('http://192.168.50.20:8080/')).toBe('http://192.168.50.20:8080');
     expect(normalizeServerUrl('http://[0:0:0:0:0:0:0:1]:8080')).toBe('http://[::1]:8080');
   });
 
   test('which scheme was written: none (tried as https first), https (never falls back) or http', () => {
     expect(parseServerAddress('forecast.example.com')).toEqual({ url: URL_ });
-    expect(parseServerAddress('192.168.1.20:8080')).toEqual({ url: 'https://192.168.1.20:8080' });
+    expect(parseServerAddress('192.168.50.20:8080')).toEqual({ url: 'https://192.168.50.20:8080' });
     expect(parseServerAddress('https://forecast.example.com')).toEqual({ url: URL_, explicit: 'https' });
-    expect(parseServerAddress('http://192.168.1.20:8080')).toEqual({ url: 'http://192.168.1.20:8080', explicit: 'http' });
+    expect(parseServerAddress('http://192.168.50.20:8080')).toEqual({ url: 'http://192.168.50.20:8080', explicit: 'http' });
   });
 
   test.each([
-    ['http://3232235777', /normal IP/],
-    ['http://0xC0A80101', /normal IP/],
-    ['0300.0250.1.1', /normal IP/],
-    ['http://192.168.257', /normal IP/],
+    ['http://3232248321', /normal IP/],
+    ['http://0xC0A83201', /normal IP/],
+    ['0300.0250.062.1', /normal IP/],
+    ['http://192.168.12801', /normal IP/],
     ['http:forecast.example.com', /mistyped/],
     ['http//forecast.example.com', /mistyped/],
     ['https//forecast.example.com', /mistyped/],
     ['https:/forecast.example.com', /mistyped/],
     ['ftp://forecast.example.com', /https:\/\/ or http:\/\//],
     ['javascript:alert(1)', /https:\/\/ or http:\/\//],
-    ['ws://192.168.1.20', /https:\/\/ or http:\/\//],
-    ['http://192.168.1.1\\@evil.example.com', /user name|web address/],
+    ['ws://192.168.50.20', /https:\/\/ or http:\/\//],
+    ['http://192.168.50.1\\@evil.example.com', /user name|web address/],
   ])('refuses %s', (url, msg) => {
     expect(() => normalizeServerUrl(url)).toThrow(msg);
   });
 
   test('apiBase refuses disguised addresses', () => {
     expect(apiBase(URL_)).toBe(`${URL_}/api/v1`);
-    expect(apiBase('http://192.168.1.20:8080')).toBe('http://192.168.1.20:8080/api/v1');
-    expect(() => apiBase('http://0xC0A80101')).toThrow();
+    expect(apiBase('http://192.168.50.20:8080')).toBe('http://192.168.50.20:8080/api/v1');
+    expect(() => apiBase('http://0xC0A83201')).toThrow();
     expect(() => apiBase('/forecast-dev')).toThrow();
   });
 
   test('user name and password are refused, including the user@host trick', () => {
     expect(() => normalizeServerUrl('https://user:pass@forecast.example.com')).toThrow(/user name/);
-    expect(() => normalizeServerUrl('http://192.168.1.1@evil.example.com')).toThrow(/user name/);
-    expect(() => normalizeServerUrl('192.168.1.1@evil.example.com')).toThrow(/user name/);
+    expect(() => normalizeServerUrl('http://192.168.50.1@evil.example.com')).toThrow(/user name/);
+    expect(() => normalizeServerUrl('192.168.50.1@evil.example.com')).toThrow(/user name/);
   });
 
   test('manualPairing checks both fields', () => {
@@ -541,7 +541,7 @@ describe('display helpers', () => {
 
 // ---------------------------------------------------------------- connections: https first, http only if agreed
 
-const HOME = 'http://192.168.1.20:8080';
+const HOME = 'http://192.168.50.20:8080';
 const keyed = () => calls.filter((c) => c.headers.Authorization);
 const overHttp = () => keyed().filter((c) => c.url.startsWith('http:'));
 const restart = async () => {
@@ -566,16 +566,16 @@ describe('pairing: https first, plain http only with agreement', () => {
     const ask = vi.fn(async () => true);
     const { pairing } = await pair(manualPairing(HOME, ADMIN_TOKEN), { confirmInsecure: ask });
     expect(ask).not.toHaveBeenCalled();
-    expect(pairing.url).toBe('https://192.168.1.20:8080');
+    expect(pairing.url).toBe('https://192.168.50.20:8080');
   });
 
   test('https down, http up: asks; saying no sends nothing with the key and pairs nothing', async () => {
     down.add('https:');
     const ask = vi.fn(async () => false);
-    await expect(pair(manualPairing('192.168.1.20:8080', ADMIN_TOKEN), { confirmInsecure: ask })).rejects.toBeInstanceOf(PairingCanceled);
+    await expect(pair(manualPairing('192.168.50.20:8080', ADMIN_TOKEN), { confirmInsecure: ask })).rejects.toBeInstanceOf(PairingCanceled);
     expect(ask).toHaveBeenCalledTimes(1);
     expect(keyed()).toHaveLength(0);
-    expect(calls.map((c) => c.url)).toEqual(['https://192.168.1.20:8080/api/v1/health', 'http://192.168.1.20:8080/api/v1/health']);
+    expect(calls.map((c) => c.url)).toEqual(['https://192.168.50.20:8080/api/v1/health', 'http://192.168.50.20:8080/api/v1/health']);
     expect(forecastServer.pairing).toBeNull();
     expect(await getHttpAgreement(HOME)).toBeNull();
   });
@@ -591,7 +591,7 @@ describe('pairing: https first, plain http only with agreement', () => {
     let callsWhenAsked = -1;
     const ask = vi.fn(async (p: InsecurePrompt) => {
       callsWhenAsked = calls.length;
-      expect(p).toMatchObject({ origin: HOME, host: '192.168.1.20:8080', level: 'home' });
+      expect(p).toMatchObject({ origin: HOME, host: '192.168.50.20:8080', level: 'home' });
       return true;
     });
     const { pairing } = await pair(manualPairing(HOME, ADMIN_TOKEN), { confirmInsecure: ask });
@@ -604,7 +604,7 @@ describe('pairing: https first, plain http only with agreement', () => {
   test('an explicit https:// address never falls back to http', async () => {
     down.add('https:');
     const ask = vi.fn(async () => true);
-    await expect(pair(manualPairing('https://192.168.1.20:8080', ADMIN_TOKEN), { confirmInsecure: ask })).rejects.toThrow();
+    await expect(pair(manualPairing('https://192.168.50.20:8080', ADMIN_TOKEN), { confirmInsecure: ask })).rejects.toThrow();
     expect(ask).not.toHaveBeenCalled();
     expect(calls.every((c) => c.url.startsWith('https:'))).toBe(true);
     // the QR's https address counts as explicit too
@@ -641,7 +641,7 @@ describe('pairing: https first, plain http only with agreement', () => {
   });
 
   test.each([
-    ['192.168.1.20:8080', 'home'],
+    ['192.168.50.20:8080', 'home'],
     ['10.0.0.2', 'home'],
     ['localhost:8080', 'home'],
     ['[fd00::1]:8080', 'home'],
@@ -657,7 +657,7 @@ describe('pairing: https first, plain http only with agreement', () => {
   });
 
   test('warning text: mild at home, strong and two steps anywhere else', () => {
-    const home = insecureWarning({ origin: HOME, host: '192.168.1.20:8080', level: 'home', httpsError: '' });
+    const home = insecureWarning({ origin: HOME, host: '192.168.50.20:8080', level: 'home', httpsError: '' });
     expect(home.steps).toBe(1);
     expect(home.message).toMatch(/usually fine on your home network/);
     const pub = insecureWarning({ origin: 'http://forecast.example.com', host: 'forecast.example.com', level: 'public', httpsError: '' });
@@ -671,13 +671,13 @@ describe('pairing: https first, plain http only with agreement', () => {
     down.add('https:');
     const ask = vi.fn(async () => true);
     await pair(manualPairing(HOME, ADMIN_TOKEN), { confirmInsecure: ask });
-    await pair(manualPairing('http://192.168.1.20:8081', ADMIN_TOKEN), { confirmInsecure: ask });
-    await pair(manualPairing('http://192.168.1.21:8081', ADMIN_TOKEN), { confirmInsecure: ask });
+    await pair(manualPairing('http://192.168.50.20:8081', ADMIN_TOKEN), { confirmInsecure: ask });
+    await pair(manualPairing('http://192.168.50.21:8081', ADMIN_TOKEN), { confirmInsecure: ask });
     expect(ask).toHaveBeenCalledTimes(3);
     // only the current origin's agreement is kept
     expect(await getHttpAgreement(HOME)).toBeNull();
-    expect(await getHttpAgreement('http://192.168.1.20:8081')).toBeNull();
-    expect(await getHttpAgreement('http://192.168.1.21:8081')).not.toBeNull();
+    expect(await getHttpAgreement('http://192.168.50.20:8081')).toBeNull();
+    expect(await getHttpAgreement('http://192.168.50.21:8081')).not.toBeNull();
   });
 
   test('pairing the same server again asks again', async () => {
@@ -755,12 +755,12 @@ describe('an agreed http server keeps working silently (the home-server case)', 
     down.delete('https:');
     calls = [];
     expect(await upgradeToHttpsInBackground()).toBe(true);
-    expect(forecastServer.pairing).toMatchObject({ url: 'https://192.168.1.20:8080' });
+    expect(forecastServer.pairing).toMatchObject({ url: 'https://192.168.50.20:8080' });
     expect(forecastServer.pairing?.insecure).toBeUndefined();
     expect(await getHttpAgreement(HOME)).toBeNull();
     expect(overHttp()).toHaveLength(0);
     await restart();
-    expect(forecastServer.pairing?.url).toBe('https://192.168.1.20:8080');
+    expect(forecastServer.pairing?.url).toBe('https://192.168.50.20:8080');
   });
 
   test("https answering but refusing the key (not the same server): no upgrade", async () => {
@@ -783,7 +783,7 @@ describe('an agreed http server keeps working silently (the home-server case)', 
     await pair(manualPairing(HOME, ADMIN_TOKEN), { confirmInsecure: async () => true });
     down.delete('https:');
     expect(await withdrawHttp()).toBe('https');
-    expect(forecastServer.pairing?.url).toBe('https://192.168.1.20:8080');
+    expect(forecastServer.pairing?.url).toBe('https://192.168.50.20:8080');
   });
 });
 
@@ -882,11 +882,11 @@ describe('the client guard and older pairings', () => {
     const ask = vi.fn(async () => true);
     await recheckConnection({ confirmInsecure: ask });
     expect(ask).not.toHaveBeenCalled();
-    expect(forecastServer.pairing?.url).toBe('https://192.168.1.20:8080');
+    expect(forecastServer.pairing?.url).toBe('https://192.168.50.20:8080');
   });
 
   test('a saved address no version should have written is dropped with a notice', async () => {
-    await Preferences.set({ key: 'cheaphunter-forecast-server', value: JSON.stringify({ url: 'http://0xC0A80101', token: ADMIN_TOKEN, role: 'admin', pairedAt: 1 }) });
+    await Preferences.set({ key: 'cheaphunter-forecast-server', value: JSON.stringify({ url: 'http://0xC0A83201', token: ADMIN_TOKEN, role: 'admin', pairedAt: 1 }) });
     expect(await loadPairing()).toBeNull();
     expect(forecastServer.notice).toMatch(/Pair again/);
     expect(calls).toHaveLength(0);
@@ -927,14 +927,14 @@ describe('first-run setup links', () => {
     ['https://forecast.example.com/setup?code=', SETUP_BAD_CODE],
     ['https://forecast.example.com/setup?code=ABC-DEF-GH!', SETUP_BAD_CODE],
     ['http://YOUR-SERVER-ADDRESS/setup?code=ABC-DEF-GHJ', /YOUR-SERVER-ADDRESS/],
-    ['http://0xC0A80101/setup?code=ABC-DEF-GHJ', /normal IP/],
+    ['http://0xC0A83201/setup?code=ABC-DEF-GHJ', /normal IP/],
     ['http//forecast.example.com/setup?code=ABC-DEF-GHJ', MISTYPED_SCHEME],
   ])('a malformed setup link says what is wrong: %s', (text, msg) => {
     expect(() => readPairingInput(text)).toThrow(msg);
   });
 
   test('http setup links are recognized but marked, so the screen refuses to open them', () => {
-    expect(parseSetupLink('http://192.168.1.20/setup?code=ABC-DEF-GHJ')).toMatchObject({ http: true, url: 'http://192.168.1.20/setup?code=ABC-DEF-GHJ' });
+    expect(parseSetupLink('http://192.168.50.20/setup?code=ABC-DEF-GHJ')).toMatchObject({ http: true, url: 'http://192.168.50.20/setup?code=ABC-DEF-GHJ' });
     expect(parseSetupLink(LINK)?.http).toBe(false);
   });
 

@@ -672,7 +672,7 @@ test('regression: after pairing another server, the old server\'s forecast is no
 
 test('an agreed http server: no dialogs, even across visits and outages; the "Not encrypted" note is on the Server screen only (A12)', async () => {
   down.add('https:');
-  await pair(manualPairing('http://192.168.1.20:8080', 'test-token'), { confirmInsecure: async () => true });
+  await pair(manualPairing('http://192.168.50.20:8080', 'test-token'), { confirmInsecure: async () => true });
   enterHooks.length = 0;
   const w = await show();
   expect(w.text()).not.toContain('Not encrypted');
@@ -754,7 +754,7 @@ test('offline: the property and camera choices still show, from the saved list',
 
 test('a guest with one property: the Cameras picker lists its cameras, "All cameras" first, no property choice', async () => {
   down.add('https:');
-  await pair(manualPairing('http://192.168.1.20:8080', 'chs_test-share-token'), { confirmInsecure: async () => true });
+  await pair(manualPairing('http://192.168.50.20:8080', 'chs_test-share-token'), { confirmInsecure: async () => true });
   properties = { status: 200, body: [twoProps[0]] };
   const w = await show();
   expect(w.text()).not.toContain('Not encrypted');

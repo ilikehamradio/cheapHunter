@@ -26,7 +26,7 @@
  *   boundaries layer (exactly one tax parcel, the large tract that spans the WMA). No private parcel is in view.
  *   The app shows no owner for any parcel; the official-record button is shown but never pressed.
  * - Forecast screens use the forecast server's own made-up demo (Gila Wilderness, New Mexico). The demo server
- *   is reached as the example home address http://192.168.1.50 (and, for the strong http warning only,
+ *   is reached as the example home address http://192.168.50.50 (and, for the strong http warning only,
  *   http://forecast.example.com): the browser answers those addresses itself from the local demo server.
  *   For the shots that need the Android app's look with photos (the Season log's ranges, Wrong animal?), the
  *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
@@ -58,7 +58,19 @@ const PORT = Number(process.env.SHOTS_PORT ?? 4175);
 const APP = `http://127.0.0.1:${PORT}`;
 const FC_PORT = Number(process.env.SHOTS_FORECAST_PORT ?? 8775);
 const FC_LOCAL = `http://127.0.0.1:${FC_PORT}`;
-const FC_HOME = 'http://192.168.1.50'; // example home-network address, answered from FC_LOCAL
+const FC_HOME = 'http://192.168.50.50'; // example home-network address, answered from FC_LOCAL
+/**
+ * Nothing in this script may ever send a packet to a home network. The example home address is answered by the
+ * browser driver (ctx.route below), and as a second lock the browser itself sends every private or link-local
+ * address to a proxy that doesn't exist (this rule), so a request the routes miss (a service worker's, a socket)
+ * fails on this machine at once instead of going out. Loopback (the app and the demo server) stays direct.
+ * Never use 192.168.1.x here or in a test: tests/lib/noHomeNetworkAddress.test.ts fails on it.
+ */
+const NO_PRIVATE_TRAFFIC = `function FindProxyForURL(url, host) {
+  if (isInNet(host, '127.0.0.0', '255.0.0.0') || host === 'localhost') return 'DIRECT';
+  if (isInNet(host, '10.0.0.0', '255.0.0.0') || isInNet(host, '172.16.0.0', '255.240.0.0') || isInNet(host, '192.168.0.0', '255.255.0.0') || isInNet(host, '169.254.0.0', '255.255.0.0')) return 'PROXY 127.0.0.1:9';
+  return 'DIRECT';
+}`;
 const FC_PUBLIC = 'http://forecast.example.com'; // example internet address, only for the strong warning
 const FC_TOKEN = 'demo-admin-token-not-a-real-secret';
 const WIDTH = Number(process.env.SHOTS_WIDTH ?? 720);
@@ -330,6 +342,7 @@ async function main() {
     ctx = await chromium.launchPersistentContext(join(work, 'profile'), {
       headless: true, viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
       colorScheme: 'light', timezoneId: ZONE, locale: 'en-US', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
+      args: [`--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,${Buffer.from(NO_PRIVATE_TRAFFIC).toString('base64')}`],
     });
     await ctx.addInitScript(PHONE_CHROME);
     if (mockStorage) await ctx.addInitScript(MOCK_IMPORT_STREAM);
@@ -346,7 +359,7 @@ async function main() {
         return route.fulfill({ response: await route.fetch({ url: FC_LOCAL + u.pathname + u.search }) });
       }
       // the example forecast addresses: plain http answered from the local demo server, https never answers
-      if (u.hostname === '192.168.1.50' || u.hostname === 'forecast.example.com') {
+      if (u.hostname === '192.168.50.50' || u.hostname === 'forecast.example.com') {
         if (u.protocol !== 'http:' || !fc.up || !fcServer) return route.abort('connectionrefused');
         if (process.env.SHOTS_DEBUG) console.error('fc', route.request().method(), u.href);
         const mockGet = mockStorage && route.request().method() === 'GET'; // preflights still go to the demo server

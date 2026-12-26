@@ -201,7 +201,7 @@ test('offline: the tools still show (no status), no crash', async () => {
 
 test('A23: an http server on the home network says "Home network only", with the risk kept in plain words', async () => {
   down.add('https:');
-  await pair(manualPairing('http://192.168.1.20:8080', 'test-token'), { confirmInsecure: async () => true });
+  await pair(manualPairing('http://192.168.50.20:8080', 'test-token'), { confirmInsecure: async () => true });
   const w = await show();
   const c = w.get('[data-test="connection-row"]').text();
   expect(c).toContain('Home network only');
