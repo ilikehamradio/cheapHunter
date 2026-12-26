@@ -328,7 +328,7 @@ test('best sits: the % is big in its own right column, vertically centered; no-%
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
   expect(css).toMatch(/\.win-pct \{\s*font-size: 30px;\s*font-weight: 800;/);
   expect(css).toMatch(/@media \(max-width: 360px\) \{[^}]*\}\s*\.win-pct \{\s*font-size: 28px;/);
-  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 76px;\s*text-align: right;/);
+  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 80px;\s*text-align: right;/);
   // the no-% reason ("More weeks needed") is small, two short lines at most, never a headline
   expect(css).toMatch(/\.win-nodata \{\s*max-width: 6\.2em;[^}]*font-size: 12px;/);
 });

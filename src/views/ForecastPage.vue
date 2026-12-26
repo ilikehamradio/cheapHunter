@@ -767,7 +767,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 .win-chance {
   flex: none;
   align-self: center;
-  max-width: 76px;
+  max-width: 80px;
   text-align: right;
 }
 .win-chance > b {
@@ -779,6 +779,18 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
   color: var(--ch-brand-ink);
+}
+/* a range ("about 15–43%", coming): "about" small on top, the range a little smaller than a single % so it fits */
+.win-pct.win-range {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.win-range .about {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ch-sub);
 }
 .win-nodata {
   max-width: 6.2em; /* small, two short lines ("Not enough / data yet"), never a headline */
@@ -812,6 +824,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   }
   .win-pct {
     font-size: 28px;
+  }
+  .win-pct.win-range {
+    font-size: 18px;
   }
   .win-odds {
     font-size: 13px;
