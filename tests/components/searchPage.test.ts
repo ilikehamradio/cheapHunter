@@ -74,3 +74,10 @@ test('Enter on too few letters does nothing', async () => {
   await flushPromises();
   expect(geo.searchPlaces).not.toHaveBeenCalled();
 });
+
+test('the search field has a name a screen reader keeps reading after the placeholder is gone', async () => {
+  const w = await typed('Silver City');
+  const input = w.find('[data-test=search-input]');
+  expect(input.attributes('aria-label')).toBe('Search for a place, parcel ID, spot or coordinates');
+  expect((input.element as HTMLInputElement).value).toBe('Silver City'); // typed: the placeholder no longer shows
+});

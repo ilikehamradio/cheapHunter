@@ -123,6 +123,7 @@ const featureSub = (f: LandHit) =>
             autocomplete="off"
             autocorrect="off"
             placeholder="Place, parcel ID, spot or lat, lon"
+            aria-label="Search for a place, parcel ID, spot or coordinates"
             data-test="search-input"
             @keydown.enter.prevent="onEnter"
           />
