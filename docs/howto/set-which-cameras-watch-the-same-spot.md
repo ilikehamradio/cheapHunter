@@ -30,5 +30,5 @@ than it is. The server works it out from each camera's location and facing; you 
   The setting now has a check.
 - A setting by hand always wins over the map. For the map to work it out, send each camera's location and facing to
   the server ([copy a camera's location](copy-camera-location-to-or-from-server.md)).
-- The same settings are in your server's web app, under Settings → Cameras.
+- The same settings are in your server's web app, under Settings → Cameras & properties.
 - Only the admin access key sees or changes these. A share key never gets camera locations.

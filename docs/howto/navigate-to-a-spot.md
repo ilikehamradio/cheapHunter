@@ -8,9 +8,12 @@ order: 10
 image: navigate.webp
 disclaimers: gps-accuracy, not-survey
 ---
-1. Open a spot from **Spots**, or tap it on the map and tap **Navigate** on its card.
+1. Open a spot from **Spots** (or tap it on the map, then **Edit → All details** on its card).
 2. Scroll down to **Navigate here** and pick **Walking**, **UTV / ATV** or **Truck**.
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](get-road-directions.md)).
+
+   Quicker: tap the spot on the map, tap **Navigate** on its card and pick **Walking**, **UTV / ATV** or **Truck**.
+   Navigation starts at once (Truck also opens your map app).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that
    allows for the terrain.
 5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).

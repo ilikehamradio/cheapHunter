@@ -13,7 +13,7 @@ disclaimers: not-survey, regs
 3. Tap **Go to coordinates**.
 4. A red pin drops there and a card shows the land under it.
 5. **Copy** next to the coordinates copies them. The card's buttons work like the land card's, starting at the pin:
-   **Navigate** (to the pin), **Mark spot** (a new spot at the pin, named after what you searched for), **Measure**
+   **Navigate** (to the pin), **Mark spot** (a new spot at the pin), **Measure**
    (from the pin), **Save offline** (frames about 2 miles across, around the pin, for an
    [offline download](download-an-offline-area.md)) and, when the pin is on land, **Details**.
 6. Tap the **X** on the card to remove the pin.
@@ -22,4 +22,5 @@ disclaimers: not-survey, regs
 
 ![A red pin on the map with a card: Dropped pin, the coordinates with Copy, Public land, and Navigate, Mark spot, Measure, Save offline and Details](../images/search-pin.webp)
 
-Decimal, degrees-minutes-seconds and MGRS all work.
+Decimal degrees and degrees-minutes-seconds work. MGRS can't be searched (the app can show it: see
+[Change the coordinate format](change-coordinate-format.md)).

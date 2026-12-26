@@ -11,9 +11,11 @@ disclaimers: http
 1. Check your signal.
 2. Check that the server is on.
 3. Away from home, a server that's only on your home network can't be reached. The saved forecast still shows.
-4. **"Pair again"**: the key was changed or removed on the server. [Pair again](pair-a-forecast-server.md) with a new
-   pairing code.
-5. Tap **Re-check connection** to try now.
+4. **Pair again** shows when the key was changed or removed on the server. Tap it and
+   [connect again](pair-a-forecast-server.md) with the new key (or, for a device added with a pairing code, a new
+   code from **Add another device**).
+5. If **Re-check connection** shows, tap it to try now. Otherwise the app tries again by itself when the connection is
+   back.
 
 ![The saved forecast shown when the server can't be reached](../images/forecast-offline.webp)
 

@@ -17,4 +17,4 @@ disclaimers: as-is, owner-data, not-survey
 
 ![Data Sources: Your county sources, then All states opened to the built-in sources such as PAD-US Public Lands and statewide layers](../images/land-data-sources.webp)
 
-New Jersey is marked **property lines only**, with no parcel IDs, because of Daniel's Law.
+New Jersey is marked **Property lines only (state privacy law)**, with no parcel IDs, because of Daniel's Law.

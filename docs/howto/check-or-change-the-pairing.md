@@ -18,7 +18,7 @@ disclaimers: http, privacy
 4. **Turn off home-network mode** (or **Stop using the unencrypted link**) uses the server's secure link (https) if it
    has one, or disconnects.
 5. **Disconnect from this server** forgets the server and deletes the saved forecast. The server itself isn't
-   changed.
+   changed, except that a device added with a pairing code also has its own key removed from the server.
 
 ![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](../images/forecast-paired.webp)
 

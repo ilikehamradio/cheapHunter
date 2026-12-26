@@ -8,7 +8,8 @@ order: 55
 image: map-spot-selected.webp
 disclaimers: gps-accuracy, share-location
 ---
-1. Tap a spot's icon on the map. You can also tap **Show on map** on a spot in **Spots**, or on a spot's own page.
+1. Tap a spot's icon on the map. You can also tap **Map** on a spot's row in **Spots**, or **Show on map** on a spot's own
+   page.
 2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has
    the spot's buttons:
    - **Edit**: change its name, facing and field of view right on the card. **All details** (next to Save) opens the

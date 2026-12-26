@@ -407,13 +407,15 @@ may be, for example **GPS good · within 16 ft**.
      **Poor**).
    - **No GPS fix**: no new position for 15 seconds (2 minutes in the web app, where the browser may only update
      when you move).
+   - **GPS off**: location is off for Cheap Hunter. Tap **My location** to allow it.
 3. Tap the pill for the live [GPS page](#see-live-gps-details-the-gps-page).
 
 ![The top of the map: the coordinate pill with its Share button, and the GPS pill reading GPS good, within 16 ft](images/map-gps-pill.webp)
 
 - The light-blue circle around the blue dot is the same distance.
 - Under heavy cover, stand still for half a minute or step into an opening before you mark a spot.
-- The pill shows only while the app is already using your location, and uses no extra battery.
+- The pill shows only while the app is already using your location (or says **GPS off** when location is off for
+  Cheap Hunter), and uses no extra battery.
 
 > **Good to know**
 >
@@ -688,7 +690,7 @@ Ask for permission respectfully and lawfully.
 
 ![Data Sources: Your county sources, then All states opened to the built-in sources such as PAD-US Public Lands and statewide layers](images/land-data-sources.webp)
 
-New Jersey is marked **property lines only**, with no parcel IDs, because of Daniel's Law.
+New Jersey is marked **Property lines only (state privacy law)**, with no parcel IDs, because of Daniel's Law.
 
 > **Good to know**
 >
@@ -840,7 +842,7 @@ The colors only show what you entered. Always confirm permission and the boundar
 3. Tap **Go to coordinates**.
 4. A red pin drops there and a card shows the land under it.
 5. **Copy** next to the coordinates copies them. The card's buttons work like the land card's, starting at the pin:
-   **Navigate** (to the pin), **Mark spot** (a new spot at the pin, named after what you searched for), **Measure**
+   **Navigate** (to the pin), **Mark spot** (a new spot at the pin), **Measure**
    (from the pin), **Save offline** (frames about 2 miles across, around the pin, for an
    [offline download](#download-a-map-for-no-signal-use)) and, when the pin is on land, **Details**.
 6. Tap the **X** on the card to remove the pin.
@@ -849,7 +851,8 @@ The colors only show what you entered. Always confirm permission and the boundar
 
 ![A red pin on the map with a card: Dropped pin, the coordinates with Copy, Public land, and Navigate, Mark spot, Measure, Save offline and Details](images/search-pin.webp)
 
-Decimal, degrees-minutes-seconds and MGRS all work.
+Decimal degrees and degrees-minutes-seconds work. MGRS can't be searched (the app can show it: see
+[Change the coordinate format](#show-coordinates-as-decimal-degrees-minutes-seconds-or-mgrs)).
 
 > **Good to know**
 >
@@ -935,7 +938,8 @@ Other ways to make a spot:
 
 - Tap the **Mark spot** button: where you stand, or at the **+** in the middle of the map (see
   [Mark where you're standing](#mark-where-youre-standing-or-the-place-at-the-)).
-- Tap **Spots → Add spot**, then type or paste coordinates.
+- Tap **Spots → Add spot**. It starts where you are (or at the map center with no GPS fix); type or paste other
+  coordinates under **Location** if you like.
 - Tap **Mark spot** on a search pin or on a location someone sent you.
 - Tap land on the map, then **Mark spot** on its card: the spot starts where you tapped.
 
@@ -1043,7 +1047,8 @@ Also under **Location**: how far and which way it is **From you**, **Copy coordi
 
 *Tap a spot's icon on the map: only its cone shows, in yellow, with a card to Edit, Move, Navigate, Share, Measure or Delete; tap ✕ or empty map to close it.*
 
-1. Tap a spot's icon on the map. You can also tap **Show on map** on a spot in **Spots**, or on a spot's own page.
+1. Tap a spot's icon on the map. You can also tap **Map** on a spot's row in **Spots**, or **Show on map** on a spot's own
+   page.
 2. The spot is picked. Its icon stands out, and only its view cone shows, in safety yellow. A card at the bottom has
    the spot's buttons:
    - **Edit**: change its name, facing and field of view right on the card. **All details** (next to Save) opens the
@@ -1225,7 +1230,7 @@ deleted it.
 1. Make a spot where you took the animal, or open an existing one.
 2. Under **Type**, tap **Harvest**.
 3. Under **Game**, tap the animal, e.g. **Deer**, then its kind, e.g. **Buck**.
-4. Under **Harvest details**, set the date and time taken, the **Weapon**, **Antler points** and **Weight** (lb or kg).
+4. Under **Harvest details (optional)**, set the **Date and time taken**, the **Weapon**, **Antler points** and **Weight** (lb or kg).
    All optional.
 5. Add notes and photos if you like, then tap **Save**.
 
@@ -1500,7 +1505,7 @@ than it is. The server works it out from each camera's location and facing; you 
   The setting now has a check.
 - A setting by hand always wins over the map. For the map to work it out, send each camera's location and facing to
   the server ([copy a camera's location](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
-- The same settings are in your server's web app, under Settings → Cameras.
+- The same settings are in your server's web app, under Settings → Cameras & properties.
 - Only the admin access key sees or changes these. A share key never gets camera locations.
 
 > **Good to know**
@@ -1516,7 +1521,8 @@ than it is. The server works it out from each camera's location and facing; you 
 *Tap the share button on a spot, uncheck what you don't want to send, then tap Share and pick an app.*
 
 1. On the Spots list, tap **More** on a row, then **Share**. Or open the spot and tap **Share** (bottom left).
-2. A checklist shows what will be sent: name, type, game, coordinates with a map link, notes, date marked and photos.
+2. A checklist shows what will be sent: name, type, game, coordinates with a map link, facing, notes, date marked and
+   photos (only what the spot has).
 3. Uncheck anything you don't want to send. A harvest's details (date taken, weapon, points, weight) are listed but
    **not checked**: they only go if you check them.
 4. Tap **Share** and pick an app (texts, email, Signal…).
@@ -1550,12 +1556,13 @@ The coordinate pill under the search bar says whose coordinates it shows:
 2. Tap **Share my position** to send it as text with a Google Maps link, or **Copy my position** to put it on the
    clipboard.
 3. To send another place instead, move the map so the **+** sits on it and tap **Share the map center** or **Copy the
-   map center**. With no GPS fix yet, the menu only offers the map center and says so.
+   map center**. With a GPS fix they read **Share the map center (+)** and **Copy the map center (+)**. With no GPS fix
+   yet, the menu only offers the map center and says so.
 
 ![The coordinate menu: your position and the map center at the top, then Take a photo with my position, Share my position, Copy my position and the map center options](images/map-coordinates-menu.webp)
 
-Nothing is sent until you pick an app and send it yourself. "Copied (this device has no share sheet)" means your
-browser can't share: paste the text into your messaging app.
+Nothing is sent until you pick an app and send it yourself. If you see "Your position copied" (or "Map center
+copied") instead of a list of apps, your browser can't share: paste the text into your messaging app.
 
 > **Good to know**
 >
@@ -1597,7 +1604,7 @@ The coordinates and time are drawn onto the picture. Think before sharing photos
 
 ![Units and display: appearance, units, How to show map positions with an example of each, legal shooting light and scent cone length](images/settings-units.webp)
 
-Or tap **Share** on the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands all three.
+Or tap **Share** on the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands decimal degrees and degrees-minutes-seconds, not MGRS.
 
 [Back to contents](#contents)
 
@@ -1649,9 +1656,12 @@ Only the location is sent. Cheap Hunter has no owner information to send.
 
 *Open the spot, pick Walking, UTV / ATV or Truck under Navigate here, and tap Start navigation.*
 
-1. Open a spot from **Spots**, or tap it on the map and tap **Navigate** on its card.
+1. Open a spot from **Spots** (or tap it on the map, then **Edit → All details** on its card).
 2. Scroll down to **Navigate here** and pick **Walking**, **UTV / ATV** or **Truck**.
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](#get-road-directions-to-a-spot)).
+
+   Quicker: tap the spot on the map, tap **Navigate** on its card and pick **Walking**, **UTV / ATV** or **Truck**.
+   Navigation starts at once (Truck also opens your map app).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that
    allows for the terrain.
 5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).
@@ -1909,7 +1919,7 @@ from (**as of 6:42 AM**).
 ![Weather: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset](images/conditions.webp)
 
 The top line says where the weather is for: **Weather at the map center** with its coordinates (or **at your
-location**, if the map has never been moved yet). It comes from the National Weather Service. The last forecast is kept: with no signal it
+location**, before the map has shown any place yet). It comes from the National Weather Service. The last forecast is kept: with no signal it
 shows with the time it was saved.
 
 > **Good to know**
@@ -1970,7 +1980,7 @@ tradition, not a promise.
 
 ![The Next 7 days with a star rating for each day](images/conditions-week.webp)
 
-The stars are a guide from the moon and weather, not a promise. For your own cameras' odds, see
+The stars rate the solunar outlook (majors and minors near dawn or dusk, and the moon phase), not the weather: a guide, not a promise. For your own cameras' odds, see
 [Read the trail-cam forecast](#read-the-trail-cam-forecast).
 
 > **Good to know**
@@ -2006,11 +2016,11 @@ piece. Then go on from step 4.
 <details>
 <summary>More detail</summary>
 
-- *"Too large — zoom in or lower the detail".* Make the frame smaller or pick less detail. Download the areas you
+- *"Too large — zoom in or lower the detail."* Make the frame smaller or pick less detail. Download the areas you
   hunt, not whole counties.
 - *The web app runs low on space.* Big downloads use a lot of storage on older phones. Delete areas you don't need.
 - Downloaded land data is a copy: it can be older than the county's records. Refresh it before the season.
-- With no signal, the map shows an **Offline** pill (or **No map signal** when the phone is connected but nothing
+- With no signal, the map shows an **Offline · downloaded areas only** pill (or **No map signal · downloaded areas only** when the phone is connected but nothing
   loads): only downloaded areas show. Tap it to see your offline areas.
 </details>
 
@@ -2097,7 +2107,7 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
 
 ### Connect the app to your forecast server
 
-*Tap Forecast, then Scan the code (on your server's page, tap Connect your phone), or Type the address and access key.*
+*Tap Forecast, then Scan the code (on your server's page, tap Connect your phone), or Type the address and access key or pairing code.*
 
 1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap **Server** at the top right and scroll
    to **Connect to another server**.
@@ -2107,10 +2117,11 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
    - **Someone sent me a key**: for the message your server copies for your phone ("Can't scan? Copy a message to send
      to your phone"). Paste the whole message, then tap **Connect**.
    - **Type the address**: on your server's page, tap **Connect your phone**, then **Type the address instead**. Type
-     the address and the **access key** it shows, then tap **Connect**.
+     the address and the **access key** it shows (the box says **Access key or pairing code**), then tap **Connect**.
    - **A tablet or a second phone:** on a device that's already connected, open the server's **Connect your phone**
-     (in the app: **Server → Server settings**) and tap **Add another device**. Then scan that code here, or tap
-     **Type the address** and type the pairing code (like `ABCD-EFGH-JKMN`) in the key box. It works once, for 10
+     (in the app: **Server → Server settings**; in a browser it's under **Add a tablet or another phone (its own
+     key)**) and tap **Add another device**. Then scan that code here, or tap **Type the address** and type the
+     pairing code (like `ABCD-EFGH-JKMN`) in the **Access key or pairing code** box. It works once, for 10
      minutes, and this device gets its own key, never the admin key.
 3. If the server only answers over plain http, the app asks first: see
    [The "unencrypted connection" question](#the-unencrypted-connection-question-http).
@@ -2119,7 +2130,7 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
 
 ![Scan the code: Scan with the camera and Use a photo of the code, with Other ways to connect above](images/forecast-pair.webp)
 
-![Type the address: a server address and a hidden access key, with the Connect button](images/forecast-manual.webp)
+![Type the address: a server address and a hidden access key or pairing code, with the Connect button](images/forecast-manual.webp)
 
 The key stays on your phone and isn't included in backups.
 
@@ -2397,8 +2408,8 @@ You need your server's admin access key; a share key can't fix animals.
 
 - *"Couldn't reach the server".* Check your signal. If the server is only on your home network, it can't be reached
   away from home.
-- *"Pair again".* The key was changed or removed on the server. Get a new pairing code and
-  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy.
+- *"Pair again".* The key was changed or removed on the server. Tap **Pair again** and
+  [connect again](#connect-the-app-to-your-forecast-server) with the server's code or key. A key the server no longer accepts deletes the saved copy.
 - *The web app can't connect but the phone app can.* The server must allow the web app (CORS): see the server's setup
   guide.
 </details>
@@ -2423,7 +2434,7 @@ You need your server's admin access key; a share key can't fix animals.
 4. **Turn off home-network mode** (or **Stop using the unencrypted link**) uses the server's secure link (https) if it
    has one, or disconnects.
 5. **Disconnect from this server** forgets the server and deletes the saved forecast. The server itself isn't
-   changed.
+   changed, except that a device added with a pairing code also has its own key removed from the server.
 
 ![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
 
@@ -2626,7 +2637,7 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 - Only JPEG photos (.JPG) are sent, as they are, with their date (the server needs it). The app first asks your
   server which ones it has (by file name and size) and sends only the rest. Photos already there are
   skipped, so sending the same ones again is safe.
-- If the signal drops, each photo is tried again. **Try those again** retries any that didn't get through.
+- If the signal drops, each photo is tried again. **Try those 2 again** (with how many) retries any that didn't get through.
 - If the app closes during an upload, the screen says so next time: choose the same photos again, and the ones
   already on your server are skipped.
 
@@ -2725,7 +2736,8 @@ numbers only, never photos, and isn't saved on the phone.
 
 Admin access key only.
 
-1. Tap **Forecast**, then **Photos & storage**, and scroll to **SFTP inbox**.
+1. On the forecast, tap **Server** at the top right, then **Photos & storage**, and scroll to **SFTP inbox**.
+   **Inbox** must say **On** (turn it on in the server's web control panel).
 2. Copy the **Address**, **Port**, **User** and **Server fingerprint** with the copy button next to each.
 3. Type them into an SFTP app on your phone or computer. The password is the one set in the server's web control
    panel; the app never sees it.
@@ -2744,8 +2756,9 @@ Admin access key only.
 
 *If SD card import is On, plug the card into your server; it copies the photos to its drive and Photos & storage shows the progress.*
 
-1. In **Photos & storage**, check **SD card import**: **On**, **Off** (turn it on in the server's web control panel),
-   or **Not available** with the reason.
+1. In **Photos & storage** (on the forecast, tap **Server**, then **Photos & storage**), under **SD card import**,
+   check **Copy cards on their own**: **On**, **Off** (turn it on in the server's web control panel), or **Not
+   available** with the reason.
 2. With it on, plug the camera's SD card into the server.
 3. Open **Photos & storage** in the app to follow the copy live.
 4. Wait for **Done — safe to remove the card** before you pull the card.
@@ -2818,7 +2831,7 @@ if you can: without one, anyone who has the file can read it.
 
 1. Tap **More**, then **Back up my data**.
 2. Type a password to encrypt the backup, or leave it blank for none. **A forgotten password can't be recovered.**
-3. Tap **Back up**.
+3. Tap **Back up**. If you typed a password, type it again under **Confirm password** and tap **Back up**.
 4. Pick where to save or send the file: Drive, iCloud, email, a messaging app…
 
 ![Your data: Back up my data, Restore from a backup, and Export spots, tracks and areas (GPX)](images/settings-your-data.webp)
@@ -2841,9 +2854,9 @@ Your forecast server's key and saved forecast aren't in backups.
 1. Get the backup file onto the phone (from Drive, email…).
 2. Tap **More → Restore from a backup** and pick the file.
 3. If it has a password, type it and tap **Unlock**.
-4. Check what's in it, then tap **Restore**.
+4. Check what's in it, then tap **Restore**. Your settings are restored too.
 5. If you changed some of the same spots, tracks or areas on this phone after the backup was made, it asks which
-   to keep: **Keep mine** (your changes stay; only what's missing is added) or **Use the backup's** (undoes those changes).
+   to keep: **Keep mine (the changes on this phone)** (only what's missing is added) or **Use the backup's (undo my changes)**.
 
 ![Restore this backup? With the date it was made and its spots, track and shape, merged with what's on this phone](images/backup-restore-confirm.webp)
 
@@ -2868,7 +2881,7 @@ again, then restore it. Nothing on the phone was changed.
 Android app only. Browsers don't let web apps save files on their own.
 
 1. Tap **More** and switch on **Automatic backup**.
-2. Type a password to encrypt it, or leave it blank.
+2. Type a password to encrypt it (and again to confirm), or leave it blank, then tap **Next**.
 3. Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).
 4. **Back up now** runs it right away. **Password** changes the encryption, **Stop automatic backups** turns it off.
 
@@ -2909,11 +2922,12 @@ left out. A GPX file isn't a backup: use [Back up my data](#back-up-your-spots-a
 
 1. Tap **More** on the toolbar and scroll to **Units & display**.
 2. **Appearance**: **System** follows your phone, or pick **Light** or **Dark**.
-3. **Units**: **Imperial** (feet, miles, acres) or **Metric**.
+3. **Units**: **Imperial (ft, mi, ac)** or **Metric**.
 4. **How to show map positions**: tap an example, decimal (**38.50000, -92.50000**), degrees-minutes-seconds
    (**38°30'0.0"N**) or **Military grid** (MGRS).
 5. **Legal shooting light**: minutes before sunrise and after sunset (0, 15, 30 or 45). Set it to your state's rule.
 6. **Scent cone length**: how far the scent cone reaches.
+7. **Ask before recording a walk**: on, tapping **Record** on the map asks first.
 
 ![Units and display: appearance, units, how to show map positions, legal shooting light and scent cone length](images/settings-units.webp)
 
@@ -3118,9 +3132,11 @@ Said no before? Close Cheap Hunter, open it again and tap **My location**: iPhon
 1. Check your signal.
 2. Check that the server is on.
 3. Away from home, a server that's only on your home network can't be reached. The saved forecast still shows.
-4. **"Pair again"**: the key was changed or removed on the server. [Pair again](#connect-the-app-to-your-forecast-server) with a new
-   pairing code.
-5. Tap **Re-check connection** to try now.
+4. **Pair again** shows when the key was changed or removed on the server. Tap it and
+   [connect again](#connect-the-app-to-your-forecast-server) with the new key (or, for a device added with a pairing code, a new
+   code from **Add another device**).
+5. If **Re-check connection** shows, tap it to try now. Otherwise the app tries again by itself when the connection is
+   back.
 
 ![The saved forecast shown when the server can't be reached](images/forecast-offline.webp)
 

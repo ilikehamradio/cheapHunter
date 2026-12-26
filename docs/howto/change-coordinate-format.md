@@ -14,4 +14,4 @@ disclaimers: none
 
 ![Units and display: appearance, units, How to show map positions with an example of each, legal shooting light and scent cone length](../images/settings-units.webp)
 
-Or tap **Share** on the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands all three.
+Or tap **Share** on the coordinate pill on the map and tap **Show as …** to switch on the spot. Search understands decimal degrees and degrees-minutes-seconds, not MGRS.

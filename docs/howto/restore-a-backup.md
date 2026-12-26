@@ -11,9 +11,9 @@ disclaimers: backup
 1. Get the backup file onto the phone (from Drive, email…).
 2. Tap **More → Restore from a backup** and pick the file.
 3. If it has a password, type it and tap **Unlock**.
-4. Check what's in it, then tap **Restore**.
+4. Check what's in it, then tap **Restore**. Your settings are restored too.
 5. If you changed some of the same spots, tracks or areas on this phone after the backup was made, it asks which
-   to keep: **Keep mine** (your changes stay; only what's missing is added) or **Use the backup's** (undoes those changes).
+   to keep: **Keep mine (the changes on this phone)** (only what's missing is added) or **Use the backup's (undo my changes)**.
 
 ![Restore this backup? With the date it was made and its spots, track and shape, merged with what's on this phone](../images/backup-restore-confirm.webp)
 

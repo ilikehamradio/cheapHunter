@@ -846,7 +846,7 @@ async function main() {
       await visible('[data-test="other-ways"]').click();
       await visible('[data-test="connect-type"]').click();
       await visible('input[aria-label="Server address"]').fill(FC_PUBLIC);
-      await visible('input[aria-label="Access key"]').fill(FC_TOKEN);
+      await visible('input[aria-label="Access key or pairing code"]').fill(FC_TOKEN);
       await scrollTo(visible('input[aria-label="Server address"]'), 'center');
       await shot('forecast-manual');
       await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();

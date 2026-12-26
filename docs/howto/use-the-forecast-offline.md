@@ -20,8 +20,8 @@ disclaimers: forecast-limits
 
 - *"Couldn't reach the server".* Check your signal. If the server is only on your home network, it can't be reached
   away from home.
-- *"Pair again".* The key was changed or removed on the server. Get a new pairing code and
-  [pair again](pair-a-forecast-server.md). A key the server no longer accepts deletes the saved copy.
+- *"Pair again".* The key was changed or removed on the server. Tap **Pair again** and
+  [connect again](pair-a-forecast-server.md) with the server's code or key. A key the server no longer accepts deletes the saved copy.
 - *The web app can't connect but the phone app can.* The server must allow the web app (CORS): see the server's setup
   guide.
 </details>
