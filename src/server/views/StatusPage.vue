@@ -4,13 +4,14 @@
  * number or state on the right. Anything with a fix opens the place to fix it (the server's usual pages for now).
  * Refreshes itself while open, in place (no flicker), with a small spinner in the header.
  */
-import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
+import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, ref, shallowRef } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiRow from '../../components/ui/UiRow.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { explainError, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
+import { sectionRoute } from '../nav';
 import { statusRows } from '../status';
 
 const st = shallowRef<ServerStatus | null>(null);
@@ -41,7 +42,12 @@ onIonViewDidLeave(() => {
 const rows = computed(() => (st.value ? statusRows(st.value) : []));
 const waiting = computed(() => waitingForCameraNote(st.value));
 const update = computed(() => (st.value ? visibleUpdateLine(updateInfo(st.value), null) : null));
-const open = (hash: string) => location.assign(`/${hash}`);
+const router = useIonRouter();
+const open = (hash: string) => {
+  const to = sectionRoute(hash);
+  if (to && to !== '/settings/status') router.push(to);
+  else location.assign(`/${hash}`);
+};
 </script>
 
 <template>

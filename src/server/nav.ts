@@ -22,10 +22,19 @@ export const SERVER_SECTIONS: { id: string; label: string; icon: string; sub: st
   { id: 'phone', label: 'Connect your phone', icon: 'qrcode-scan', sub: 'A one-time code, added devices', to: '/settings/phone' },
   { id: 'status', label: 'Status', icon: 'server-network', sub: 'Photos waiting, updates', to: '/settings/status' },
   { id: 'photos', label: 'Photos', icon: 'image-multiple-outline', sub: 'Where photos come from, folders, storage' },
-  { id: 'cameras', label: 'Cameras & properties', icon: 'cctv', sub: 'Names, places, which way they face' },
-  { id: 'location', label: 'Location & time', icon: 'map-marker-outline', sub: 'Where the weather is for, time zone' },
+  { id: 'cameras', label: 'Cameras & properties', icon: 'cctv', sub: 'Names, locations, rut dates, trips to your cameras', to: '/settings/cameras' },
+  { id: 'location', label: 'Location & time', icon: 'map-marker-outline', sub: 'Where the weather is for, time zone, season dates', to: '/settings/location' },
   { id: 'animals', label: 'Animals', icon: 'paw', sub: 'Which animals live where your cameras are', to: '/settings/animals' },
   { id: 'sharing', label: 'Sharing & access', icon: 'share-variant-outline', sub: 'Share keys, access key' },
   { id: 'backup', label: 'Backup & restore', icon: 'content-save-outline', sub: 'Download a backup, restore, merge' },
   { id: 'advanced', label: 'Advanced', icon: 'cog-outline', sub: 'How photos are checked and counted', to: '/settings/advanced' },
 ];
+
+/**
+ * Where a link to the server's usual Settings ("#settings/location") goes now: the new page's route when that section
+ * has moved here, else null (the usual page opens).
+ */
+export function sectionRoute(hash: string): string | null {
+  const id = /^#?settings\/([a-z]+)$/.exec(hash)?.[1];
+  return SERVER_SECTIONS.find((s) => s.id === id)?.to ?? null;
+}

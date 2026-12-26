@@ -15,6 +15,7 @@ export const ADMIN_ROUTES = [
   'GET /web/api/admin/settings',
   'PUT /web/api/admin/settings',
   'POST /web/api/admin/recount',
+  'GET /web/api/admin/timezones',
   'POST /web/api/pairing/code',
   'DELETE /web/api/pairing/code',
   'GET /web/api/devices',
@@ -268,6 +269,96 @@ export function createAdminClient(base: string, http: AdminHttp = defaultHttp) {
     async removeDevice(id: number): Promise<void> {
       if (!Number.isInteger(id) || id < 1) throw new Error('No such device.');
       await http.deleteJson(at(`/web/api/devices/${id}`), opts());
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Location & time
+
+export const US_ZONES: [string, string][] = [
+  ['America/New_York', 'Eastern (New York)'],
+  ['America/Chicago', 'Central (Chicago)'],
+  ['America/Denver', 'Mountain (Denver)'],
+  ['America/Phoenix', 'Arizona (no daylight saving)'],
+  ['America/Los_Angeles', 'Pacific (Los Angeles)'],
+  ['America/Anchorage', 'Alaska'],
+  ['Pacific/Honolulu', 'Hawaii'],
+];
+export const CAMERA_CLOCKS = [
+  { value: 'local', label: 'Follows daylight saving' },
+  { value: 'always_dst', label: 'Stays on daylight time' },
+  { value: 'always_std', label: 'Stays on standard time' },
+];
+
+export type LocationSettings = {
+  /** The saved default location, or null. */
+  spot: { lat: number; lon: number } | null;
+  tz: string;
+  cameraClock: string;
+  weather: boolean | null;
+  /** "MM-DD" or ''. */
+  seasonOpener: string;
+  rutPeak: string;
+};
+
+const md = (v: unknown): string => {
+  const m = /^(\d\d)-(\d\d)$/.exec(typeof v === 'string' ? v : '');
+  return m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+m[1] - 1] ? (v as string) : '';
+};
+
+/** The Location & time part of GET or PUT /web/api/admin/settings, cleaned. */
+export function normalizeLocation(raw: unknown): LocationSettings {
+  const v = obj(obj(raw).values);
+  const lat = num(v.lat), lon = num(v.lon);
+  const ok = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0);
+  return {
+    spot: ok ? { lat: lat as number, lon: lon as number } : null,
+    tz: /^[A-Za-z_+\-0-9]+(\/[A-Za-z_+\-0-9]+){0,2}$/.test(text(v.tz)) ? text(v.tz) : '',
+    cameraClock: CAMERA_CLOCKS.some((c) => c.value === v.camera_clock) ? v.camera_clock : 'local',
+    weather: typeof v.weather_enabled === 'boolean' ? v.weather_enabled : null,
+    seasonOpener: md(v.season_opener),
+    rutPeak: md(v.rut_peak),
+  };
+}
+
+/** GET /web/api/admin/timezones, cleaned; the zone in use is always in the list. */
+export function normalizeZones(raw: unknown, current = ''): string[] {
+  const z = (Array.isArray(raw) ? raw : []).filter((x): x is string => typeof x === 'string' && /^[A-Za-z_+\-0-9]+(\/[A-Za-z_+\-0-9]+){0,2}$/.test(x));
+  const out = [...new Set(z)];
+  if (current && !out.includes(current)) out.unshift(current);
+  return out;
+}
+
+/** The time zone list as groups for a drop-down: the United States by the names people use, then every zone. */
+export function zoneGroups(zones: string[]): { label: string; zones: { value: string; label: string }[] }[] {
+  const us = US_ZONES.filter(([z]) => zones.includes(z)).map(([value, label]) => ({ value, label }));
+  const rest = zones.filter((z) => !us.some((u) => u.value === z)).map((z) => ({ value: z, label: z.replace(/_/g, ' ') }));
+  return [...(us.length ? [{ label: 'United States', zones: us }] : []), { label: 'All time zones', zones: rest }];
+}
+
+/** What changed on the Location & time form, as the PUT body ({} when nothing did). */
+export function locationPatch(was: LocationSettings, now: LocationSettings): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (now.spot && (!was.spot || was.spot.lat !== now.spot.lat || was.spot.lon !== now.spot.lon)) Object.assign(body, now.spot);
+  if (now.tz && now.tz !== was.tz) body.tz = now.tz;
+  if (now.cameraClock !== was.cameraClock) body.camera_clock = now.cameraClock;
+  if (now.weather !== null && now.weather !== was.weather) body.weather_enabled = now.weather;
+  if (now.seasonOpener !== was.seasonOpener) body.season_opener = now.seasonOpener;
+  if (now.rutPeak !== was.rutPeak) body.rut_peak = now.rutPeak;
+  return body;
+}
+
+export function createLocationClient(base: string, http: Pick<AdminHttp, 'getJson' | 'putJson'> = defaultHttp) {
+  const at = (path: string) => base.replace(/\/+$/, '') + '/web/api/admin' + path;
+  const opts = (timeoutMs = 30000) => ({ headers: authHeaders(COOKIE_SESSION), timeoutMs });
+  return {
+    async load(): Promise<{ settings: LocationSettings; zones: string[] }> {
+      const [s, z] = await Promise.all([http.getJson(at('/settings'), opts()), http.getJson(at('/timezones'), opts())]);
+      const settings = normalizeLocation(s);
+      return { settings, zones: normalizeZones(z, settings.tz) };
+    },
+    async save(body: Record<string, unknown>): Promise<LocationSettings> {
+      return normalizeLocation(await http.putJson(at('/settings'), body, opts(60000)));
     },
   };
 }

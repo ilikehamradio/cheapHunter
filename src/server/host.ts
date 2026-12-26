@@ -13,6 +13,7 @@
 import { createChfClient, type ChfClient, type SignIn } from '../lib/chf/client';
 import { COOKIE_SESSION } from '../lib/chf/transport';
 import { forecastServer, useHostSession, type ServerPairing } from '../lib/forecastServer';
+import { sectionRoute } from './nav';
 import { HttpError, setInsecureOriginCheck } from '../lib/platform/http';
 
 export const GUEST_SLOT = 'chf-next-guest';
@@ -65,6 +66,12 @@ function session(token: string, who: Awaited<ReturnType<ChfClient['whoami']>>): 
   };
 }
 
+/** A screen asking for a Settings section ("location"): the new page when it has moved here, else the usual one. */
+function openSettings(section: string) {
+  const to = sectionRoute(`settings/${section}`);
+  location.assign(to ? import.meta.env.BASE_URL.replace(/\/$/, '') + to : /^[a-z]+$/.test(section) ? `/#settings/${section}` : '/#settings');
+}
+
 async function signedOut() {
   if (forecastServer.pairing?.token === COOKIE_SESSION) await ownerClient().signOut();
   store.drop();
@@ -87,7 +94,7 @@ export async function startHost(): Promise<HostState> {
   if (guest) {
     try {
       const who = await createChfClient({ base: origin(), token: guest }).whoami();
-      useHostSession(session(guest, who), signedOut);
+      useHostSession(session(guest, who), signedOut, openSettings);
       return { kind: 'ready', role: who.role, unfinished: false };
     } catch (e) {
       if (e instanceof HttpError && e.status === 401) {
@@ -99,7 +106,7 @@ export async function startHost(): Promise<HostState> {
   }
   try {
     const who = await owner.whoami();
-    useHostSession(session(COOKIE_SESSION, who), signedOut);
+    useHostSession(session(COOKIE_SESSION, who), signedOut, openSettings);
     return { kind: 'ready', role: who.role, unfinished };
   } catch (e) {
     if (e instanceof HttpError && e.status === 401) return { kind: 'signin' };

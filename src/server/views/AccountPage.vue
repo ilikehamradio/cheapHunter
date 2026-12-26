@@ -13,7 +13,7 @@ import UiSection from '../../components/ui/UiSection.vue';
 import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
 import { signOut } from '../host';
-import { SERVER_SECTIONS } from '../nav';
+import { sectionRoute, SERVER_SECTIONS } from '../nav';
 
 
 const router = useIonRouter();
@@ -44,7 +44,11 @@ const needs = computed(() => {
   return out;
 });
 
-const open = (hash: string) => location.assign(`/${hash}`);
+const open = (hash: string) => {
+  const to = sectionRoute(hash);
+  if (to) router.push(to);
+  else location.assign(`/${hash}`);
+};
 
 async function out() {
   if (busy.value) return;

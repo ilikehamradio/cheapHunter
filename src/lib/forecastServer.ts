@@ -591,12 +591,12 @@ export const forecastServer = reactive<{ loaded: boolean; pairing: ServerPairing
  * this browser (the owner is signed in by the server's httpOnly cookie, COOKIE_SESSION; a guest's share key is kept
  * by the shell in its own slot). null: the phone app, paired as usual.
  */
-let hosted: { onSignOut: () => Promise<void> } | null = null;
+let hosted: { onSignOut: () => Promise<void>; openSettings?: (section: string) => void } | null = null;
 
 export const isHosted = () => hosted !== null;
 
-export function useHostSession(p: ServerPairing | null, onSignOut: () => Promise<void> = async () => {}) {
-  hosted = { onSignOut };
+export function useHostSession(p: ServerPairing | null, onSignOut: () => Promise<void> = async () => {}, openSettings?: (section: string) => void) {
+  hosted = { onSignOut, openSettings };
   forecastServer.pairing = p;
   forecastServer.notice = null;
   forecastServer.blocked = null;
@@ -1230,7 +1230,8 @@ export async function openServerSettings(section = ''): Promise<boolean> {
   // the server shell: this page is the server. Its own Settings, same origin, already signed in by its cookie
   if (hosted) {
     if (forecastServer.pairing?.role !== 'admin') throw new PairingError('This needs the admin access key.');
-    location.assign(/^[a-z]+$/.test(section) ? `/#settings/${section}` : '/#settings');
+    if (hosted.openSettings) hosted.openSettings(section);
+    else location.assign(/^[a-z]+$/.test(section) ? `/#settings/${section}` : '/#settings');
     return false;
   }
   const { url, headers } = await adminRequest(SIGNIN);

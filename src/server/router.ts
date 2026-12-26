@@ -22,6 +22,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/settings/animals', component: () => import('./views/AnimalsPage.vue'), meta: { admin: true } },
   { path: '/settings/advanced', component: () => import('./views/AdvancedPage.vue'), meta: { admin: true } },
   { path: '/settings/phone', component: () => import('./views/ConnectPage.vue'), meta: { admin: true } },
+  { path: '/settings/cameras', component: () => import('./views/PlacesPage.vue'), meta: { admin: true } },
+  { path: '/settings/location', component: () => import('./views/LocationPage.vue'), meta: { admin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/forecast' },
 ];
 
