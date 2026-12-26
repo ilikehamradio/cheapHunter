@@ -19,7 +19,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, fitNote, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, sitRange, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, fitHint, fitNote, takenDownSupported, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, sitRange, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -268,6 +268,10 @@ const waitingNote = computed(() => waitingForCameraNote(status.value));
 const notes = computed(() => notesWithoutFit(fc.value));
 /** The server's sentence about photos that aren't in yet (a card not pulled): which day the forecast is checked through. */
 const fitLine = computed(() => fitNote(fc.value));
+/** The server's hint for the owner under that line ("If you took that camera down, log it…"), as sent. */
+const fitHintLine = computed(() => fitHint(fc.value, admin.value && !keyRefused.value));
+/** "Took the camera down" is offered only when this server takes it. */
+const takenDown = computed(() => takenDownSupported(fc.value));
 
 function pickAnimal() {
   const list = animals.value;
@@ -466,13 +470,29 @@ function openSeason() {
 
 /** "I was at a camera" (A11): the form open under Activity (in the page, no pop-up over it). */
 const visitOpen = ref(false);
+/** What the form opens with picked under "What did you do?" ('' from the Activity row; removed from the hint's Log it). */
+const visitStart = ref<VisitKind>('');
+const visitEl = ref<HTMLElement | null>(null);
+function toggleVisit() {
+  if (forecastServer.blocked) return;
+  visitStart.value = '';
+  visitOpen.value = !visitOpen.value;
+}
+/** Log it, under the server's hint: the visit form, with Took the camera down picked, brought into view. */
+async function logTakenDown() {
+  if (forecastServer.blocked) return;
+  visitStart.value = takenDown.value ? 'removed' : '';
+  visitOpen.value = true;
+  await nextTick();
+  visitEl.value?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+}
 async function saveVisit(v: { ts: Date; note: string; propertyId?: number; camera?: string; kind: VisitKind }) {
   logging.value = true;
   try {
     await logVisit(localIso(v.ts), v.note, v.propertyId, { camera: v.camera, kind: v.kind });
     visitOpen.value = false;
     const where = v.camera ? allCameras.value.find((c) => c.camera === v.camera)?.name : properties.value?.find((p) => p.property_id === v.propertyId)?.name;
-    await toast(`Saved${where ? `: you were at ${where}` : ''}. The forecast updates shortly.`);
+    await toast(`Saved${where ? `: ${v.kind === 'removed' ? 'you took down' : 'you were at'} ${where}` : ''}. The forecast updates shortly.`);
   } catch (e) {
     await showAlert("Couldn't save the visit", explainError(e));
   } finally {
@@ -643,6 +663,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             </div>
             <!-- which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
             <div v-if="fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
+            <!-- for the owner, what to do when that card will never come: the server's words, and the way to the visit form -->
+            <div v-if="fitHintLine" class="pad muted small fit-hint" data-test="fit-hint">
+              <span data-test="fit-hint-words">{{ fitHintLine }}</span>
+              <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
+            </div>
           </UiSection>
 
           <UiSection v-if="grid.length" :title="`Next ${grid.length} days`">
@@ -748,12 +773,15 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           sub="A card pull, a refill, a check: people change the odds"
           data-test="log-visit"
           :aria-expanded="visitOpen"
-          @click="forecastServer.blocked || (visitOpen = !visitOpen)"
+          @click="toggleVisit"
         >
           <template #right><MdiIcon :name="visitOpen ? 'chevron-up' : 'chevron-down'" :size="20" color="var(--ch-sub)" /></template>
         </UiRow>
+        <div v-if="admin && visitOpen" ref="visitEl">
         <VisitForm
-          v-if="admin && visitOpen"
+          :key="visitStart"
+          :taken-down="takenDown"
+          :start-kind="visitStart"
           :properties="properties ?? []"
           :cameras="allCameras"
           :picked="camValue"
@@ -761,6 +789,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           @save="saveVisit"
           @cancel="visitOpen = false"
         />
+        </div>
       </UiSection>
 
       <UiSection v-if="fc && notes.length" title="Notes">
@@ -1050,6 +1079,15 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 /* under another note: a clear 10px between the two (their paddings alone would leave 28px) */
 .pad + .fit-note {
   margin-top: -18px;
+}
+/* the owner's hint goes with the line above it (8px under), and its button sits on its own line, 8px under the words */
+.fit-hint {
+  margin-top: -20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
 }
 .grid {
   padding: 6px 8px 10px;

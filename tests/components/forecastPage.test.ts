@@ -92,6 +92,8 @@ let refuse = 0;
 /** What POST /refills got ("I was at a camera"). */
 let posts: any[] = [];
 /** How many times the forecast was asked for, and what POST /admin/web-signin answers. */
+/** POST /refills is turned down with this (an older server, a date in the future). */
+let refillRefuses: { status: number; detail: unknown } | null = null;
 let forecastAsked = 0;
 let signinStatus = 200;
 /** A photo a few minutes ago, in the server's local-time form. */
@@ -116,6 +118,7 @@ beforeEach(async () => {
   refuse = 0;
   posts = [];
   forecastAsked = 0;
+  refillRefuses = null;
   signinStatus = 200;
   Object.assign(serverPage, { closed: true, fails: null, opened: [] });
   forecastServer.blocked = null;
@@ -138,6 +141,7 @@ beforeEach(async () => {
     if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }], ...statusExtra }) : res(403, {});
     if (path === '/api/v1/refills' && init.method === 'POST') {
       posts.push(JSON.parse(init.body));
+      if (refillRefuses) return res(refillRefuses.status, { detail: refillRefuses.detail });
       return tok === 'test-token' ? res(201, { refill_id: posts.length, ...JSON.parse(init.body) }) : res(403, {});
     }
     if (path === '/api/v1/admin/update-check' && init.method === 'PUT') {
@@ -1234,5 +1238,131 @@ describe('Upload photos from the Forecast screen (asked for from real use)', () 
     refuse = 401;
     w = await show();
     expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+  });
+});
+
+describe('Took the camera down (mirror of the server\'s visit form; made-up data)', () => {
+  const HINT = 'If you took that camera down, log it and the check catches up.';
+  const NOTE = "Checked through Dec 12, when one camera's photos stop (likely a card not pulled yet). Newer photos from 1 camera count after the next card pull.";
+  const TWO = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [{ camera: 'cam-a', name: 'Feeder' }, { camera: 'cam-b', name: 'Ridge' }] }] };
+  const withFields = (over: Record<string, unknown>) => {
+    const keys = Object.keys(over);
+    Object.assign(forecast, over);
+    onTestFinished(() => keys.forEach((k) => delete (forecast as any)[k]));
+  };
+  const kindsOf = (f: any) => f.findAll('[data-test="visit-kind"] button').map((b: any) => b.text());
+
+  test('a server that does not take it (v0.1.42: no fit_hint field): the choice is not offered, the form is as before', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    await w.get('[data-test="log-visit"]').trigger('click');
+    expect(kindsOf(w.get('[data-test="visit-form"]'))).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Something else']);
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+  });
+
+  test('a server that takes it (fit_hint sent, even null): offered in the server\'s order and words; a camera must be picked', async () => {
+    withFields({ fit_hint: null });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false); // null: nothing to say
+    await w.get('[data-test="log-visit"]').trigger('click');
+    const f = w.get('[data-test="visit-form"]');
+    expect(kindsOf(f)).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Took the camera down', 'Something else']);
+    expect(f.find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false); // nothing picked for you
+    await f.findAll('[data-test="visit-kind"] button').find((b) => b.text() === 'Took the camera down')!.trigger('click');
+    // "Several cameras" is not one camera
+    await f.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Several cameras')!.trigger('click');
+    await f.get('[data-test="visit-save"]').trigger('click');
+    expect(f.get('[data-test="visit-problem"]').text()).toBe('Pick the camera you took down.');
+    expect(posts).toEqual([]);
+    await f.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Ridge')!.trigger('click');
+    await f.get('[data-test="visit-save"]').trigger('click');
+    await flushPromises();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ camera: 'cam-b', property_id: 1, kind: 'removed' });
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
+  });
+
+  test('the server\'s hint is shown as sent under its checked-through line, and Log it opens the form with the choice picked', async () => {
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: HINT });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    expect(w.get('[data-test="fit-note"]').text()).toBe(NOTE); // unchanged
+    expect(w.get('[data-test="fit-hint-words"]').text()).toBe(HINT);
+    // right under the note, in the same card (not above the sits)
+    expect(w.get('[data-test="fit-note"]').element.nextElementSibling).toBe(w.get('[data-test="fit-hint"]').element);
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
+    await w.get('[data-test="fit-hint-log"]').trigger('click');
+    await flushPromises();
+    const f = w.get('[data-test="visit-form"]');
+    expect(f.get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
+    // Cancel is a way back; the Activity row then opens the form with nothing picked
+    await f.get('[data-test="visit-cancel"]').trigger('click');
+    await w.get('[data-test="log-visit"]').trigger('click');
+    expect(w.get('[data-test="visit-form"]').find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false);
+    // and Log it while the form is already open picks it there too
+    await w.get('[data-test="fit-hint-log"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="visit-form"]').get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
+  });
+
+  test('a share key never sees the hint or Log it, whatever a server sends', async () => {
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: HINT });
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    expect(w.get('[data-test="fit-note"]').text()).toBe(NOTE);
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('log it');
+    expect(w.find('[data-test="log-visit"]').exists()).toBe(false);
+  });
+
+  test.each([[5], [''], ['   '], ['…'], [{}], [[]], [true], [0]])('a junk hint (%j) shows nothing, and the choice is still offered (the field is there)', async (junk) => {
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: junk });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+    expect(w.text()).not.toMatch(/undefined|\[object Object\]|\bnull\b|\btrue\b/);
+    await w.get('[data-test="log-visit"]').trigger('click');
+    expect(kindsOf(w.get('[data-test="visit-form"]'))).toContain('Took the camera down');
+  });
+
+  test('a hint with no checked-through line to sit under is not shown; a very long one is cut, never sideways', async () => {
+    withFields({ fit_hint: HINT });
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+    w.unmount();
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: 'Log it. '.repeat(200) });
+    w = await show();
+    const words = w.get('[data-test="fit-hint-words"]').text();
+    expect(words.length).toBeLessThanOrEqual(300);
+    expect(words).toMatch(/…$/);
+  });
+
+  test('the server turns the visit down: its own words are shown, the form stays open with what was entered', async () => {
+    withFields({ fit_hint: null });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    await w.get('[data-test="log-visit"]').trigger('click');
+    const f = w.get('[data-test="visit-form"]');
+    await f.findAll('[data-test="visit-kind"] button').find((b) => b.text() === 'Took the camera down')!.trigger('click');
+    await f.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Ridge')!.trigger('click');
+    refillRefuses = { status: 422, detail: 'That date is in the future, so the camera can’t have been taken down then. Check the year.' };
+    await f.get('[data-test="visit-save"]').trigger('click');
+    await flushPromises();
+    expect(alerts.at(-1)?.header).toBe("Couldn't save the visit");
+    expect(alerts.at(-1)?.message).toContain('That date is in the future, so the camera can’t have been taken down then. Check the year.');
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(true);
+    expect(w.get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
+    // junk in place of words: still a plain message, never "[object Object]"
+    refillRefuses = { status: 422, detail: [{ loc: ['body', 'kind'], msg: 'String should match pattern' }] };
+    await f.get('[data-test="visit-save"]').trigger('click');
+    await flushPromises();
+    expect(String(alerts.at(-1)?.message)).not.toMatch(/\[object Object\]|undefined/);
   });
 });

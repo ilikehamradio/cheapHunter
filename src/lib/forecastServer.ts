@@ -181,6 +181,13 @@ export type ForecastResponse = {
   fit_hours_left_out?: number;
   cameras_left_out?: number;
   fit_note?: string | null;
+  /**
+   * Newer servers, admin access key only, beside fit_note: what the owner can do when that card will never come ("If
+   * you took that camera down, log it and the check catches up."), to show as sent with a way to the visit form.
+   * null: nothing to do. A share key always gets null. Servers that send the field at all (even null) also take the
+   * visit kind "removed" (Took the camera down); older ones send neither.
+   */
+  fit_hint?: string | null;
 };
 
 /**
@@ -973,6 +980,11 @@ export function normalizeForecast(raw: any): ForecastResponse {
   if (note) out.fit_note = note.length > FIT_NOTE_MAX ? `${note.slice(0, FIT_NOTE_MAX - 1).trimEnd()}…` : note;
   else if (raw.fit_note === null) out.fit_note = null;
   else delete out.fit_note;
+  // the owner's hint: words the screen can show, or null. The field being there at all (see takenDownSupported) is kept
+  if ('fit_hint' in raw) {
+    const hint = typeof raw.fit_hint === 'string' ? raw.fit_hint.replace(/\s+/g, ' ').trim() : '';
+    out.fit_hint = /[\p{L}\p{N}]/u.test(hint) ? (hint.length > FIT_HINT_MAX ? `${hint.slice(0, FIT_HINT_MAX - 1).trimEnd()}…` : hint) : null;
+  }
   // only a real yes or no counts (junk falls back to each property's own location_set)
   if (typeof raw.location_missing !== 'boolean') delete out.location_missing;
   // Released servers (through v0.1.42) never say "no_location": with no location on any property they call the
@@ -990,6 +1002,25 @@ export function normalizeForecast(raw: any): ForecastResponse {
 
 /** The longest "checked through" note shown: a few sentences (one per property), never a screen of text. */
 const FIT_NOTE_MAX = 600;
+const FIT_HINT_MAX = 300;
+
+/**
+ * Whether this server takes "Took the camera down" (visit kind `removed`). There is no version to ask: the servers
+ * that take it are the ones that send `fit_hint` with the forecast (a string or null). An older server refuses the
+ * kind, so the choice is hidden for it.
+ */
+export function takenDownSupported(fc: unknown): boolean {
+  return !!fc && typeof fc === 'object' && 'fit_hint' in fc;
+}
+
+/**
+ * The server's hint for the owner under its "checked through" note, as sent; null: none, or not the owner (a share
+ * key can't log a visit, so it never sees it whatever a server sends), or no note for it to sit under.
+ */
+export function fitHint(fc: Pick<ForecastResponse, 'fit_hint' | 'fit_note'> | null | undefined, admin: boolean): string | null {
+  if (!admin || !fitNote(fc)) return null;
+  return typeof fc?.fit_hint === 'string' && fc.fit_hint.trim() ? fc.fit_hint.trim() : null;
+}
 
 /**
  * The server's "checked through" hour when it is a time the screens can show and isn't ahead of now (a day's leeway:
@@ -1178,7 +1209,8 @@ export async function endServerSettings(p: ServerPairing | null | undefined = fo
 }
 
 /** What was done on a trip to a camera (the server's refills `kind`): '' = not said. */
-export type VisitKind = '' | 'card' | 'refill' | 'check' | 'other';
+/** removed: "Took the camera down" (newer servers only, see takenDownSupported; a camera must be picked). */
+export type VisitKind = '' | 'card' | 'refill' | 'check' | 'removed' | 'other';
 
 /**
  * Admin only: "I was at a camera": a trip to the cameras (a card pull, a refill, a check), which the forecast uses.

@@ -9,9 +9,13 @@ import UiButton from './ui/UiButton.vue';
 import UiChip from './ui/UiChip.vue';
 import type { CamPickCamera, CamPickProperty } from '../lib/cameraPick';
 import type { VisitKind } from '../lib/forecastServer';
-import { boxValue, fromBox, startWhere, VISIT_KINDS, visitProblem, whenPicks, whereAsChips, whereGroups } from '../lib/visitLog';
+import { boxValue, fromBox, startWhere, visitKinds, visitProblem, whenPicks, whereAsChips, whereGroups } from '../lib/visitLog';
 
-const props = defineProps<{ properties: CamPickProperty[]; cameras: CamPickCamera[]; picked: string; saving?: boolean }>();
+/**
+ * takenDown: the server takes "Took the camera down" (hidden otherwise). startKind: opened from the server's hint
+ * ("If you took that camera down, log it…"): that choice is picked already.
+ */
+const props = defineProps<{ properties: CamPickProperty[]; cameras: CamPickCamera[]; picked: string; saving?: boolean; takenDown?: boolean; startKind?: VisitKind }>();
 const emit = defineEmits<{
   save: [visit: { ts: Date; note: string; propertyId?: number; camera?: string; kind: VisitKind; where: string }];
   cancel: [];
@@ -20,7 +24,8 @@ const emit = defineEmits<{
 const groups = computed(() => whereGroups(props.properties, props.cameras));
 const chips = computed(() => whereAsChips(groups.value));
 const where = ref(startWhere(groups.value, props.picked));
-const kind = ref<VisitKind>('');
+const kinds = computed(() => visitKinds(!!props.takenDown));
+const kind = ref<VisitKind>(props.startKind && kinds.value.some((k) => k.value === props.startKind) ? props.startKind : '');
 const picks = ref(whenPicks());
 const when = ref<string | null>('now');
 const box = ref(boxValue(picks.value[0].at));
@@ -41,7 +46,7 @@ function save() {
   if (props.saving) return;
   const now = new Date();
   const at = when.value === 'now' ? now : fromBox(box.value);    // Just now: the time Save is tapped
-  problem.value = visitProblem(where.value, at, now);
+  problem.value = visitProblem(where.value, at, now, kind.value);
   if (problem.value || !at) return;
   const pick = groups.value.flatMap((g) => g.picks).find((x) => x.value === where.value);
   emit('save', { ts: at, note: note.value.trim().slice(0, 200), propertyId: pick?.propertyId, camera: pick?.camera, kind: kind.value, where: where.value });
@@ -74,7 +79,7 @@ function save() {
       <div id="visit-what" class="lab">What did you do? <span class="muted">(optional)</span></div>
       <div class="chips" data-test="visit-kind">
         <UiChip
-          v-for="k in VISIT_KINDS"
+          v-for="k in kinds"
           :key="k.value"
           :label="k.label"
           :active="kind === k.value"
