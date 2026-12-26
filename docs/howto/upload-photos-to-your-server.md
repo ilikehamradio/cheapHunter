@@ -26,7 +26,7 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
    **Upload** again.
 7. Keep the screen open until **Done** says how many were added.
 
-![Upload photos: Where they go, Which camera are they from? and Choose photos](../images/forecast-upload.webp)
+![Upload photos: Where they go, Which camera are they from? on the default camera, and Choose photos](../images/forecast-upload.webp)
 
 ![Three photos picked, with the Upload 3 photos button](../images/forecast-upload-picked.webp)
 
@@ -37,7 +37,7 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 - Only JPEG photos (.JPG) are sent, as they are, with their date (the server needs it). The app first asks your
   server which ones it has (by file name and size) and sends only the rest. Photos already there are
   skipped, so sending the same ones again is safe.
-- If the signal drops, each photo is tried again. **Try those again** retries any that didn't get through.
+- If the signal drops, each photo is tried again. **Try those 2 again** (with how many) retries any that didn't get through.
 - If the app closes during an upload, the screen says so next time: choose the same photos again, and the ones
   already on your server are skipped.
 

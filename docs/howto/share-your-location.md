@@ -18,9 +18,10 @@ The coordinate pill under the search bar says whose coordinates it shows:
 2. Tap **Share my position** to send it as text with a Google Maps link, or **Copy my position** to put it on the
    clipboard.
 3. To send another place instead, move the map so the **+** sits on it and tap **Share the map center** or **Copy the
-   map center**. With no GPS fix yet, the menu only offers the map center and says so.
+   map center**. With a GPS fix they read **Share the map center (+)** and **Copy the map center (+)**. With no GPS fix
+   yet, the menu only offers the map center and says so.
 
 ![The coordinate menu: your position and the map center at the top, then Take a photo with my position, Share my position, Copy my position and the map center options](../images/map-coordinates-menu.webp)
 
-Nothing is sent until you pick an app and send it yourself. "Copied (this device has no share sheet)" means your
-browser can't share: paste the text into your messaging app.
+Nothing is sent until you pick an app and send it yourself. If you see "Your position copied" (or "Map center
+copied") instead of a list of apps, your browser can't share: paste the text into your messaging app.

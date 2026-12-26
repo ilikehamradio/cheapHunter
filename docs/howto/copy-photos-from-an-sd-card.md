@@ -8,8 +8,9 @@ order: 80
 image: storage.webp
 disclaimers: server-storage
 ---
-1. In **Photos & storage**, check **SD card import**: **On**, **Off** (turn it on in the server's web control panel),
-   or **Not available** with the reason.
+1. In **Photos & storage** (on the forecast, tap **Server**, then **Photos & storage**), under **SD card import**,
+   check **Copy cards on their own**: **On**, **Off** (turn it on in the server's web control panel), or **Not
+   available** with the reason.
 2. With it on, plug the camera's SD card into the server.
 3. Open **Photos & storage** in the app to follow the copy live.
 4. Wait for **Done — safe to remove the card** before you pull the card.

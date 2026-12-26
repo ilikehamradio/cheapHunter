@@ -1011,7 +1011,7 @@ export function selectionQuery(sel?: Selection): string {
 /** Check the shape enough that the screen can't break; extra fields are kept, missing optional ones are fine. */
 export function normalizeForecast(raw: any): ForecastResponse {
   if (!raw || typeof raw !== 'object') throw new Error('The server sent something that isn\'t a forecast.');
-  const animals: Record<string, AnimalForecast> = {};
+  const animals: Record<string, AnimalForecast> = Object.create(null); // keyed by a species label, which can be any text
   for (const [k, a] of Object.entries<any>(raw.animals && typeof raw.animals === 'object' ? raw.animals : {})) {
     if (!a || typeof a !== 'object') continue;
     animals[k] = { ...a, name: String(a.name ?? k), windows: Array.isArray(a.windows) ? a.windows.filter(isWindow) : [] };

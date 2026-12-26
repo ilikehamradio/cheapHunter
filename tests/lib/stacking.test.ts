@@ -52,11 +52,25 @@ describe('groupStacks', () => {
     const moved = s.map((p) => ({ ...p, x: p.x + 1234.5, y: p.y - 777.25 }));
     expect(groupStacks(moved)).toEqual(groupStacks(s));
   });
-  test('200 spots lay out fast', () => {
-    const many = Array.from({ length: 200 }, (_, i) => at(`s${i}`, (i * 37) % 400, (i * 53) % 800, i));
-    const t = performance.now();
-    for (let k = 0; k < 50; k++) groupStacks(many);
-    expect((performance.now() - t) / 50).toBeLessThan(5);
+  test('200 spots lay out fast: only nearby spots are compared, so the work grows with the spots, not their square', () => {
+    // counted, not timed: a stopwatch limit failed on a busy machine (9.8 ms against 5) with nothing wrong
+    const spread = (n: number) => {
+      const side = Math.sqrt(n / 200); // the same crowding at every size: the area grows with the spots
+      return Array.from({ length: n }, (_, i) => at(`s${i}`, ((i * 37) % 400) * side, ((i * 53) % 800) * side, i));
+    };
+    const checks = (spots: ScreenSpot[]) => {
+      const hypot = vi.spyOn(Math, 'hypot');
+      try {
+        groupStacks(spots);
+        return hypot.mock.calls.length;
+      } finally {
+        hypot.mockRestore();
+      }
+    };
+    const n200 = checks(spread(200));
+    const n800 = checks(spread(800));
+    expect(n200).toBeLessThan((200 * 199) / 2 / 10); // far fewer than every pair (19,900)
+    expect(n800 / n200).toBeLessThan(6); // 4 times the spots: about 4 times the work (every pair would be 16)
   });
 });
 

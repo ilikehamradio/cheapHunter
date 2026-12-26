@@ -22,8 +22,8 @@ only.
    **Something else**. On a server new enough to take it there is also **Took the camera down**: pick it when a
    camera is gone for good, so the forecast stops waiting for its card. It needs one camera picked (**Several
    cameras** isn't enough: the form says **Pick the camera you took down.**).
-5. **When?** **Just now** is picked. Tap **This morning** (8 AM today) or **Yesterday** (this time yesterday), or
-   change the date and time in the box.
+5. **When?** **Just now** is picked. Tap **This morning** (8 AM today, offered once it's past 8:30 AM) or
+   **Yesterday** (this time yesterday), or change the date and time in the box.
 6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](../images/forecast-visit-form.webp)

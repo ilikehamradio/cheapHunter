@@ -130,6 +130,17 @@ export function holdMyLocation(): () => void {
   };
 }
 
+/** Tests: act as a fresh app launch (the location state lives for the whole app, so it outlived each test). */
+export function resetMyLocationForTests() {
+  stop?.();
+  stop = null;
+  users = 0;
+  location.value = null;
+  status.value = 'pending';
+  watching.value = false;
+  history.value = [];
+}
+
 export function useMyLocation() {
   onScopeDispose(holdMyLocation());
   return { location, status };

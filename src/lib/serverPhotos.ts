@@ -81,11 +81,12 @@ const GUESS_SOURCES = ['model', 'zero-shot'];
  */
 export function normalizeSeason(raw: any): Season {
   if (!raw || typeof raw !== 'object') throw new Error("The server sent something that isn't a season log.");
-  const names: Record<string, string> = {};
+  // keyed by a species label, which can be any text ("constructor", "__proto__"): objects with nothing inherited
+  const names: Record<string, string> = Object.create(null);
   for (const [k, v] of Object.entries(raw.names && typeof raw.names === 'object' ? raw.names : {})) if (typeof v === 'string') names[k] = v;
-  const log: Record<string, SeasonVisit[]> = {};
+  const log: Record<string, SeasonVisit[]> = Object.create(null);
   const rawLog = raw.log && typeof raw.log === 'object' ? raw.log : {};
-  const groups = (Array.isArray(raw.groups) ? raw.groups : []).filter((g: unknown): g is string => typeof g === 'string' && Array.isArray(rawLog[g]));
+  const groups = (Array.isArray(raw.groups) ? raw.groups : []).filter((g: unknown): g is string => typeof g === 'string' && Object.prototype.hasOwnProperty.call(rawLog, g) && Array.isArray(rawLog[g]));
   for (const g of groups) {
     log[g] = (rawLog[g] as unknown[])
       .filter((v): v is any[] => Array.isArray(v) && isTs(v[0]))
@@ -99,8 +100,8 @@ export function normalizeSeason(raw: any): Season {
         checked: typeof v[6] === 'string' ? !GUESS_SOURCES.includes(v[6]) : false,
       }));
   }
-  const cameras: Record<string, string> = {};
-  const cameraProperty: Record<string, number> = {};
+  const cameras: Record<string, string> = Object.create(null);
+  const cameraProperty: Record<string, number> = Object.create(null);
   for (const c of Array.isArray(raw.cameras) ? raw.cameras : [])
     if (c && typeof c.camera === 'string') {
       cameras[c.camera] = typeof c.name === 'string' && c.name ? c.name : c.camera;
@@ -161,7 +162,7 @@ function byDay(s: Season): Map<string, Record<string, SeasonVisit[]>> {
     for (const v of vs) {
       const d = v.start.slice(0, 10);
       let r = m.get(d);
-      if (!r) m.set(d, (r = {}));
+      if (!r) m.set(d, (r = Object.create(null) as Record<string, SeasonVisit[]>));
       (r[g] ??= []).push(v);
     }
   byDayCache.set(s.log, { lists: Object.entries(s.log).map(([g, vs]) => [g, vs, vs.length]), days: m });
