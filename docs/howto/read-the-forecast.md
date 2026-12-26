@@ -18,11 +18,14 @@ disclaimers: forecast-limits, regs, weather-credit
    that compares with a usual 2 hours in shooting light, in plain words (such as **4 times better than usual**), and
    the weather (such as *27°F · clear · calm*). On the right, in its own column, one of these:
    - **a percent**, such as **42%**: the rough chance of at least one visit in those 2 hours (never more than 99%:
-     nothing is certain), with its past record in small text under it, such as *4 of 12 days*;
+     nothing is certain), with its past record in small text under it, such as *seen 4 of 12 past days* (how often it
+     came before, not the working behind the percent);
    - **a past record**, such as **4 of 12** with *days deer came* under it: on 4 of the 12 past days this season your
      cameras were running in those same hours, deer came. It counts days your cameras ran, not your own sits. When
      the server has an honest range it adds it in small text, such as *about 20–55%*;
-   - **a short reason** when there's neither: **Checking…**, **More weeks needed**, **Not reliable yet** or **Location
+   - **a rough range**, such as **15–43%** with *rough chance* under it, when one percent isn't reliable yet but a
+     range is and there's no past record; the note under the cards says why;
+   - **a short reason** when there's none of these: **Checking…**, **More weeks needed**, **Not reliable yet** or **Location
      needed** (no location is set yet: the banner at the top has a **Set the location** button).
 
    A rough guide, not a promise. Under the cards, each card's past record in full, by its number (*1. Seen on 4 of
