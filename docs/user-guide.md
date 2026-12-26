@@ -243,15 +243,15 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 3. Tap **I understand and agree**.
 4. When your phone asks, **allow location**. Cheap Hunter uses it to show where you are. Your location stays on your
    phone.
-5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centers on your blue dot),
-   read the three tips (press and hold to mark a spot, tap land to see who manages it, More → How to…), then tap
-   **Got it**. It only shows once.
+5. The map opens with a **Welcome** card: read the three tips (press and hold to mark a spot, tap land to see who
+   manages it, More → How to…), tap **Use my location** if it offers it (the map centers on your blue dot), then tap
+   **Got it** beside it. It only shows once.
 
 ![The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue](images/start-disclaimer.webp)
 
 ![The end of the notice with the green I understand and agree button](images/start-disclaimer-accept.webp)
 
-![The Welcome card on the map: Use my location, three tips and Got it](images/start-welcome.webp)
+![The Welcome card on the map: three tips, then Use my location and Got it](images/start-welcome.webp)
 
 You can read the notice again any time: see [Read the disclaimer](#read-the-disclaimer-and-terms).
 
@@ -2632,7 +2632,9 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
 2. **Where they go** says where the server saves them.
-3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
+3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name. With several
+   cameras none is picked for you: if you tap **Upload** without one, the screen goes back to the picker, marks it
+   and says **Pick the camera these photos are from.**
 4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
    called DCIM, on the phone or its SD card), then tap **⋮** and **Select all**.
 5. Tap **Upload**.
