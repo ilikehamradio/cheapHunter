@@ -71,6 +71,14 @@ const parseJson = (text: string) => {
 const CREDENTIAL_HEADERS = ['authorization', 'x-api-token', 'cookie'];
 
 /**
+ * A request that carries its own key never takes the browser's cookies along: on the server's own page a guest's
+ * share-key request must not ride on the owner's sign-in cookie. Without a key, same-origin cookies only (the
+ * server shell's owner session); another site's cookies are never sent.
+ */
+export const credentialsFor = (headers?: Record<string, string>): RequestCredentials =>
+  headers && Object.keys(headers).some((h) => CREDENTIAL_HEADERS.includes(h.toLowerCase())) ? 'omit' : 'same-origin';
+
+/**
  * Has the user agreed to send keys to this plain-http origin (scheme://host:port)? Set by the feature that asks
  * (lib/forecastServer.ts keeps the agreements in the database). Until then: no.
  */
@@ -117,6 +125,7 @@ async function requestJson(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', 
       method,
       signal: ctrl.signal,
       headers,
+      credentials: credentialsFor(headers),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (!res.ok) {
@@ -255,7 +264,7 @@ export async function getImage(url: string, opts: Opts & { noStore?: boolean } =
   opts.signal?.addEventListener('abort', onAbort);
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { method: 'GET', signal: ctrl.signal, headers, credentials: 'omit', ...(opts.noStore ? { cache: 'no-store' as RequestCache } : {}) });
+    const res = await fetch(url, { method: 'GET', signal: ctrl.signal, headers, credentials: credentialsFor(headers), ...(opts.noStore ? { cache: 'no-store' as RequestCache } : {}) });
     if (!res.ok) {
       let data: unknown;
       try {

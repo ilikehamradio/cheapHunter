@@ -28,6 +28,7 @@ import { deleteJson, getJson, HttpError, InsecureRefused, patchJson, postJson, p
 import { clearServerPage, openServerPage } from './platform/serverPage';
 import { normalizeFacing, normalizeFov } from './facing';
 import { cap, hourSpan, oddsLead, oddsWords, qOfRatio, weatherWords } from './plainWords';
+import { authHeaders, keyHeaders } from './chf/transport';
 
 export type Role = 'admin' | 'share';
 
@@ -326,7 +327,7 @@ async function redeemCode(url: string, code: string): Promise<string> {
 
 /** Best effort, quickly: a device key from a pairing code stops working when the app disconnects from it. */
 async function forgetDevice(p: ServerPairing | null | undefined) {
-  if (!p || !p.token.startsWith(DEVICE_PREFIX)) return;
+  if (!p || hosted || !p.token.startsWith(DEVICE_PREFIX)) return;
   try {
     await deleteJson(apiBase(p.url) + '/pair', { headers: authHeaders(p.token), timeoutMs: DOWNGRADE_TIMEOUT });
   } catch {
@@ -527,7 +528,31 @@ export const forecastServer = reactive<{ loaded: boolean; pairing: ServerPairing
   blocked: null,
 });
 
+/**
+ * The server shell (the app served by the forecast server from its own origin, src/server): the session comes from the
+ * page's origin, not from a saved pairing. Set once at start-up by src/server/host.ts; nothing about it is saved in
+ * this browser (the owner is signed in by the server's httpOnly cookie, COOKIE_SESSION; a guest's share key is kept
+ * by the shell in its own slot). null: the phone app, paired as usual.
+ */
+let hosted: { onSignOut: () => Promise<void> } | null = null;
+
+export const isHosted = () => hosted !== null;
+
+export function useHostSession(p: ServerPairing | null, onSignOut: () => Promise<void> = async () => {}) {
+  hosted = { onSignOut };
+  forecastServer.pairing = p;
+  forecastServer.notice = null;
+  forecastServer.blocked = null;
+  forecastServer.loaded = true;
+}
+
+/** Tests: back to the phone app's saved pairing. */
+export function endHostSessionForTests() {
+  hosted = null;
+}
+
 export async function loadPairing(): Promise<ServerPairing | null> {
+  if (hosted) return forecastServer.pairing;
   try {
     const { value } = await Preferences.get({ key: KEY });
     const p = value ? (JSON.parse(value) as ServerPairing) : null;
@@ -547,6 +572,13 @@ export async function loadPairing(): Promise<ServerPairing | null> {
 }
 
 async function savePairing(p: ServerPairing | null) {
+  if (hosted) {
+    // the server shell: in memory only; signing out ends the server's session (its cookie) or forgets the guest key
+    forecastServer.pairing = p;
+    forecastServer.loaded = true;
+    if (!p) await hosted.onSignOut();
+    return;
+  }
   if (p && !inspectUrl(p.url).ok) throw new PairingError("That isn't a web address.");
   const old = forecastServer.pairing;
   // unpairing or pairing another key ends the old one's in-app Settings session (the same key at a new address, such
@@ -637,7 +669,6 @@ export function isConnectionFailure(e: unknown): boolean {
   );
 }
 
-const authHeaders = (token: string) => ({ Authorization: `Bearer ${token}`, Accept: 'application/json' });
 
 /** While the server is blocked (an https server answering only over http), nothing is sent with the key until https answers again. */
 async function unlessBlocked(p: ServerPairing) {
@@ -815,7 +846,7 @@ export const DOWNGRADE_MESSAGE =
  * the key)? If so, block the server and say why. Returns whether it's blocked. http answering is never used.
  */
 export async function checkDowngrade(p: ServerPairing | null = forecastServer.pairing): Promise<boolean> {
-  if (!p || usesHttp(p)) return false;
+  if (!p || usesHttp(p) || hosted) return false;
   try {
     await checkHealth(withScheme(p.url, 'http'), DOWNGRADE_TIMEOUT);
   } catch {
@@ -853,7 +884,8 @@ let upgradeRun: Promise<boolean> | null = null;
 export function upgradeToHttpsInBackground(): Promise<boolean> {
   if (upgradeRun) return upgradeRun;
   const p = forecastServer.pairing;
-  if (!p || !usesHttp(p)) return Promise.resolve(false);
+  // the server shell is the page's own origin: the browser's address bar decides http or https there
+  if (!p || !usesHttp(p) || hosted) return Promise.resolve(false);
   upgradeRun = (async () => {
     try {
       const httpsUrl = withScheme(p.url, 'https');
@@ -1014,7 +1046,7 @@ export async function adminRequest(path: string): Promise<{ url: string; headers
 export async function webRequest(path: string): Promise<{ url: string; headers: Record<string, string>; role: Role }> {
   const p = await current();
   await unlessBlocked(p);
-  return { url: webBase(p.url) + path, headers: { Authorization: `Bearer ${p.token}` }, role: p.role };
+  return { url: webBase(p.url) + path, headers: keyHeaders(p.token), role: p.role };
 }
 
 /** The server's web-data address (/web/api), with the same address checks as apiBase. */
@@ -1037,6 +1069,12 @@ export class ServerSettingsUnavailable extends Error {}
  * ended on the server and its cookie is cleared on the phone.
  */
 export async function openServerSettings(): Promise<void> {
+  // the server shell: this page is the server. Its own Settings, same origin, already signed in by its cookie
+  if (hosted) {
+    if (forecastServer.pairing?.role !== 'admin') throw new PairingError('This needs the admin access key.');
+    location.assign('/#settings');
+    return;
+  }
   const { url, headers } = await adminRequest(SIGNIN);
   const p = await current();
   let r: any;
@@ -1058,7 +1096,7 @@ export async function openServerSettings(): Promise<void> {
  * called when the screen closes, on unpairing and when another key or server is paired.
  */
 export async function endServerSettings(p: ServerPairing | null | undefined = forecastServer.pairing): Promise<void> {
-  if (!p) return;
+  if (!p || hosted) return;
   await clearServerPage(p.url);
   if (p.role !== 'admin') return;
   try {
