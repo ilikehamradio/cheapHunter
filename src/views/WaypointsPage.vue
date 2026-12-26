@@ -15,6 +15,7 @@ import { mapBus } from '../lib/mapBus';
 import { iconFor, listWaypoints, spotListLine, spotMatches, WAYPOINT_ICONS, type Waypoint } from '../lib/markups';
 import { lastKnownFix } from '../lib/platform/location';
 import { settings } from '../lib/settings';
+import { mapCenterNow } from '../lib/weatherPlace';
 import { cachedProperties, forecastServer, getProperties, loadPairing, type ServerProperty } from '../lib/forecastServer';
 import { camerasWithoutSpot, camerasWithPlace, linkedCameras, newSpotQuery } from '../lib/spotLink';
 
@@ -23,7 +24,7 @@ const items = ref<Waypoint[]>([]);
 const filter = ref<string | null>(null);
 const properties = ref<ServerProperty[] | null>(null);
 /** Where distances are measured from: your last GPS fix (5 min or newer), else the map center. */
-const from = ref<{ coord: [number, number]; you: boolean }>({ coord: mapBus.center, you: false });
+const from = ref<{ coord: [number, number]; you: boolean }>({ coord: mapCenterNow(mapBus, settings.lastCenter), you: false });
 const query = ref('');
 // a spot deleted (or put back with Undo) elsewhere, e.g. on its page just closed
 watch(
@@ -33,7 +34,7 @@ watch(
 onIonViewWillEnter(async () => {
   items.value = await listWaypoints();
   const fix = await lastKnownFix(5 * 60e3);
-  from.value = fix ? { coord: [fix.lon, fix.lat], you: true } : { coord: mapBus.center, you: false };
+  from.value = fix ? { coord: [fix.lon, fix.lat], you: true } : { coord: mapCenterNow(mapBus, settings.lastCenter), you: false };
   // admin access key only (only its camera list has locations): cameras on the forecast server with no spot yet
   if (!forecastServer.loaded) await loadPairing();
   if (forecastServer.pairing?.role !== 'admin') return void (properties.value = null);
@@ -84,7 +85,7 @@ async function remove(w: Waypoint) {
 /** New spot at your last GPS fix, or the map center; the editor lets you change the coordinates. */
 async function add() {
   const fix = await lastKnownFix(5 * 60e3);
-  const [lon, lat] = fix ? [fix.lon, fix.lat] : mapBus.center;
+  const [lon, lat] = fix ? [fix.lon, fix.lat] : mapCenterNow(mapBus, settings.lastCenter);
   push(`/spot/new?lon=${lon.toFixed(7)}&lat=${lat.toFixed(7)}`);
 }
 function show(w: Waypoint) {

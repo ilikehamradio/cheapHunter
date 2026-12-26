@@ -92,3 +92,18 @@ test('row buttons say Map and More, each map button names its spot, and More off
   expect(opts.map((o) => o.text)).toEqual(['Share', 'Edit', 'Delete']);
   expect(router.push).toHaveBeenCalledWith('/spot/b');
 });
+
+test('opened before the map has run (the web app reloaded on Spots): distances and Add spot use the saved map place, not the middle of the country', async () => {
+  const { setSettings } = await import('../../src/lib/settings');
+  mapBus.reset();
+  await setSettings({ lastCenter: [-108.45, 33.3] });
+  fix.v = null;
+  const w = await page();
+  expect(w.find('[data-test=spots-from]').text()).toContain('the map center');
+  expect(w.text()).toMatch(/Canyon camera[\s\S]*\b0 ft\b/);
+  expect(w.text()).not.toMatch(/\d{3,}(\.\d+)? mi/);
+  await w.findAll('button').find((b) => b.text().includes('Add spot'))!.trigger('click');
+  await flushPromises();
+  expect(router.push).toHaveBeenLastCalledWith(expect.stringMatching(/lon=-108\.45\d*&lat=33\.3\d*/));
+  await setSettings({ lastCenter: [-98.5, 39.5] });
+});

@@ -268,6 +268,20 @@ test('no location set: says so and leads to Server settings', async () => {
   expect(r.element.tagName).toBe('BUTTON');
 });
 
+test('the server can\'t be reached: said at the top (not just "Connected"), with a tap to try again', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  down.add('https:');
+  const w = await show();
+  const r = w.get('[data-test="server-unreachable"]');
+  expect(r.text()).toContain("Can't reach your server right now");
+  expect(r.text()).toContain('Check your signal');
+  down.clear();
+  await r.trigger('click');
+  await flushPromises();
+  expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+  expect(w.text()).toContain('Photo queue');
+});
+
 describe('check for new versions (the server’s setting)', () => {
   const NEWER = { version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-12-20T09:00:00',
     release_url: 'https://github.com/ilikehamradio/CheapHunterForecast/releases/tag/v0.1.30' };

@@ -240,7 +240,29 @@ describe('Upload photos screen', () => {
     server.cameras = [{ camera: 'north_feeder', name: 'North Feeder' }, { camera: 'North Feeder', name: 'North Feeder' }];
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
-    expect(btn(w, 'camera').findAll('option').map((o: any) => o.text())).toEqual(['North Feeder (north_feeder)', 'North Feeder', 'New camera…']);
+    expect(btn(w, 'camera').findAll('option').map((o: any) => o.text())).toEqual(['Pick a camera…', 'North Feeder (north_feeder)', 'North Feeder', 'New camera…']);
+  });
+
+  test('several cameras: none is picked for you, and Upload asks which camera rather than guessing the first', async () => {
+    server.cameras = [{ camera: 'a', name: 'Brand new camera' }, { camera: 'b', name: 'Creek' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect((btn(w, 'camera').element as HTMLSelectElement).value).toBe('');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    const send = w.findAll('button').find((b: any) => /^Upload/.test(b.text()));
+    if (send) {
+      await send.trigger('click');
+      await settle();
+      expect(w.text()).toContain('Pick the camera these photos are from.');
+    }
+  });
+
+  test('one camera: it is picked already', async () => {
+    server.cameras = [{ camera: 'b', name: 'Creek' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect((btn(w, 'camera').element as HTMLSelectElement).value).toBe('b');
   });
 
   test('the signal goes mid-upload and stays gone: the summary and "Try those again" stay on screen', async () => {

@@ -12,6 +12,8 @@ disclaimers: forecast-limits
 2. With no signal, or with the server down, the last forecast for each property and camera you looked at still
    shows, with a yellow note saying when it was saved.
 3. The app tries again by itself when the connection is back, or pull down to refresh.
+4. With the admin access key, the **Server** screen says **Can't reach your server right now** at the top while it's
+   down. Tap it to try again.
 
 ![Offline: showing the forecast saved at a given time, it won't update until you have signal or your server is back](../images/forecast-offline.webp)
 

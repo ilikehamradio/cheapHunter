@@ -607,7 +607,9 @@ export function explainError(e: unknown): string {
     if (e.status === 404) return e.detail ?? 'The server has no such page. Is this a CheapHunter Forecast server?';
     if (e.status >= 500) return `The server had a problem (HTTP ${e.status}).`;
     if (e.status === 422 && e.detail) return plainInvalid(e.detail);
-    return e.detail ? `${e.detail} (HTTP ${e.status})` : `The server said HTTP ${e.status}.`;
+    // the server words its own answers for people (an expired pairing code, a bad name): no "(HTTP 400)" after them
+    if (e.detail) return /[.!?]$/.test(e.detail.trim()) ? e.detail.trim() : `${e.detail.trim()}.`;
+    return `The server said HTTP ${e.status}.`;
   }
   const m = String((e as any)?.message ?? e ?? '').trim();
   // nothing said at all (an error with no words): still say what to do
@@ -701,10 +703,16 @@ export async function probeServer(url: string, explicit?: 'https' | 'http'): Pro
     health = await checkHealth(httpUrl, PROBE_TIMEOUT);
   } catch (e) {
     if (e instanceof NotForecastServer) throw e;
-    throw new Error(`Couldn't reach the server over https (${explainError(httpsError)}) or http (${explainError(e)}).`);
+    throw new Error(unreachableBoth(explainError(httpsError), explainError(e)));
   }
   const u = new URL(httpUrl);
   return { scheme: 'http', url: httpUrl, health, prompt: { origin: u.origin, host: u.host, level: riskOf(u.hostname), httpsError: explainError(httpsError) } };
+}
+
+/** Neither https nor http answered: one plain sentence when both failed the same way (no signal, wrong address). */
+export function unreachableBoth(httpsWhy: string, httpWhy: string): string {
+  if (httpsWhy === httpWhy) return httpsWhy;
+  return `Couldn't reach the server. Over https: ${httpsWhy} Over plain http: ${httpWhy}`;
 }
 
 /** Ask before plain http. Returns the agreement, or throws PairingCanceled. */

@@ -22,7 +22,7 @@ const emit = defineEmits<{ locate: []; done: [] }>();
       <li><MdiIcon name="gesture-tap" :size="22" color="var(--ch-brand-ink)" /><span><b>Tap any land</b> to see if it's public and who manages it.</span></li>
       <li><MdiIcon name="help-circle-outline" :size="22" color="var(--ch-brand-ink)" /><span><b>More → How to…</b> answers questions, even with no signal.</span></li>
     </ul>
-    <UiButton title="Got it" kind="secondary" data-test="welcome-done" @click="emit('done')" />
+    <div class="done"><UiButton title="Got it" kind="secondary" data-test="welcome-done" @click="emit('done')" /></div>
   </div>
 </template>
 
@@ -45,6 +45,17 @@ const emit = defineEmits<{ locate: []; done: [] }>();
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.done {
+  /* a short phone: the card scrolls inside (the room under the map buttons), Got it stays in view at its bottom */
+  position: sticky;
+  bottom: 0;
+  margin: 0 -14px -14px;
+  padding: 8px 14px 14px;
+  background: var(--ch-card);
+}
+.done > * {
+  width: 100%;
 }
 .tips li {
   display: flex;

@@ -8,7 +8,7 @@ import {
   recheckConnection, upgradeToHttpsInBackground, withdrawHttp, insecureWarning, PairingCanceled, DowngradeBlocked, DOWNGRADE_MESSAGE,
   type InsecurePrompt, parseSetupLink, normalizeSetupCode, readPairingInput, readManualInput, isSetupRequired, replaceQuestion, sameServer,
   SETUP_REQUIRED_MESSAGE, SETUP_BAD_CODE, MISTYPED_SCHEME, cachedProperties, isRefused, MAX_SAVED_FORECASTS, serverCacheId, upcomingWindows,
-  waitingForCameraNote, pct, sitPct, UNREACHABLE,
+  waitingForCameraNote, pct, sitPct, UNREACHABLE, unreachableBoth,
 } from '../../src/lib/forecastServer';
 import { getDb } from '../../src/lib/db';
 import { HttpError, InsecureRefused } from '../../src/lib/platform/http';
@@ -406,6 +406,16 @@ describe('API client', () => {
     expect(explainError(new HttpError(422))).toBe('The server said HTTP 422.');
   });
 
+  test('a 4xx with the server\'s own words (an expired pairing code) shows just those words, no "(HTTP 400)"', () => {
+    const code = "That pairing code didn't work: it's used already, ran out (codes last 10 minutes) or was mistyped. Make a new one under Connect your phone.";
+    expect(explainError(new HttpError(400, code))).toBe(code);
+    expect(explainError(new HttpError(400, '  No such camera  '))).toBe('No such camera.');
+    expect(explainError(new HttpError(409, 'Already done!'))).toBe('Already done!');
+    expect(explainError(new HttpError(400, ''))).toBe('The server said HTTP 400.');
+    expect(explainError(new HttpError(429))).toBe('The server said HTTP 429.');
+    expect(explainError(new HttpError(502))).toMatch(/problem \(HTTP 502\)/);
+  });
+
   test('explainError', () => {
     // a self-signed server (Android's own words), never shown raw
     for (const m of [
@@ -617,9 +627,17 @@ describe('pairing: https first, plain http only with agreement', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  test('neither answers: one error naming both', async () => {
+  test('neither answers the same way (no signal, wrong address): one plain sentence, not the reason twice', async () => {
     down.add('https:').add('http:');
-    await expect(probeServer(HOME)).rejects.toThrow(/over https .* or http/);
+    const err = await probeServer(HOME).catch((e) => e);
+    expect(err.message).toBe(UNREACHABLE);
+  });
+
+  test('neither answers, for different reasons: both named once each', () => {
+    expect(unreachableBoth(UNREACHABLE, UNREACHABLE)).toBe(UNREACHABLE);
+    const two = unreachableBoth("The server didn't answer in time.", UNREACHABLE);
+    expect(two).toMatch(/^Couldn't reach the server\. Over https: The server didn't answer in time\. Over plain http: Couldn't reach/);
+    expect(two).not.toMatch(/\(\(|\)\)/);
   });
 
   test.each([

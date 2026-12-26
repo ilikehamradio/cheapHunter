@@ -426,6 +426,8 @@ export async function restoreBackup(bytes: Uint8Array, password = '', opts: { ke
     // only values this version can use (cleanSettings), so a damaged or other-version backup can't break a screen
     setSettings(cleanSettings(migrateSettings(prefs)));
   }
+  // the web app: saved to the browser before "Backup restored" shows, so a reload or closed tab right after keeps it
+  await db.flush?.();
   // what was restored: items skipped as damaged aren't counted
   return { ...c, waypoints, tracks, shapes, contacts, documents, sources };
 }
