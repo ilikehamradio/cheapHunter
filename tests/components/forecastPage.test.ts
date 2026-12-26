@@ -1192,11 +1192,13 @@ describe('"Checked through": the server\'s note under the best sits', () => {
     expect(w.text()).not.toMatch(/\bNaN\b|Invalid Date|\bundefined\b|\[object Object\]/);
   });
 
-  test('the line has clear space above it (its own margin, not squeezed under the text above)', () => {
+  test('the line has a clear 8 to 12 px above it under another note: neither squeezed nor a 28px hole (two paddings)', () => {
     const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
-    const m = /\.fit-note \{[^}]*margin-top: (\d+)px;/.exec(css);
+    const pad = +/\.pad \{\s*padding: (\d+)px;/.exec(readFileSync('src/theme/app.css', 'utf8'))![1];
+    const m = /\.pad \+ \.fit-note \{[^}]*margin-top: (-?\d+)px;/.exec(css);
     expect(m).not.toBeNull();
-    expect(+m![1]).toBeGreaterThanOrEqual(8);
-    expect(+m![1]).toBeLessThanOrEqual(12);
+    const gap = 2 * pad + +m![1]; // the note above's bottom padding + this line's top padding + the margin
+    expect(gap).toBeGreaterThanOrEqual(8);
+    expect(gap).toBeLessThanOrEqual(12);
   });
 });

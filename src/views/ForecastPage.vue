@@ -1024,10 +1024,13 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 .small {
   font-size: 12px;
 }
-/* its own line under the sits and their notes, with clear space above it */
+/* its own line under the sits and their notes */
 .fit-note {
-  margin-top: 10px;
   overflow-wrap: anywhere;
+}
+/* under another note: a clear 10px between the two (their paddings alone would leave 28px) */
+.pad + .fit-note {
+  margin-top: -18px;
 }
 .grid {
   padding: 6px 8px 10px;
