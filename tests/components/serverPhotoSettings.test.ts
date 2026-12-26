@@ -11,7 +11,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 }));
 
 import { SERVER_SECTIONS } from '../../src/server/nav';
-import { choiceGroups, firstCamera, folderPicks, formValues, gb, lookedLine, NEW_CAMERA, normalizeEdit, normalizeFolders, normalizeKeeping, normalizeLink, normalizeListing, normalizeSources, normalizeTest, PHOTO_ROUTES, plainHost, specFor, storageLine } from '../../src/server/photos';
+import { choiceGroups, driveLines, firstCamera, folderPicks, formValues, gb, lookedLine, NEW_CAMERA, normalizeEdit, normalizeFolders, normalizeKeeping, normalizeLink, normalizeListing, normalizeSources, normalizeTest, PHOTO_ROUTES, plainHost, specFor, storageLine } from '../../src/server/photos';
 import FoldersPage from '../../src/server/views/FoldersPage.vue';
 import PhotoAddPage from '../../src/server/views/PhotoAddPage.vue';
 import PhotoSettingsPage from '../../src/server/views/PhotoSettingsPage.vue';
@@ -543,5 +543,44 @@ describe('Change a saved connection', () => {
     await flushPromises();
     expect(w.get('[data-test="add-problem"]').text()).toBe('Not changed: the saved link is kept. That link has no shared folder.');
     expect((w.get('[data-test="relink-password"]').element as HTMLInputElement).value).toBe('');
+  });
+});
+
+describe('The drive photos are kept on', () => {
+  const keeping = (drive: unknown, hardware: unknown = {}) => (c: Call) => (c.path === '/storage' ? { body: { ...KEEPING, drive, hardware } } : undefined);
+  const page = async () => {
+    const w = mount(PhotoSettingsPage);
+    await flushPromises();
+    return w;
+  };
+  test('junk says nothing wrong and never crashes', () => {
+    for (const j of JUNK) expect(normalizeKeeping(j).drive).toEqual({ present: false, label: '', fs: '', free: 0, total: 0, low: false, ownLow: false, keepNote: '', keepHowto: '', model: '', pi: false });
+    expect(normalizeKeeping({ drive: { present: 'yes', free_bytes: -5, total_bytes: 'big', keeping_howto: '../../x' }, hardware: 'pi' }).drive).toMatchObject({ present: false, free: 0, total: 0, keepHowto: '' });
+    expect(driveLines('ext4')).toEqual(['DRIVE=photo-drive', 'DRIVE_FS=ext4', 'DRIVE_OPTIONS=noatime']);
+    expect(driveLines('$(rm -rf)')).toEqual(['DRIVE=photo-drive', 'DRIVE_FS=exfat']);
+  });
+  test('an external drive: its name, room of its size, and a warning when it is almost full', async () => {
+    answer = keeping({ present: true, label: 'CHFPHOTOS', fs: 'exfat', free_bytes: 2e9, total_bytes: 64e9, low_space: true, health: 'ok', health_text: 'Healthy', uses_library: true });
+    const w = await page();
+    expect(w.get('[data-test="drive-row"]').text()).toContain('CHFPHOTOS');
+    expect(w.get('[data-test="keep-room"]').text()).toContain('2.0 GB of 64 GB');
+    expect(w.get('[data-test="drive-low"]').text()).toContain('almost full');
+    expect(w.find('[data-test="drive-steps-open"]').exists()).toBe(false);
+  });
+  test('no drive: the steps to add one open in place, with the lines for the format picked; a Pi is told it’s best', async () => {
+    answer = keeping({ present: false, where_free_bytes: 5e9, where_low_space: true, uses_library: true, keeping_text: 'Photos are kept inside the container: an update would lose them.', keeping_howto: 'keep-your-photos' }, { model: 'Raspberry Pi 5', is_pi: true });
+    const w = await page();
+    expect(w.get('[data-test="keep-room"]').text()).toContain('Raspberry Pi 5');
+    expect(w.get('[data-test="drive-low"]').text()).toContain('Space is low');
+    expect(w.find('[data-test="drive-steps"]').exists()).toBe(false);
+    expect(w.get('[data-test="drive-steps-open"]').text()).toContain('Raspberry Pi');
+    await w.get('[data-test="drive-steps-open"]').trigger('click');
+    expect(w.get('[data-test="drive-env"]').text()).toBe('DRIVE=photo-drive\nDRIVE_FS=exfat');
+    await w.get('[data-test="drive-fs"]').setValue('ext4');
+    expect(w.get('[data-test="drive-env"]').text()).toBe('DRIVE=photo-drive\nDRIVE_FS=ext4\nDRIVE_OPTIONS=noatime');
+    expect(w.get('[data-test="drive-keep"]').text()).toContain('an update would lose them');
+    await w.get('[data-test="drive-keep-howto"]').trigger('click');
+    expect(nav.push).toHaveBeenCalledWith('/howto/keep-your-photos');
+    expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
   });
 });

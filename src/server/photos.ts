@@ -295,8 +295,22 @@ export function folderPicks(o: Folders, picks: Record<string, { read: boolean; c
 
 // ---------------------------------------------------------------- kept on this server, the SFTP inbox, SD cards
 
+/** The drive photos are kept on: an external one when it's set up, else the server's own disk. */
+export type Drive = { present: boolean; label: string; fs: string; free: number; total: number; low: boolean; ownLow: boolean; keepNote: string; keepHowto: string; model: string; pi: boolean };
+export const DRIVE_FORMATS = [
+  { value: 'exfat', label: 'exFAT (most USB sticks and drives)' },
+  { value: 'vfat', label: 'FAT32 (small or older sticks)' },
+  { value: 'ntfs3', label: 'NTFS (many Windows hard disks)' },
+  { value: 'ext4', label: 'ext4 (formatted on Linux)' },
+] as const;
+/** The lines for the server's .env file (or the stack's environment) that make it use a drive named CHFPHOTOS. */
+export const driveLines = (fs: string): string[] => {
+  const f = DRIVE_FORMATS.some((x) => x.value === fs) ? fs : 'exfat';
+  return ['DRIVE=photo-drive', `DRIVE_FS=${f}`, ...(f === 'ext4' ? ['DRIVE_OPTIONS=noatime'] : [])];
+};
 export type Keeping = {
   usesLibrary: boolean;
+  drive: Drive;
   health: string;
   healthOk: boolean;
   free: number;
@@ -304,9 +318,22 @@ export type Keeping = {
   sd: { enabled: boolean; supported: boolean; reason: string; cards: { key: string; label: string }[] };
 };
 export function normalizeKeeping(raw: unknown): Keeping {
-  const r = obj(raw), d = obj(r.drive), f = obj(r.sftp), s = obj(r.sd);
+  const r = obj(raw), d = obj(r.drive), f = obj(r.sftp), s = obj(r.sd), hw = obj(r.hardware), size = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
   return {
     usesLibrary: d.uses_library === true,
+    drive: {
+      present: d.present === true,
+      label: text(d.label, 60),
+      fs: text(d.fs, 20),
+      free: size(d.free_bytes),
+      total: size(d.total_bytes),
+      low: d.low_space === true,
+      ownLow: d.where_low_space === true,
+      keepNote: text(d.keeping_text, 300),
+      keepHowto: /^[a-z0-9-]{1,80}$/.test(text(d.keeping_howto)) ? text(d.keeping_howto) : '',
+      model: text(hw.model, 80),
+      pi: hw.is_pi === true,
+    },
     health: text(d.health_text, 200),
     healthOk: d.health === 'ok' || d.health === undefined,
     free: typeof d.where_free_bytes === 'number' && d.where_free_bytes > 0 ? d.where_free_bytes : 0,

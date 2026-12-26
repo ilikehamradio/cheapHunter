@@ -15,7 +15,7 @@ import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
 import SettingRow from '../parts/SettingRow.vue';
-import { createPhotosClient, gb, storageLine, type Keeping, type Sources, type Storage } from '../photos';
+import { createPhotosClient, DRIVE_FORMATS, driveLines, gb, storageLine, type Keeping, type Sources, type Storage } from '../photos';
 
 const router = useIonRouter();
 const api = createPhotosClient(origin());
@@ -28,6 +28,8 @@ const problem = ref('');
 /** The storage or connection whose actions are open ('s:1', 'r:name'), and the one being removed. */
 const openRow = ref('');
 const removing = ref('');
+const driveOpen = ref(false);
+const driveFs = ref('exfat');
 const busy = ref('');
 const newPassword = ref('');
 const keyText = ref('');
@@ -173,7 +175,42 @@ async function addKey() {
 
       <template v-if="keep">
         <UiSection title="Photos kept on this server">
-          <UiRow label="Room left" :value="keep.free ? gb(keep.free) : '?'" :sub="keep.health || undefined" icon="harddisk" :icon-color="keep.healthOk ? undefined : 'var(--ch-accent)'" data-test="keep-room" />
+          <template v-if="keep.drive.present">
+            <UiRow label="External drive" :value="keep.drive.label || 'Connected'" :sub="keep.drive.fs || undefined" icon="harddisk" data-test="drive-row" />
+            <UiRow label="Room left" :value="keep.drive.free ? (keep.drive.total ? `${gb(keep.drive.free)} of ${gb(keep.drive.total)}` : gb(keep.drive.free)) : keep.free ? gb(keep.free) : '?'" :sub="keep.health || undefined" icon="harddisk" :icon-color="keep.healthOk && !keep.drive.low ? undefined : 'var(--ch-accent)'" data-test="keep-room" />
+            <p v-if="keep.drive.low" class="pad bad" role="alert" data-test="drive-low">The drive is almost full. New photos may not fit. Move old ones off it, or use a bigger drive.</p>
+          </template>
+          <template v-else>
+            <UiRow label="Room left" :value="keep.free ? gb(keep.free) : '?'" :sub="keep.drive.model ? `On this server’s own disk (${keep.drive.model})` : 'On this server’s own disk'" icon="harddisk" :icon-color="keep.drive.ownLow ? 'var(--ch-accent)' : undefined" data-test="keep-room" />
+            <p v-if="keep.drive.ownLow" class="pad bad" role="alert" data-test="drive-low">Space is low. Add an external drive, or free up space.</p>
+            <div class="acts">
+              <div class="btns">
+                <UiButton :title="driveOpen ? 'Close the steps' : keep.drive.pi ? 'Use a USB drive (best on a Raspberry Pi)' : 'Use a USB stick or hard disk'" kind="secondary" icon="harddisk" data-test="drive-steps-open" @click="driveOpen = !driveOpen" />
+              </div>
+              <template v-if="driveOpen">
+                <ol class="steps" data-test="drive-steps">
+                  <li>On any computer, rename the drive to <b>CHFPHOTOS</b>. Its photos stay: nothing is erased.</li>
+                  <li>Plug it into the server.</li>
+                  <li>
+                    Pick how the drive is formatted:
+                    <select v-model="driveFs" class="wide" aria-label="How the drive is formatted" data-test="drive-fs">
+                      <option v-for="f in DRIVE_FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
+                    </select>
+                    Then add these lines to the server’s .env file (in Portainer: the stack’s environment variables):
+                    <pre class="env" data-test="drive-env">{{ driveLines(driveFs).join('\n') }}</pre>
+                  </li>
+                  <li>Restart the server (Portainer: update the stack).</li>
+                </ol>
+                <p class="hint">Not sure how it’s formatted? Windows: right-click the drive, then Properties. Mac: Disk Utility.</p>
+              </template>
+            </div>
+          </template>
+          <div v-if="keep.drive.keepNote" class="acts" data-test="drive-keep">
+            <p class="say bad">{{ keep.drive.keepNote }}</p>
+            <div v-if="keep.drive.keepHowto" class="btns">
+              <UiButton title="How to keep your photos when you update" kind="secondary" data-test="drive-keep-howto" @click="router.push(`/howto/${keep.drive.keepHowto}`)" />
+            </div>
+          </div>
           <div v-if="!keep.usesLibrary" class="acts">
             <p class="say">Uploads, the SFTP inbox and SD cards save photos on this server. It isn’t reading that place yet.</p>
             <div class="btns">
@@ -275,6 +312,34 @@ async function addKey() {
   margin-top: 10px;
 }
 .ask p,
+.steps {
+  margin: 10px 0;
+  padding-left: 22px;
+  font-size: 14px;
+}
+.steps li {
+  margin-bottom: 8px;
+}
+.wide {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  padding: 9px 10px;
+  border: 1px solid var(--ch-line);
+  border-radius: 8px;
+  background: var(--ch-control);
+  color: var(--ch-ink);
+  font: inherit;
+}
+.env {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ch-control);
+  font-size: 13px;
+  overflow-x: auto;
+  user-select: all;
+}
 .say {
   margin: 0 0 12px;
   font-size: 14px;
