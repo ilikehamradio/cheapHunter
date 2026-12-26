@@ -126,9 +126,9 @@ test('M3/L5/L6: windowPct takes only a whole 1..99 (or an older server\'s p in 0
 test('last 4 weeks: recentNote, throughLabel, recordPeriod, windowReason, fit_hint (junk never shows)', async () => {
   const { recentNote, throughLabel, recordPeriod, windowReason, normalizeForecast } = await import('../../src/lib/forecastServer');
   const r = (through: unknown, extra = {}) => ({ record_period: 'recent', record_through: through, record_hits: 14, record_sits: 28, ...extra }) as any;
-  expect(recentNote([r('2026-12-19')])).toBe('The day counts are what your cameras saw in the last 4 weeks, through Dec 19, not the chance for next week: a week has often turned out about 2 days higher or lower.');
+  expect(recentNote([r('2026-12-19')])).toBe('Day counts are what your cameras saw in the last 4 weeks, through Dec 19, not next week’s odds.');
   expect(recentNote([r('2026-12-19'), r('2026-12-12')])).toContain('through Dec 12–Dec 19,');
-  expect(recentNote([r('2026-02-30')])).toContain('in the last 4 weeks, not the chance');
+  expect(recentNote([r('2026-02-30')])).toContain('in the last 4 weeks, not next week’s odds');
   expect(recentNote([r(42)])).not.toMatch(/through|NaN|undefined/);
   expect(recentNote([{ record_period: 'season', record_hits: 4, record_sits: 12 } as any])).toBeNull();
   expect(recentNote([r('2026-12-19', { record_hits: null })])).toBeNull();

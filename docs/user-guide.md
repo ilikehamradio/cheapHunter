@@ -2211,22 +2211,25 @@ http. See the server's
      camera or property is picked; percentages are for all cameras together), **Not reliable yet** or **Location
      needed** (no location is set yet: the banner at the top has a **Set the location** button).
 
-   A rough guide, not a promise. Under the cards, said once: the day counts are what your cameras saw in the last 4
-   weeks (through which day), not the chance for next week; a week has often turned out about 2 days higher or
-   lower. A card without a record says why by its number.
-   Under the cards, **how often it was right**: *Checked against your last 9 weeks of photos: the sits it rated best
-   had a deer visit 35% of the time, against 21% for a usual sit.* Your server checks its forecast against your own
-   photos once a day; the note shows once there's enough checked data. The sits and their numbers are the server's,
-   so they're the same as in the web app. No percentages yet? A note under the cards says why: **Checking the forecast against your photos…**
-   (for about a minute after the server is updated; pull down to refresh), **Needs more weeks of photos**, or **Not reliable
-   enough yet on your photos** (it checked and the percentages were off). Until then each card shows its past record or
-   a short reason where the percent goes; how it compares with usual still shows.
+   A rough guide, not a promise. The short notes under the cards:
+   - **With a percent, what it means**: the chance of at least one visit in the 2 hours. **Better than usual**
+     compares it with a usual 2 hours in shooting light. Then **how often it was right**: *Checked against your last 9
+     weeks of photos: the sits it rated best had a deer visit 35% of the time, against 21% for a usual sit.* The note
+     shows once there's enough checked data.
+   - **With no percent, why**: *No % yet: on your photos, the forecast's percentages were too far off.* Your server
+     checks its forecast against your own photos once a day and shows percentages only when they come out close to what
+     happened, so they can appear later. Other reasons: it takes a few more weeks of photos, or it's **Checking the
+     forecast against your photos…** (for about a minute after the server is updated; pull down to refresh). How it
+     compares with usual still works as a rough guide.
+   - **What the day counts are**: *Day counts are what your cameras saw in the last 4 weeks, through Dec 26, not next
+     week's odds.* A week has often turned out about 2 days higher or lower. A card without a record says why by its
+     number.
    - **Checked through …** (a small line under the cards): when one camera's newer photos aren't on the server yet
      (often a card that hasn't been pulled), the server says which day its forecast is checked through, in its own
      words, such as *Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after
-     the next card pull.* It only shows when something is waiting, and only with a server new enough to send it.
+     its next card pull.* It only shows when something is waiting, and only with a server new enough to send it.
      With the admin access key the server may add what to do if you took that camera down, with a **Log it**
-     button that opens **Log a visit** with **Took the camera down** picked.
+     button that opens **I was at a camera** with **Took the camera down** picked.
    - **No location set** (a red banner above Best sits): the server doesn't know where your cameras are, so it has
      no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
      settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
@@ -2255,7 +2258,7 @@ http. See the server's
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)).
 
-![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit (or its past record) and a › on the right](images/forecast.webp)
+![Forecast: the Upload and Server buttons at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit (or its past record) and a › on the right](images/forecast.webp)
 
 ![Next 7 days: a button for each property, and one row per day of colored hour squares, each row with a › to open it](images/forecast-week.webp)
 
@@ -2377,9 +2380,9 @@ You need your server's admin access key; a share key can't fix animals.
 1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, in its
    [Last 14 days or another range](#see-the-last-14-days-or-any-range-of-days), or on a photo opened full size.
 2. Tap **Wrong animal?** under its photo. A picker opens right there on the screen, not as a pop-up.
-3. Tap what it really is: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Raccoon**, **Turkey**,
-   **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or
-   **Vehicle**. The one it says now is grayed out.
+3. Tap what it really is: **Not an animal** (a stump, leaves, a shadow, the feeder), **Buck**, **Doe**, **Deer (not
+   sure if buck or doe)**, **Fawn**, **Turkey**, **Raccoon**, **Coyote**, another animal, **Something else**,
+   **Person** or **Vehicle**. The one it says now is grayed out.
 4. More than one at once? Set **How many at once?** first (two does, not one).
 5. That's it: the picker closes and the card shows the new animal right away, with a small spinner on that card
    until your server has it. It counts as that in the season log, the visits and the forecast. Picked the wrong one?
@@ -2388,7 +2391,7 @@ You need your server's admin access key; a share key can't fix animals.
 6. If your server can't be reached, the card goes back to what it said and a short note at the bottom says the fix
    wasn't saved. Try again when you have a connection.
 
-![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Buck, Doe, Deer, Fawn, Raccoon, Turkey, Coyote and other buttons, No animal, Something else, Person, Vehicle, How many at once? and Close](images/forecast-fix-animal.webp)
+![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Not an animal, Buck, Doe, Deer, Fawn, Turkey, Raccoon, Coyote and other buttons, Something else, Person, Vehicle, How many at once? and Close](images/forecast-fix-animal.webp)
 
 ![After a tap: the picker has closed and the card says Doe, Checked by you, with a small spinner while it saves](images/forecast-fix-animal-saved.webp)
 
@@ -2571,8 +2574,8 @@ only.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](images/forecast-visit-form.webp)
 
-When the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *If you
-took that camera down, log it and the check catches up.*, with a **Log it** button that opens this form with **Took
+When the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *Took
+that camera down? Log it and the check catches up.*, with a **Log it** button that opens this form with **Took
 the camera down** picked.
 
 The visit counts for the camera's whole property. To delete one, use your forecast server's web page: **Settings →

@@ -6,7 +6,7 @@
 import { fitNote, fitThroughOf, normalizeForecast, notesWithoutFit } from '../../src/lib/forecastServer';
 
 const NOW = new Date(2026, 11, 26, 9, 0, 0);
-const NOTE = "Checked through Dec 12, when one camera's photos stop (likely a card not pulled yet). Newer photos from 1 camera count after the next card pull.";
+const NOTE = "Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after its next card pull.";
 const base = (over: Record<string, unknown> = {}) => normalizeForecast({ status: 'ok', animals: {}, hours: [], ...over });
 const BAD_WORDS = /\bNaN\b|Invalid Date|\bundefined\b|\[object Object\]|\bInfinity\b|\bnull\b/;
 

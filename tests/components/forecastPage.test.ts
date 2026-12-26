@@ -201,8 +201,6 @@ test('admin (A12): best sits, I was at a camera under Activity; the server tools
   expect(w.get('[data-test="activity-section"]').text()).toContain('I was at a camera');
   expect(w.text()).not.toContain('Log a visit');
   // the server's raw average, rounded for people
-  // U2: visits a day in plain words, as the web app says it
-  expect(w.text()).toContain('Last 2 weeks: about 2 visits a day.');
   expect(w.text()).not.toContain('1.884');
   expect(w.text()).toMatch(/check your state's regulations/);
   // the admin rows live on the Server screen now, not in the forecast's scroll
@@ -272,7 +270,7 @@ test('best sits: the chance as the headline number, how it compares with usual r
     expect(html.indexOf('win-see')).toBeLessThan(html.indexOf('win-chance'));
     // the note says what the % is and what "usual" is, with a usual 2 hours' own chance (5% an hour: 10% in 2)
     // one "usual" number only (the accuracy note's): none in this sentence
-    expect(w.text()).toContain('The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours in shooting light. A rough guide, not a promise.');
+    expect(w.text()).toContain('The % is the chance of at least one visit in the 2 hours: a rough guide, not a promise.');
     expect(w.text()).not.toMatch(/shooting light \(\d+%\)/);
     // an older server without the usual hour: "chance of a visit" under the %
     forecast.animals.deer_all = { ...forecast.animals.deer_all, usual: undefined } as any;
@@ -326,7 +324,7 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w.get('[data-test="win-odds"]').text()).toBe('2 times better than usual');
     expect(w.text()).not.toContain('(20%)');   // the server's usual_sit isn't a second "usual" number beside the note's 21%
     expect(w.get('[data-test="accuracy-note"]').text()).toBe(note);
-    expect(w.text()).toContain(`a day. ${note}`);
+    expect(w.text()).toContain(`not a promise. ${note}`);
     expect(w.text()).not.toMatch(/\.Checked/);                  // a space before it, whatever comes before
     w.unmount();
     // not enough checked data: no note
@@ -342,7 +340,7 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w2.get('[data-test="win-nodata"]').text()).toBe('Checking…');
     expect(w2.find('[data-test="win-p"]').exists()).toBe(false);
     expect(w2.get('button[data-test="win"]').text()).not.toMatch(/\d%/);
-    expect(w2.text()).toContain('Compared with a usual 2 hours in shooting light. A rough guide, not a promise.');
+    expect(w2.find('[data-test="sits-explained"]').exists()).toBe(false);
     expect(w2.text()).not.toContain('The % is');
     w2.unmount();
     // a stale % sent while the server says it isn't reliable (show_pct false) still never shows
@@ -1196,7 +1194,7 @@ describe('the no-location banner matches what is under it (M1, L5, L8)', () => {
 });
 
 describe('"Checked through": the server\'s note under the best sits', () => {
-  const NOTE = "Checked through Dec 12, when one camera's photos stop (likely a card not pulled yet). Newer photos from 1 camera count after the next card pull.";
+  const NOTE = "Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after its next card pull.";
   const REGS = "Shooting hours shown are approximate: check your state's regulations.";
   function withFit(fields: Record<string, unknown>) {
     const savedNotes = forecast.notes;
@@ -1303,8 +1301,8 @@ describe('Upload photos from the Forecast screen (asked for from real use)', () 
 });
 
 describe('Took the camera down (mirror of the server\'s visit form; made-up data)', () => {
-  const HINT = 'If you took that camera down, log it and the check catches up.';
-  const NOTE = "Checked through Dec 12, when one camera's photos stop (likely a card not pulled yet). Newer photos from 1 camera count after the next card pull.";
+  const HINT = 'Took that camera down? Log it and the check catches up.';
+  const NOTE = "Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after its next card pull.";
   const TWO = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [{ camera: 'cam-a', name: 'Feeder' }, { camera: 'cam-b', name: 'Ridge' }] }] };
   const withFields = (over: Record<string, unknown>) => {
     const keys = Object.keys(over);
@@ -1464,8 +1462,8 @@ test('last 4 weeks on the page: big recent count, season small, one plain note s
   expect(cards[2].get('[data-test="win-nodata"]').text()).toBe('Location needed');   // the sit's own pct_reason
   for (const c of cards) expect(c.text()).not.toContain('Not reliable yet');
   const note = w.get('[data-test="recent-note"]').text();
-  expect(note).toContain('last 4 weeks, through Dec 19, not the chance for next week');
-  expect(w.text().split('not the chance for next week')).toHaveLength(2);   // said once
+  expect(note).toContain('last 4 weeks, through Dec 19, not next week’s odds');
+  expect(w.text().split('not next week’s odds')).toHaveLength(2);   // said once
   const nums = w.get('[data-test="record-notes"]').text();
   expect(nums).toContain('3. Only 2 past days');
   expect(nums).not.toContain('Seen on 14');

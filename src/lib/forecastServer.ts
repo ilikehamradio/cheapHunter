@@ -202,8 +202,8 @@ export type ForecastResponse = {
   cameras_left_out?: number;
   fit_note?: string | null;
   /**
-   * Newer servers, admin access key only, beside fit_note: what the owner can do when that card will never come ("If
-   * you took that camera down, log it and the check catches up."), to show as sent with a way to the visit form.
+   * Newer servers, admin access key only, beside fit_note: what the owner can do when that card will never come ("Took
+   * that camera down? Log it and the check catches up."), to show as sent with a way to the visit form.
    * null: nothing to do. A share key always gets null. Servers that send the field at all (even null) also take the
    * visit kind "removed" (Took the camera down); older ones send neither.
    */
@@ -1719,7 +1719,7 @@ export function recentNote(windows: Pick<ForecastWindow, 'record_period' | 'reco
   if (!recent.length) return null;
   const days = [...new Set(recent.map((w) => w.record_through).filter((d): d is string => !!throughLabel(d)))].sort();
   const through = !days.length ? '' : days.length === 1 ? `, through ${throughLabel(days[0])}` : `, through ${throughLabel(days[0])}–${throughLabel(days.at(-1))}`;
-  return `The day counts are what your cameras saw in the last 4 weeks${through}, not the chance for next week: a week has often turned out about 2 days higher or lower.`;
+  return `Day counts are what your cameras saw in the last 4 weeks${through}, not next week’s odds.`;
 }
 
 /**

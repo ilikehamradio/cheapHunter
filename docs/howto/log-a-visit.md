@@ -28,8 +28,8 @@ only.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](../images/forecast-visit-form.webp)
 
-When the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *If you
-took that camera down, log it and the check catches up.*, with a **Log it** button that opens this form with **Took
+When the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *Took
+that camera down? Log it and the check catches up.*, with a **Log it** button that opens this form with **Took
 the camera down** picked.
 
 The visit counts for the camera's whole property. To delete one, use your forecast server's web page: **Settings →

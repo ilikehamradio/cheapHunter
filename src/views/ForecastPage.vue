@@ -27,7 +27,7 @@ import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
-import { perDay, sitLinkAt } from '../lib/plainWords';
+import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
@@ -197,6 +197,8 @@ const sitReason = (w: ForecastWindow) => {
   const r = windowReason(w);
   return noPctLabel(fc.value, r !== undefined && current.value ? { ...current.value, pct_reason: r } : current.value);
 };
+/** Some sit shows a %: one line under the cards says what it means. */
+const pctShown = computed(() => windows.value.some((w) => shownPct(w) !== null));
 /** The one plain note under the cards when they lead with the last 4 weeks (newer servers). */
 const recentLine = computed(() => recentNote(windows.value));
 /** Newer servers: whether their numbered notes carry only the cards without a record (the plain note says the rest once). */
@@ -286,7 +288,7 @@ const waitingNote = computed(() => waitingForCameraNote(status.value));
 const notes = computed(() => notesWithoutFit(fc.value));
 /** The server's sentence about photos that aren't in yet (a card not pulled): which day the forecast is checked through. */
 const fitLine = computed(() => fitNote(fc.value));
-/** The server's hint for the owner under that line ("If you took that camera down, log it…"), as sent. */
+/** The server's hint for the owner under that line ("Took that camera down? Log it…"), as sent. */
 const fitHintLine = computed(() => fitHint(fc.value, admin.value && !keyRefused.value));
 /** "Took the camera down" is offered only when this server takes it. */
 const takenDown = computed(() => takenDownSupported(fc.value));
@@ -666,22 +668,17 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             <div v-else-if="!windows.length && locationMissing(fc)" class="pad muted" data-test="no-sits-location">No sits until the location is set (see above).</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <!-- no percentage yet: the server says why ("Checking the forecast against your photos… (about 1 min)" or
-                 "Needs more weeks of photos…"); the sits and the grid still show, ranked by how they compare with usual -->
+                 "No % yet: …"); the sits and the grid still show, ranked by how they compare with usual -->
             <div v-if="pctNote(current)" class="pad muted small" data-test="pct-note">{{ pctNote(current) }}</div>
-            <!-- only with sits on screen: it explains their numbers -->
-            <div v-if="current?.usual && windows.length" class="pad muted small" data-test="sits-explained">
-              <template v-if="windows.some((w) => shownPct(w) !== null)">
-                The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours
-                in shooting light. A rough guide, not a promise.
-              </template>
-              <template v-else>Compared with a usual 2 hours in shooting light. A rough guide, not a promise.</template>
-              <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
+            <!-- only with a % on screen: what it means, in one line (the longer explanation is in the how-to) -->
+            <div v-if="pctShown || (windows.length && accuracyNote(current))" class="pad muted small" data-test="sits-explained">
+              <template v-if="pctShown">The % is the chance of at least one visit in the 2 hours: a rough guide, not a promise.</template>
               <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
             </div>
             <!-- each card's past record in full, or why it has none (record_basis, record_reason), by its number -->
             <!-- newer servers: one plain note, said once, for the cards that lead with the last 4 weeks -->
-            <div v-if="recentLine" class="pad muted small" data-test="recent-note">{{ recentLine }}</div>
+            <div v-if="recentLine" class="pad muted small recent-note" data-test="recent-note">{{ recentLine }}</div>
             <div v-if="windows.some((w) => shownNote(w))" class="pad muted small rec-notes" data-test="record-notes">
               <template v-for="(w, i) in windows" :key="`r-${w.start}-${w.property_id ?? ''}`">
                 <span v-if="shownNote(w)" class="rec-note">{{ i + 1 }}. {{ shownNote(w) }}</span>
@@ -1021,6 +1018,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   margin: 4px 0 8px;
 }
 /* under another note: a clear 10px between the two (their paddings alone would leave 28px) */
+.pad + .recent-note,
 .pad + .fit-note {
   margin-top: -18px;
 }

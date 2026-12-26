@@ -13,7 +13,7 @@ import { boxValue, fromBox, startWhere, visitKinds, visitProblem, whenPicks, whe
 
 /**
  * takenDown: the server takes "Took the camera down" (hidden otherwise). startKind: opened from the server's hint
- * ("If you took that camera down, log it…"): that choice is picked already.
+ * ("Took that camera down? Log it…"): that choice is picked already.
  */
 const props = defineProps<{ properties: CamPickProperty[]; cameras: CamPickCamera[]; picked: string; saving?: boolean; takenDown?: boolean; startKind?: VisitKind }>();
 const emit = defineEmits<{
