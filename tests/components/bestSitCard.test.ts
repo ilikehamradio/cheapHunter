@@ -187,3 +187,9 @@ describe('last 4 weeks (newer servers): the big number is the recent count, the 
     expect(w.findAll('[data-test="win-season"] .nw').map((e) => e.text())).toEqual(['120 of 365', 'this season']);
   });
 });
+
+test('a season no longer than the last 4 weeks (the same days) is not said twice; the range comes back', () => {
+  const w = card({ headline: 'record', pct: null, recordHits: 5, recordSits: 7, recordPeriod: 'recent', seasonHits: 5, seasonSits: 7, pctLow: 20, pctHigh: 55 });
+  expect(w.find('[data-test="win-season"]').exists()).toBe(false);
+  expect(w.get('[data-test="win-range"]').text()).toBe('about 20–55%');
+});

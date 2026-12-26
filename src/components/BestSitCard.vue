@@ -68,7 +68,11 @@ const period = () => (props.recordPeriod === 'recent' || props.recordPeriod === 
  * Under the record, one small line at most, so the column stays three short lines: the season count under a last-4-weeks
  * record ("36 of 85 this season"); the range gives way to it, and shows only when there's no season line.
  */
-const seasonLine = () => (period() === 'recent' ? season() : null);
+const seasonLine = () => {
+  const s = period() === 'recent' ? season() : null, r = record();
+  // the same days as the big number (a season no longer than 4 weeks) would say it twice
+  return s && !(r && r.h === s.h && r.s === s.s) ? s : null;
+};
 /** a % to show: a whole number 1..99, else none (never "150%", "-3%" or "53.7%") */
 const okPct = () => (typeof props.pct === 'number' && Number.isInteger(props.pct) && props.pct >= 1 && props.pct <= 99 ? props.pct : null);
 /**
