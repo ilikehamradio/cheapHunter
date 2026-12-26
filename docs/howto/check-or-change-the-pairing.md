@@ -22,6 +22,11 @@ disclaimers: http, privacy
 
 ![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](../images/forecast-paired.webp)
 
+If the owner removed this device (or changed the key) on the server, the screen says **Not connected** and **This
+device was removed from your server** instead, with **Pair again** and the ways to connect right under it; the tools
+that need the key are hidden until you do. If the server just can't be reached, it says **Can't reach your server right
+now**: tap it to try again.
+
 The key and the saved forecast stay on the phone and aren't in backups. To connect another server, use **Connect to
 another server** lower on the same screen. With the admin access key, the same screen also has the server's
 [status](check-your-server-status.md) and its tools.

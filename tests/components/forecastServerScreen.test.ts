@@ -43,6 +43,10 @@ const URL_ = 'https://forecast.example.com';
 /** More fields GET /status answers with. */
 let statusExtra: Record<string, unknown> = {};
 let down = new Set<string>();
+/** Keys the server no longer accepts (a removed device, a changed key): 401 for everything but /health. */
+let removedKeys = new Set<string>();
+/** What GET /status answers instead of the status (a server error), or 0. */
+let statusFails = 0;
 /** What GET /recheck answers (null: an older server, 404), and the calls made to it. */
 let recheckState: any = null;
 const recheckCalls: { path: string; body: any; tok: string }[] = [];
@@ -61,6 +65,8 @@ beforeEach(async () => {
   forecastServer.blocked = null;
   statusExtra = {};
   down = new Set();
+  removedKeys = new Set();
+  statusFails = 0;
   recheckState = null;
   recheckCalls.length = 0;
   alerts.length = 0;
@@ -74,6 +80,8 @@ beforeEach(async () => {
     const tok = (init.headers?.Authorization ?? '').replace('Bearer ', '');
     const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
     if (path === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
+    if (removedKeys.has(tok)) return res(401, { detail: 'Invalid or revoked access key' });
+    if (path === '/api/v1/status' && statusFails) return res(statusFails, {});
     if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
     if (path === '/api/v1/status')
       return tok === 'test-token'
@@ -453,5 +461,117 @@ describe('Animal model: checking photos again after a better model (BioCLIP 2)',
     w = await show();
     expect(w.find('[data-test="recheck"]').exists()).toBe(false);
     expect(recheckCalls).toEqual([]);
+  });
+});
+
+describe('one clear state when the server can\'t be used (M3, L4)', () => {
+  const sayings = ['Connected', "Can't reach your server right now", 'Tap to try again', "didn't accept this key"];
+
+  test('a device the owner removed: "Not connected", this device was removed, and the way to pair again right under it', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    removedKeys.add('test-token');
+    const w = await show();
+    const top = w.get('[data-test="connected-section"]');
+    expect(top.text()).toContain('Not connected');
+    const r = w.get('[data-test="server-removed"]');
+    expect(r.text()).toContain('This device was removed from your server');
+    expect(r.text()).toContain('Pair again below');
+    // not a row that looks like it opens something or can be tried again
+    expect(r.element.tagName).toBe('DIV');
+    // none of the three statements that disagreed
+    for (const s of sayings) expect(top.text().replace('Not connected', '')).not.toContain(s);
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    // the action: the connect choices, under "Pair again", before anything else
+    const again = w.get('[data-test="pair-again"]');
+    expect(again.text()).toContain('How do you want to pair again?');
+    expect(again.find('[data-test="connect-scan"]').exists()).toBe(true);
+    expect(again.find('[data-test="connect-type"]').exists()).toBe(true);
+    // nothing that needs the key is offered, and the choices aren't shown twice
+    expect(w.find('[data-test="server-tools"]').exists()).toBe(false);
+    expect(w.find('[data-test="server-status"]').exists()).toBe(false);
+    expect(w.find('[data-test="connection-row"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('Test the connection');
+    expect(w.text()).not.toContain('Full access to this server');
+    expect(w.findAll('[data-test="connect-choices"]')).toHaveLength(1);
+    // still a way out, and the address is still shown
+    expect(w.get('[data-test="disconnect"]').text()).toContain('Disconnect from this server');
+    expect(top.text()).toContain(URL_);
+    // picking a way opens its step (no dead end)
+    await again.get('[data-test="connect-type"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="step-type"]').exists()).toBe(true);
+  });
+
+  test('a share key the owner removed: says the key no longer works and to ask for a new one', async () => {
+    await pair(manualPairing(URL_, 'buddy-token'));
+    removedKeys.add('buddy-token');
+    const w = await show();
+    expect(w.get('[data-test="connected-section"]').text()).toContain('Not connected');
+    const r = w.get('[data-test="server-removed"]');
+    expect(r.text()).toContain('This key no longer works');
+    expect(r.text()).toContain('Ask them for a new key');
+    expect(w.get('[data-test="pair-again"]').text()).toContain('How do you want to connect again?');
+    expect(w.text()).not.toContain('Read-only share');
+  });
+
+  test('a share key with the server off: said at the top with a tap to try again, not a bare "Connected" (L4)', async () => {
+    await pair(manualPairing(URL_, 'buddy-token'));
+    down.add('https:');
+    const w = await show();
+    const r = w.get('[data-test="server-unreachable"]');
+    expect(r.text()).toContain("Can't reach your server right now");
+    expect(r.text()).toContain('Check your signal');
+    expect(w.find('[data-test="server-removed"]').exists()).toBe(false);
+    down.clear();
+    await r.trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    expect(w.text()).toContain('Read-only share');
+  });
+
+  test('a share key on a server that answers: just Connected', async () => {
+    await pair(manualPairing(URL_, 'buddy-token'));
+    const w = await show();
+    expect(w.get('[data-test="connected-section"]').text()).toContain('Connected');
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    expect(w.find('[data-test="server-removed"]').exists()).toBe(false);
+  });
+
+  test.each([500, 502, 503])('the server answers with an error of its own (HTTP %i): not "can\'t reach", and a tap tries again', async (code) => {
+    await pair(manualPairing(URL_, 'test-token'));
+    statusFails = code;
+    const w = await show();
+    const r = w.get('[data-test="server-unreachable"]');
+    expect(r.text()).toContain('Your server answered with a problem');
+    expect(r.text()).not.toContain("Can't reach");
+    expect(r.text()).toContain('Tap to try again');
+    expect(w.get('[data-test="connected-section"]').text()).toContain('Connected');
+    expect(w.find('[data-test="server-tools"]').exists()).toBe(true); // the tools still show
+    statusFails = 0;
+    await r.trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+    expect(w.text()).toContain('Photo queue');
+  });
+
+  test('the try-again row carries a try-again mark, not the › of a row that opens a screen', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    down.add('https:');
+    const w = await show();
+    const r = w.get('[data-test="server-unreachable"]');
+    expect(r.element.tagName).toBe('BUTTON');
+    expect(r.html()).not.toContain('chevron-right');
+  });
+
+  test('a removed device that pairs again is Connected again', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    removedKeys.add('test-token');
+    const w = await show();
+    expect(w.find('[data-test="server-removed"]').exists()).toBe(true);
+    removedKeys.clear();
+    w.unmount();
+    const w2 = await show();
+    expect(w2.find('[data-test="server-removed"]').exists()).toBe(false);
+    expect(w2.get('[data-test="connected-section"]').text()).not.toContain('Not connected');
   });
 });

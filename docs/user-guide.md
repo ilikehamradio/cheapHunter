@@ -2390,8 +2390,9 @@ You need your server's admin access key; a share key can't fix animals.
 2. With no signal, or with the server down, the last forecast for each property and camera you looked at still
    shows, with a yellow note saying when it was saved.
 3. The app tries again by itself when the connection is back, or pull down to refresh.
-4. With the admin access key, the **Server** screen says **Can't reach your server right now** at the top while it's
-   down. Tap it to try again.
+4. The **Server** screen says **Can't reach your server right now** at the top while it's down (with the admin
+   access key or a share key). Tap it to try again. If the server answers but has a problem of its own, it says
+   **Your server answered with a problem** instead.
 
 ![Offline: showing the forecast saved at a given time, it won't update until you have signal or your server is back](images/forecast-offline.webp)
 
@@ -2401,7 +2402,9 @@ You need your server's admin access key; a share key can't fix animals.
 - *"Couldn't reach the server".* Check your signal. If the server is only on your home network, it can't be reached
   away from home.
 - *"Pair again".* The key was changed or removed on the server. Get a new pairing code and
-  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy.
+  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy. The **Server**
+  screen says **Not connected**: **This device was removed from your server** (with a share key: **This key no longer
+  works**: ask the owner for a new one), with the ways to connect again right under it.
 - *The web app can't connect but the phone app can.* The server must allow the web app (CORS): see the server's setup
   guide.
 </details>
@@ -2429,6 +2432,11 @@ You need your server's admin access key; a share key can't fix animals.
    changed.
 
 ![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
+
+If the owner removed this device (or changed the key) on the server, the screen says **Not connected** and **This
+device was removed from your server** instead, with **Pair again** and the ways to connect right under it; the tools
+that need the key are hidden until you do. If the server just can't be reached, it says **Can't reach your server right
+now**: tap it to try again.
 
 The key and the saved forecast stay on the phone and aren't in backups. To connect another server, use **Connect to
 another server** lower on the same screen. With the admin access key, the same screen also has the server's
@@ -3133,7 +3141,8 @@ Said no before? Close Cheap Hunter, open it again and tap **My location**: iPhon
 2. Check that the server is on.
 3. Away from home, a server that's only on your home network can't be reached. The saved forecast still shows.
 4. **"Pair again"**: the key was changed or removed on the server. [Pair again](#connect-the-app-to-your-forecast-server) with a new
-   pairing code.
+   pairing code. The **Server** screen then says **Not connected** and **This device was removed from your server**,
+   with **Pair again** and the ways to connect right under it.
 5. Tap **Re-check connection** to try now.
 
 ![The saved forecast shown when the server can't be reached](images/forecast-offline.webp)
