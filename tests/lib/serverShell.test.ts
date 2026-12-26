@@ -162,3 +162,20 @@ describe('Status rows', () => {
     expect(by.newest.value).toMatch(/Dec 25/);
   });
 });
+
+describe('best-sit card in the shell', () => {
+  test('is the app’s own BestSitCard, always in look B (one button with a ›), props and the tap passing through', async () => {
+    const { mount } = await import('@vue/test-utils');
+    const Shim = (await import('../../src/server/shims/BestSitCard.vue')).default;
+    const Real = (await import('../../src/components/BestSitCard.vue')).default;
+    const onSelect = vi.fn();
+    const w = mount(Shim as any, { props: { rank: 1, day: 'Thu, Dec 31', time: '7–9 AM', see: 'See Thursday morning ›', pct: 53, onSelect } });
+    const card = w.findComponent(Real as any);
+    expect(card.exists()).toBe(true);
+    expect(card.props('chevron')).toBe(true);
+    expect(card.props('pct')).toBe(53);
+    expect(w.text()).toContain('53%');
+    await w.find('[data-test=win]').trigger('click');
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+});

@@ -26,6 +26,7 @@ export const SHIMS: Record<string, string> = {
   'lib/db': 'server/shims/db.ts',
   'lib/platform/serverPage': 'server/shims/serverPage.ts',
   'components/ui/AppPage': 'server/shims/AppPage.vue',
+  'components/BestSitCard': 'server/shims/BestSitCard.vue',
 };
 
 function shims(): Plugin {
@@ -36,8 +37,9 @@ function shims(): Plugin {
     async resolveId(source, importer, options) {
       if (!importer || importer.includes('/src/server/shims/')) return null;
       const r = await this.resolve(source, importer, { ...options, skipSelf: true });
-      if (!r) return null;
-      const bare = r.id.replace(/\?.*$/, '').replace(/\.(ts|vue)$/, '');
+      // only the module itself: a .vue file's own parts (?vue&type=script...) belong to that file, whoever loads it
+      if (!r || r.id.includes('?')) return null;
+      const bare = r.id.replace(/\.(ts|vue)$/, '');
       const to = table.get(bare);
       return to ? to : null;
     },
