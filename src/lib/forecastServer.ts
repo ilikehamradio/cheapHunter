@@ -119,9 +119,42 @@ export type ForecastWindow = {
   property?: string;
 };
 
+/**
+ * One of the coming days (newer servers): its best 2 hours, the chance in % and its margin. Shown through dayLines
+ * (dayList.ts), which checks every field.
+ */
+export type ForecastDay = {
+  date: string;
+  start: string;
+  end: string;
+  pct: number | null;
+  margin: number | null;
+  low?: number | null;
+  high?: number | null;
+  /** 1 = the week's highest pct; the same pct shares a rank. */
+  rank: number | null;
+  /** The count behind it in a plain sentence, to show as sent. */
+  basis: string | null;
+  temp?: number | null;
+  wind?: number | null;
+  sky?: string | null;
+  property_id?: number;
+  property?: string;
+};
+/** The coming days and their words (newer servers; older ones send none of these). */
+export type ForecastDays = {
+  days?: ForecastDay[];
+  /** One plain line above the days ("No day really stands out this week."). */
+  days_note?: string | null;
+  /** Why there's no %, to show once instead of the days. */
+  days_reason?: string | null;
+  /** The day of the newest photo counted (YYYY-MM-DD). */
+  days_through?: string | null;
+};
+
 export type Heat = 'cold' | 'usual' | 'warm' | 'hot';
 
-export type AnimalForecast = {
+export type AnimalForecast = ForecastDays & {
   name: string;
   n_visits?: number;
   /** Usual hourly chance in shooting light. */
@@ -173,7 +206,7 @@ export type PropertyForecast = {
   cameras?: { camera: string; name: string }[];
   notes?: string[];
   hours?: ForecastHour[];
-  animals?: Record<string, { hours?: AnimalForecast['hours']; windows: ForecastWindow[] }>;
+  animals?: Record<string, ForecastDays & { hours?: AnimalForecast['hours']; windows: ForecastWindow[] }>;
 };
 
 export type ForecastResponse = {
@@ -983,6 +1016,11 @@ export function normalizeForecast(raw: any): ForecastResponse {
   for (const [k, a] of Object.entries<any>(raw.animals && typeof raw.animals === 'object' ? raw.animals : {})) {
     if (!a || typeof a !== 'object') continue;
     animals[k] = { ...a, name: String(a.name ?? k), windows: Array.isArray(a.windows) ? a.windows.filter(isWindow) : [] };
+  }
+  // an animal seen too few times for hourly odds still gets its days (newer servers): "4%" is an answer too
+  for (const [k, a] of Object.entries<any>(raw.skipped && typeof raw.skipped === 'object' ? raw.skipped : {})) {
+    if (animals[k] || !a || typeof a !== 'object' || !Array.isArray(a.days) || !a.days.some((d: any) => isNum(d?.pct))) continue;
+    animals[k] = { name: String(a.name ?? k), windows: [], hours: [], days: a.days, days_note: a.days_note, days_reason: a.days_reason, days_through: a.days_through };
   }
   const out: ForecastResponse = { ...raw, animals, hours: Array.isArray(raw.hours) ? raw.hours : [] };
   if (raw.properties !== undefined) out.properties = Array.isArray(raw.properties) ? raw.properties.filter((p: any) => p && typeof p === 'object') : undefined;

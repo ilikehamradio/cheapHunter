@@ -1468,3 +1468,65 @@ test('last 4 weeks on the page: big recent count, season small, one plain note s
   expect(nums).toContain('3. Only 2 past days');
   expect(nums).not.toContain('Seen on 14');
 });
+
+describe('the coming days, one line each (a server that sends days)', () => {
+  const on = (k: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + k);
+    return localIso(d).slice(0, 10);
+  };
+  const day = (k: number, pct: number | null, rank: number | null, o: Record<string, unknown> = {}) => ({
+    date: on(k), start: `${on(k)}T16:00:00`, end: `${on(k)}T18:00:00`, pct, margin: pct === null ? null : 15, rank,
+    basis: pct === null ? null : `Deer came 4–6 PM on ${pct} of the last 28 days your cameras ran.`, temp: 40, wind: 6, sky: 'Cloudy', ...o,
+  });
+  const withDays = async (fields: Record<string, unknown>, f: (w: Awaited<ReturnType<typeof show>>) => Promise<void> | void) => {
+    const original = structuredClone(forecast.animals.deer_all);
+    Object.assign(forecast.animals.deer_all, fields);
+    try {
+      await pair(manualPairing(URL_, 'test-token'));
+      await f(await show());
+    } finally {
+      forecast.animals.deer_all = original;
+    }
+  };
+
+  test('rows in place of the cards; Best first sorts and numbers them and is remembered; a row opens its day with the count', async () => {
+    await withDays({ days: [day(1, 25, 2), day(2, 35, 1)], days_note: 'No day really stands out this week.', days_reason: null, days_through: '2026-12-26' }, async (w) => {
+      expect(w.find('[data-test="win"]').exists()).toBe(false);
+      expect(w.findAll('[data-test="day-pct"]').map((x) => x.text())).toEqual(['25%', '35%']);
+      expect(w.get('[data-test="day-margin"]').text()).toBe('give or take 15%');
+      expect(w.find('[data-test="day-rank"]').exists()).toBe(false);
+      expect(w.get('[data-test="days-note"]').text()).toBe('No day really stands out this week.');
+      expect(w.get('[data-test="days-foot"]').text()).toContain('The chance a deer comes by a camera in those 2 hours.');
+      expect(w.text()).toContain("check your state's regulations");
+      await w.get('[data-test="order-best"]').trigger('click');
+      expect(w.findAll('[data-test="day-pct"]').map((x) => x.text())).toEqual(['35%', '25%']);
+      expect(w.get('[data-test="order-best"]').attributes('aria-pressed')).toBe('true');
+      expect((await Preferences.get({ key: 'forecastDayOrder' })).value).toBe('best');
+      // tomorrow has hours: its day opens, with what the margin means and the count
+      await w.findAll('[data-test="day-line"]')[1].trigger('click');
+      await flushPromises();
+      expect(w.get('[data-test="day-basis"]').text()).toBe('25%, give or take 15%. That means somewhere from 10% to 40%. Deer came 4–6 PM on 25 of the last 28 days your cameras ran.');
+      expect(w.find('[data-test="day-told"]').exists()).toBe(false);
+      // the day after has none in the grid: said under its own row, and closed by the same tap
+      const last = w.findAll('[data-test="day-line"]')[0];
+      await last.trigger('click');
+      expect(last.attributes('aria-expanded')).toBe('true');
+      expect(w.get('[data-test="day-told"]').text()).toContain('somewhere from 20% to 50%');
+      await last.trigger('click');
+      expect(w.find('[data-test="day-told"]').exists()).toBe(false);
+      await w.get('[data-test="order-day"]').trigger('click');
+    });
+  });
+
+  test('no %: the reason once, no rows, no switch; without days: the cards as before', async () => {
+    await withDays({ days: [day(1, null, null)], days_reason: 'No % yet: 5 days so far. It takes 14.' }, (w) => {
+      expect(w.get('[data-test="days-reason"]').text()).toBe('No % yet: 5 days so far. It takes 14.');
+      for (const t of ['day-line', 'order-day', 'win']) expect(w.find(`[data-test="${t}"]`).exists()).toBe(false);
+    });
+    await withDays({ days: null }, (w) => {
+      expect(w.find('[data-test="win"]').exists()).toBe(true);
+      expect(w.find('[data-test="day-list"]').exists()).toBe(false);
+    });
+  });
+});

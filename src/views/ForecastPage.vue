@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import BestSitCard from '../components/BestSitCard.vue';
+import DayList from '../components/DayList.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -27,6 +28,7 @@ import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
+import { chanceLine, dayLines, dayOrder, inOrder, loadDayOrder, noDaysReason, sentence, setDayOrder, throughLine, type DayLine } from '../lib/dayList';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
@@ -76,6 +78,9 @@ const multiProperty = computed(() => (fc.value?.properties?.length ?? 0) > 1);
 /** The phone's clock as of the last load: hours and windows before it are grayed out or left out. */
 const now = ref(new Date());
 const windows = computed(() => (fc.value && animal.value ? upcomingWindows(bestWindows(fc.value, animal.value), now.value).slice(0, 5) : []));
+/** The coming days, one line each (newer servers), or null: an older server, so the best-sit cards show. */
+const days = computed(() => (fc.value && animal.value ? dayLines(current.value?.days, now.value) : null));
+const daysReason = computed(() => (days.value ? noDaysReason(current.value, days.value) : null));
 /**
  * The week grid shows one property at a time. The Cameras picker rules it (as on the web app): on "All properties"
  * (a forecast with several properties) the grid has a tab for each; on one property or camera it has a plain
@@ -98,7 +103,7 @@ const gridPropertyId = computed(() => {
   const blocks = fc.value?.properties ?? [];
   if (gridTabs.value) {
     if (gridTab.value !== null && blocks.some((b) => b.property_id === gridTab.value)) return gridTab.value;
-    const top = windows.value[0]?.property_id;
+    const top = days.value?.length ? inOrder(days.value, 'best')[0].propertyId : windows.value[0]?.property_id;
     if (top !== undefined && blocks.some((b) => b.property_id === top)) return top;
   }
   return blocks[0]?.property_id ?? properties.value?.[0]?.property_id;
@@ -144,6 +149,14 @@ function openDayAt(date: string) {
   if (openDate.value !== date) gridPick.value = null;
   openDate.value = date;
 }
+/** What the opened day's % and margin mean and the count behind it, for the property the grid shows (its own days, on "All properties"). */
+const openBasis = computed(() => {
+  if (!openDate.value || !days.value || daysReason.value) return null;
+  const own = gridTabs.value ? fc.value?.properties?.find((p) => p.property_id === gridPropertyId.value)?.animals?.[animal.value]?.days : undefined;
+  const row = (own ? dayLines(own, now.value) : days.value)?.find((d) => d.date === openDate.value);
+  if (!row || row.pct === null || (!own && gridTabs.value && row.propertyId !== gridPropertyId.value)) return null;
+  return row.opened;
+});
 /** ‹ and ›: the day before or after, with no hour picked (the best sit's outline stays on its own day). */
 function stepDay(k: number) {
   const d = grid.value[openIndex.value + k];
@@ -230,10 +243,13 @@ const sitTime = (w: ForecastWindow) => fmtWindow(w).time.replace(/(\s)(AM|PM) �
  * opens its day, outlines its two hours, shows the first one's words and brings it on screen (no smooth scroll when
  * the phone asks for reduced motion).
  */
-async function goSit(w: ForecastWindow) {
+async function goSit(w: Pick<ForecastWindow, 'start' | 'end' | 'property_id'>) {
   if (gridTabs.value && w.property_id !== undefined) gridTab.value = w.property_id;
   const first = hourKey(w.start);
   gridGo.value = [first, hourKey(localIso(new Date(parseLocal(w.start).getTime() + 3600e3)))];
+  // 6:30–8:30 is in three of the grid's hours
+  const last = hourKey(localIso(new Date(parseLocal(w.end).getTime() - 1)));
+  if (last && !last.startsWith('NaN') && last > first && !gridGo.value.includes(last)) gridGo.value.push(last);
   const at = grid.value.flatMap((d) => d.hours.map((h) => ({ d, h }))).find(({ h }) => hourKey(h.ts) === first);
   openDate.value = at ? at.d.date : null;
   gridPick.value = at ? `${at.d.date}|${at.h.hour}` : null;
@@ -244,6 +260,11 @@ async function goSit(w: ForecastWindow) {
   cell.focus?.({ preventScroll: true });
   cell.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' });
 }
+/** The days the grid can't open: the 7th in the evening, or no weather forecast yet. */
+const daysNoHours = computed(() =>
+  (days.value ?? []).filter((d) => !(animalHours(fc.value!, animal.value, gridTabs.value ? d.propertyId : undefined) ?? []).some((h) => hourKey(h?.ts) === hourKey(d.start))).map((d) => d.date),
+);
+const goDay = (d: DayLine) => goSit({ start: d.start, end: d.end, property_id: d.propertyId });
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 const statusNote = computed(() => statusMessage(fc.value?.status));
 /** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
@@ -281,7 +302,7 @@ function whenBack(f: () => void) {
 }
 onBeforeUnmount(() => offBack?.());
 /** The no-location banner's words: which properties, and only what is true of the sits shown under it. */
-const locationNote = computed(() => locationBanner(fc.value, { admin: admin.value, sits: windows.value.length }));
+const locationNote = computed(() => locationBanner(fc.value, { admin: admin.value, sits: days.value ? days.value.length : windows.value.length }));
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
 /** Notes, without the "checked through" sentence when it already shows under the best sits. */
@@ -420,6 +441,7 @@ const route = (() => {
 
 onIonViewWillEnter(async () => {
   pageShown.value = true;
+  await loadDayOrder();
   if (!forecastServer.loaded) await loadPairing();
   const who = pairing.value ? `${pairing.value.url} ${pairing.value.token}` : '';
   if (who !== shownFor) {
@@ -636,6 +658,26 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 
         <template v-if="animals.length">
           <UiSection :title="`Best sits · ${current?.name ?? ''}`">
+            <!-- newer servers: the coming days, one line each, with the % and its margin; older ones: the cards -->
+            <template v-if="days">
+              <DayList
+                v-if="daysReason || days.length"
+                :rows="days"
+                :order="dayOrder"
+                :note="sentence(current?.days_note)"
+                :reason="daysReason"
+                :means="chanceLine(current?.name)"
+                :through="throughLine(current?.days_through)"
+                :show-property="multiProperty || (propertyId === undefined && multiProps)"
+                :no-hours="daysNoHours"
+                @select="goDay"
+                @update:order="setDayOrder"
+              />
+              <div v-else-if="result?.stale" class="pad muted">No days left in this saved forecast. It updates when you have signal or your server is back.</div>
+              <div v-else-if="locationMissing(fc)" class="pad muted" data-test="no-sits-location">No sits until the location is set (see above).</div>
+              <div v-else class="pad muted" data-test="no-days">No shooting light left in the coming days.</div>
+            </template>
+            <template v-else>
             <!-- each card is a button (as on the web app): it shows that sit in the grid below, "See this morning ›" says so -->
             <!-- a tablet: the cards side by side (two or more columns), no wide empty gap between the words and the % -->
             <div class="wins">
@@ -691,6 +733,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <span data-test="fit-hint-words">{{ fitHintLine }}</span>
               <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
             </div>
+            </template>
           </UiSection>
 
           <UiSection v-if="grid.length" :title="`Next ${grid.length} days`">
@@ -724,6 +767,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 :next-label="neighbor(1)"
                 :picked="openPicked"
                 :go="gridGo"
+                :basis="openBasis"
                 :says="openSays"
                 :colors="blockColors(openDay.best)"
                 :live="hourLive"
@@ -773,6 +817,13 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 <span><i :style="{ background: HEAT.warm }" /> busy</span>
                 <span><i :style="{ background: HEAT.hot }" /> best</span>
               </div>
+            </div>
+            <!-- with the day list: under the grid, whose colors it's about. Which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
+            <div v-if="days && fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
+            <!-- for the owner, what to do when that card will never come: the server's words, and the way to the visit form -->
+            <div v-if="days && fitHintLine" class="pad muted small fit-hint" data-test="fit-hint">
+              <span data-test="fit-hint-words">{{ fitHintLine }}</span>
+              <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
             </div>
           </UiSection>
         </template>

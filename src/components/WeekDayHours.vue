@@ -33,7 +33,9 @@ const props = withDefaults(defineProps<{
   usual?: number;
   /** Whether the server's percentages may show (show_pct); if not, how the hour compares with usual instead. */
   showPct?: boolean;
-}>(), { showPct: true, usual: undefined });
+  /** The day's % with what its margin means, and the count behind it ("Deer came 7–9 AM on 7 of the last 28 days…"). */
+  basis?: string | null;
+}>(), { showPct: true, usual: undefined, basis: null });
 const emit = defineEmits<{ close: []; prev: []; next: []; pick: [hour: number | null] }>();
 
 const hourKey = (ts?: string) => (ts ? ts.slice(0, 13) : '');
@@ -98,6 +100,7 @@ const tap = (hour: number) => emit('pick', props.picked === hour ? null : hour);
         {{ nextLabel ?? 'Next' }} ›
       </button>
     </div>
+    <p v-if="basis" class="dayp-basis" data-test="day-basis">{{ basis }}</p>
     <template v-for="s in sections" :key="s.id">
       <template v-if="s.rows.length">
         <h4 v-if="s.title && s.shown" class="dayp-sub">{{ s.title }}</h4>
@@ -138,6 +141,12 @@ const tap = (hour: number) => emit('pick', props.picked === hour ? null : hour);
 </template>
 
 <style scoped>
+.dayp-basis {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .dayp {
   padding: 4px 12px 12px;
 }
