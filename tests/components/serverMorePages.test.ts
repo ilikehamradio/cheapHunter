@@ -188,6 +188,47 @@ describe('Sync photos with storage', () => {
     expect(o.find('[data-test=sync-go]').exists()).toBe(false);
     o.unmount();
   });
+  test('more than one place for photos: the screen asks which to check, the default first; junk lists ask nothing', async () => {
+    const stores = [
+      { id: 1, name: 'Photos folder', where: 'This server', default: false, enabled: true, state: 'ok', spec: 'local:/srv/photos' },
+      { id: 2, name: 'Old drive', enabled: false, spec: 'rclone:nas:old' },
+      { id: 3, name: 'Home NAS', default: true, enabled: true, state: 'ok', spec: 'rclone:nas:cams' },
+    ];
+    answer = (c) => (c.path.endsWith('/sources') ? { body: { storages: stores } } : { body: c.method === 'POST' ? check({ storage: 1 }) : { state: 'idle' } });
+    const w = mount(SyncPage);
+    await flushPromises();
+    const sel = w.get('[data-test=sync-place]');
+    expect(sel.findAll('option')).toHaveLength(2);
+    expect((sel.element as HTMLSelectElement).value).toBe('3');
+    expect(sel.findAll('option')[0].text()).toContain('(uploads go here)');
+    await sel.setValue('1');
+    answer = (c) => (c.path.endsWith('/sources') ? { body: { storages: stores } } : { body: check({ storage: 1 }) });
+    await w.get('[data-test=sync-check]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/photos/check')[0].body).toEqual({ storage: 1 });
+    expect(w.get('[data-test=sync-checked]').text()).toMatch(/^Checked: /);
+    expect(w.get('[data-test=sync-checked]').text()).not.toContain('/srv');
+    w.unmount();
+
+    for (const body of [{ storages: [stores[0]] }, { storages: 'junk' }, null]) {
+      calls = [];
+      answer = (c) => (c.path.endsWith('/sources') ? { body } : { body: { state: 'idle' } });
+      const one = mount(SyncPage);
+      await flushPromises();
+      expect(one.find('[data-test=sync-place]').exists()).toBe(false);
+      await one.get('[data-test=sync-check]').trigger('click');
+      await flushPromises();
+      expect(of('POST', '/photos/check')[0].body).toEqual({});
+      one.unmount();
+    }
+    calls = [];
+    answer = (c) => (c.path.endsWith('/sources') ? { status: 500, body: { detail: 'down' } } : { body: { state: 'idle' } });
+    const none = mount(SyncPage);
+    await flushPromises();
+    expect(none.find('[data-test=sync-place]').exists()).toBe(false);
+    expect(none.get('[data-test=sync-check]').text()).toBe('Check my storage');
+    none.unmount();
+  });
 });
 
 const teach = (o: object = {}) => ({ counts: { buck: 12, doe: 31, fawn: 0, skip: 4, turkey: 2 }, recommend_per_class: 30, good_per_class: 100, min_per_class: 5, ready: false, good: false, can_train: true, head: 'starter', classes: ['buck', 'doe', 'fawn', 'deer', 'none', 'turkey', 'coyote', 'Bad Key!'], species_off: ['coyote'], embedded: 500, to_embed: 0, model: 'BioCLIP 2', trained: null, ...o });

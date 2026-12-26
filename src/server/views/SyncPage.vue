@@ -14,7 +14,7 @@ import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
 import SettingRow from '../parts/SettingRow.vue';
-import { createSyncClient, effectLines, firstPicks, folderChoices, found, lastLine, removesAll, syncEffects, type Check } from '../sync';
+import { createSyncClient, effectLines, firstPicks, folderChoices, found, lastLine, removesAll, syncEffects, type Check, type SyncPlace } from '../sync';
 
 const api = createSyncClient(origin());
 const c = ref<Check | null>(null);
@@ -24,6 +24,10 @@ const note = ref('');
 const busy = ref('');
 const asking = ref(false);
 const yesAll = ref(false);
+/** With more than one place for photos: which one to check (the default one unless picked). */
+const places = ref<SyncPlace[]>([]);
+const place = ref('');
+const checkedName = computed(() => (places.value.length > 1 ? (places.value.find((p) => p.id === c.value?.storage)?.name ?? '') : ''));
 let open = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -52,6 +56,13 @@ async function refresh() {
 onIonViewWillEnter(() => {
   open = true;
   void refresh();
+  api
+    .places()
+    .then((p) => {
+      places.value = p;
+      if (!p.some((x) => String(x.id) === place.value)) place.value = p.length ? String((p.find((x) => x.isDefault) ?? p[0]).id) : '';
+    })
+    .catch(() => (places.value = [])); // no list: the server checks the default place
 });
 onIonViewDidLeave(() => {
   open = false;
@@ -66,7 +77,8 @@ async function run(what: 'start' | 'stop' | 'sync') {
   note.value = '';
   try {
     if (what === 'sync') await api.sync(picks.value, all.value && yesAll.value);
-    else await api[what]();
+    else if (what === 'start') await api.start(places.value.length > 1 ? Number(place.value) || 0 : 0);
+    else await api.stop();
     asking.value = false;
     yesAll.value = false;
   } catch (e) {
@@ -102,6 +114,12 @@ function syncNow() {
           </template>
           <template v-else>
             <p v-if="lastLine(c)" class="last" :class="{ bad: c.state === 'failed' }" role="status" data-test="sync-last">{{ lastLine(c) }}</p>
+            <p v-if="checkedName && c.state !== 'idle'" class="which" data-test="sync-checked">Checked: {{ checkedName }}</p>
+            <label v-if="places.length > 1" class="place">Which place to check
+              <select v-model="place" data-test="sync-place">
+                <option v-for="p in places" :key="p.id" :value="String(p.id)">{{ p.name }}{{ p.isDefault ? ' (uploads go here)' : '' }}</option>
+              </select>
+            </label>
             <div class="btns">
               <UiButton :title="c.state === 'idle' ? 'Check my storage' : 'Check again'" :kind="c.canSync ? 'secondary' : 'primary'" icon="refresh" :loading="busy === 'start'" data-test="sync-check" @click="run('start')" />
             </div>
@@ -160,6 +178,28 @@ function syncNow() {
 </template>
 
 <style scoped>
+.which {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--ch-sub);
+}
+.place {
+  display: block;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--ch-sub);
+}
+.place select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 10px;
+  border: 1px solid var(--ch-line);
+  border-radius: 8px;
+  background: var(--ch-control);
+  color: var(--ch-ink);
+  font: inherit;
+}
 .err {
   color: var(--ch-danger);
   margin: 12px 20px 0;
