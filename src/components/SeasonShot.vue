@@ -131,22 +131,28 @@ defineExpose({ retry: load });
   display: flex;
   flex-direction: column;
   min-width: 0;
+  background: var(--ch-card);
+  border: 1px solid var(--ch-line);
+  border-radius: 10px;
+  overflow: hidden;
 }
 .cardbox > .shot {
   flex: 1 1 auto;
 }
-.cardbox.fixing > .shot {
+.cardbox.fixing {
   outline: 3px solid var(--ch-brand);
   outline-offset: 2px;
 }
 .fixbtn {
   align-self: flex-start;
+  max-width: calc(100% - 16px);
+  margin: 4px 8px 8px;
   min-height: 44px;
-  padding: 4px 2px;
-  border: 0;
-  background: none;
+  padding: 4px 12px;
+  border: 1px solid var(--ch-line);
+  border-radius: 10px;
+  background: var(--ch-control);
   color: var(--ch-ink);
-  text-decoration: underline;
   font: inherit;
   font-size: 14px;
 }
@@ -155,8 +161,7 @@ defineExpose({ retry: load });
 }
 .fixfail {
   padding: 8px;
-  border: 1px solid var(--ch-danger);
-  border-radius: 10px;
+  border-top: 1px solid var(--ch-danger);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -175,16 +180,17 @@ defineExpose({ retry: load });
 }
 .shot {
   position: relative;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   width: 100%;
   padding: 0;
   text-align: left;
   font: inherit;
   color: var(--ch-ink);
-  background: var(--ch-card);
-  border: 1px solid var(--ch-line);
-  border-radius: 10px;
-  overflow: hidden;
+  background: none;
+  border: 0;
   -webkit-touch-callout: none;
   user-select: none;
 }
@@ -275,6 +281,7 @@ defineExpose({ retry: load });
   padding-top: 6px;
 }
 .nophoto .badge {
+  align-self: flex-start;
   position: static;
   display: inline-block;
   margin: 0 6px;
