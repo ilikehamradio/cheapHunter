@@ -1202,3 +1202,37 @@ describe('"Checked through": the server\'s note under the best sits', () => {
     expect(gap).toBeLessThanOrEqual(12);
   });
 });
+
+describe('Upload photos from the Forecast screen (asked for from real use)', () => {
+  test('the admin access key: a button in the title bar opens Upload photos; the best sits are not pushed down', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const b = w.get('[data-test="upload-shortcut"]');
+    expect(b.attributes('aria-label')).toBe('Upload photos');
+    expect(b.text()).toBe('Upload');
+    expect(b.find('svg').exists()).toBe(true);
+    // in the title bar (the actions slot), before Server: nothing is added to the page above the sits
+    const actions = b.element.parentElement!;
+    expect([...actions.children].slice(0, 2).map((c) => c.getAttribute('data-test'))).toEqual(['upload-shortcut', 'server-button']);
+    pushed.length = 0;
+    await b.trigger('click');
+    expect(pushed).toEqual(['/forecast/upload']); // a push: Back on Upload photos comes back to the forecast
+    // the Server button is as it was
+    expect(w.get('[data-test="server-button"]').text()).toBe('Server');
+  });
+
+  test('never for a share key, with no server connected, or once the server has refused the key', async () => {
+    let w = await show(); // not paired
+    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+    w.unmount();
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    w = await show();
+    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+    expect(w.find('[data-test="server-button"]').exists()).toBe(true);
+    w.unmount();
+    await pair(manualPairing(URL_, 'test-token'));
+    refuse = 401;
+    w = await show();
+    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+  });
+});

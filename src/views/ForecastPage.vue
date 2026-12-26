@@ -508,6 +508,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 <template>
   <AppPage title="Forecast">
     <template #actions>
+      <!-- Upload photos without going through Server (asked for from real use): in the title bar, so the best sits
+           stay where they are. Only for a key that may upload (the admin access key); Back comes back here -->
+      <button v-if="admin && !keyRefused" type="button" class="server-btn upload-btn" aria-label="Upload photos" data-test="upload-shortcut" @click="push('/forecast/upload')">
+        <MdiIcon name="upload" :size="18" /><span class="word">Upload</span>
+      </button>
       <!-- a word, not a bare gear: it opens pairing and the server's tools (not the app's settings). A dot: something
            there needs a look (a new version, photos waiting for a camera, no location set) -->
       <button
@@ -791,6 +796,20 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 }
 .server-btn:active {
   background: var(--ch-soft);
+}
+/* Upload beside Server: the same look, an arrow and a word; the word gives way on the narrowest phones */
+.upload-btn {
+  gap: 6px;
+  padding: 0 12px;
+  margin-right: 4px;
+}
+@media (max-width: 359px) {
+  .upload-btn {
+    padding: 0 11px;
+  }
+  .upload-btn .word {
+    display: none;
+  }
 }
 .server-dot {
   position: absolute;
