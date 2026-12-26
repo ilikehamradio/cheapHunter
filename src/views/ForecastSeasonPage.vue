@@ -20,7 +20,7 @@ import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonShot from '../components/SeasonShot.vue';
 import FixAnimalSheet from '../components/FixAnimalSheet.vue';
-import { canFixAnimals, type FixPick } from '../lib/fixAnimal';
+import { canFixAnimals, pickedGroup, type FixPick } from '../lib/fixAnimal';
 import { useSeasonFixes } from '../composables/seasonFixes';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -380,6 +380,7 @@ const fixFrom = (c: DayCard) => (c.group === 'deer_all' ? null : c.group);
 const fixWas = (c: DayCard) => `${badge(c)} · ${cardTime(c)}`;
 const fixTop = computed(() => !!fixing.value && !shownCards.value.some((c) => c.key === fixing.value!.key));
 function toggleFix(c: DayCard) {
+  fixes.failed.delete(c.key);
   fixing.value = fixing.value?.key === c.key ? null : { key: c.key, card: c };
 }
 /** The season log again, quietly, for the fixes (no loading state, the cards and their photos stay); null on failure. */
@@ -387,29 +388,54 @@ async function quietSeason() {
   if (!pairing.value || !allowed.value) return null;
   return getSeason(selectionFor(forecastPick.propertyId, forecastPick.cameraId));
 }
-const fixes = useSeasonFixes(season, quietSeason);
+const fixes = useSeasonFixes(
+  season,
+  quietSeason,
+  (key) => shownCards.value.some((c) => c.key === key) || !!viewer.value?.items.some((x) => x.key === key),
+);
 /** Picked in the picker under card c: shown on it at once, saved in the background. */
 function picked(c: DayCard, p: FixPick) {
   fixing.value = null;
-  fixes.fix(c.key, { group: p.target && 'card' in p.target ? p.target.card.group : c.group, start: c.start, cameras: c.cameras }, p);
+  fixes.fix(c.key, { group: pickedGroup(p, c.group), start: c.start, cameras: c.cameras }, p);
   if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
 }
-/** Picked in the photo viewer: the same, on the card of that photo (the viewer's caption follows). */
+/**
+ * Picked in the photo viewer: the same, on that photo's own card (another animal in the same photo has a card of its
+ * own), and the viewer's caption follows. Once saved, "Wrong animal?" again fixes exactly that fix again.
+ */
 function pickedInViewer(item: ViewerItem, p: FixPick) {
-  const c = listCards.value.find((x) => x.photo === item.id);
-  if (!c) return;
-  picked(c, p);
-  if (p.group !== 'none' && p.group !== 'people' && item.fix) {
-    item.fix.from = p.label;
-    item.fix.target = { photo_id: item.id, from: p.label };
-    item.caption = item.caption.replace(/^[^·]*·/, `${p.name} ·`);
-  }
+  const f = item.fix;
+  if (!f) return;
+  const same = (x: DayCard) => x.photo === item.id && x.group === f.at.group;
+  const c = listCards.value.find((x) => x.key === item.key && same(x)) ?? listCards.value.find(same);
+  if (c) (item.key = c.key), (f.at = { group: c.group, start: c.start, cameras: c.cameras });
+  const was = { caption: item.caption, fix: { ...f } };
+  const animal = p.group !== 'none' && p.group !== 'people';
+  fixes.fix(item.key, was.fix.at, p, {
+    show: () => {
+      item.caption = was.caption.replace(/^[^·]*·/, `${p.name} ·`);
+      item.fix = { ...was.fix, from: p.label, was: `Checked by you: ${p.name}` };
+      if (animal) (item.fix.target = { photo_id: item.id, from: p.label }), (item.fix.at = { ...was.fix.at, group: p.label });
+    },
+    back: () => {
+      item.caption = was.caption;
+      item.fix = { ...was.fix };
+    },
+    saved: (r) => {
+      if (p.looked && item.fix) item.fix.target = { correction_id: r.correction_id };
+    },
+  });
+  if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
 }
 function open(c: DayCard) {
   const items = withPhotos.value.map((x) => ({
     id: x.photo as number,
+    key: x.key,
     caption: `${x.name} · ${fmtDay(x.start.slice(0, 10))} · ${cardTime(x)} · ${camNames(x)}`,
-    fix: fixable.value ? { target: { photo_id: x.photo as number, from: fixFrom(x) ?? undefined }, from: fixFrom(x), was: fixWas(x) } : undefined,
+    // from the card's own group, "All deer" too: other animals in the photo stay as they are
+    fix: fixable.value
+      ? { target: { photo_id: x.photo as number, from: x.group }, from: fixFrom(x), was: fixWas(x), at: { group: x.group, start: x.start, cameras: x.cameras } }
+      : undefined,
   }));
   const start = withPhotos.value.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
@@ -613,6 +639,7 @@ async function refresh(ev: CustomEvent) {
                 :was="fixWas(fixing.card)"
                 :most="fixing.card.most"
                 :kinds="fixing.card.kinds"
+                :photo="photos ? fixing.card.photo : null"
                 what="This visit"
                 @close="fixing = null"
                 @pick="(p) => picked(fixing!.card, p)"
@@ -633,6 +660,8 @@ async function refresh(ev: CustomEvent) {
                       :fixable="fixable"
                       :fixing="fixing?.key === c.key"
                       :saving="fixes.saving.has(c.key)"
+                      :failed="fixes.failed.get(c.key)?.text"
+                      @retry="fixes.failed.get(c.key)?.retry()"
                       @open="open(c)"
                       @fix="toggleFix(c)"
                     />
@@ -643,6 +672,7 @@ async function refresh(ev: CustomEvent) {
                       :was="fixWas(c)"
                       :most="c.most"
                       :kinds="c.kinds"
+                      :photo="photos ? c.photo : null"
                       what="This visit"
                       @close="fixing = null"
                       @pick="(p) => picked(c, p)"
@@ -747,6 +777,7 @@ async function refresh(ev: CustomEvent) {
                   :was="fixWas(fixing.card)"
                   :most="fixing.card.most"
                   :kinds="fixing.card.kinds"
+                  :photo="photos ? fixing.card.photo : null"
                   what="This visit"
                   @close="fixing = null"
                   @pick="(p) => picked(fixing!.card, p)"
@@ -761,6 +792,8 @@ async function refresh(ev: CustomEvent) {
                     :fixable="fixable"
                     :fixing="fixing?.key === c.key"
                     :saving="fixes.saving.has(c.key)"
+                    :failed="fixes.failed.get(c.key)?.text"
+                    @retry="fixes.failed.get(c.key)?.retry()"
                     @open="open(c)"
                     @fix="toggleFix(c)"
                   />
@@ -771,6 +804,7 @@ async function refresh(ev: CustomEvent) {
                     :was="fixWas(c)"
                     :most="c.most"
                     :kinds="c.kinds"
+                    :photo="photos ? c.photo : null"
                     what="This visit"
                     @close="fixing = null"
                     @pick="(p) => picked(c, p)"
@@ -800,7 +834,7 @@ async function refresh(ev: CustomEvent) {
       </template>
     </template>
 
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" @close="viewer = null" @fix="pickedInViewer" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" @close="viewer = null" @fix="pickedInViewer" />
   </AppPage>
 </template>
 

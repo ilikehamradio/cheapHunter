@@ -84,7 +84,8 @@ const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as strin
 let calls: { url: string; init: any }[] = [];
 let offline = false;
 /** hold: POSTs wait until released (to look at the screen while a fix is being saved); fail: they answer 500. */
-const fix = { old: false, saved: [] as any[], fail: false, hold: null as null | Promise<void> };
+/** look: what the server says a fix would change (null: a server without it); choices: its picker; status, detail: how a POST fails. */
+const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], fail: false, hold: null as null | Promise<void> };
 let release = () => {};
 const holdPosts = () => (fix.hold = new Promise<void>((r) => (release = r)));
 const CHOICES = ['buck', 'doe', 'deer', 'fawn', 'raccoon', 'turkey', 'coyote', 'none', 'other', 'person', 'vehicle'].map((l) => ({ label: l, name: l === 'none' ? 'No animal' : l === 'other' ? 'Something else' : l === 'deer' ? 'Deer (not sure if buck or doe)' : l[0].toUpperCase() + l.slice(1), group: ['buck', 'doe', 'deer', 'fawn'].includes(l) ? 'deer' : 'animal' }));
@@ -128,6 +129,9 @@ beforeEach(async () => {
   fix.old = false;
   LOG = startLog();
   fix.saved.length = 0;
+  fix.look = fix.choices = null;
+  fix.status = 500;
+  fix.detail = 'disk full';
   fix.fail = false;
   fix.hold = null;
   nav.toasts.length = 0;
@@ -163,12 +167,17 @@ beforeEach(async () => {
     if (u.pathname.startsWith('/api/v1/corrections')) {
       if (who.role !== 'admin') return res(403, { detail: "this is a read-only share key: it can't do that" });
       if (fix.old) return res(404, { detail: 'Not Found' });
-      if (u.pathname === '/api/v1/corrections/choices') return res(200, { choices: CHOICES, learns: true });
+      if (u.pathname === '/api/v1/corrections/choices') return res(200, { choices: fix.choices ?? CHOICES, learns: true });
+      if (u.pathname === '/api/v1/corrections/look') {
+        if (!fix.look) return res(405, { detail: 'Method Not Allowed' });
+        const a = fix.look(JSON.parse(init.body).target);
+        return a?.detail ? res(404, a) : res(200, a);
+      }
       if (u.pathname === '/api/v1/corrections' && init.method === 'POST') {
         const body = JSON.parse(init.body);
         fix.saved.push(body);
         if (fix.hold) await fix.hold;
-        if (fix.fail) return res(500, { detail: 'disk full' });
+        if (fix.fail) return res(fix.status, { detail: fix.detail });
         const t = body.target.card ?? { group: body.target.from };
         const at = (v: any[]) => (body.target.photo_id ? v[4] === body.target.photo_id : v[0] === t.start);
         const i = t.group ? (LOG[t.group] ?? []).findIndex(at) : -1;
@@ -210,7 +219,7 @@ async function tapDay(w: any, d: string) {
 }
 const photoCalls = () => calls.filter((c) => c.url.includes('/web/api/photos/'));
 
-const posts = () => calls.filter((c) => c.url.includes('/api/v1/corrections') && c.init.method === 'POST');
+const posts = () => calls.filter((c) => c.url.endsWith('/api/v1/corrections') && c.init.method === 'POST');
 
 describe('Season log cards', () => {
   test('the owner: Wrong animal? under each card opens the picker in the page, under that card', async () => {
@@ -306,7 +315,7 @@ describe('Season log cards', () => {
       for (let i = 0; i < 4; i++) await flushPromises();
       expect(w.find(`[data-test="fix-sheet"] [data-label="${from}"]`).attributes('disabled')).toBeDefined(); // (now)
       await w.find(`[data-test="fix-sheet"] [data-label="${to}"]`).trigger('click');
-      await flushPromises();
+      for (let i = 0; i < 6; i++) await flushPromises();
     }
     for (let i = 0; i < 12; i++) await flushPromises();
     expect(fix.saved.map((b) => [b.target.card.group, b.label])).toEqual([['buck', 'doe'], ['doe', 'fawn'], ['fawn', 'buck']]);
@@ -314,7 +323,7 @@ describe('Season log cards', () => {
     expect(w.find('[data-test="fix-saving"]').exists()).toBe(false);
   });
 
-  test('a fix the server refuses: the card goes back and a quiet message says so', async () => {
+  test('a fix the server refuses: the card goes back and says so, and Try again saves the same choice', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastSeasonPage);
     await tapDay(w, '2026-11-14');
@@ -328,9 +337,36 @@ describe('Season log cards', () => {
     expect(box.text()).toContain('Buck');
     expect(box.find('[data-test="badge"]').text()).toContain('Very likely buck');
     expect(w.find('[data-test="fix-saving"]').exists()).toBe(false);
-    expect(nav.toasts).toHaveLength(1);
-    expect(nav.toasts[0]).toContain("wasn't saved");
+    expect(nav.toasts).toEqual([]);
+    expect(box.find('[data-test="fix-failed"]').text()).toContain('Not saved: Doe. The server had a problem');
+    expect(w.findAll('[data-test="fix-failed"]')).toHaveLength(1);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+    // a busy server's own sentence, not its number
+    fix.status = 503;
+    fix.detail = 'Not saved, and nothing was changed: the server is busy checking photos. Try again in a minute';
+    await box.find('[data-test="fix-retry"]').trigger('click');
+    for (let i = 0; i < 8; i++) await flushPromises();
+    expect(box.find('[data-test="fix-failed"] p').text()).toBe('Not saved: Doe. The server is busy checking photos. Try again in a minute.');
+    fix.fail = false;
+    await box.find('[data-test="fix-retry"]').trigger('click');
+    for (let i = 0; i < 8; i++) await flushPromises();
+    expect(w.find('[data-test="fix-failed"]').exists()).toBe(false);
+    expect(w.findAll('.gallery .cardbox')[0].text()).toContain('Doe');
+    expect(fix.saved.map((b) => b.label)).toEqual(['doe', 'doe', 'doe']);
+  });
+
+  test('a photo that is gone: trying again cannot help, so a message says why', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    await w.findAll('[data-test="fix-open"]')[0].trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    Object.assign(fix, { fail: true, status: 404, detail: 'nothing to fix there any more' });
+    await w.find('[data-test="fix-sheet"] [data-label="doe"]').trigger('click');
+    for (let i = 0; i < 8; i++) await flushPromises();
+    expect(w.find('[data-test="fix-failed"]').exists()).toBe(false);
+    expect(nav.toasts).toEqual(['Not saved: Doe. nothing to fix there any more']);
+    expect(w.findAll('.gallery .cardbox')[0].text()).toContain('Very likely buck');
   });
 
   test('"How many at once?" is sent only when changed', async () => {
@@ -390,7 +426,7 @@ describe('Season log cards', () => {
 });
 
 describe('a Buck + Doe card', () => {
-  test('asks which one is wrong: Buck fixes only the buck in the visit, The whole visit every deer in it', async () => {
+  test('asks which one is wrong: Buck fixes only the buck in the visit, All of them every deer in it', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const card = { group: 'deer_all', start: '2026-11-14T06:40:00', end: '2026-11-14T06:52:00', cameras: ['cam-a'] };
     const w = mount(FixAnimalSheet, { props: { target: { card }, from: null, most: 2, what: 'This visit', kinds: ['buck', 'doe'] } });
@@ -398,11 +434,12 @@ describe('a Buck + Doe card', () => {
     const which = w.find('[data-test="fix-which"]');
     expect(which.text()).toContain('Which one is wrong?');
     expect(which.findAll('button').map((b) => [b.text(), b.attributes('aria-pressed')])).toEqual([
-      ['Buck', 'false'], ['Doe', 'false'], ['The whole visit', 'true'],
+      ['Buck', 'false'], ['Doe', 'false'], ['All of them', 'true'],
     ]);
     await which.find('[data-kind="buck"]').trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
     expect(w.find('[data-label="buck"]').attributes('disabled')).toBeDefined();
-    expect(w.text()).toContain('The buck in this visit will count as that');
+    expect(w.text()).toContain('The buck in this visit will count as what you pick');
     await w.find('[data-label="doe"]').trigger('click');
     // the picker only says what was picked (the screen shows it and saves it)
     expect(w.emitted('pick')![0][0]).toEqual({ target: { card: { ...card, group: 'buck' } }, label: 'doe', group: 'deer', name: 'Doe' });
@@ -413,6 +450,162 @@ describe('a Buck + Doe card', () => {
     expect(w2.emitted('pick')![0][0]).toEqual({ target: { card }, label: 'raccoon', group: 'animal', name: 'Raccoon' });
     w.unmount();
     w2.unmount();
+  });
+});
+
+/** A newer server's picker: Not an animal with its hint, the usual ones, the rest marked more. */
+const NEW = [
+  { label: 'none', name: 'Not an animal', group: 'none', hint: 'stump, salt block, branch' },
+  ...['buck', 'doe'].map((l) => ({ label: l, name: l === 'buck' ? 'Buck' : 'Doe', group: 'deer' })),
+  { label: 'turkey', name: 'Turkey', group: 'animal' },
+  { label: 'black_bear', name: 'Black bear', group: 'animal', more: true },
+  { label: 'bobcat', name: 'Bobcat', group: 'animal', more: true },
+  { label: 'person', name: 'Person', group: 'people', more: true },
+];
+const LOOK = { photos: 3, start: '2026-11-14T08:00:00', end: '2026-11-14T08:12:00', boxes: 3, most: 1, labels: [{ label: 'doe', name: 'Doe', boxes: 3 }], now: 'doe', others: [{ label: 'turkey', name: 'Turkey', most: 7 }] };
+async function sheet(props: any = {}) {
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = mount(FixAnimalSheet, { props: { target: { card: { group: 'doe', start: 'a', cameras: ['cam-a'] } }, from: 'doe', most: 1, what: 'This visit', photo: 12, ...props } });
+  mounted.push(w);
+  for (let i = 0; i < 6; i++) await flushPromises();
+  return w;
+}
+const names = (w: any) => w.findAll('.pick').map((b: any) => b.attributes('data-label') ?? 'MORE');
+
+describe('the picker on a newer server', () => {
+  test('Not an animal on top with its hint, the usual ones, the rest behind More animals, opening in place', async () => {
+    fix.choices = NEW;
+    fix.look = () => LOOK;
+    const w = await sheet();
+    expect(names(w)).toEqual(['none', 'buck', 'doe', 'turkey', 'MORE']);
+    expect(w.get('.pick.none').text()).toContain('stump, salt block, branch');
+    await w.get('[data-test="fix-more"]').trigger('click');
+    expect(names(w)).toEqual(['none', 'buck', 'doe', 'turkey', 'MORE', 'black_bear', 'bobcat', 'person']);
+    expect(w.get('[data-test="fix-more"]').attributes('aria-expanded')).toBe('true');
+  });
+
+  test('the animal shown now is never behind More animals, by the card or by the server', async () => {
+    fix.choices = NEW;
+    fix.look = () => ({ ...LOOK, now: null, labels: [{ label: 'black_bear', name: 'Black bear' }, { label: 'doe', name: 'Doe' }] });
+    const w = await sheet({ from: 'bobcat' });
+    expect(names(w)).toEqual(['none', 'buck', 'doe', 'turkey', 'black_bear', 'bobcat', 'MORE']);
+    // they differ: every choice makes sense
+    expect(w.findAll('.pick[disabled]')).toHaveLength(0);
+  });
+
+  test('says what it covers; Only this photo asks again and fixes just that one; the other animals are named', async () => {
+    fix.choices = NEW;
+    fix.look = (t) => (t.photo_id ? { ...LOOK, photos: 1 } : LOOK);
+    const w = await sheet();
+    expect(w.get('[data-test="fix-scope"]').text()).toBe('This changes the doe in the whole visit: 3 photos, 8:00 AM to 8:12 AM. Also in these photos, not changed: 7 turkeys.');
+    await w.get('[data-only="1"]').trigger('click');
+    expect(w.get('[data-label="buck"]').attributes('disabled')).toBeDefined(); // not before it's known what it changes
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(w.get('[data-test="fix-scope"]').text()).toBe('This changes the doe in this photo only. Also in this photo, not changed: 7 turkeys.');
+    await w.get('[data-label="buck"]').trigger('click');
+    expect(w.emitted('pick')![0][0]).toEqual({ target: { photo_id: 12, from: 'doe' }, label: 'buck', group: 'deer', name: 'Buck', looked: true });
+  });
+
+  test('the number alone: the animal it is now can be picked once the number is another', async () => {
+    fix.choices = NEW;
+    fix.look = () => ({ ...LOOK, most: 3 });
+    const w = await sheet();
+    const doe = w.get('[data-label="doe"]');
+    expect(doe.attributes('disabled')).toBeDefined();
+    await w.get('[data-test="fix-count"]').setValue('2');
+    expect(doe.attributes('disabled')).toBeUndefined();
+    await doe.trigger('click');
+    expect(w.emitted('pick')![0][0]).toMatchObject({ label: 'doe', count: 2 });
+  });
+
+  test('nothing to fix there any more: the server says so, and there is nothing to tap but Close', async () => {
+    fix.look = () => ({ detail: 'nothing to fix there any more' });
+    const w = await sheet();
+    expect(w.get('[data-test="fix-error"]').text()).toBe('Nothing to fix there any more.');
+    expect(w.findAll('.pick')).toHaveLength(0);
+    expect(w.find('[data-test="fix-close"]').exists()).toBe(true);
+  });
+
+  test.each([['nothing', null], ['a word', 'x'], ['no photos', { photos: 0 }], ['odd numbers', { photos: '3', most: -1 }]])('an odd answer (%s): the full list and the card’s own words, as before', async (_n, a) => {
+    fix.look = () => a;
+    const w = await sheet();
+    expect(names(w)).toHaveLength(CHOICES.length);
+    expect(w.find('[data-test="fix-more"]').exists()).toBe(false);
+    expect(w.find('[data-test="fix-scope"]').exists()).toBe(false);
+    expect(w.text()).toContain('This visit will count as what you pick');
+    expect(w.get('[data-label="doe"]').attributes('disabled')).toBeDefined();
+  });
+});
+
+describe('two animals in one photo', () => {
+  const open2 = async (i: number) => {
+    // a buck and a turkey in the same photo, at the same minute
+    LOG.turkey = [['2026-11-14T06:40:00', '2026-11-14T06:52:00', 7, 'cam-a', 11, 0.9, 'model', 40]];
+    fix.look = () => ({ ...LOOK, photos: 1 });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    await w.findAll('[data-test="shot"]')[i].trigger('click');
+    for (let k = 0; k < 4; k++) await flushPromises();
+    return w;
+  };
+  const tap = async (sel: string) => {
+    (document.querySelector(sel) as HTMLButtonElement).click();
+    for (let k = 0; k < 4; k++) await flushPromises();
+  };
+  const cards = (w: any) => w.findAll('.gallery .cardbox').map((b: any) => b.find('.cap b').text().replace(/\W+$/, '')).sort();
+
+  test('the right card changes, saves and goes back; fixing it again is about that fix alone', async () => {
+    const w = await open2(1); // the turkeys
+    await tap('[data-test="viewer-wrong"]');
+    holdPosts();
+    await tap('[data-test="viewer-fix"] [data-label="raccoon"]');
+    expect(cards(w)).toEqual(['Buck', 'Doe', 'Raccoon']);
+    const busy = w.findAll('.gallery .cardbox').filter((b: any) => b.find('[data-test="fix-saving"]').exists());
+    expect(busy.map((b: any) => b.find('.cap b').text())).toEqual([expect.stringContaining('Raccoon')]);
+    expect(document.querySelector('[data-test="viewer-saving"]')).not.toBeNull();
+    fix.fail = true;
+    release();
+    for (let k = 0; k < 6; k++) await flushPromises();
+    expect(cards(w)).toEqual(['Buck', 'Doe', 'Turkey']);
+    expect(document.querySelector('[data-test="viewer"] .cap')?.textContent).toMatch(/^\s*Turkey ·/);
+    expect(document.querySelector('[data-test="viewer-failed"]')?.textContent).toContain('Not saved: Raccoon.');
+    fix.fail = false;
+    await tap('[data-test="viewer-retry"]');
+    for (let k = 0; k < 6; k++) await flushPromises();
+    expect(document.querySelector('[data-test="viewer-failed"]')).toBeNull();
+    expect(cards(w)).toEqual(['Buck', 'Doe', 'Raccoon']);
+    await tap('[data-test="viewer-wrong"]');
+    await tap('[data-test="viewer-fix"] [data-label="coyote"]');
+    expect(fix.saved.map((b) => b.target)).toEqual([{ photo_id: 11, from: 'turkey' }, { photo_id: 11, from: 'turkey' }, { correction_id: 2 }]);
+  });
+
+  test('the deer of that photo: the turkeys keep their card, and the spinner is on the deer', async () => {
+    const w = await open2(0);
+    await tap('[data-test="viewer-wrong"]');
+    holdPosts();
+    await tap('[data-test="viewer-fix"] [data-label="raccoon"]');
+    const busy = w.findAll('.gallery .cardbox').filter((b: any) => b.find('[data-test="fix-saving"]').exists());
+    expect(busy.map((b: any) => b.find('.cap b').text())).toEqual([expect.stringContaining('Raccoon')]);
+    expect(cards(w)).toEqual(['Doe', 'Raccoon', 'Turkey']);
+    release();
+    for (let k = 0; k < 6; k++) await flushPromises();
+    expect(fix.saved[0].target).toEqual({ photo_id: 11, from: 'buck' });
+  });
+
+  test('a card of all deer (not told apart) asks for the deer only, never every animal in the photo', async () => {
+    LOG.deer = [['2026-11-14T12:00:00', '2026-11-14T12:00:00', 1, 'cam-a', 21, 0.9, 'model', 40]];
+    LOG.fawn = [['2026-11-14T12:00:00', '2026-11-14T12:00:00', 1, 'cam-a', 21, 0.9, 'model', 40]];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    const i = w.findAll('[data-test="shot"]').findIndex((b: any) => / \+ /.test(b.text()));
+    expect(i).toBeGreaterThan(-1);
+    await w.findAll('[data-test="shot"]')[i].trigger('click');
+    for (let k = 0; k < 4; k++) await flushPromises();
+    await tap('[data-test="viewer-wrong"]');
+    await tap('[data-test="viewer-fix"] [data-label="raccoon"]');
+    expect(fix.saved[0].target).toEqual({ photo_id: 21, from: 'deer_all' });
   });
 });
 

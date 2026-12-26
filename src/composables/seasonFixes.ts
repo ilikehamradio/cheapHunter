@@ -3,46 +3,57 @@
  * at once (only that visit changes, the card and its photo stay), the card shows a small spinner until the server
  * has it, and the fixes are saved one after another in the background (queueFix). Once all are saved, the server's
  * log replaces it quietly (the counts it worked out, photos it checked again). If one fails, the screen goes back to
- * what it showed without it and a quiet message says so. A fix right after a fix, on the same card, works too.
+ * what it showed without it and the card says what wasn't saved and why, with Try again (the choice is kept). When
+ * trying again can't help (the photo went), or its card isn't on screen, a quiet message says it instead.
  */
 import { reactive, type Ref } from 'vue';
-import { explainError } from '../lib/forecastServer';
-import { applyFixLocally, FixNeedsUpdate, queueFix, type FixPick, type FixPlace } from '../lib/fixAnimal';
+import { applyFixLocally, canRetryFix, queueFix, whyNotSaved, type Correction, type FixPick, type FixPlace } from '../lib/fixAnimal';
 import type { Season } from '../lib/serverPhotos';
 import { toast } from './dialogs';
 
 type Waiting = { key: string; at: FixPlace; pick: FixPick };
 
-export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise<Season | null>) {
+/** What else shows the fix (the photo viewer's caption): show it now, put it back, or note that it's saved. */
+export type FixHooks = { show: () => void; back: () => void; saved: (r: Correction) => void };
+/** A fix that wasn't saved, said on its card. */
+export type FixFailure = { text: string; retry: () => void };
+
+/** onScreen: whether the card (by key) is there to say a failure on. */
+export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise<Season | null>, onScreen: (key: string) => boolean = () => true) {
   /** Cards (by key) with a fix being saved: how many. */
   const saving = reactive(new Map<string, number>());
+  /** Cards (by key) whose last fix wasn't saved. */
+  const failed = reactive(new Map<string, FixFailure>());
   /** The log as the server has it, without the fixes still being saved. */
   let base: Season | null = null;
   let waiting: Waiting[] = [];
   /** Bumped when the screen starts over: answers for an older log are ignored. */
   let era = 0;
 
-  const shown = () => (season.value = waiting.reduce((s, w) => applyFixLocally(s, w.at, w.pick), base!));
+  const shown = () => (season.value = waiting.reduce((s, w) => applyFixLocally(s, w.at, w.pick, w.key), base!));
   const mark = (key: string, d: number) => {
     const n = (saving.get(key) ?? 0) + d;
     if (n > 0) saving.set(key, n);
     else saving.delete(key);
   };
 
-  function fix(key: string, at: FixPlace, pick: FixPick) {
+  function fix(key: string, at: FixPlace, pick: FixPick, hooks?: FixHooks) {
     if (!season.value) return;
     if (!waiting.length) base = season.value;
     const w: Waiting = { key, at, pick };
     waiting.push(w);
-    season.value = applyFixLocally(season.value, at, pick);
+    failed.delete(key);
+    season.value = applyFixLocally(season.value, at, pick, key);
+    hooks?.show();
     mark(key, 1);
     const mine = era;
     void queueFix(pick).then(
-      async () => {
-        mark(key, -1);
+      async (r) => {
         if (mine !== era) return;
+        mark(key, -1);
+        hooks?.saved(r);
         waiting = waiting.filter((x) => x !== w);
-        base = applyFixLocally(base!, at, pick);
+        base = applyFixLocally(base!, at, pick, key);
         if (waiting.length) return;
         // all saved: the server's own log, quietly (no loading state; the cards and their photos stay)
         const fresh = await reload().catch(() => null);
@@ -52,12 +63,14 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
         }
       },
       (e) => {
+        const text = `Not saved: ${pick.name}. ${whyNotSaved(e)}`;
+        if (mine !== era) return void toast(text, 4000); // the screen moved on: still say it
         mark(key, -1);
-        if (mine !== era) return;
         waiting = waiting.filter((x) => x !== w);
         shown();
-        const why = e instanceof FixNeedsUpdate ? e.message : explainError(e);
-        void toast(`That fix wasn't saved, so the card is back as it was. ${why}`, 4000);
+        hooks?.back();
+        if (canRetryFix(e) && onScreen(key)) failed.set(key, { text, retry: () => fix(key, at, pick, hooks) });
+        else void toast(text, 4000);
       },
     );
   }
@@ -68,7 +81,8 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
     waiting = [];
     base = null;
     saving.clear();
+    failed.clear();
   }
 
-  return { saving, fix, reset };
+  return { saving, failed, fix, reset };
 }

@@ -5,11 +5,13 @@
 // card at once while the fix is saved in the background (lib/fixAnimal.ts queueFix). No Undo step: tap "Wrong
 // animal?" again to change it, as often as you like. The same words and order as the server's web page
 // (webapp/fixanimal.js): the server sends the picker. Admin only (canFixAnimals); a server older than the feature
-// gets a note that it needs an update instead of the buttons.
-import { computed, onMounted, ref } from 'vue';
+// gets a note that it needs an update instead of the buttons. It first asks the server what a fix would change (look):
+// this photo only or the whole visit, and which other animals in it stay as they are. A server that can't say (older):
+// the card's own words, and the full list of animals.
+import { computed, onMounted, ref, watch } from 'vue';
 import MdiIcon from './ui/MdiIcon.vue';
 import { explainError } from '../lib/forecastServer';
-import { FixNeedsUpdate, getFixChoices, type FixChoice, type FixPick, type FixTarget } from '../lib/fixAnimal';
+import { FixGone, FixNeedsUpdate, getFixChoices, lookFix, othersText, scopeText, type FixChoice, type FixLook, type FixPick, type FixTarget } from '../lib/fixAnimal';
 
 const props = withDefaults(
   defineProps<{
@@ -26,8 +28,10 @@ const props = withDefaults(
     dark?: boolean;
     /** The kinds in a card of several ("Buck + Doe": ["buck", "doe"]): asks which one is wrong, or the whole visit. */
     kinds?: string[] | null;
+    /** The photo on a visit's card: "Only this photo" fixes just that one. */
+    photo?: number | null;
   }>(),
-  { from: null, was: '', most: 1, what: 'This photo', dark: false, kinds: null },
+  { from: null, was: '', most: 1, what: 'This photo', dark: false, kinds: null, photo: null },
 );
 const emit = defineEmits<{ close: []; pick: [p: FixPick] }>();
 
@@ -39,22 +43,61 @@ const count = ref(Math.max(1, props.most || 1));
 const kind = ref<string | null>(null);
 const several = computed(() => (props.kinds && props.kinds.length > 1 ? props.kinds : null));
 const nameOf = (k: string) => choices.value?.find((c) => c.label === k)?.name ?? k.charAt(0).toUpperCase() + k.slice(1);
-const nowFrom = computed(() => kind.value ?? props.from);
-const nowMost = computed(() => (kind.value ? 1 : Math.max(1, props.most || 1)));
+const only = ref(false);
+/** What a fix would change (null: the server can't say). */
+const look = ref<FixLook | null>(null);
+const looking = ref(true);
+const nowFrom = computed(() => (look.value ? look.value.now : (kind.value ?? props.from)));
+const nowMost = computed(() => look.value?.most ?? (kind.value ? 1 : Math.max(1, props.most || 1)));
+const more = ref(false);
+/** Not an animal: a row of its own, on top. */
+const none = computed(() => choices.value?.filter((c) => c.group === 'none') ?? []);
+/** The usual animals and what it shows now; the rest behind "More animals" (an older server marks none: all of them). */
+const usual = computed(() => {
+  const shows = [kind.value ?? props.from, ...(look.value ? [look.value.now, ...look.value.labels.map((l) => l.label)] : [])];
+  const rest = choices.value?.filter((c) => c.group !== 'none') ?? [];
+  return { shown: rest.filter((c) => !c.more || shows.includes(c.label)), away: rest.filter((c) => c.more && !shows.includes(c.label)) };
+});
+/** Already that, and as many: picking it would change nothing. With another number it can be picked. */
+const isNow = (c: FixChoice) => c.label === nowFrom.value;
+const off = (c: FixChoice) => looking.value || (isNow(c) && (c.group === 'none' || c.group === 'people' || count.value === nowMost.value));
 const nowTarget = computed<FixTarget>(() => {
+  if (only.value && props.photo != null) {
+    const from = kind.value ?? ('card' in props.target ? props.target.card.group : undefined);
+    return { photo_id: props.photo, ...(from ? { from } : {}) };
+  }
   if (!kind.value) return props.target;
   const t = props.target;
   return 'card' in t ? { card: { ...t.card, group: kind.value } } : { ...t, from: kind.value };
 });
 const nowWhat = computed(() => (kind.value ? `The ${nameOf(kind.value).toLowerCase()} in this visit` : props.what));
-function pickKind(k: string | null) {
-  kind.value = k;
+/** The picker shows once the choices and the first look are in. */
+const ready = ref(false);
+let asked = 0;
+/** What it covers now, asked again when that changes. */
+async function ask() {
+  const mine = ++asked;
+  looking.value = true;
+  err.value = null;
+  let l: FixLook | null = null;
+  try {
+    l = await lookFix(nowTarget.value);
+  } catch (e) {
+    if (mine === asked) err.value = e instanceof FixGone ? e.message : explainError(e);
+  }
+  if (mine !== asked) return;
+  look.value = l;
   count.value = nowMost.value;
+  looking.value = false;
 }
+watch([kind, only], ask);
 
 onMounted(async () => {
+  const first = ask();
   try {
     choices.value = await getFixChoices();
+    await first;
+    ready.value = true;
   } catch (e) {
     if (e instanceof FixNeedsUpdate) old.value = true;
     else err.value = explainError(e);
@@ -64,7 +107,7 @@ onMounted(async () => {
 /** Picked: the picker's job is done (the page shows it on the card and saves it). */
 function pick(c: FixChoice) {
   const n = count.value !== nowMost.value && c.group !== 'none' && c.group !== 'people' ? count.value : undefined;
-  emit('pick', { target: nowTarget.value, label: c.label, group: c.group, name: c.name, ...(n !== undefined ? { count: n } : {}) });
+  emit('pick', { target: nowTarget.value, label: c.label, group: c.group, name: c.name, ...(n !== undefined ? { count: n } : {}), ...(look.value ? { looked: true as const } : {}) });
 }
 const counts = () => Array.from({ length: Math.max(6, nowMost.value) }, (_, i) => i + 1);
 </script>
@@ -84,37 +127,62 @@ const counts = () => Array.from({ length: Math.max(6, nowMost.value) }, (_, i) =
       <p v-if="was" class="was">It says: {{ was }}</p>
       <div v-if="several" class="which" role="group" aria-label="Which one is wrong?" data-test="fix-which">
         <span class="muted">Which one is wrong?</span>
-        <button v-for="k in several" :key="k" type="button" class="chip" :aria-pressed="kind === k" :data-kind="k" @click="pickKind(k)">
+        <button v-for="k in several" :key="k" type="button" class="chip" :aria-pressed="kind === k" :data-kind="k" @click="kind = k">
           {{ nameOf(k) }}
         </button>
-        <button type="button" class="chip" :aria-pressed="!kind" data-kind="" @click="pickKind(null)">The whole visit</button>
+        <button type="button" class="chip" :aria-pressed="!kind" data-kind="" @click="kind = null">All of them</button>
       </div>
-      <div v-if="!choices && !err" class="muted pad">Loading…</div>
-      <div v-if="choices" class="grid" role="group" aria-label="What it really is" data-test="fix-choices">
-        <button
-          v-for="c in choices"
-          :key="c.label"
-          type="button"
-          class="pick"
-          :class="{ deer: c.group === 'deer' }"
-          :data-label="c.label"
-          :disabled="c.label === nowFrom"
-          @click="pick(c)"
-        >
-          {{ c.name }}<small v-if="c.label === nowFrom"> (now)</small>
-        </button>
+      <div v-if="photo != null && (only || (look && look.photos > 1))" class="which" role="group" aria-label="What to change" data-test="fix-scope-pick">
+        <span class="muted">What to change</span>
+        <button type="button" class="chip" :aria-pressed="!only" data-only="" @click="only = false">The whole visit</button>
+        <button type="button" class="chip" :aria-pressed="only" data-only="1" @click="only = true">Only this photo</button>
       </div>
-      <label v-if="choices" class="count">
-        How many at once?
-        <select v-model.number="count" data-test="fix-count">
-          <option v-for="n in counts()" :key="n" :value="n">{{ n }}</option>
-        </select>
-        <span v-if="nowMost > 1" class="muted">It counted {{ nowMost }}. Change it if that was wrong.</span>
-      </label>
-      <p class="muted note">
-        Pick what it really is. {{ nowWhat }} will count as that right away, and the server learns from it: photos that look like it get checked
-        again. Picked the wrong one? Tap "Wrong animal?" again.
-      </p>
+      <div v-if="!ready && !err" class="muted pad"><span class="spinner" aria-hidden="true" /> Loading…</div>
+      <template v-if="ready">
+        <p v-if="looking" class="scope muted" role="status"><span class="spinner" aria-hidden="true" /> Checking what this changes…</p>
+        <p v-else-if="look" class="scope" role="status" data-test="fix-scope">
+          {{ scopeText(look) }} <span v-if="look.others.length" class="muted">{{ othersText(look) }}</span>
+        </p>
+        <div v-if="!err" data-test="fix-choices">
+          <button v-for="c in none" :key="c.label" type="button" class="pick none" :data-label="c.label" :disabled="off(c)" @click="pick(c)">
+            {{ c.name }}<small v-if="isNow(c)"> (now)</small>
+            <small v-if="c.hint" class="hint">{{ c.hint }}</small>
+          </button>
+          <div class="grid" role="group" aria-label="What it really is">
+            <button
+              v-for="c in usual.shown"
+              :key="c.label"
+              type="button"
+              class="pick"
+              :class="{ deer: c.group === 'deer' }"
+              :data-label="c.label"
+              :disabled="off(c)"
+              @click="pick(c)"
+            >
+              {{ c.name }}<small v-if="isNow(c)"> (now)</small>
+            </button>
+            <button v-if="usual.away.length" type="button" class="pick more" :aria-expanded="more" data-test="fix-more" @click="more = !more">
+              {{ more ? 'Show fewer' : 'More animals' }}
+            </button>
+            <template v-if="more">
+              <button v-for="c in usual.away" :key="c.label" type="button" class="pick" :data-label="c.label" :disabled="off(c)" @click="pick(c)">
+                {{ c.name }}
+              </button>
+            </template>
+          </div>
+        </div>
+        <label v-if="!err" class="count">
+          How many at once?
+          <select v-model.number="count" data-test="fix-count" :disabled="looking">
+            <option v-for="n in counts()" :key="n" :value="n">{{ n }}</option>
+          </select>
+          <span v-if="nowMost > 1" class="muted">It counted {{ nowMost }}. If that’s wrong, change it, then tap the animal.</span>
+        </label>
+        <p v-if="!err" class="muted note">
+          <template v-if="look">It counts right away</template><template v-else>{{ nowWhat }} will count as what you pick right away</template>, and the server learns
+          from it: photos that look like it get checked again. Picked the wrong one? Fix it again.
+        </p>
+      </template>
     </template>
     <p v-if="err" class="err" role="alert" data-test="fix-error">{{ err }}</p>
   </section>
@@ -179,6 +247,41 @@ h3 {
 }
 .pick.deer {
   border: 2px solid var(--ch-line);
+}
+.pick.none {
+  display: block;
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  text-align: left;
+  border: 2px solid var(--ch-line);
+}
+.pick .hint {
+  display: block;
+  font-size: 13px;
+  color: var(--ch-sub);
+}
+.pick.more {
+  color: var(--ch-brand-ink);
+}
+.scope {
+  margin: 8px 0 0;
+  font-size: 15px;
+}
+.spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  vertical-align: -1px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .pick:disabled {
   opacity: 0.5;

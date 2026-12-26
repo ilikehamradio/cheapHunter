@@ -31,7 +31,8 @@
  *   For the shots that need the Android app's look with photos (the Season log's ranges, Wrong animal?), the
  *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
  *   answers that address's /api/ and /web/api/ from the local demo server too, so the cards show their photos as
- *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards).
+ *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards) and
+ *   forecast-fix-animal-more (More animals open).
  * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
  *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer (the
  *   Weather screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
@@ -1112,7 +1113,13 @@ async function main() {
       await visible('[data-test="fix-choices"]').waitFor({ timeout: 15000 });
       await scrollTo(visible('[data-test="fix-sheet"]'));
       await shot('forecast-fix-animal', { wait: 800 });
-      const was = await visible('[data-test="fix-sheet"] .pick[disabled]').first().getAttribute('data-label');
+      if (process.env.SHOTS_EXTRA) {
+        await visible('[data-test="fix-more"]').click();
+        await shot('forecast-fix-animal-more', { wait: 400 });
+        await visible('[data-test="fix-more"]').click();
+      }
+      const now = visible('[data-test="fix-sheet"] .pick[disabled]');
+      const was = (await now.count()) ? await now.first().getAttribute('data-label') : null;
       // the server takes a moment to answer here, so the card's spinner is in the picture
       const slow = async (r) => { await new Promise((go) => setTimeout(go, 2500)); await r.fallback(); };
       await page.route('**/api/v1/corrections', slow);
@@ -1127,7 +1134,10 @@ async function main() {
       // fixed back as it was (tap Wrong animal? again and pick what it said)
       if (was) {
         await card.locator('[data-test="fix-open"]').click();
-        await visible(`[data-test="fix-sheet"] [data-label="${was}"]`).click();
+        await visible('[data-test="fix-choices"]').waitFor({ timeout: 15000 });
+        const back = visible(`[data-test="fix-sheet"] [data-label="${was}"]`);
+        if (!(await back.count())) await visible('[data-test="fix-more"]').click();
+        await back.click();
         await visible('[data-test="fix-saving"]').waitFor({ state: 'detached', timeout: 15000 });
       }
       await settle(1500, 15000);

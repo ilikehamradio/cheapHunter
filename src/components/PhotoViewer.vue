@@ -11,11 +11,16 @@ import MdiIcon from './ui/MdiIcon.vue';
 import { isConnectionFailure } from '../lib/forecastServer';
 import { PhotoUnavailable, PhotoUrls } from '../lib/serverPhotos';
 import FixAnimalSheet from './FixAnimalSheet.vue';
-import type { FixPick, FixTarget } from '../lib/fixAnimal';
+import type { FixFailure } from '../composables/seasonFixes';
+import type { FixPick, FixPlace, FixTarget } from '../lib/fixAnimal';
 
-/** fix: for the owner, what "Wrong animal?" fixes (this photo, as the animal it was shown as). */
-export type ViewerItem = { id: number; caption: string; fix?: { target: FixTarget; from: string | null; was: string } };
-const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean }>();
+/**
+ * key: its card's. fix: for the owner, what "Wrong animal?" fixes (this photo, as the animal it was shown as) and the
+ * visit it's from (at).
+ */
+export type ViewerItem = { id: number; key: string; caption: string; fix?: { target: FixTarget; from: string | null; was: string; at: FixPlace } };
+/** saving, failed: fixes on their way or not saved, by card key. */
+const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean; saving?: Map<string, number>; failed?: Map<string, FixFailure> }>();
 /** fix: picked in "Wrong animal?" for this photo (the screen shows it and saves it; the picker has closed). */
 const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick] }>();
 const fixing = ref(false);
@@ -32,17 +37,23 @@ const index = ref(Math.min(Math.max(0, props.start), Math.max(0, props.items.len
 const item = computed(() => props.items[index.value]);
 const urls = new PhotoUrls(2);
 const loaded = reactive(new Map<number, string>());
-const failed = reactive(new Map<number, string>());
+const noPhoto = reactive(new Map<number, string>());
+const busy = computed(() => !!item.value && !!props.saving?.has(item.value.key));
+const notSaved = computed(() => (item.value ? props.failed?.get(item.value.key) : undefined));
+function openFix() {
+  if (item.value) props.failed?.delete(item.value.key);
+  fixing.value = true;
+}
 
 async function fetchOne(id: number) {
-  if (loaded.has(id) || failed.has(id)) return;
+  if (loaded.has(id) || noPhoto.has(id)) return;
   try {
     const u = await urls.get(id, 'full');
     if (!near(id)) urls.drop(u);
     else loaded.set(id, u);
   } catch (e) {
     if (String((e as Error)?.message) === 'Canceled') return;
-    failed.set(id, e instanceof PhotoUnavailable || !isConnectionFailure(e) ? 'Photo not available' : 'No connection: photos need a connection to your server.');
+    noPhoto.set(id, e instanceof PhotoUnavailable || !isConnectionFailure(e) ? 'Photo not available' : 'No connection: photos need a connection to your server.');
   }
 }
 const nearIds = () => [index.value, index.value + 1, index.value - 1].map((i) => props.items[i]?.id).filter((x): x is number => x != null);
@@ -63,7 +74,7 @@ function go(d: number) {
   if (i >= 0 && i < props.items.length) index.value = i;
 }
 function retry() {
-  if (item.value) failed.delete(item.value.id);
+  if (item.value) noPhoto.delete(item.value.id);
   show();
 }
 
@@ -174,9 +185,9 @@ defineExpose({ urls });
           draggable="false"
           data-test="viewer-img"
         />
-        <div v-else-if="item && failed.get(item.id)" class="msg">
+        <div v-else-if="item && noPhoto.get(item.id)" class="msg">
           <MdiIcon name="image-off-outline" :size="36" color="#bbb" />
-          <span>{{ failed.get(item.id) }}</span>
+          <span>{{ noPhoto.get(item.id) }}</span>
           <button type="button" class="retry" @click.stop="retry">Try again</button>
         </div>
         <div v-else class="msg"><span class="spinner" aria-hidden="true" /> Loading photo…</div>
@@ -191,11 +202,17 @@ defineExpose({ urls });
       </button>
       <div v-if="!fixing" class="cap">
         {{ item?.caption }}<span class="hint"> · pinch to zoom, swipe for more</span>
-        <button v-if="item?.fix && !guest" type="button" class="wrong" data-test="viewer-wrong" @click="fixing = true">Wrong animal?</button>
+        <div v-if="notSaved" class="notsaved" role="alert" data-test="viewer-failed">
+          {{ notSaved.text }}
+          <button type="button" class="wrong" data-test="viewer-retry" @click="notSaved.retry()">Try again</button>
+        </div>
+        <button v-if="item?.fix && !guest" type="button" class="wrong" data-test="viewer-wrong" :disabled="busy" @click="openFix">
+          <span v-if="busy" class="spinner mini" role="status" aria-label="Saving the fix" data-test="viewer-saving" />Wrong animal?
+        </button>
       </div>
       <div v-if="fixing && item?.fix" class="fixwrap" data-test="viewer-fix">
         <FixAnimalSheet
-          :key="item.id"
+          :key="item.key"
           :target="item.fix.target"
           :from="item.fix.from"
           :was="item.fix.was"
@@ -330,6 +347,18 @@ defineExpose({ urls });
   font: inherit;
   font-size: 15px;
   font-weight: 600;
+}
+.notsaved {
+  margin-top: 8px;
+  padding-left: 8px;
+  border-left: 3px solid var(--ch-danger);
+}
+.spinner.mini {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
 }
 .fixwrap {
   position: absolute;

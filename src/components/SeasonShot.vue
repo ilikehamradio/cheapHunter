@@ -19,25 +19,27 @@ const props = defineProps<{
   fixable?: boolean;
   fixing?: boolean;
   saving?: boolean;
+  /** The last fix wasn't saved: what and why, with Try again. */
+  failed?: string;
 }>();
-const emit = defineEmits<{ open: []; fix: [] }>();
+const emit = defineEmits<{ open: []; fix: []; retry: [] }>();
 
 const el = ref<HTMLElement | null>(null);
 const src = ref<string | null>(null);
-const failed = ref<string | null>(null);
+const noPhoto = ref<string | null>(null);
 let obs: IntersectionObserver | null = null;
 let gone = false;
 
 async function load() {
   if (props.card.photo == null || src.value) return;
-  failed.value = null;
+  noPhoto.value = null;
   try {
     const u = await props.urls.get(props.card.photo, 'thumb');
     if (gone) props.urls.drop(u);
     else src.value = u;
   } catch (e) {
     if (gone || String((e as Error)?.message) === 'Canceled') return;
-    failed.value = e instanceof PhotoUnavailable || !isConnectionFailure(e) ? 'Photo not available' : 'No connection';
+    noPhoto.value = e instanceof PhotoUnavailable || !isConnectionFailure(e) ? 'Photo not available' : 'No connection';
   }
 }
 
@@ -89,11 +91,11 @@ defineExpose({ retry: load });
     @click="emit('open')"
     @contextmenu="guest && $event.preventDefault()"
   >
-    <div class="frame" :class="{ busy: !src && !failed, bad: !!failed }">
+    <div class="frame" :class="{ busy: !src && !noPhoto, bad: !!noPhoto }">
       <img v-if="src" :src="src" alt="" draggable="false" />
       <div v-else class="ph">
-        <span v-if="!failed" class="spinner" aria-hidden="true" />
-        {{ failed ?? 'Loading…' }}
+        <span v-if="!noPhoto" class="spinner" aria-hidden="true" />
+        {{ noPhoto ?? 'Loading…' }}
       </div>
       <em class="badge" :class="{ ok: card.checked }" :title="sureNote(card) || undefined" data-test="badge"><span v-if="saving" class="spinner mini" role="status" aria-label="Saving the fix" data-test="fix-saving" />{{ badge(card) }}</em>
     </div>
@@ -111,11 +113,16 @@ defineExpose({ retry: load });
     class="fixbtn"
     data-test="fix-open"
     :aria-expanded="!!fixing"
+    :disabled="saving"
     :aria-label="`Wrong animal? ${card.name}, ${cardTime(card)}`"
     @click="emit('fix')"
   >
     Wrong animal?
   </button>
+  <div v-if="failed" class="fixfail" role="alert" data-test="fix-failed">
+    <p>{{ failed }}</p>
+    <button type="button" data-test="fix-retry" @click="emit('retry')">Try again</button>
+  </div>
   </div>
 </template>
 
@@ -142,6 +149,29 @@ defineExpose({ retry: load });
   text-decoration: underline;
   font: inherit;
   font-size: 14px;
+}
+.fixbtn:disabled {
+  opacity: 0.5;
+}
+.fixfail {
+  padding: 8px;
+  border: 1px solid var(--ch-danger);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fixfail p {
+  margin: 0 0 6px;
+}
+.fixfail button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-control);
+  color: var(--ch-ink);
+  font: inherit;
+  font-weight: 600;
 }
 .shot {
   position: relative;

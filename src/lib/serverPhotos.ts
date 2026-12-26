@@ -43,6 +43,8 @@ export type SeasonVisit = {
   confidence: number;
   /** Checked by eye (true), or a model guess. */
   checked: boolean;
+  /** Just fixed on this screen (applyFixLocally): the key its card had, and keeps. */
+  cardKey?: string;
 };
 
 export type Season = {
@@ -220,7 +222,11 @@ export function dayUnits(s: Season, day: string): DayCard[] {
  */
 function stableKeys(cards: DayCard[]): DayCard[] {
   const seen = new Set<string>();
+  // a card just fixed keeps its key, whatever order the animals of that minute are in now
+  for (const c of cards)
+    if (c.cardKey && !seen.has(c.cardKey)) seen.add((c.key = c.cardKey));
   for (const c of cards) {
+    if (c.key) continue;
     let k = `${c.start}|${c.cameras.join(',')}`;
     if (seen.has(k)) k += `|${c.group}`;
     const b = k;
