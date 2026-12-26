@@ -121,3 +121,25 @@ test('M3/L5/L6: windowPct takes only a whole 1..99 (or an older server\'s p in 0
   expect(recordNote({ record_basis: { a: 1 }, record_reason: 'Only 2 past days' } as any)).toBe('Only 2 past days');
   for (const v of [null, undefined, 42, {}, [], '   ']) expect(recordNote({ record_basis: v, record_reason: v } as any)).toBeNull();
 });
+
+test('last 4 weeks: recentNote, throughLabel, recordPeriod, windowReason, fit_hint (junk never shows)', async () => {
+  const { recentNote, throughLabel, recordPeriod, windowReason, normalizeForecast } = await import('../../src/lib/forecastServer');
+  const r = (through: unknown, extra = {}) => ({ record_period: 'recent', record_through: through, record_hits: 14, record_sits: 28, ...extra }) as any;
+  expect(recentNote([r('2026-12-19')])).toBe('The day counts are what your cameras saw in the last 4 weeks, through Dec 19, not the chance for next week: a week has often turned out about 2 days higher or lower.');
+  expect(recentNote([r('2026-12-19'), r('2026-12-12')])).toContain('through Dec 12–Dec 19,');
+  expect(recentNote([r('2026-02-30')])).toContain('in the last 4 weeks, not the chance');
+  expect(recentNote([r(42)])).not.toMatch(/through|NaN|undefined/);
+  expect(recentNote([{ record_period: 'season', record_hits: 4, record_sits: 12 } as any])).toBeNull();
+  expect(recentNote([r('2026-12-19', { record_hits: null })])).toBeNull();
+  expect(recentNote([{ record_hits: 4, record_sits: 12 } as any])).toBeNull();   // an older server
+  expect(recentNote([])).toBeNull();
+  expect(recentNote([r('2026-12-19')])).not.toMatch(/\d+%|chance of/);
+  for (const d of ['2026-13-01', '19 Dec', '', null, undefined, {}]) expect(throughLabel(d)).toBeNull();
+  expect(throughLabel('2026-01-05')).toBe('Jan 5');
+  expect([recordPeriod({ record_period: 'recent' }), recordPeriod({ record_period: 'season' }), recordPeriod({ record_period: 'x' } as any), recordPeriod({})]).toEqual(['recent', 'season', null, null]);
+  expect([windowReason({ pct_reason: 'no_location' }), windowReason({ pct_reason: 'bogus' } as any), windowReason({ pct_reason: null }), windowReason({})]).toEqual(['no_location', undefined, undefined, undefined]);
+  const base = { animals: {}, hours: [], fit_note: 'Checked through Nov 9.' };
+  expect(normalizeForecast({ ...base, fit_hint: '  If you took that camera down,   log it.  ' }).fit_hint).toBe('If you took that camera down, log it.');
+  for (const h of [42, {}, '   ', null]) expect(normalizeForecast({ ...base, fit_hint: h }).fit_hint).toBeUndefined();
+  expect(normalizeForecast({ animals: {}, hours: [], fit_hint: 'x' }).fit_hint).toBeUndefined();   // no note, no hint
+});

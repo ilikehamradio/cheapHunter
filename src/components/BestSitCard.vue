@@ -5,7 +5,9 @@
  * properties", how it compares with usual, the weather, "See this morning ›"). Right: the chance in its own column,
  * vertically centered, so the card stays short. By the server's headline (THE RULE below): an honest % big, with the past
  * record ("seen 4 of 12 past days") small under it; or the past record big ("4 of 12", "days deer came": past days the cameras ran through those
- * hours, not the user's sits) with a range ("about 20–55%") small under it when the server sends one; or a range alone
+ * hours, not the user's sits; on newer servers the last 4 weeks, with "36 of 85 this season" small under it, or the
+ * whole season with "this season" in the caption) with a range ("about 20–55%") small under it when the server sends one
+ * and there's no season line; or a range alone
  * big ("15–43%", "rough chance"); or the reason ("More weeks needed") as
  * small text on two short lines at most. Never on its own line.
  *
@@ -32,11 +34,16 @@ const props = withDefaults(
     recordSits?: number | null;
     /** what the record counts, under it ("days deer came", "days a buck came") */
     recordCaption?: string;
+    /** which days the record counts (newer servers): "recent" the last 4 weeks, "season" the whole season (then the caption says so) */
+    recordPeriod?: 'recent' | 'season' | null;
+    /** the whole-season count, small under a recent record ("36 of 85 this season") */
+    seasonHits?: number | null;
+    seasonSits?: number | null;
     /** why there's no %: "Checking…", "More weeks needed", "Not reliable yet" */
     reason?: string;
     chevron?: boolean;
   }>(),
-  { where: null, odds: null, weather: null, pctLow: null, pctHigh: null, reason: 'More weeks needed', chevron: false, recordHits: null, recordSits: null, recordCaption: 'days an animal came', headline: null },
+  { where: null, odds: null, weather: null, pctLow: null, pctHigh: null, reason: 'More weeks needed', chevron: false, recordHits: null, recordSits: null, recordCaption: 'days an animal came', headline: null, recordPeriod: null, seasonHits: null, seasonSits: null },
 );
 defineEmits<{ select: [] }>();
 /** a range that makes sense (finite, 0..100, low under high once rounded to whole percents), or null */
@@ -51,6 +58,17 @@ const record = () => {
   const h = props.recordHits, s = props.recordSits;
   return Number.isInteger(h) && Number.isInteger(s) && (s as number) > 0 && (s as number) <= 9999 && (h as number) >= 0 && (h as number) <= (s as number) ? { h: h as number, s: s as number } : null;
 };
+/** the whole-season count when it makes sense, the same checks as the record */
+const season = () => {
+  const h = props.seasonHits, s = props.seasonSits;
+  return Number.isInteger(h) && Number.isInteger(s) && (s as number) > 0 && (s as number) <= 9999 && (h as number) >= 0 && (h as number) <= (s as number) ? { h: h as number, s: s as number } : null;
+};
+const period = () => (props.recordPeriod === 'recent' || props.recordPeriod === 'season' ? props.recordPeriod : null);
+/**
+ * Under the record, one small line at most, so the column stays three short lines: the season count under a last-4-weeks
+ * record ("36 of 85 this season"); the range gives way to it, and shows only when there's no season line.
+ */
+const seasonLine = () => (period() === 'recent' ? season() : null);
 /** a % to show: a whole number 1..99, else none (never "150%", "-3%" or "53.7%") */
 const okPct = () => (typeof props.pct === 'number' && Number.isInteger(props.pct) && props.pct >= 1 && props.pct <= 99 ? props.pct : null);
 /**
@@ -66,7 +84,7 @@ const kind = (): 'pct' | 'record' | 'range' | 'reason' => {
   return 'reason';
 };
 /** three- and four-digit records ("100 of 365") get a wider column and a step smaller, never stacked or spilling */
-const wide = () => (record()?.s ?? 0) >= 100;
+const wide = () => (record()?.s ?? 0) >= 100 || (seasonLine()?.s ?? 0) >= 100;
 </script>
 
 <template>
@@ -93,8 +111,9 @@ const wide = () => (record()?.s ?? 0) >= 100;
       </template>
       <template v-else-if="kind() === 'record'">
         <b :class="['win-record', { wide: wide() }]" data-test="win-record">{{ record()!.h }} of {{ record()!.s }}</b>
-        <span class="win-caption" data-test="win-caption">{{ recordCaption }}</span>
-        <span v-if="range()" class="win-small" data-test="win-range">about {{ range()!.lo }}–{{ range()!.hi }}%</span>
+        <span class="win-caption" data-test="win-caption">{{ recordCaption }}{{ period() === 'season' ? ' this season' : '' }}</span>
+        <span v-if="seasonLine()" class="win-small win-wrap" data-test="win-season"><span class="nw">{{ seasonLine()!.h }} of {{ seasonLine()!.s }}</span> <span class="nw">this season</span></span>
+        <span v-else-if="range()" class="win-small" data-test="win-range">about {{ range()!.lo }}–{{ range()!.hi }}%</span>
       </template>
       <template v-else-if="kind() === 'range'">
         <b class="win-record" data-test="win-range-head">{{ range()!.lo }}–{{ range()!.hi }}%</b>

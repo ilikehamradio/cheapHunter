@@ -144,3 +144,46 @@ test('M5/F2: a supplied record never leaves "Not reliable yet" as the card headl
       expect(w.text()).not.toContain(reason);
     }
 });
+
+describe('last 4 weeks (newer servers): the big number is the recent count, the season in small print', () => {
+  const rec = { headline: 'record', pct: null, recordHits: 14, recordSits: 28, recordCaption: 'days deer came' };
+  test('recent: big "14 of 28", "days deer came", small "36 of 85 this season"; three lines, the range gives way', () => {
+    const w = card({ ...rec, recordPeriod: 'recent', seasonHits: 36, seasonSits: 85, pctLow: 20, pctHigh: 55 });
+    const col = w.get('[data-test="win-chance"]');
+    expect(col.get('[data-test="win-record"]').text()).toBe('14 of 28');
+    expect(col.get('[data-test="win-caption"]').text()).toBe('days deer came');
+    expect(col.get('[data-test="win-season"]').text()).toBe('36 of 85 this season');
+    expect(col.find('[data-test="win-range"]').exists()).toBe(false);
+    expect(col.findAll('.win-small, .win-caption, b')).toHaveLength(3);
+    expect(col.text()).not.toMatch(/chance|4 weeks/i);
+  });
+  test('season fallback: the season count big, "this season" in the caption, no second line, never "4 weeks"', () => {
+    const w = card({ ...rec, recordHits: 4, recordSits: 12, recordPeriod: 'season', seasonHits: 4, seasonSits: 12 });
+    expect(w.get('[data-test="win-record"]').text()).toBe('4 of 12');
+    expect(w.get('[data-test="win-caption"]').text()).toBe('days deer came this season');
+    expect(w.find('[data-test="win-season"]').exists()).toBe(false);
+    expect(w.text()).not.toMatch(/4 weeks/);
+  });
+  test('a % leads: "seen 14 of 28 past days" small (the recent count), no season line', () => {
+    const w = card({ headline: 'pct', pct: 31, recordHits: 14, recordSits: 28, recordPeriod: 'recent', seasonHits: 36, seasonSits: 85 });
+    expect(w.get('[data-test="win-record-line"]').text()).toBe('seen 14 of 28 past days');
+    expect(w.find('[data-test="win-season"]').exists()).toBe(false);
+  });
+  test('junk season counts or period: no season line, the range comes back; an older server (no period) as before', () => {
+    for (const [h, s] of [[90, 85], [null, 85], [-1, 4], [1.5, 4], ['36', '85'], [4, 1e6]]) {
+      const w = card({ ...rec, recordPeriod: 'recent', seasonHits: h, seasonSits: s, pctLow: 20, pctHigh: 55 });
+      expect(w.find('[data-test="win-season"]').exists()).toBe(false);
+      expect(w.get('[data-test="win-range"]').text()).toBe('about 20–55%');
+    }
+    for (const p of [null, 'banana', 7]) {
+      const w = card({ ...rec, recordPeriod: p, seasonHits: 36, seasonSits: 85 });
+      expect(w.get('[data-test="win-caption"]').text()).toBe('days deer came');
+      expect(w.find('[data-test="win-season"]').exists()).toBe(false);
+    }
+  });
+  test('a three-digit season count widens the column and wraps only between its two phrases', () => {
+    const w = card({ ...rec, recordPeriod: 'recent', seasonHits: 120, seasonSits: 365 });
+    expect(w.get('[data-test="win-chance"]').classes()).toContain('wide');
+    expect(w.findAll('[data-test="win-season"] .nw').map((e) => e.text())).toEqual(['120 of 365', 'this season']);
+  });
+});

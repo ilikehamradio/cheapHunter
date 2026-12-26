@@ -1233,6 +1233,26 @@ describe('"Checked through": the server\'s note under the best sits', () => {
     expect(w.text()).toContain(REGS);
   });
 
+  test('the owner gets the server\'s fit_hint on its own line with "Log it", which opens the server\'s Cameras settings; a share key never does', async () => {
+    const HINT = 'If you took that camera down, log it and the check catches up.';
+    withFit({ fit_note: NOTE, fit_hint: HINT });
+    onTestFinished(() => { delete (forecast as any).fit_hint; });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.get('[data-test="fit-hint"]').text()).toBe(HINT);
+    serverPage.closed = true;
+    await w.get('[data-test="fit-log"]').trigger('click');
+    await flushPromises();
+    expect(serverPage.opened.at(-1)).toEqual({ url: `${URL_}/app-signin`, section: 'cameras' });
+    expect(alerts).toEqual([]);
+    w.unmount();
+    mounted.splice(mounted.indexOf(w), 1);
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const g = await show();
+    expect(g.find('[data-test="fit-hint"]').exists()).toBe(false);
+    expect(g.find('[data-test="fit-log"]').exists()).toBe(false);
+  });
+
   test.each([
     ['null', null], ['an empty string', ''], ['spaces', '   '], ['a number', 42], ['a list', ['x']], ['an object', { a: 1 }], ['true', true],
   ])('fit_note that is %s: no line and nothing odd on the page', async (_what, v) => {
@@ -1253,4 +1273,30 @@ describe('"Checked through": the server\'s note under the best sits', () => {
     expect(gap).toBeGreaterThanOrEqual(8);
     expect(gap).toBeLessThanOrEqual(12);
   });
+});
+
+test('last 4 weeks on the page: big recent count, season small, one plain note said once, numbered notes only for cards without a record, per-window reason', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; });
+  const at = (h: number) => ({ start: `${TOMORROW}T${String(h).padStart(2, '0')}:00:00`, end: `${TOMORROW}T${String(h + 2).padStart(2, '0')}:00:00` });
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'not_reliable', windows: [
+    { ...at(6), p: null, pct: null, ratio: 3, headline: 'record', record_hits: 14, record_sits: 28, record_period: 'recent', record_through: '2026-12-19', season_hits: 36, season_sits: 85, record_basis: 'Seen on 14 of the 28 days your cameras ran 6–8 AM in the 4 weeks through Dec 19.' },
+    { ...at(16), p: null, pct: null, ratio: 2, headline: 'record', record_hits: 4, record_sits: 12, record_period: 'season', record_through: '2026-11-12', season_hits: 4, season_sits: 12, record_basis: 'Seen on 4 of the 12 past days your cameras ran 4–6 PM this season, through Nov 12.' },
+    { ...at(10), p: null, pct: null, ratio: 1.5, headline: 'reason', record_hits: null, record_sits: null, record_period: null, record_reason: 'Only 2 past days with your cameras running 10 AM–12 PM this season: a record takes 3.', pct_reason: 'no_location' },
+  ] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const cards = w.findAll('[data-test="win"]');
+  expect(cards[0].get('[data-test="win-record"]').text()).toBe('14 of 28');
+  expect(cards[0].get('[data-test="win-season"]').text()).toBe('36 of 85 this season');
+  expect(cards[1].get('[data-test="win-caption"]').text()).toBe('days deer came this season');
+  expect(cards[1].text()).not.toContain('4 weeks');
+  expect(cards[2].get('[data-test="win-nodata"]').text()).toBe('Location needed');   // the sit's own pct_reason
+  for (const c of cards) expect(c.text()).not.toContain('Not reliable yet');
+  const note = w.get('[data-test="recent-note"]').text();
+  expect(note).toContain('last 4 weeks, through Dec 19, not the chance for next week');
+  expect(w.text().split('not the chance for next week')).toHaveLength(2);   // said once
+  const nums = w.get('[data-test="record-notes"]').text();
+  expect(nums).toContain('3. Only 2 past days');
+  expect(nums).not.toContain('Seen on 14');
 });

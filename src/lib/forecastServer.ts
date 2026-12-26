@@ -102,6 +102,18 @@ export type ForecastWindow = {
   /** The past record in full ("Seen on 4 of the 12 past days your cameras ran 6–8 AM this season"), or why there is none. */
   record_basis?: string | null;
   record_reason?: string | null;
+  /**
+   * Newer servers: what record_hits/record_sits count. "recent": the last 4 weeks through record_through; "season":
+   * the whole season so far (too few recent days); null: no record. Never call a season count "the last 4 weeks".
+   */
+  record_period?: 'recent' | 'season' | null;
+  record_through?: string | null;
+  /** Newer servers: the whole-season count, for the small print, and the same in words. */
+  season_hits?: number | null;
+  season_sits?: number | null;
+  season_basis?: string | null;
+  /** Newer servers: this sit's own reason there's no % (only a sit at a property without a location says no_location). */
+  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'not_reliable' | null;
   /** Multi-property servers only. */
   property_id?: number;
   property?: string;
@@ -189,6 +201,8 @@ export type ForecastResponse = {
   fit_hours_left_out?: number;
   cameras_left_out?: number;
   fit_note?: string | null;
+  /** Newer servers, admin only: what the owner can do when that card will never come ("If you took that camera down, log it…"). */
+  fit_hint?: string | null;
 };
 
 /**
@@ -981,6 +995,9 @@ export function normalizeForecast(raw: any): ForecastResponse {
   if (note) out.fit_note = note.length > FIT_NOTE_MAX ? `${note.slice(0, FIT_NOTE_MAX - 1).trimEnd()}…` : note;
   else if (raw.fit_note === null) out.fit_note = null;
   else delete out.fit_note;
+  const hint = typeof raw.fit_hint === 'string' ? raw.fit_hint.replace(/\s+/g, ' ').trim() : '';
+  if (hint && out.fit_note) out.fit_hint = hint.length > FIT_NOTE_MAX ? `${hint.slice(0, FIT_NOTE_MAX - 1).trimEnd()}…` : hint;
+  else delete out.fit_hint;
   // only a real yes or no counts (junk falls back to each property's own location_set)
   if (typeof raw.location_missing !== 'boolean') delete out.location_missing;
   // Released servers (through v0.1.42) never say "no_location": with no location on any property they call the
@@ -1634,6 +1651,40 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
 export function recordNote(w: Pick<ForecastWindow, 'record_basis' | 'record_reason'>): string | null {
   for (const t of [w.record_basis, w.record_reason]) if (typeof t === 'string' && t.trim()) return t.trim();
   return null;
+}
+
+const PCT_REASONS = ['no_location', 'checking', 'more_weeks', 'not_reliable'] as const;
+/** A sit's own pct_reason when the server sends a known one (newer servers), else undefined (use the animal's). */
+export function windowReason(w: Pick<ForecastWindow, 'pct_reason'>): AnimalForecast['pct_reason'] | undefined {
+  return (PCT_REASONS as readonly unknown[]).includes(w.pct_reason) ? w.pct_reason : undefined;
+}
+
+/** What a sit's record counts: "recent" (last 4 weeks), "season", or null (an older server, no record, or junk). */
+export function recordPeriod(w: Pick<ForecastWindow, 'record_period'>): 'recent' | 'season' | null {
+  return w.record_period === 'recent' || w.record_period === 'season' ? w.record_period : null;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Dec 19" from the server's YYYY-MM-DD, or null for anything that isn't a real date. */
+export function throughLabel(d: unknown): string | null {
+  const m = typeof d === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
+  if (!m) return null;
+  const t = new Date(+m[1], +m[2] - 1, +m[3]);
+  return t.getMonth() === +m[2] - 1 && t.getDate() === +m[3] ? `${MONTHS[t.getMonth()]} ${t.getDate()}` : null;
+}
+
+/**
+ * The one plain note under the best sits when any card leads with the last 4 weeks (newer servers), or null: what the
+ * cameras saw, through which day, and that it isn't the chance for next week. Tests on real photos found every simple
+ * count misses the next week by about 2 days of 7, so the record is never worded as a chance. The same words as the
+ * web app's recentNote.
+ */
+export function recentNote(windows: Pick<ForecastWindow, 'record_period' | 'record_through' | 'record_hits' | 'record_sits'>[]): string | null {
+  const recent = windows.filter((w) => recordPeriod(w) === 'recent' && Number.isInteger(w.record_hits) && Number.isInteger(w.record_sits) && (w.record_sits as number) > 0);
+  if (!recent.length) return null;
+  const days = [...new Set(recent.map((w) => w.record_through).filter((d): d is string => !!throughLabel(d)))].sort();
+  const through = !days.length ? '' : days.length === 1 ? `, through ${throughLabel(days[0])}` : `, through ${throughLabel(days[0])}–${throughLabel(days.at(-1))}`;
+  return `The day counts are what your cameras saw in the last 4 weeks${through}, not the chance for next week: a week has often turned out about 2 days higher or lower.`;
 }
 
 /**

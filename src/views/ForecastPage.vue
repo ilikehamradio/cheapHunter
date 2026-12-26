@@ -20,7 +20,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, fitNote, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recordNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, fitNote, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recentNote, recordNote, recordPeriod, windowPct, windowReason, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -192,6 +192,31 @@ const hourSays = (date: string, h: DayRow['hours'][number], property?: string) =
 /** A best sit's odds and weather in plain words, as on the web app's cards. */
 const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)), w.ratio);
 /** A best sit's % as shown: the server's own (windowPct), none while its check hasn't found them reliable (show_pct false). */
+/** A card's no-% reason: the sit's own pct_reason when the server sends one (newer servers), else the animal's. */
+const sitReason = (w: ForecastWindow) => {
+  const r = windowReason(w);
+  return noPctLabel(fc.value, r !== undefined && current.value ? { ...current.value, pct_reason: r } : current.value);
+};
+/** The one plain note under the cards when they lead with the last 4 weeks (newer servers). */
+const recentLine = computed(() => recentNote(windows.value));
+/** Newer servers: whether their numbered notes carry only the cards without a record (the plain note says the rest once). */
+const newRecords = computed(() => windows.value.some((w) => 'record_period' in w));
+const shownNote = (w: ForecastWindow) => (newRecords.value ? (recordPeriod(w) ? null : recordNote(w)) : recordNote(w));
+/** "Log it" beside the server's fit hint: the server's own Settings at Cameras, where a camera taken down is logged. */
+const openingCams = ref(false);
+async function logCameraDown() {
+  if (openingCams.value) return;
+  openingCams.value = true;
+  try {
+    if (await openServerSettings('cameras')) void load();
+    else whenBack(() => void load());
+  } catch (e) {
+    if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
+    else await showAlert("Couldn't open the server's settings", explainError(e));
+  } finally {
+    openingCams.value = false;
+  }
+}
 const shownPct = (w: ForecastWindow) => (current.value?.show_pct === false ? null : windowPct(w));
 /** The best sit picked from its card: its two hours ("2026-12-25T07"), outlined in the grid. */
 const gridGo = ref<string[]>([]);
@@ -615,10 +640,13 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 :pct="shownPct(w)"
                 :pct-low="w.pct_low ?? null"
                 :pct-high="w.pct_high ?? null"
-                :reason="noPctLabel(fc, current)"
+                :reason="sitReason(w)"
                 :record-hits="w.record_hits ?? null"
                 :record-sits="w.record_sits ?? null"
                 :record-caption="recordCaption"
+                :record-period="recordPeriod(w)"
+                :season-hits="w.season_hits ?? null"
+                :season-sits="w.season_sits ?? null"
                 :headline="w.headline ?? null"
                 chevron
                 @select="goSit(w)"
@@ -642,13 +670,22 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
             </div>
             <!-- each card's past record in full, or why it has none (record_basis, record_reason), by its number -->
-            <div v-if="windows.some((w) => recordNote(w))" class="pad muted small rec-notes" data-test="record-notes">
+            <!-- newer servers: one plain note, said once, for the cards that lead with the last 4 weeks -->
+            <div v-if="recentLine" class="pad muted small" data-test="recent-note">{{ recentLine }}</div>
+            <div v-if="windows.some((w) => shownNote(w))" class="pad muted small rec-notes" data-test="record-notes">
               <template v-for="(w, i) in windows" :key="`r-${w.start}-${w.property_id ?? ''}`">
-                <span v-if="recordNote(w)" class="rec-note">{{ i + 1 }}. {{ recordNote(w) }}</span>
+                <span v-if="shownNote(w)" class="rec-note">{{ i + 1 }}. {{ shownNote(w) }}</span>
               </template>
             </div>
-            <!-- which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
-            <div v-if="fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
+            <!-- which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words;
+                 the owner also gets its hint (a camera taken down) with the way to log it in the server's Settings -->
+            <div v-if="fitLine" class="pad muted small fit-note" data-test="fit-note">
+              {{ fitLine }}
+              <template v-if="admin && fc.fit_hint">
+                <span class="fit-hint" data-test="fit-hint">{{ fc.fit_hint }}</span>
+                <UiButton title="Log it" kind="secondary" :loading="openingCams" data-test="fit-log" @click="logCameraDown" />
+              </template>
+            </div>
           </UiSection>
 
           <UiSection v-if="grid.length" :title="`Next ${grid.length} days`">
@@ -945,6 +982,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 /* its own line under the sits and their notes */
 .fit-note {
   overflow-wrap: anywhere;
+}
+/* the owner's hint on its own line, its button 8px under the words (never touching) */
+.fit-hint {
+  display: block;
+  margin: 4px 0 8px;
 }
 /* under another note: a clear 10px between the two (their paddings alone would leave 28px) */
 .pad + .fit-note {
