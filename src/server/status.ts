@@ -9,7 +9,7 @@ export type StatusRow = { key: string; label: string; value: string; sub?: strin
 
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
 const isTs = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v);
-const when = (v: unknown) => (isTs(v) ? `${fmtDay(v.slice(0, 10)).replace(/^[A-Z][a-z]{2}, /, '')}, ${fmtClock(v)}` : 'not yet');
+export const when = (v: unknown) => (isTs(v) ? `${fmtDay(v.slice(0, 10)).replace(/^[A-Z][a-z]{2}, /, '')}, ${fmtClock(v)}` : 'not yet');
 const n = (x: number) => x.toLocaleString('en-US');
 
 export function statusRows(st: ServerStatus | Record<string, unknown>): StatusRow[] {
