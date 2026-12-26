@@ -14,7 +14,8 @@ import {
   autoBackup, autoBackupSupported, chooseBackupFile, forgetBackupFile, runAutoBackup, setAutoBackupEnabled, setAutoBackupPassword,
 } from '../lib/autoBackup';
 import {
-  decryptBackup, describeCounts, describeDifferences, isEncryptedBackup, readBackup, restoreBackup, restoreDifferences, writeBackupFile,
+  decryptBackup, describeCounts, describeDifferences, describeRestored, isEncryptedBackup, readBackup, restoreBackup, restoreDifferences, skippedWarning,
+  writeBackupFile,
 } from '../lib/backup';
 import { deleteAllTiles } from '../lib/basemaps';
 import { storageStats } from '../lib/db';
@@ -93,10 +94,13 @@ async function restore() {
       bytes = await decryptBackup(bytes, password); // wrong password: throws, nothing changed
     }
     const { backup, counts } = readBackup(bytes);
-    const made = new Date(backup.created).toLocaleString();
+    // a backup that doesn't say when it was made (damaged or hand-edited) just leaves the date out
+    const made = backup.created > 0 ? `Made ${new Date(backup.created).toLocaleString()}: ` : 'This backup has ';
+    // damaged items are named before anything is changed, so the choice is made knowing what won't come back
+    const damaged = skippedWarning(counts);
     const ok = await confirmDialog(
       'Restore this backup?',
-      `Made ${made}: ${describeCounts(counts)}. It's added to what's on this phone, and nothing is deleted. Your settings are restored too.`,
+      `${made}${describeCounts(counts)}. ${damaged ? `${damaged} ` : ''}It's added to what's on this phone, and nothing is deleted. Your settings are restored too.`,
       'Restore',
     );
     if (!ok) return;
@@ -116,7 +120,7 @@ async function restore() {
     }
     const restored = await restoreBackup(bytes, '', { keepMine });
     mapBus.bumpData();
-    await showAlert('Backup restored', `Restored ${describeCounts(restored)}.`);
+    await showAlert('Backup restored', describeRestored(restored));
   } catch (e: any) {
     await showAlert('Restore failed', String(e?.message ?? e));
   } finally {

@@ -267,7 +267,7 @@ Search for parcel IDs, your spots (by name, notes or game, e.g. "buck"), coordin
   - It only backs up after you change something, so it does no work otherwise.
   - It can be encrypted with a password. Only a key made from the password is kept on the phone, never the password itself.
   - Browsers don't let web apps save files on their own, so the web app can't do this.
-- **Restore from a backup:** on any phone, Android app or web app. It adds to what's already there and deletes nothing. If you changed some of the same items on the phone since the backup was made, it asks whether to keep your changes or use the backup's copy. A backup file cut short (a download that didn't finish) is called incomplete, and nothing changes.
+- **Restore from a backup:** on any phone, Android app or web app. It adds to what's already there and deletes nothing. If you changed some of the same items on the phone since the backup was made, it asks whether to keep your changes or use the backup's copy. A backup file cut short (a download that didn't finish) is called incomplete, and nothing changes. Damaged items in a backup (a spot whose place isn't on the map, an area whose outline can't be read) are named before you restore and left out; the rest is restored, all or nothing.
 - **GPX export:** spots, tracks and saved areas for other map apps and GPS units. A harvest or sighting carries its game (e.g. "Harvest · Deer · Buck") in the description with its notes; the date and time taken, weapon, weight and antler points are left out.
 
 ### Settings (at the bottom of More)
