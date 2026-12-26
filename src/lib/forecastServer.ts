@@ -91,9 +91,29 @@ export type ForecastWindow = {
   ratio?: number;
   /** The chance as a whole percentage, 1..99, or null like p (newer servers). */
   pct?: number | null;
-  /** Newer servers, when one % isn't reliable but the activity swings are measured: the honest range, 1..99. */
+  /** An honest range around pct ("about 15–43%"), whole percentages, when the server sends one (newer servers). */
   pct_low?: number | null;
   pct_high?: number | null;
+  /** The past record (newer servers): how many of the past sits like this one had a visit, of how many. */
+  record_hits?: number | null;
+  record_sits?: number | null;
+  /** What the card's right column leads with (newer servers): the %, the past record or the reason. */
+  headline?: 'pct' | 'record' | 'reason' | null;
+  /** The past record in full ("Seen on 4 of the 12 past days your cameras ran 6–8 AM this season"), or why there is none. */
+  record_basis?: string | null;
+  record_reason?: string | null;
+  /**
+   * Newer servers: what record_hits/record_sits count. "recent": the last 4 weeks through record_through; "season":
+   * the whole season so far (too few recent days); null: no record. Never call a season count "the last 4 weeks".
+   */
+  record_period?: 'recent' | 'season' | null;
+  record_through?: string | null;
+  /** Newer servers: the whole-season count, for the small print, and the same in words. */
+  season_hits?: number | null;
+  season_sits?: number | null;
+  season_basis?: string | null;
+  /** Newer servers: this sit's own reason there's no % (only a sit at a property without a location says no_location). */
+  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'part' | 'not_reliable' | null;
   /** Multi-property servers only. */
   property_id?: number;
   property?: string;
@@ -125,7 +145,7 @@ export type AnimalForecast = {
    * Newer servers: why there's no percentage in a word (no_location, checking, more_weeks, not_reliable); null when
    * shown. no_location: no location is set for sunrise, sunset and weather (the owner fixes it in Location & time).
    */
-  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'not_reliable' | null;
+  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'part' | 'not_reliable' | null;
   /** Newer servers: "how often it was right" from the self-check's replay; null without enough checked data. */
   accuracy_note?: string | null;
 };
@@ -1655,9 +1675,51 @@ export const pct = (p: number) => `${Math.round(p * 100)}%`;
  * app shows), or null while the server has no reliable percentage (p null). Older servers: from p, capped at 99.
  */
 export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
-  if (typeof w.pct === 'number') return w.pct;
-  if (w.pct === null || typeof w.p !== 'number') return null;
+  // only a whole 1..99 from the server is a percentage (never "150%", "-3%", "53.7%" or "0%"); junk means none
+  if (w.pct !== undefined) return typeof w.pct === 'number' && Number.isInteger(w.pct) && w.pct >= 1 && w.pct <= 99 ? w.pct : null;
+  // an older server without pct: from p (0..1), capped at 1..99, the same as the web app
+  if (typeof w.p !== 'number' || !Number.isFinite(w.p) || w.p < 0 || w.p > 1) return null;
   return Math.max(1, Math.min(99, Math.round(w.p * 100)));
+}
+
+/** A sit's past record in full, or why it has none (record_basis, else record_reason): text only, else null. */
+export function recordNote(w: Pick<ForecastWindow, 'record_basis' | 'record_reason'>): string | null {
+  for (const t of [w.record_basis, w.record_reason]) if (typeof t === 'string' && t.trim()) return t.trim();
+  return null;
+}
+
+const PCT_REASONS = ['no_location', 'checking', 'more_weeks', 'part', 'not_reliable'] as const;
+/** A sit's own pct_reason when the server sends a known one (newer servers), else undefined (use the animal's). */
+export function windowReason(w: Pick<ForecastWindow, 'pct_reason'>): AnimalForecast['pct_reason'] | undefined {
+  return (PCT_REASONS as readonly unknown[]).includes(w.pct_reason) ? w.pct_reason : undefined;
+}
+
+/** What a sit's record counts: "recent" (last 4 weeks), "season", or null (an older server, no record, or junk). */
+export function recordPeriod(w: Pick<ForecastWindow, 'record_period'>): 'recent' | 'season' | null {
+  return w.record_period === 'recent' || w.record_period === 'season' ? w.record_period : null;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Dec 19" from the server's YYYY-MM-DD, or null for anything that isn't a real date. */
+export function throughLabel(d: unknown): string | null {
+  const m = typeof d === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
+  if (!m) return null;
+  const t = new Date(+m[1], +m[2] - 1, +m[3]);
+  return t.getMonth() === +m[2] - 1 && t.getDate() === +m[3] ? `${MONTHS[t.getMonth()]} ${t.getDate()}` : null;
+}
+
+/**
+ * The one plain note under the best sits when any card leads with the last 4 weeks (newer servers), or null: what the
+ * cameras saw, through which day, and that it isn't the chance for next week. Tests on real photos found every simple
+ * count misses the next week by about 2 days of 7, so the record is never worded as a chance. The same words as the
+ * web app's recentNote.
+ */
+export function recentNote(windows: Pick<ForecastWindow, 'record_period' | 'record_through' | 'record_hits' | 'record_sits'>[]): string | null {
+  const recent = windows.filter((w) => recordPeriod(w) === 'recent' && Number.isInteger(w.record_hits) && Number.isInteger(w.record_sits) && (w.record_sits as number) > 0);
+  if (!recent.length) return null;
+  const days = [...new Set(recent.map((w) => w.record_through).filter((d): d is string => !!throughLabel(d)))].sort();
+  const through = !days.length ? '' : days.length === 1 ? `, through ${throughLabel(days[0])}` : `, through ${throughLabel(days[0])}–${throughLabel(days.at(-1))}`;
+  return `The day counts are what your cameras saw in the last 4 weeks${through}, not the chance for next week: a week has often turned out about 2 days higher or lower.`;
 }
 
 /**
@@ -1686,10 +1748,14 @@ export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct' | 'pct_r
  * No location is set for some property in the forecast (newer servers: location_missing; older ones: a property's
  * location_set false), so no sunrise, sunset or weather and no week forecast there.
  */
-export function locationMissing(fc: Pick<ForecastResponse, 'location_missing' | 'properties'> | null | undefined): boolean {
+export function locationMissing(fc: Pick<ForecastResponse, 'location_missing' | 'properties'> & { animals?: unknown } | null | undefined): boolean {
   if (!fc) return false;
-  if (typeof fc.location_missing === 'boolean') return fc.location_missing;
-  return Array.isArray(fc.properties) && fc.properties.some((p) => !!p && p.location_set === false);
+  if (fc.location_missing === true) return true;
+  // an animal's pct_reason no_location says so too (so the card's "Location needed" always has the banner's fix beside it)
+  const animals = fc.animals && typeof fc.animals === 'object' ? Object.values(fc.animals as Record<string, unknown>) : [];
+  if (animals.some((a) => !!a && typeof a === 'object' && (a as { pct_reason?: unknown }).pct_reason === 'no_location')) return true;
+  if (typeof fc.location_missing === 'boolean') return false;
+  return (Array.isArray(fc.properties) ? fc.properties : []).some((p) => !!p && p.location_set === false);
 }
 
 /**
@@ -1781,7 +1847,7 @@ export function noPctLabel(fc: Pick<ForecastResponse, 'self_check'> | null | und
   a: Pick<AnimalForecast, 'pct_note' | 'pct_reason'> | undefined): string {
   // no location: the real cause, before "Checking…" (the check can't pass without one)
   const r = a?.pct_reason === 'no_location' ? 'no_location' : fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
-  return r === 'no_location' ? 'Location needed' : r === 'checking' ? 'Checking…' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
+  return r === 'no_location' ? 'Location needed' : r === 'checking' ? 'Checking…' : r === 'part' ? 'All cameras only' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
 }
 
 /** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */

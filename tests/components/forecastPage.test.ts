@@ -252,16 +252,24 @@ test('best sits: the chance as the headline number, how it compares with usual r
     expect(cards).toHaveLength(2);
     // an older server without pct: worked out from p, and a near-certain sit still reads as a rough guess (never 100%)
     expect(cards.map((c) => c.get('[data-test="win-p"]').text())).toEqual(['99%', '42%']);
-    // the % and its words are one block, the words right after the %; screen readers hear "42% chance of a visit"
+    // the % is its own column on the card's right (the card's last part, outside the text column); screen readers hear
+    // "42% chance of a visit"; the words that compare it with usual are in the text column
     const block = cards[1].get('[data-test="win-chance"]');
     expect(block.element.children[0].textContent).toBe('42%');
     expect(block.get('.sr-only').text()).toBe('chance of a visit');
-    expect(block.get('[data-test="win-odds"]').text()).toBe('4 times better than usual');
+    // B: a › at the far right after the %; "See … ›" is for screen readers only
+    expect(cards[1].element.lastElementChild!.className).toBe('win-go');
+    expect(cards[1].element.lastElementChild!.previousElementSibling).toBe(block.element);
+    expect(block.find('[data-test="win-odds"]').exists()).toBe(false);
+    expect(cards[1].get('.win-body [data-test="win-odds"]').text()).toBe('4 times better than usual');
+    // the day and its two hours on one line, short ("Sat, Dec 26 · 4–6 PM")
+    expect(cards[1].get('.win-when').text()).toMatch(/^\w{3}, \w{3} \d{1,2} · 4–6\s?PM$/);
     for (const c of cards) expect(c.text().match(/\d+%/g)).toHaveLength(1);
-    // the day and time come first, the weather and the See button after the %
+    // the day and time first, then the words, the weather and the See button; the % last (the right column)
     const html = cards[1].html();
-    expect(html.indexOf('win-day')).toBeLessThan(html.indexOf('win-chance'));
-    expect(html.indexOf('win-chance')).toBeLessThan(html.indexOf('win-see'));
+    expect(html.indexOf('win-day')).toBeLessThan(html.indexOf('win-odds'));
+    expect(html.indexOf('win-odds')).toBeLessThan(html.indexOf('win-see'));
+    expect(html.indexOf('win-see')).toBeLessThan(html.indexOf('win-chance'));
     // the note says what the % is and what "usual" is, with a usual 2 hours' own chance (5% an hour: 10% in 2)
     // one "usual" number only (the accuracy note's): none in this sentence
     expect(w.text()).toContain('The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours in shooting light. A rough guide, not a promise.');
@@ -273,6 +281,32 @@ test('best sits: the chance as the headline number, how it compares with usual r
     expect(w2.findAll('[data-test="win-p"]').map((x) => x.text())).toEqual(['99%', '42%']);
     expect(w2.findAll('[data-test="win-odds"]').map((x) => x.text())).toEqual(['chance of a visit', 'chance of a visit']);
     w2.unmount();
+  } finally {
+    forecast.animals.deer_all = original;
+  }
+});
+
+test("best sits follow the server's headline: the past record big with what it counts, each record in full in the note", async () => {
+  const original = forecast.animals.deer_all;
+  forecast.animals.deer_all = { ...original, show_pct: false, pct_reason: 'not_reliable', windows: [
+    { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9, headline: 'record', record_hits: 4, record_sits: 12,
+      pct_low: 20, pct_high: 55, record_basis: 'Seen on 4 of the 12 past days your cameras ran 6–8 AM this season' },
+    { start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: null, pct: null, ratio: 1.5, headline: 'reason', record_hits: null, record_sits: null,
+      record_reason: 'Only 2 past days with your cameras running 4–6 PM this season: a record takes 3.' },
+  ] } as any;
+  try {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const cards = w.findAll('button[data-test="win"]');
+    expect(cards[0].get('[data-test="win-record"]').text()).toBe('4 of 12');
+    // F2: a supplied record is shown, never "Not reliable yet" (the animal's pct_reason says not_reliable)
+    expect(cards[0].text()).not.toContain('Not reliable yet');
+    expect(cards[0].get('[data-test="win-caption"]').text()).toMatch(/^days (deer|an animal|an? \w[\w ]*) came$/);
+    expect(cards[0].get('[data-test="win-range"]').text()).toBe('about 20–55%');
+    expect(cards[1].get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
+    const notes = w.get('[data-test="record-notes"]').findAll('.rec-note').map((x) => x.text());
+    expect(notes).toEqual(['1. Seen on 4 of the 12 past days your cameras ran 6–8 AM this season',
+      '2. Only 2 past days with your cameras running 4–6 PM this season: a record takes 3.']);
   } finally {
     forecast.animals.deer_all = original;
   }
@@ -330,11 +364,13 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w4b.get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
     expect(w4b.text()).not.toContain('Not enough data');
     w4b.unmount();
-    // activity swings: the server's range where the % goes, and never "Not reliable yet" with it
+    // activity swings: the server's range sits small under the past record (hybrid card), never "Not reliable yet" with it
     forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: true, windows: [
-      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, pct_low: 15, pct_high: 43, ratio: 1.9 }] } as any;
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, pct_low: 15, pct_high: 43, ratio: 1.9, headline: 'record', record_hits: 4, record_sits: 12 }] } as any;
     const w4c = await show();
     expect(w4c.get('[data-test="win-range"]').text()).toBe('about 15–43%');
+    expect(w4c.get('[data-test="win-record"]').text()).toBe('4 of 12');
+    expect(w4c.text()).not.toContain('Not reliable yet');
     expect(w4c.find('[data-test="win-nodata"]').exists()).toBe(false);
     w4c.unmount();
     forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: false, windows: [
@@ -350,12 +386,14 @@ test("best sits use the server's own window numbers and its 'how often it was ri
   }
 });
 
-test('best sits: the % is the biggest text on the card, a bit smaller on a narrow phone; long names wrap', () => {
-  const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
+test('best sits: the % is big in its own right column, vertically centered; no-% reasons small; long names wrap', () => {
+  const css = readFileSync('src/components/BestSitCard.vue', 'utf8');
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
   expect(css).toMatch(/\.win-pct \{\s*font-size: 30px;\s*font-weight: 800;/);
-  expect(css).toMatch(/@media \(max-width: 360px\) \{\s*\.win-pct \{\s*font-size: 28px;/);
-  expect(css).toMatch(/\.win-chance > \* \{\s*display: block;/);
+  expect(css).toMatch(/@media \(max-width: 360px\) \{[^}]*\}\s*\.win-pct \{\s*font-size: 28px;/);
+  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 92px;\s*text-align: right;/);
+  // the no-% reason ("More weeks needed") is small, two short lines at most, never a headline
+  expect(css).toMatch(/\.win-nodata \{\s*max-width: 6\.2em;[^}]*font-size: 12px;/);
 });
 
 test('something on the Server screen needs a look: a dot on the Server button (admin only), the details stay there', async () => {
@@ -1017,6 +1055,20 @@ test('no location set: a banner names it; the owner gets "Set the location", a s
   expect(g.find('[data-test="set-location"]').exists()).toBe(false);
 });
 
+test('F10: pct_reason no_location alone (no location_missing field) still shows "Set the location", never "More weeks needed"', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; delete (forecast as any).location_missing; });
+  delete (forecast as any).location_missing;
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras’ location…',
+    windows: [{ start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  expect(w.get('[data-test="set-location"]').text()).toContain('Set the location');
+  expect(w.get('[data-test="win-nodata"]').text()).toBe('Location needed');
+  expect(w.text()).not.toContain('More weeks needed');
+  expect(w.text()).not.toContain('Not reliable yet');
+});
+
 describe('the no-location banner matches what is under it (M1, L5, L8)', () => {
   const sit = (h: number, extra: Record<string, unknown> = {}) => ({ start: `${TOMORROW}T${String(h).padStart(2, '0')}:00:00`, end: `${TOMORROW}T${String(h + 2).padStart(2, '0')}:00:00`, p: 0.5, pct: 53, ratio: 4, ...extra });
   /** Made-up: three properties, a location on one only; the sits (with percentages) are that one's. */
@@ -1391,4 +1443,30 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     await flushPromises();
     expect(String(alerts.at(-1)?.message)).not.toMatch(/\[object Object\]|undefined/);
   });
+});
+
+test('last 4 weeks on the page: big recent count, season small, one plain note said once, numbered notes only for cards without a record, per-window reason', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; });
+  const at = (h: number) => ({ start: `${TOMORROW}T${String(h).padStart(2, '0')}:00:00`, end: `${TOMORROW}T${String(h + 2).padStart(2, '0')}:00:00` });
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'not_reliable', windows: [
+    { ...at(6), p: null, pct: null, ratio: 3, headline: 'record', record_hits: 14, record_sits: 28, record_period: 'recent', record_through: '2026-12-19', season_hits: 36, season_sits: 85, record_basis: 'Seen on 14 of the 28 days your cameras ran 6–8 AM in the 4 weeks through Dec 19.' },
+    { ...at(16), p: null, pct: null, ratio: 2, headline: 'record', record_hits: 4, record_sits: 12, record_period: 'season', record_through: '2026-11-12', season_hits: 4, season_sits: 12, record_basis: 'Seen on 4 of the 12 past days your cameras ran 4–6 PM this season, through Nov 12.' },
+    { ...at(10), p: null, pct: null, ratio: 1.5, headline: 'reason', record_hits: null, record_sits: null, record_period: null, record_reason: 'Only 2 past days with your cameras running 10 AM–12 PM this season: a record takes 3.', pct_reason: 'no_location' },
+  ] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const cards = w.findAll('[data-test="win"]');
+  expect(cards[0].get('[data-test="win-record"]').text()).toBe('14 of 28');
+  expect(cards[0].get('[data-test="win-season"]').text()).toBe('36 of 85 this season');
+  expect(cards[1].get('[data-test="win-caption"]').text()).toBe('days deer came this season');
+  expect(cards[1].text()).not.toContain('4 weeks');
+  expect(cards[2].get('[data-test="win-nodata"]').text()).toBe('Location needed');   // the sit's own pct_reason
+  for (const c of cards) expect(c.text()).not.toContain('Not reliable yet');
+  const note = w.get('[data-test="recent-note"]').text();
+  expect(note).toContain('last 4 weeks, through Dec 19, not the chance for next week');
+  expect(w.text().split('not the chance for next week')).toHaveLength(2);   // said once
+  const nums = w.get('[data-test="record-notes"]').text();
+  expect(nums).toContain('3. Only 2 past days');
+  expect(nums).not.toContain('Seen on 14');
 });

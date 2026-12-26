@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onUnmounted, ref, toRef, watch } f
 import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
+import BestSitCard from '../components/BestSitCard.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -19,7 +20,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, fitHint, fitNote, takenDownSupported, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, sitRange, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, fitHint, fitNote, takenDownSupported, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recentNote, recordNote, recordPeriod, windowPct, windowReason, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -191,6 +192,16 @@ const hourSays = (date: string, h: DayRow['hours'][number], property?: string) =
 /** A best sit's odds and weather in plain words, as on the web app's cards. */
 const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)), w.ratio);
 /** A best sit's % as shown: the server's own (windowPct), none while its check hasn't found them reliable (show_pct false). */
+/** A card's no-% reason: the sit's own pct_reason when the server sends one (newer servers), else the animal's. */
+const sitReason = (w: ForecastWindow) => {
+  const r = windowReason(w);
+  return noPctLabel(fc.value, r !== undefined && current.value ? { ...current.value, pct_reason: r } : current.value);
+};
+/** The one plain note under the cards when they lead with the last 4 weeks (newer servers). */
+const recentLine = computed(() => recentNote(windows.value));
+/** Newer servers: whether their numbered notes carry only the cards without a record (the plain note says the rest once). */
+const newRecords = computed(() => windows.value.some((w) => 'record_period' in w));
+const shownNote = (w: ForecastWindow) => (newRecords.value ? (recordPeriod(w) ? null : recordNote(w)) : recordNote(w));
 const shownPct = (w: ForecastWindow) => (current.value?.show_pct === false ? null : windowPct(w));
 /** The best sit picked from its card: its two hours ("2026-12-25T07"), outlined in the grid. */
 const gridGo = ref<string[]>([]);
@@ -204,7 +215,14 @@ watch([animal, propertyId, cameraId], closeBubble);
 const gridEl = ref<HTMLElement | null>(null);
 const dayEl = ref<HTMLElement | null>(null);
 /** A sit's card link by its hour and day ("See this morning ›", "See tomorrow morning ›", "See Saturday evening ›"). */
+/** What a past record counts, under it: "days deer came", "days a buck came", "days an animal came" (as on the web app). */
+const recordCaption = computed(() => {
+  const n = (current.value?.name ?? '').toLowerCase();
+  return !n || /^any( animal)?$/.test(n) ? 'days an animal came' : /deer/.test(n) ? 'days deer came' : `days ${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n} came`;
+});
 const sitSee = (w: ForecastWindow) => sitLinkAt(w.start, localIso().slice(0, 10));
+/** A sit's two hours, short ("7–9 AM"; "11 AM–1 PM" across noon), so the day and time fit one line on a phone. */
+const sitTime = (w: ForecastWindow) => fmtWindow(w).time.replace(/(\s)(AM|PM) – (\d+(?::\d+)?)\s\2$/, "–$3$1$2").replace(" – ", "–");
 /**
  * A best-sit card tapped (as on the web app): the grid shows that sit's property (its tab, on "All properties"),
  * opens its day, outlines its two hours, shows the first one's words and brings it on screen (no smooth scroll when
@@ -617,33 +635,33 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         <template v-if="animals.length">
           <UiSection :title="`Best sits · ${current?.name ?? ''}`">
             <!-- each card is a button (as on the web app): it shows that sit in the grid below, "See this morning ›" says so -->
-            <button
-              v-for="(w, i) in windows"
-              :key="`${w.start}-${w.property_id ?? ''}`"
-              type="button"
-              class="win"
-              data-test="win"
-              @click="goSit(w)"
-            >
-              <span class="rank">{{ i + 1 }}</span>
-              <span class="win-body">
-                <span class="win-day">{{ fmtWindow(w).day }}</span>
-                <span class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></span>
-                <!-- the chance as the headline number (the server's own, calibrated pct), and right under it how it
-                     compares with usual (the server's ratio), as one block. No reliable % yet: the reason (noPctLabel)
-                     in its place, never an uncalibrated number -->
-                <span class="win-chance" data-test="win-chance">
-                  <b v-if="shownPct(w) !== null" class="win-pct" data-test="win-p">{{ shownPct(w) }}%</b>
-                  <b v-else-if="sitRange(w)" class="win-range" data-test="win-range">{{ sitRange(w) }}</b>
-                  <b v-else class="win-nodata" data-test="win-nodata">{{ noPctLabel(fc, current) }}</b>
-                  <span class="sr-only">{{ shownPct(w) !== null || sitRange(w) ? ' chance of a visit' : ' for a percentage' }}</span>
-                  <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
-                  <span v-else-if="shownPct(w) !== null" class="win-odds" data-test="win-odds">chance of a visit</span>
-                </span>
-                <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
-                <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
-              </span>
-            </button>
+            <!-- a tablet: the cards side by side (two or more columns), no wide empty gap between the words and the % -->
+            <div class="wins">
+              <BestSitCard
+                v-for="(w, i) in windows"
+                :key="`${w.start}-${w.property_id ?? ''}`"
+                :rank="i + 1"
+                :day="fmtWindow(w).day"
+                :time="sitTime(w)"
+                :where="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1) ? w.property : null"
+                :odds="sitSays(w).odds"
+                :weather="sitSays(w).weather"
+                :see="sitSee(w)"
+                :pct="shownPct(w)"
+                :pct-low="w.pct_low ?? null"
+                :pct-high="w.pct_high ?? null"
+                :reason="sitReason(w)"
+                :record-hits="w.record_hits ?? null"
+                :record-sits="w.record_sits ?? null"
+                :record-caption="recordCaption"
+                :record-period="recordPeriod(w)"
+                :season-hits="w.season_hits ?? null"
+                :season-sits="w.season_sits ?? null"
+                :headline="w.headline ?? null"
+                chevron
+                @select="goSit(w)"
+              />
+            </div>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length && locationMissing(fc)" class="pad muted" data-test="no-sits-location">No sits until the location is set (see above).</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
@@ -660,6 +678,14 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
               <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
+            </div>
+            <!-- each card's past record in full, or why it has none (record_basis, record_reason), by its number -->
+            <!-- newer servers: one plain note, said once, for the cards that lead with the last 4 weeks -->
+            <div v-if="recentLine" class="pad muted small" data-test="recent-note">{{ recentLine }}</div>
+            <div v-if="windows.some((w) => shownNote(w))" class="pad muted small rec-notes" data-test="record-notes">
+              <template v-for="(w, i) in windows" :key="`r-${w.start}-${w.property_id ?? ''}`">
+                <span v-if="shownNote(w)" class="rec-note">{{ i + 1 }}. {{ shownNote(w) }}</span>
+              </template>
             </div>
             <!-- which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
             <div v-if="fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
@@ -855,50 +881,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   border-radius: 50%;
   background: var(--ch-danger);
 }
-.win-odds {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ch-brand-ink);
-}
-/* the chance is the card's headline number, with how it compares with usual right under it */
-.win-body > .win-chance {
-  margin: 4px 0 2px;
-}
-.win-chance > * {
-  display: block;
-}
-.win-pct {
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  color: var(--ch-brand-ink);
-}
-.win-range {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--ch-brand-ink);
-}
-.win-nodata {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--ch-sub);
-}
-.win-chance > .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-@media (max-width: 360px) {
-  .win-pct {
-    font-size: 28px;
+@media (min-width: 600px) {
+  .wins {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   }
 }
 .unpaired {
@@ -1018,69 +1004,21 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
     transform: rotate(360deg);
   }
 }
-.win {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  border: 0;
-  border-bottom: 1px solid var(--ch-line);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-/* each best-sit card is a button: a press shows, the keyboard ring shows */
-.win:active {
-  background: var(--ch-soft);
-}
-.win:focus-visible {
-  outline: 3px solid var(--ch-brand-ink);
-  outline-offset: -3px;
-}
-.win-body > span {
-  display: block;
-}
-/* the card's link: what a tap does ("See this morning ›") */
-.win-body > .win-see {
-  display: inline-block;
-  margin-top: 6px;
-  padding: 5px 12px;
-  border-radius: 6px;
-  background: var(--ch-brand);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-}
-.rank {
-  width: 24px;
-  height: 24px;
-  border-radius: 12px;
-  background: var(--ch-brand);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.win-body {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere; /* a long name without spaces wraps, never under the chance */
-}
-.win-day {
-  font-size: 15px;
-  font-weight: 600;
-}
 .small {
   font-size: 12px;
+}
+.rec-note {
+  display: block;
+  margin-top: 4px;
 }
 /* its own line under the sits and their notes */
 .fit-note {
   overflow-wrap: anywhere;
+}
+/* the owner's hint on its own line, its button 8px under the words (never touching) */
+.fit-hint {
+  display: block;
+  margin: 4px 0 8px;
 }
 /* under another note: a clear 10px between the two (their paddings alone would leave 28px) */
 .pad + .fit-note {
