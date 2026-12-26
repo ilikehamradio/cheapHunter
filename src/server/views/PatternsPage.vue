@@ -70,7 +70,6 @@ function pickCameras(v: string) {
 
 // ---- words
 const n = (v: number) => v.toLocaleString('en-US');
-const visitsWord = (v: number) => `${n(v)} visit${v === 1 ? '' : 's'}`;
 const tiles = computed(() => {
   const t = pat.value?.tiles;
   if (!t) return [];
@@ -93,6 +92,11 @@ function hoursWords(g: string) {
   const w = top.map((x) => `${hourSpan(x.hour)} (${perDay(x.perDay)})`);
   return 'most often ' + (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]);
 }
+/** The busiest hour, as a clock span ("7–8 AM"), or '' when none stands out. */
+const busiest = (g: string) => {
+  const top = bestHours(pat.value?.tod[g], 1)[0];
+  return top ? hourSpan(top.hour) : '';
+};
 /** A time-of-day strip: 24 cells, 0 (none) to 5 (busiest hour of that animal). */
 function strip(g: string): number[] {
   const row = pat.value?.tod[g] ?? [];
@@ -156,12 +160,18 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
             <h2 class="h">When to expect what</h2>
             <p v-if="!pat.rows.length" class="note">No animal visits counted yet.</p>
             <div class="grid">
-              <article v-for="r in pat.rows" :key="r.group" class="card" data-test="pattern-row">
-                <h3>{{ r.name }} <span class="count">{{ visitsWord(r.visits) }}</span></h3>
-                <p>Best time: <b>{{ bestTime(r.bestHour) }}</b><template v-if="r.light"> · best light: {{ r.light.toLowerCase() }}</template></p>
-                <p v-if="likes(r)">Likes: {{ likes(r) }}</p>
-                <p>{{ cap(perDay(r.perDay)) }} · most in one photo: {{ r.most }}</p>
-                <p class="sub">Last seen {{ lastSeen(r.last) }}</p>
+              <article v-for="r in pat.rows" :key="r.group" class="card two" data-test="pattern-row">
+                <div class="left">
+                  <h3>{{ r.name }}</h3>
+                  <p>Best time: <b>{{ bestTime(r.bestHour) }}</b><template v-if="r.light"> · best light: {{ r.light.toLowerCase() }}</template></p>
+                  <p v-if="likes(r)">Likes: {{ likes(r) }}</p>
+                  <p>{{ cap(perDay(r.perDay)) }} · most in one photo: {{ r.most }}</p>
+                  <p class="sub">Last seen {{ lastSeen(r.last) }}</p>
+                </div>
+                <div class="right" data-test="pattern-visits">
+                  <b class="big">{{ n(r.visits) }}</b>
+                  <span class="unit">visit{{ r.visits === 1 ? '' : 's' }}</span>
+                </div>
               </article>
             </div>
 
@@ -170,7 +180,13 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
               <p class="note">When each animal shows up most, by hour. Darker = more visits.</p>
               <div class="grid">
                 <article v-for="g in pat.groups" :key="g" class="card" data-test="tod-row">
-                  <h3>{{ nameOf(g) }}</h3>
+                  <div class="two">
+                    <h3 class="left">{{ nameOf(g) }}</h3>
+                    <div v-if="busiest(g)" class="right" data-test="tod-best">
+                      <b class="mid">{{ busiest(g) }}</b>
+                      <span class="unit">busiest hour</span>
+                    </div>
+                  </div>
                   <div class="strip" role="img" :aria-label="`${nameOf(g)}: ${hoursWords(g)}`">
                     <i v-for="(q, h) in strip(g)" :key="h" :class="`q${q}`" />
                   </div>
@@ -185,7 +201,7 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
               <p class="note">What the forecast learned from your cameras: conditions that made a visit more or less likely than usual. Estimates, not a promise.</p>
               <div class="grid">
                 <article v-for="c in odds" :key="c.group" class="card" data-test="odds-card">
-                  <h3>{{ c.name }} <span class="count">{{ visitsWord(c.visits) }}</span></h3>
+                  <h3>{{ c.name }}</h3>
                   <ul class="chips">
                     <li v-for="u in c.up" :key="'u' + u.factor + u.value" class="chip up">{{ chip(u.factor, u.value, u.x) }}</li>
                     <li v-for="d in c.down" :key="'d' + d.factor + d.value" class="chip down">{{ chip(d.factor, d.value, d.x) }}</li>
@@ -277,6 +293,39 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
   border-radius: 12px;
   padding: 10px 14px;
 }
+/* the headline number sits in a right-hand column beside the details, never as a line of its own */
+.two {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.two .left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.two .right {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  line-height: 1.1;
+}
+.big {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ch-brand-ink);
+}
+.mid {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ch-brand-ink);
+  white-space: nowrap;
+}
+.unit {
+  font-size: 12px;
+  color: var(--ch-sub);
+}
 .card h3 {
   margin: 0 0 4px;
   font-size: 16px;
@@ -284,11 +333,6 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
 .card p {
   margin: 2px 0;
   font-size: 15px;
-}
-.count {
-  font-weight: 400;
-  color: var(--ch-sub);
-  font-size: 14px;
 }
 .sub {
   color: var(--ch-sub);
