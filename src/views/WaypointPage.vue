@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, MediaTypeSelection } from '@capacitor/camera';
+import { MediaTypeSelection } from '@capacitor/camera';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useBackButton } from '@ionic/vue';
 import { useRoute } from 'vue-router';
@@ -30,7 +30,7 @@ import {
 } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { copyIn, deleteFile, displayUrl } from '../lib/platform/files';
-import { chooseFromGallery } from '../lib/platform/gallery';
+import { chooseFromGallery, openCamera } from '../lib/platform/gallery';
 import { lastKnownFix } from '../lib/platform/location';
 import { copyText } from '../lib/platform/share';
 import { settings } from '../lib/settings';
@@ -298,7 +298,7 @@ function navigate() {
 async function addPhoto(camera: boolean) {
   try {
     const picked = camera
-      ? [await Camera.takePhoto({ quality: 60, correctOrientation: true })]
+      ? [await openCamera({ quality: 60, correctOrientation: true })]
       : (await chooseFromGallery({ mediaType: MediaTypeSelection.Photo, quality: 60, allowMultipleSelection: true, limit: 10 })).results;
     const paths: string[] = [];
     for (const [i, r] of picked.entries()) {

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Capacitor } from '@capacitor/core';
-import { Camera, MediaTypeSelection, type MediaResult } from '@capacitor/camera';
-import { FilePicker } from '@capawesome/capacitor-file-picker';
+import { MediaTypeSelection, type MediaResult } from '@capacitor/camera';
+import { pickFiles } from '../lib/platform/pickers';
 import { ref, watch } from 'vue';
 import { presentToast, showAlert } from '../composables/dialogs';
-import { addPermissionDoc, deletePermissionDoc, listPermissionDocs, sharePermissionDoc, type PermissionDoc } from '../lib/markups';
+import { addPermissionDoc, deletePermissionDoc, listPermissionDocs, sharePermissionDoc, shortDate, type PermissionDoc } from '../lib/markups';
 import { displayUrl } from '../lib/platform/files';
-import { chooseFromGallery } from '../lib/platform/gallery';
+import { chooseFromGallery, openCamera } from '../lib/platform/gallery';
 import MdiIcon from './ui/MdiIcon.vue';
 import UiButton from './ui/UiButton.vue';
 
@@ -21,6 +21,8 @@ const urls = ref<Record<string, string>>({});
 const viewing = ref<PermissionDoc | null>(null);
 const busy = ref(false);
 const isPdf = (d: PermissionDoc) => d.mime === 'application/pdf';
+/** " from 11/14/2026", or nothing when the saved date isn't one (never "Invalid Date"). */
+const fromDate = (d: PermissionDoc) => (shortDate(d.created) ? ` from ${shortDate(d.created)}` : '');
 
 /** Deleted, but still undoable for a few seconds: hidden from the list, the file kept until the Undo toast goes. */
 const pending = new Set<string>();
@@ -54,7 +56,7 @@ const canceled = (e: any) => /cancel/i.test(String(e?.message ?? e));
 
 async function takePhoto() {
   try {
-    const r = await Camera.takePhoto({ quality: 85, correctOrientation: true });
+    const r = await openCamera({ quality: 85, correctOrientation: true });
     await attach([await fromMedia(r)]);
   } catch (e: any) {
     if (!canceled(e)) await showAlert('Camera', `Couldn't take a photo: ${e?.message ?? e}.${Capacitor.getPlatform() === 'android' ? ' Allow camera access in Android Settings → Apps → Cheap Hunter.' : ''}`);
@@ -70,7 +72,7 @@ async function pickImages() {
 }
 async function pickPdf() {
   try {
-    const { files } = await FilePicker.pickFiles({ types: ['application/pdf'], limit: 1 });
+    const { files } = await pickFiles('pdf', { types: ['application/pdf'], limit: 1 });
     await attach(files.map((f) => ({ path: f.path, blob: f.blob, mime: 'application/pdf', name: f.name })));
   } catch (e: any) {
     if (!canceled(e)) await showAlert('Could not open file', e?.message ?? String(e));
@@ -103,7 +105,7 @@ function open(d: PermissionDoc) {
       <div v-for="d in docs" :key="d.id" class="slot">
         <button
           class="tile"
-          :aria-label="isPdf(d) ? `PDF ${d.name ?? ''}` : `Permission photo from ${new Date(d.created).toLocaleDateString()}`"
+          :aria-label="isPdf(d) ? `PDF ${d.name ?? ''}` : `Permission photo${fromDate(d)}`"
           @click="open(d)"
         >
           <div v-if="isPdf(d)" class="pdf">
@@ -111,11 +113,11 @@ function open(d: PermissionDoc) {
             <span class="pdf-name">{{ d.name ?? 'PDF' }}</span>
           </div>
           <img v-else class="thumb" :src="urls[d.id]" alt="" />
-          <span class="date">{{ new Date(d.created).toLocaleDateString() }}</span>
+          <span class="date">{{ shortDate(d.created) }}</span>
         </button>
         <button
           class="tile-del"
-          :aria-label="`Delete this ${isPdf(d) ? 'PDF' : 'photo'} from ${new Date(d.created).toLocaleDateString()}`"
+          :aria-label="`Delete this ${isPdf(d) ? 'PDF' : 'photo'}${fromDate(d)}`"
           :data-test="`slip-delete-${d.id}`"
           @click="remove(d)"
         >
@@ -137,7 +139,7 @@ function open(d: PermissionDoc) {
       <div v-if="viewing" class="viewer">
         <div class="viewer-bar">
           <button aria-label="Close" @click="viewing = null"><MdiIcon name="close" :size="28" color="#fff" /></button>
-          <span>{{ new Date(viewing.created).toLocaleString() }}</span>
+          <span>{{ shortDate(viewing.created) ? new Date(viewing.created).toLocaleString() : '' }}</span>
           <div style="display: flex; gap: 12px">
             <button aria-label="Share" @click="sharePermissionDoc(viewing)"><MdiIcon name="share-variant" :size="24" color="#fff" /></button>
             <button aria-label="Delete" @click="remove(viewing)"><MdiIcon name="trash-can-outline" :size="24" color="#fff" /></button>

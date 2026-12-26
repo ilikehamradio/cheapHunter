@@ -6,6 +6,7 @@
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { reactive } from 'vue';
+import { colorOrNull, dateOrNull, latOrNull, lonOrNull, numberOrNull } from './backupClean';
 import { getDb, kvGet, kvSet, uid } from './db';
 import { distanceM } from './geo';
 import { ensureLocationPermission, watchFix } from './platform/location';
@@ -164,22 +165,52 @@ export type TrackRow = { id: string; name: string; color: string; started: numbe
 
 export async function listTracks() {
   const db = await getDb();
-  return db.all<TrackRow>('SELECT * FROM tracks ORDER BY started DESC');
+  return cleanTracks(await db.all<TrackRow>('SELECT * FROM tracks ORDER BY started DESC'));
 }
+
+/**
+ * Saved tracks as the screens use them. A damaged one (no id, or a start that isn't a date) is left off; a length,
+ * color, name or end that is wrong is set right, so the list never shows "NaN mi" or "Invalid Date".
+ */
+function cleanTracks(rows: TrackRow[]): TrackRow[] {
+  const out: TrackRow[] = [];
+  for (const r of rows) {
+    const started = dateOrNull(r.started);
+    if (typeof r.id !== 'string' || started === null) continue;
+    const ended = dateOrNull(r.ended);
+    out.push({
+      id: r.id,
+      name: typeof r.name === 'string' && r.name.trim() !== '' ? r.name : '(no name)',
+      color: colorOrNull(r.color) ?? '#ff3b30',
+      started,
+      ended: ended !== null && ended >= started ? ended : r.ended == null ? null : started,
+      distance: Math.max(0, numberOrNull(r.distance) ?? 0),
+      visible: r.visible === 0 ? 0 : 1,
+    });
+  }
+  return out;
+}
+
+/** Only the points with a place on the planet (a damaged point would break the line on the map). */
+const goodPoints = <T extends { lat: unknown; lon: unknown }>(pts: T[]): T[] =>
+  pts.filter((p) => typeof p.lat === 'number' && typeof p.lon === 'number' && latOrNull(p.lat) !== null && lonOrNull(p.lon) !== null);
 
 export async function trackCoords(id: string): Promise<{ t: number; lat: number; lon: number; alt: number | null }[]> {
   const db = await getDb();
-  return db.all('SELECT t, lat, lon, alt FROM track_points WHERE track_id = ? ORDER BY t', id);
+  const pts = await db.all<{ t: number; lat: number; lon: number; alt: number | null }>('SELECT t, lat, lon, alt FROM track_points WHERE track_id = ? ORDER BY t', id);
+  return goodPoints(pts)
+    .filter((p) => dateOrNull(p.t) !== null)
+    .map((p) => ({ ...p, alt: typeof p.alt === 'number' && Number.isFinite(p.alt) ? p.alt : null }));
 }
 
 export async function visibleTracksGeoJSON(): Promise<GeoJSON.FeatureCollection> {
   const db = await getDb();
-  const tracks = await db.all<TrackRow>('SELECT * FROM tracks WHERE visible = 1');
+  const tracks = cleanTracks(await db.all<TrackRow>('SELECT * FROM tracks WHERE visible = 1'));
   const features: GeoJSON.Feature[] = [];
   for (const t of tracks) {
-    const pts = await db.all<{ lat: number; lon: number }>(
+    const pts = goodPoints(await db.all<{ lat: number; lon: number }>(
       'SELECT lat, lon FROM track_points WHERE track_id = ? ORDER BY t', t.id,
-    );
+    ));
     if (pts.length < 2) continue;
     features.push({
       type: 'Feature',

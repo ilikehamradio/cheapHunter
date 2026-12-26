@@ -20,6 +20,16 @@ export function weatherPlace(
   return { coord: lastCenter ?? DEFAULT_CENTER, at: 'map' };
 }
 
+/**
+ * The map center for screens away from the map (Spots' distances and Add spot): what the map shows once it has run;
+ * before that (the web app reloaded on Spots, a link straight to it) the last map place saved on the phone, never the
+ * built-in starting view in the middle of the country while a saved place exists.
+ */
+export function mapCenterNow(map: { center: [number, number]; bounds: unknown }, lastCenter: [number, number] | undefined): [number, number] {
+  if (map.bounds) return map.center;
+  return lastCenter && !isDefault(lastCenter) ? lastCenter : map.center;
+}
+
 /** "Weather at the map center · 36.08, -84.86" (or "at your location"). */
 export function weatherPlaceLabel(p: WeatherPlace): string {
   const [lon, lat] = p.coord;

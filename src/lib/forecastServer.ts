@@ -95,6 +95,26 @@ export type ForecastWindow = {
   /** An honest range around pct ("about 15–43%"), whole percentages, when the server sends one (newer servers). */
   pct_low?: number | null;
   pct_high?: number | null;
+  /** The past record (newer servers): how many of the past sits like this one had a visit, of how many. */
+  record_hits?: number | null;
+  record_sits?: number | null;
+  /** What the card's right column leads with (newer servers): the %, the past record or the reason. */
+  headline?: 'pct' | 'record' | 'reason' | null;
+  /** The past record in full ("Seen on 4 of the 12 past days your cameras ran 6–8 AM this season"), or why there is none. */
+  record_basis?: string | null;
+  record_reason?: string | null;
+  /**
+   * Newer servers: what record_hits/record_sits count. "recent": the last 4 weeks through record_through; "season":
+   * the whole season so far (too few recent days); null: no record. Never call a season count "the last 4 weeks".
+   */
+  record_period?: 'recent' | 'season' | null;
+  record_through?: string | null;
+  /** Newer servers: the whole-season count, for the small print, and the same in words. */
+  season_hits?: number | null;
+  season_sits?: number | null;
+  season_basis?: string | null;
+  /** Newer servers: this sit's own reason there's no % (only a sit at a property without a location says no_location). */
+  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'part' | 'not_reliable' | null;
   /** Multi-property servers only. */
   property_id?: number;
   property?: string;
@@ -122,8 +142,11 @@ export type AnimalForecast = {
   /** Newer servers: false while its percentages aren't reliable yet (then p is null), with pct_note saying why. */
   show_pct?: boolean;
   pct_note?: string | null;
-  /** Newer servers: why there's no percentage in a word (checking, more_weeks, not_reliable); null when shown. */
-  pct_reason?: 'checking' | 'more_weeks' | 'not_reliable' | null;
+  /**
+   * Newer servers: why there's no percentage in a word (no_location, checking, more_weeks, not_reliable); null when
+   * shown. no_location: no location is set for sunrise, sunset and weather (the owner fixes it in Location & time).
+   */
+  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'part' | 'not_reliable' | null;
   /** Newer servers: "how often it was right" from the self-check's replay; null without enough checked data. */
   accuracy_note?: string | null;
 };
@@ -144,6 +167,10 @@ export type PropertyForecast = {
   property_id: number;
   name: string;
   location_set?: boolean;
+  /** Newer servers: this property's own "checked through" hour and what waits (see ForecastResponse). */
+  fit_through?: string | null;
+  fit_hours_left_out?: number;
+  cameras_left_out?: number;
   cameras?: { camera: string; name: string }[];
   notes?: string[];
   hours?: ForecastHour[];
@@ -164,6 +191,24 @@ export type ForecastResponse = {
   selection?: { all?: boolean; cameras?: string[]; properties?: number[] };
   /** Newer servers: the forecast's own check against the photos; pending while the first one runs. */
   self_check?: { pending?: boolean; checked_at?: string | null; eta_minutes?: number };
+  /** Newer servers: some property in the selection has no location (no sunrise, sunset, weather or week forecast). */
+  location_missing?: boolean;
+  /**
+   * Newer servers, when a camera's newer photos aren't in yet (often a card not pulled): the hour the forecast
+   * learns from and is checked through (null: nothing waits), how many running hours and cameras are left out for
+   * now, and the same in a plain sentence to show as sent. Dates and counts only. Older servers send none of these.
+   */
+  fit_through?: string | null;
+  fit_hours_left_out?: number;
+  cameras_left_out?: number;
+  fit_note?: string | null;
+  /**
+   * Newer servers, admin access key only, beside fit_note: what the owner can do when that card will never come ("Took
+   * that camera down? Log it and the check catches up."), to show as sent with a way to the visit form.
+   * null: nothing to do. A share key always gets null. Servers that send the field at all (even null) also take the
+   * visit kind "removed" (Took the camera down); older ones send neither.
+   */
+  fit_hint?: string | null;
 };
 
 /**
@@ -323,6 +368,18 @@ async function redeemCode(url: string, code: string): Promise<string> {
   const token = typeof r?.token === 'string' ? r.token : '';
   if (!token) throw new Error("The server didn't send a key for this device.");
   return token;
+}
+
+/**
+ * What the Disconnect box says. A device paired with a pairing code has its own key, and disconnecting removes that
+ * key on the server (forgetDevice), so the box must not say the server is left alone. Any other key (the admin
+ * access key, a share key) is only forgotten by the app and keeps working.
+ */
+export function disconnectWords(p: Pick<ServerPairing, 'token'> | null | undefined): string {
+  const forgets = 'Cheap Hunter forgets the address, the key and the saved forecast.';
+  if (typeof p?.token === 'string' && p.token.startsWith(DEVICE_PREFIX))
+    return `${forgets} This device's key is also removed from your server, so connecting again needs a new pairing code. Nothing else on the server changes. If the server can't be reached right now, remove this device there later (Settings → Connect your phone).`;
+  return `${forgets} Nothing on the server changes and the key still works, so you can connect again with it later.`;
 }
 
 /** Best effort, quickly: a device key from a pairing code stops working when the app disconnects from it. */
@@ -638,19 +695,26 @@ export function explainError(e: unknown): string {
   if (isSetupRequired(e)) return SETUP_REQUIRED_MESSAGE;
   if (e instanceof HttpError) {
     if (e.status === 401) return "The server didn't accept this key. It may have been changed or revoked: pair again.";
-    if (e.status === 403) return e.detail ? `Not allowed: ${e.detail}.` : "This key isn't allowed to do that.";
-    if (e.status === 404) return e.detail ?? 'The server has no such page. Is this a CheapHunter Forecast server?';
+    const words = typeof e.detail === 'string' && /[\p{L}\p{N}]/u.test(e.detail) ? e.detail.trim() : '';
+    if (e.status === 403) return words ? `Not allowed: ${words.replace(/[.!?]+$/, '')}.` : "This key isn't allowed to do that.";
+    if (e.status === 404) return words || 'The server has no such page. Is this a CheapHunter Forecast server?';
     if (e.status >= 500) return `The server had a problem (HTTP ${e.status}).`;
-    if (e.status === 422 && e.detail) return plainInvalid(e.detail);
-    return e.detail ? `${e.detail} (HTTP ${e.status})` : `The server said HTTP ${e.status}.`;
+    if (e.status === 422 && words) return plainInvalid(words);
+    // the server words its own answers for people (an expired pairing code, a bad name): no "(HTTP 400)" after them
+    // (words, that is: a detail of only spaces or dots is no answer)
+    if (words) return /[.!?]$/.test(words) ? words : `${words}.`;
+    return `The server said HTTP ${e.status}.`;
   }
-  const m = String((e as any)?.message ?? e);
+  const m = String((e as any)?.message ?? e ?? '').trim();
+  // nothing said at all (an error with no words): still say what to do
+  if (!m || m === 'undefined' || m === 'null' || m === '[object Object]') return "Something went wrong talking to the server. Try again; if it keeps happening, check the server's Settings.";
   if (/abort|timeout|timed out/i.test(m)) return "The server didn't answer in time.";
   // Android's certificate check: a self-signed certificate, or one for another name
   if (/trust anchor|certpath|certification path|self.signed|hostname .* not verified|SSLHandshake|SSLPeerUnverified|ERR_CERT/i.test(m))
     return "The server's https certificate isn't one this phone trusts (self-signed, expired or for another name). Cheap Hunter needs a real certificate: see the server's setup guide.";
-  // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …")
-  if (/failed to fetch|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
+  // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …"); a
+  // desktop runtime's fetch (Electron, Node's undici) says "fetch failed"
+  if (/failed to fetch|fetch failed|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
   return m;
 }
 
@@ -732,10 +796,16 @@ export async function probeServer(url: string, explicit?: 'https' | 'http'): Pro
     health = await checkHealth(httpUrl, PROBE_TIMEOUT);
   } catch (e) {
     if (e instanceof NotForecastServer) throw e;
-    throw new Error(`Couldn't reach the server over https (${explainError(httpsError)}) or http (${explainError(e)}).`);
+    throw new Error(unreachableBoth(explainError(httpsError), explainError(e)));
   }
   const u = new URL(httpUrl);
   return { scheme: 'http', url: httpUrl, health, prompt: { origin: u.origin, host: u.host, level: riskOf(u.hostname), httpsError: explainError(httpsError) } };
+}
+
+/** Neither https nor http answered: one plain sentence when both failed the same way (no signal, wrong address). */
+export function unreachableBoth(httpsWhy: string, httpWhy: string): string {
+  if (httpsWhy === httpWhy) return httpsWhy;
+  return `Couldn't reach the server. Over https: ${httpsWhy} Over plain http: ${httpWhy}`;
 }
 
 /** Ask before plain http. Returns the agreement, or throws PairingCanceled. */
@@ -948,14 +1018,102 @@ export function normalizeForecast(raw: any): ForecastResponse {
   }
   const out: ForecastResponse = { ...raw, animals, hours: Array.isArray(raw.hours) ? raw.hours : [] };
   if (raw.properties !== undefined) out.properties = Array.isArray(raw.properties) ? raw.properties.filter((p: any) => p && typeof p === 'object') : undefined;
+  // the "checked through" fields: only values the screens can show; anything else is as if the server sent none
+  const through = fitThroughOf(raw.fit_through);
+  if (through) out.fit_through = through;
+  else if (raw.fit_through === null) out.fit_through = null;
+  else delete out.fit_through;
+  for (const k of ['fit_hours_left_out', 'cameras_left_out'] as const) {
+    const n = raw[k];
+    if (typeof n === 'number' && Number.isFinite(n) && n >= 0) out[k] = Math.round(n);
+    else delete out[k];
+  }
+  const note = typeof raw.fit_note === 'string' ? raw.fit_note.replace(/\s+/g, ' ').trim() : '';
+  if (note) out.fit_note = note.length > FIT_NOTE_MAX ? `${note.slice(0, FIT_NOTE_MAX - 1).trimEnd()}…` : note;
+  else if (raw.fit_note === null) out.fit_note = null;
+  else delete out.fit_note;
+  // the owner's hint: words the screen can show, or null. The field being there at all (see takenDownSupported) is kept
+  if ('fit_hint' in raw) {
+    const hint = typeof raw.fit_hint === 'string' ? raw.fit_hint.replace(/\s+/g, ' ').trim() : '';
+    out.fit_hint = /[\p{L}\p{N}]/u.test(hint) ? (hint.length > FIT_HINT_MAX ? `${hint.slice(0, FIT_HINT_MAX - 1).trimEnd()}…` : hint) : null;
+  }
+  // only a real yes or no counts (junk falls back to each property's own location_set)
+  if (typeof raw.location_missing !== 'boolean') delete out.location_missing;
+  // Released servers (through v0.1.42) never say "no_location": with no location on any property they call the
+  // percentages "not reliable". The cause is known, so name it: the banner says how to fix it.
+  const props = out.properties ?? [];
+  if (out.location_missing === undefined && props.length && props.every((p) => p.location_set === false)) {
+    for (const a of Object.values(animals)) {
+      if (a.show_pct === false && a.pct_reason !== 'checking' && a.pct_reason !== 'no_location') a.pct_reason = 'no_location';
+    }
+  }
   if (raw.selection !== undefined && (typeof raw.selection !== 'object' || raw.selection === null)) delete out.selection;
   if (raw.notes !== undefined && !Array.isArray(raw.notes)) delete out.notes;
   return out;
 }
 
+/** The longest "checked through" note shown: a few sentences (one per property), never a screen of text. */
+const FIT_NOTE_MAX = 600;
+const FIT_HINT_MAX = 300;
+
+/**
+ * Whether this server takes "Took the camera down" (visit kind `removed`). There is no version to ask: the servers
+ * that take it are the ones that send `fit_hint` with the forecast (a string or null). An older server refuses the
+ * kind, so the choice is hidden for it.
+ */
+export function takenDownSupported(fc: unknown): boolean {
+  return !!fc && typeof fc === 'object' && 'fit_hint' in fc;
+}
+
+/**
+ * The server's hint for the owner under its "checked through" note, as sent; null: none, or not the owner (a share
+ * key can't log a visit, so it never sees it whatever a server sends), or no note for it to sit under.
+ */
+export function fitHint(fc: Pick<ForecastResponse, 'fit_hint' | 'fit_note'> | null | undefined, admin: boolean): string | null {
+  if (!admin || !fitNote(fc)) return null;
+  return typeof fc?.fit_hint === 'string' && fc.fit_hint.trim() ? fc.fit_hint.trim() : null;
+}
+
+/**
+ * The server's "checked through" hour when it is a time the screens can show and isn't ahead of now (a day's leeway:
+ * the server's clock is the camera's, not the phone's); otherwise null. A forecast can't have been checked through
+ * a day that hasn't happened.
+ */
+export function fitThroughOf(v: unknown, now = new Date()): string | null {
+  if (typeof v !== 'string' || !v.trim()) return null;
+  const t = parseLocal(v.trim()).getTime();
+  if (Number.isNaN(t) || t > now.getTime() + 86400e3) return null;
+  // a day from years ago is a camera whose clock was never set (Jan 1, 2000), not a day the forecast was checked
+  if (t < now.getTime() - FIT_THROUGH_OLDEST_MS) return null;
+  return v.trim();
+}
+/** Older than this, a "checked through" day isn't believed (about two years). */
+export const FIT_THROUGH_OLDEST_MS = 2 * 366 * 86400e3;
+
+/** The server's plain sentence about photos that aren't in yet, to show as sent under the best sits; null: none. */
+export function fitNote(fc: Pick<ForecastResponse, 'fit_note'> | null | undefined): string | null {
+  return typeof fc?.fit_note === 'string' && fc.fit_note.trim() ? fc.fit_note.trim() : null;
+}
+
+/**
+ * The forecast's notes as the Notes section lists them: the server repeats its "checked through" sentence there,
+ * and it is already shown under the best sits, so it isn't said twice.
+ */
+export function notesWithoutFit(fc: Pick<ForecastResponse, 'fit_note' | 'notes'> | null | undefined): string[] {
+  const said = fitNote(fc);
+  const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+  // a note too long for the line under the sits is cut there ("…"): the whole one in Notes is still the same sentence
+  const cut = said?.endsWith('…') ? said.slice(0, -1).trimEnd() : null;
+  const same = (n: string) => !!said && (squash(n) === said || (!!cut && cut.length >= 40 && squash(n).startsWith(cut)));
+  return (Array.isArray(fc?.notes) ? fc.notes : []).filter((n): n is string => typeof n === 'string' && n.trim() !== '' && !same(n));
+}
+
 // a window without a percentage (p null, newer servers) is kept when it has its ratio
 const isWindow = (w: any): w is ForecastWindow =>
-  !!w && typeof w.start === 'string' && typeof w.end === 'string' && (typeof w.p === 'number' || (w.p === null && typeof w.ratio === 'number'));
+  !!w && isTime(w.start) && isTime(w.end) && (isNum(w.p) || (w.p === null && isNum(w.ratio)));
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A server time the screens can show (not "Invalid Date"). */
+const isTime = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(parseLocal(v).getTime());
 /** What a window or hour is ranked by: its chance, or (no percentage yet) how it compares with usual. */
 const rank = (x: { p: number | null; ratio?: number }) => (typeof x.p === 'number' ? x.p : (x.ratio ?? 0));
 
@@ -1068,12 +1226,12 @@ export class ServerSettingsUnavailable extends Error {}
  * is never given to the page, and the server doesn't show it there. When the in-app screen closes, its session is
  * ended on the server and its cookie is cleared on the phone.
  */
-export async function openServerSettings(): Promise<void> {
+export async function openServerSettings(section = ''): Promise<boolean> {
   // the server shell: this page is the server. Its own Settings, same origin, already signed in by its cookie
   if (hosted) {
     if (forecastServer.pairing?.role !== 'admin') throw new PairingError('This needs the admin access key.');
-    location.assign('/#settings');
-    return;
+    location.assign(/^[a-z]+$/.test(section) ? `/#settings/${section}` : '/#settings');
+    return false;
   }
   const { url, headers } = await adminRequest(SIGNIN);
   const p = await current();
@@ -1087,8 +1245,10 @@ export async function openServerSettings(): Promise<void> {
   }
   const code = typeof r?.code === 'string' ? r.code : '';
   if (!code) throw new Error("The server didn't send a sign-in code.");
-  const closed = await openServerPage(p.url + '/app-signin', code, 'Server settings');
+  const closed = await openServerPage(p.url + '/app-signin', code, 'Server settings', section);
   if (closed) await endServerSettings(p);
+  // true: the in-app screen was shown and is closed again; false: the settings opened in a new tab and are still open
+  return closed;
 }
 
 /**
@@ -1107,7 +1267,8 @@ export async function endServerSettings(p: ServerPairing | null | undefined = fo
 }
 
 /** What was done on a trip to a camera (the server's refills `kind`): '' = not said. */
-export type VisitKind = '' | 'card' | 'refill' | 'check' | 'other';
+/** removed: "Took the camera down" (newer servers only, see takenDownSupported; a camera must be picked). */
+export type VisitKind = '' | 'card' | 'refill' | 'check' | 'removed' | 'other';
 
 /**
  * Admin only: "I was at a camera": a trip to the cameras (a card pull, a refill, a check), which the forecast uses.
@@ -1247,6 +1408,12 @@ function photosState(r: any): Pick<ShareKeyList, 'photos' | 'photosNote' | 'phot
 /** A listed key without anything secret, whatever a server sends. */
 function scrubKey(k: any): ShareKey {
   const { token: _t, pairing: _p, qr_svg: _q, ...rest } = k;
+  // the lists the screens read, as lists (or null: everything), whatever an older or damaged answer has
+  const list = <T,>(v: unknown, ok: (x: unknown) => x is T): T[] | null => (Array.isArray(v) ? v.filter(ok) : null);
+  rest.scopes = list(k.scopes, (x): x is string => typeof x === 'string') ?? [];
+  // null is the server's "every place"; a missing or damaged list is never read as that
+  rest.properties = k.properties === null ? null : list(k.properties, (x): x is number => typeof x === 'number') ?? [];
+  rest.cameras = k.cameras === null ? null : list(k.cameras, (x): x is string => typeof x === 'string') ?? [];
   return rest as ShareKey;
 }
 
@@ -1532,9 +1699,11 @@ export function statusMessage(status?: string): string | null {
  * this phone's local wall clock so they show exactly as the server wrote them.
  */
 export function parseLocal(ts: string): Date {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(ts);
+  const m = typeof ts === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(ts) : null;
   if (!m) return new Date(NaN);
-  return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+  // Feb 30 or month 13 would roll over to another day: not a time (an hour the clocks skip still is one)
+  return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && +(m[4] ?? 0) < 24 && +(m[5] ?? 0) < 60 ? d : new Date(NaN);
 }
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -1544,14 +1713,160 @@ export const pct = (p: number) => `${Math.round(p * 100)}%`;
  * app shows), or null while the server has no reliable percentage (p null). Older servers: from p, capped at 99.
  */
 export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
-  if (typeof w.pct === 'number') return w.pct;
-  if (w.pct === null || typeof w.p !== 'number') return null;
+  // only a whole 1..99 from the server is a percentage (never "150%", "-3%", "53.7%" or "0%"); junk means none
+  if (w.pct !== undefined) return typeof w.pct === 'number' && Number.isInteger(w.pct) && w.pct >= 1 && w.pct <= 99 ? w.pct : null;
+  // an older server without pct: from p (0..1), capped at 1..99, the same as the web app
+  if (typeof w.p !== 'number' || !Number.isFinite(w.p) || w.p < 0 || w.p > 1) return null;
   return Math.max(1, Math.min(99, Math.round(w.p * 100)));
 }
 
+/** A sit's past record in full, or why it has none (record_basis, else record_reason): text only, else null. */
+export function recordNote(w: Pick<ForecastWindow, 'record_basis' | 'record_reason'>): string | null {
+  for (const t of [w.record_basis, w.record_reason]) if (typeof t === 'string' && t.trim()) return t.trim();
+  return null;
+}
+
+const PCT_REASONS = ['no_location', 'checking', 'more_weeks', 'part', 'not_reliable'] as const;
+/** A sit's own pct_reason when the server sends a known one (newer servers), else undefined (use the animal's). */
+export function windowReason(w: Pick<ForecastWindow, 'pct_reason'>): AnimalForecast['pct_reason'] | undefined {
+  return (PCT_REASONS as readonly unknown[]).includes(w.pct_reason) ? w.pct_reason : undefined;
+}
+
+/** What a sit's record counts: "recent" (last 4 weeks), "season", or null (an older server, no record, or junk). */
+export function recordPeriod(w: Pick<ForecastWindow, 'record_period'>): 'recent' | 'season' | null {
+  return w.record_period === 'recent' || w.record_period === 'season' ? w.record_period : null;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Dec 19" from the server's YYYY-MM-DD, or null for anything that isn't a real date. */
+export function throughLabel(d: unknown): string | null {
+  const m = typeof d === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
+  if (!m) return null;
+  const t = new Date(+m[1], +m[2] - 1, +m[3]);
+  return t.getMonth() === +m[2] - 1 && t.getDate() === +m[3] ? `${MONTHS[t.getMonth()]} ${t.getDate()}` : null;
+}
+
+/**
+ * The one plain note under the best sits when any card leads with the last 4 weeks (newer servers), or null: what the
+ * cameras saw, through which day, and that it isn't the chance for next week. Tests on real photos found every simple
+ * count misses the next week by about 2 days of 7, so the record is never worded as a chance. The same words as the
+ * web app's recentNote.
+ */
+export function recentNote(windows: Pick<ForecastWindow, 'record_period' | 'record_through' | 'record_hits' | 'record_sits'>[]): string | null {
+  const recent = windows.filter((w) => recordPeriod(w) === 'recent' && Number.isInteger(w.record_hits) && Number.isInteger(w.record_sits) && (w.record_sits as number) > 0);
+  if (!recent.length) return null;
+  const days = [...new Set(recent.map((w) => w.record_through).filter((d): d is string => !!throughLabel(d)))].sort();
+  const through = !days.length ? '' : days.length === 1 ? `, through ${throughLabel(days[0])}` : `, through ${throughLabel(days[0])}–${throughLabel(days.at(-1))}`;
+  return `Day counts are what your cameras saw in the last 4 weeks${through}, not next week’s odds.`;
+}
+
+/**
+ * The server's honest range for a sit, "about 15–43%", or null (it sent one %, or none). The server sends whole
+ * numbers from 1 to 99, low first; an answer that isn't that (damaged, or changed) is set right where it can be
+ * (rounded, kept in 1..99, turned the right way round) and is no range at all where it can't (not numbers, or both
+ * ends the same, or an end that is no percentage at all: below 0 or above 100), so the card never shows
+ * "about 43–15%", "about -5–150%" or an empty "about 1–99%".
+ */
+export function sitRange(w: Pick<ForecastWindow, 'pct_low' | 'pct_high'>): string | null {
+  // a percentage is 0 to 100: an end outside that (-5, 150) is damaged, and "about 1–99%" would say nothing
+  const end = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? Math.max(1, Math.min(99, Math.round(v))) : null);
+  const a = end(w.pct_low);
+  const b = end(w.pct_high);
+  if (a === null || b === null || a === b) return null;
+  return `about ${Math.min(a, b)}–${Math.max(a, b)}%`;
+}
+
 /** Why there's no percentage (the server's pct_note), or null when there is one or the server is older. */
-export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct'> | undefined): string | null {
+export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct' | 'pct_reason'> | undefined): string | null {
+  if (a?.pct_reason === 'no_location') return null; // the page's location banner says it, with the way to fix it
   return a && a.show_pct === false && typeof a.pct_note === 'string' && a.pct_note ? a.pct_note : null;
+}
+
+/**
+ * No location is set for some property in the forecast (newer servers: location_missing; older ones: a property's
+ * location_set false), so no sunrise, sunset or weather and no week forecast there.
+ */
+export function locationMissing(fc: Pick<ForecastResponse, 'location_missing' | 'properties'> & { animals?: unknown } | null | undefined): boolean {
+  if (!fc) return false;
+  if (fc.location_missing === true) return true;
+  // an animal's pct_reason no_location says so too (so the card's "Location needed" always has the banner's fix beside it)
+  const animals = fc.animals && typeof fc.animals === 'object' ? Object.values(fc.animals as Record<string, unknown>) : [];
+  if (animals.some((a) => !!a && typeof a === 'object' && (a as { pct_reason?: unknown }).pct_reason === 'no_location')) return true;
+  if (typeof fc.location_missing === 'boolean') return false;
+  return (Array.isArray(fc.properties) ? fc.properties : []).some((p) => !!p && p.location_set === false);
+}
+
+/**
+ * The Server screen's no-location row, or null when there's nothing to set. The server's status says only yes or
+ * no; with the forecast (when the screen has it) the row names the properties that lack one, and doesn't say the
+ * whole week has no forecast when some properties have theirs.
+ */
+export function locationRow(
+  status: Pick<ServerStatus, 'location_set'> | null | undefined,
+  fc?: Pick<ForecastResponse, 'location_missing' | 'properties'> | null,
+): { label: string; sub: string } | null {
+  if (status?.location_set !== false) return null;
+  const named = namedProperties(fc);
+  const missing = named.filter((p) => p.location_set === false).map((p) => p.name.trim());
+  const located = named.filter((p) => p.location_set === true);
+  if (missing.length && located.length) {
+    return {
+      label: `No location set for ${nameList(missing)}`,
+      sub: `No sunrise, sunset, weather or week forecast there. Tap to set ${missing.length === 1 ? 'it' : 'them'} in Server settings → Location & time.`,
+    };
+  }
+  return {
+    label: 'No location set: no sunrise, sunset, weather or week forecast',
+    sub: 'Tap to set your cameras’ location in Server settings → Location & time.',
+  };
+}
+
+/** The forecast's properties that have a name to say (a list that isn't one, or junk in it, is none). */
+function namedProperties(fc: Pick<ForecastResponse, 'properties'> | null | undefined): PropertyForecast[] {
+  const list: unknown = fc?.properties;
+  return Array.isArray(list) ? list.filter((p) => !!p && typeof p === 'object' && typeof p.name === 'string' && p.name.trim() !== '') : [];
+}
+
+/** "A", "A and B", "A, B and C", "A, B and 3 more" (never a list that fills the banner). */
+function nameList(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length <= 3) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+
+/**
+ * What the no-location banner says, or null when every property in the forecast has its location. It says only
+ * what is true of the screen under it:
+ *   - which properties have no location, by name, when the server says (and the ones the forecast below is for);
+ *   - "no forecast for the coming week" only when no sits are shown; with sits on screen it says what they lack.
+ * `admin`: the owner is told where to set it (the button is beside the words); a share key is told it's the owner's
+ * to set. `sits`: how many best sits the page shows under the banner.
+ */
+export function locationBanner(
+  fc: Pick<ForecastResponse, 'location_missing' | 'properties'> | null | undefined,
+  o: { admin: boolean; sits: number },
+): string | null {
+  if (!fc || !locationMissing(fc)) return null;
+  const named = namedProperties(fc);
+  const missing = named.filter((p) => p.location_set === false).map((p) => p.name.trim());
+  const located = named.filter((p) => p.location_set === true).map((p) => p.name.trim());
+  const where = 'Server settings → Location & time';
+  // some have one, some don't: name both sides, and claim nothing about the sits that are shown
+  if (missing.length && located.length) {
+    const them = missing.length === 1 ? 'it' : 'them';
+    const lead = o.admin
+      ? `No location set for ${nameList(missing)}: no sunrise, sunset, weather or week forecast there. Set ${them} in ${where}.`
+      : `The server’s owner hasn’t set the location for ${nameList(missing)} yet, so there are no sunrise, sunset or weather times and no forecast for the coming week there.`;
+    return `${lead} ${o.sits ? 'The forecast below is for' : 'The forecast is only for'} ${nameList(located)}.`;
+  }
+  // none has one (or the server doesn't say which): the whole forecast is affected
+  const who = missing.length > 1 ? ` for ${nameList(missing)}` : '';
+  if (o.admin) {
+    const lead = `No location set${who}: set your cameras’ location in ${where} for sunrise, sunset and weather.`;
+    return `${lead} ${o.sits ? 'Until then the sits below go without them.' : 'Until then there’s no forecast for the coming week.'}`;
+  }
+  const lead = `The server’s owner hasn’t set the cameras’ location${who} yet, so there are no sunrise, sunset or weather times`;
+  return o.sits ? `${lead}. The sits below go without them.` : `${lead} and no forecast for the coming week.`;
 }
 
 /**
@@ -1568,8 +1883,9 @@ export function pctPending(fc: Pick<ForecastResponse, 'self_check'> | null | und
  */
 export function noPctLabel(fc: Pick<ForecastResponse, 'self_check'> | null | undefined,
   a: Pick<AnimalForecast, 'pct_note' | 'pct_reason'> | undefined): string {
-  const r = fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
-  return r === 'checking' ? 'Checking…' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
+  // no location: the real cause, before "Checking…" (the check can't pass without one)
+  const r = a?.pct_reason === 'no_location' ? 'no_location' : fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
+  return r === 'no_location' ? 'Location needed' : r === 'checking' ? 'Checking…' : r === 'part' ? 'All cameras only' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
 }
 
 /** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */
@@ -1601,7 +1917,7 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
   const by = new Map<string, DayRow>();
   const today = now ? localIso(now).slice(0, 10) : '';
   for (const h of hours ?? []) {
-    if (!h || typeof h.ts !== 'string' || (typeof h.p !== 'number' && !(h.p === null && typeof h.ratio === 'number'))) continue;
+    if (!h || !isTime(h.ts) || (!isNum(h.p) && !(h.p === null && isNum(h.ratio)))) continue;
     const date = h.ts.slice(0, 10);
     if (now && date < today) continue;
     let row = by.get(date);

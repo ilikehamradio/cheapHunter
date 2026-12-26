@@ -5,12 +5,17 @@ import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { deleteFile, fullUri, readBytes, writeBytes } from './files';
 import { openElsewhere } from './incoming';
+import { openSystemScreen } from './systemScreen';
+
+/** The share sheet is one of the phone's slow screens: asked for once, shown as asked for, never stacked (systemScreen.ts). */
+const sheet = <T>(open: () => Promise<T>) => openSystemScreen('share', open, { label: 'Opening Share…' });
 
 /** Share a file from app storage (relative path). */
 export async function shareFile(path: string, opts: { mime: string; title: string; filename?: string }) {
   if (Capacitor.isNativePlatform()) {
     try {
-      await Share.share({ title: opts.title, dialogTitle: opts.title, files: [await fullUri(path)] });
+      const uri = await fullUri(path);
+      await sheet(() => Share.share({ title: opts.title, dialogTitle: opts.title, files: [uri] }));
     } catch (e: any) {
       // backing out of the share sheet is not an error
       if (!/cancel/i.test(String(e?.message ?? e))) throw e;
@@ -63,7 +68,7 @@ export async function openExternal(url: string) {
 export async function shareText(text: string, title?: string) {
   try {
     if (Capacitor.isNativePlatform() || (await Share.canShare()).value) {
-      await Share.share({ text, title, dialogTitle: title });
+      await sheet(() => Share.share({ text, title, dialogTitle: title }));
       return 'shared';
     }
   } catch (e: any) {
@@ -92,7 +97,7 @@ export async function shareImages(imgs: { blob: Blob; filename: string }[], opts
     try {
       const uris: string[] = [];
       for (let k = 0; k < imgs.length; k++) uris.push(await writeBytes(paths[k], new Uint8Array(await imgs[k].blob.arrayBuffer())));
-      await Share.share({ title: opts.title, dialogTitle: opts.title, text: opts.text, files: uris });
+      await sheet(() => Share.share({ title: opts.title, dialogTitle: opts.title, text: opts.text, files: uris }));
       return 'shared';
     } catch (e: any) {
       if (canceled(e)) return 'canceled';

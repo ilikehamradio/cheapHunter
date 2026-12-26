@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter, useBackButton } from '@ionic/vue';
-import { computed, nextTick, onUnmounted, ref, toRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
@@ -20,14 +20,14 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, noPctLabel, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, fitHint, fitNote, takenDownSupported, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recentNote, recordNote, recordPeriod, windowPct, windowReason, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
-import { perDay, sitLinkAt } from '../lib/plainWords';
+import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
@@ -192,6 +192,18 @@ const hourSays = (date: string, h: DayRow['hours'][number], property?: string) =
 /** A best sit's odds and weather in plain words, as on the web app's cards. */
 const sitSays = (w: ForecastWindow) => sitWords(w.p, current.value?.usual, weatherByHour(fc.value, w.property_id).get(w.start.slice(0, 13)), w.ratio);
 /** A best sit's % as shown: the server's own (windowPct), none while its check hasn't found them reliable (show_pct false). */
+/** A card's no-% reason: the sit's own pct_reason when the server sends one (newer servers), else the animal's. */
+const sitReason = (w: ForecastWindow) => {
+  const r = windowReason(w);
+  return noPctLabel(fc.value, r !== undefined && current.value ? { ...current.value, pct_reason: r } : current.value);
+};
+/** Some sit shows a %: one line under the cards says what it means. */
+const pctShown = computed(() => windows.value.some((w) => shownPct(w) !== null));
+/** The one plain note under the cards when they lead with the last 4 weeks (newer servers). */
+const recentLine = computed(() => recentNote(windows.value));
+/** Newer servers: whether their numbered notes carry only the cards without a record (the plain note says the rest once). */
+const newRecords = computed(() => windows.value.some((w) => 'record_period' in w));
+const shownNote = (w: ForecastWindow) => (newRecords.value ? (recordPeriod(w) ? null : recordNote(w)) : recordNote(w));
 const shownPct = (w: ForecastWindow) => (current.value?.show_pct === false ? null : windowPct(w));
 /** The best sit picked from its card: its two hours ("2026-12-25T07"), outlined in the grid. */
 const gridGo = ref<string[]>([]);
@@ -205,6 +217,11 @@ watch([animal, propertyId, cameraId], closeBubble);
 const gridEl = ref<HTMLElement | null>(null);
 const dayEl = ref<HTMLElement | null>(null);
 /** A sit's card link by its hour and day ("See this morning ›", "See tomorrow morning ›", "See Saturday evening ›"). */
+/** What a past record counts, under it: "days deer came", "days a buck came", "days an animal came" (as on the web app). */
+const recordCaption = computed(() => {
+  const n = (current.value?.name ?? '').toLowerCase();
+  return !n || /^any( animal)?$/.test(n) ? 'days an animal came' : /deer/.test(n) ? 'days deer came' : `days ${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n} came`;
+});
 const sitSee = (w: ForecastWindow) => sitLinkAt(w.start, localIso().slice(0, 10));
 /** A sit's two hours, short ("7–9 AM"; "11 AM–1 PM" across noon), so the day and time fit one line on a phone. */
 const sitTime = (w: ForecastWindow) => fmtWindow(w).time.replace(/(\s)(AM|PM) – (\d+(?::\d+)?)\s\2$/, "–$3$1$2").replace(" – ", "–");
@@ -229,9 +246,52 @@ async function goSit(w: ForecastWindow) {
 }
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 const statusNote = computed(() => statusMessage(fc.value?.status));
+/** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
+const openingLoc = ref(false);
+async function setLocation() {
+  if (openingLoc.value) return;
+  openingLoc.value = true;
+  try {
+    // the app: back from Server settings, the forecast with the new location follows. The web app: the settings
+    // are in a new tab and nothing is set yet, so the forecast is asked for again when this page is looked at again
+    if (await openServerSettings('location')) void load();
+    else whenBack(() => void load());
+  } catch (e) {
+    // the same words as the Server screen for a connection that can't be trusted
+    if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
+    else await showAlert("Couldn't open the server's settings", explainError(e));
+  } finally {
+    openingLoc.value = false;
+  }
+}
+/** Run `f` once, the next time this page is looked at again (a tab switched back to). */
+let offBack: (() => void) | null = null;
+function whenBack(f: () => void) {
+  offBack?.();
+  const on = () => {
+    if (document.visibilityState !== 'visible') return;
+    offBack?.();
+    f();
+  };
+  offBack = () => {
+    document.removeEventListener('visibilitychange', on);
+    offBack = null;
+  };
+  document.addEventListener('visibilitychange', on);
+}
+onBeforeUnmount(() => offBack?.());
+/** The no-location banner's words: which properties, and only what is true of the sits shown under it. */
+const locationNote = computed(() => locationBanner(fc.value, { admin: admin.value, sits: windows.value.length }));
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
-const notes = computed(() => fc.value?.notes ?? []);
+/** Notes, without the "checked through" sentence when it already shows under the best sits. */
+const notes = computed(() => notesWithoutFit(fc.value));
+/** The server's sentence about photos that aren't in yet (a card not pulled): which day the forecast is checked through. */
+const fitLine = computed(() => fitNote(fc.value));
+/** The server's hint for the owner under that line ("Took that camera down? Log it…"), as sent. */
+const fitHintLine = computed(() => fitHint(fc.value, admin.value && !keyRefused.value));
+/** "Took the camera down" is offered only when this server takes it. */
+const takenDown = computed(() => takenDownSupported(fc.value));
 
 function pickAnimal() {
   const list = animals.value;
@@ -430,13 +490,29 @@ function openSeason() {
 
 /** "I was at a camera" (A11): the form open under Activity (in the page, no pop-up over it). */
 const visitOpen = ref(false);
+/** What the form opens with picked under "What did you do?" ('' from the Activity row; removed from the hint's Log it). */
+const visitStart = ref<VisitKind>('');
+const visitEl = ref<HTMLElement | null>(null);
+function toggleVisit() {
+  if (forecastServer.blocked) return;
+  visitStart.value = '';
+  visitOpen.value = !visitOpen.value;
+}
+/** Log it, under the server's hint: the visit form, with Took the camera down picked, brought into view. */
+async function logTakenDown() {
+  if (forecastServer.blocked) return;
+  visitStart.value = takenDown.value ? 'removed' : '';
+  visitOpen.value = true;
+  await nextTick();
+  visitEl.value?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+}
 async function saveVisit(v: { ts: Date; note: string; propertyId?: number; camera?: string; kind: VisitKind }) {
   logging.value = true;
   try {
     await logVisit(localIso(v.ts), v.note, v.propertyId, { camera: v.camera, kind: v.kind });
     visitOpen.value = false;
     const where = v.camera ? allCameras.value.find((c) => c.camera === v.camera)?.name : properties.value?.find((p) => p.property_id === v.propertyId)?.name;
-    await toast(`Saved${where ? `: you were at ${where}` : ''}. The forecast updates shortly.`);
+    await toast(`Saved${where ? `: ${v.kind === 'removed' ? 'you took down' : 'you were at'} ${where}` : ''}. The forecast updates shortly.`);
   } catch (e) {
     await showAlert("Couldn't save the visit", explainError(e));
   } finally {
@@ -470,8 +546,13 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 </script>
 
 <template>
-  <AppPage title="Forecast">
+  <AppPage title="Forecast" :class="{ 'two-actions': admin && !keyRefused }">
     <template #actions>
+      <!-- Upload photos without going through Server (asked for from real use): in the title bar, so the best sits
+           stay where they are. Only for a key that may upload (the admin access key); Back comes back here -->
+      <button v-if="admin && !keyRefused" type="button" class="server-btn upload-btn" aria-label="Upload photos" data-test="upload-shortcut" @click="push('/forecast/upload')">
+        <MdiIcon name="upload" :size="18" /><span class="word">Upload</span>
+      </button>
       <!-- a word, not a bare gear: it opens pairing and the server's tools (not the app's settings). A dot: something
            there needs a look (a new version, photos waiting for a camera, no location set) -->
       <button
@@ -546,6 +627,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
       <div v-if="loading && !fc" class="loading"><span class="spinner" /> Loading forecast…</div>
 
       <template v-if="fc">
+        <!-- no location: the real reason there are no percentages, named first, with the way to fix it (the owner) -->
+        <div v-if="locationNote" class="banner bad loc-banner" data-test="no-location">
+          <span data-test="no-location-words">{{ locationNote }}</span>
+          <UiButton v-if="admin" title="Set the location" kind="secondary" icon="map-marker" :loading="openingLoc" data-test="set-location" @click="setLocation" />
+        </div>
         <div v-if="statusNote" class="banner">{{ statusNote }}</div>
 
         <template v-if="animals.length">
@@ -566,24 +652,44 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 :pct="shownPct(w)"
                 :pct-low="w.pct_low ?? null"
                 :pct-high="w.pct_high ?? null"
-                :reason="noPctLabel(fc, current)"
+                :reason="sitReason(w)"
+                :record-hits="w.record_hits ?? null"
+                :record-sits="w.record_sits ?? null"
+                :record-caption="recordCaption"
+                :record-period="recordPeriod(w)"
+                :season-hits="w.season_hits ?? null"
+                :season-sits="w.season_sits ?? null"
+                :headline="w.headline ?? null"
+                chevron
                 @select="goSit(w)"
               />
             </div>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
+            <div v-else-if="!windows.length && locationMissing(fc)" class="pad muted" data-test="no-sits-location">No sits until the location is set (see above).</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <!-- no percentage yet: the server says why ("Checking the forecast against your photos… (about 1 min)" or
-                 "Needs more weeks of photos…"); the sits and the grid still show, ranked by how they compare with usual -->
+                 "No % yet: …"); the sits and the grid still show, ranked by how they compare with usual -->
             <div v-if="pctNote(current)" class="pad muted small" data-test="pct-note">{{ pctNote(current) }}</div>
-            <div v-if="current?.usual" class="pad muted small">
-              <template v-if="windows.some((w) => shownPct(w) !== null)">
-                The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours
-                in shooting light. A rough guide, not a promise.
-              </template>
-              <template v-else>Compared with a usual 2 hours in shooting light. A rough guide, not a promise.</template>
-              <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
+            <!-- only with a % on screen: what it means, in one line (the longer explanation is in the how-to) -->
+            <div v-if="pctShown || (windows.length && accuracyNote(current))" class="pad muted small" data-test="sits-explained">
+              <template v-if="pctShown">The % is the chance of at least one visit in the 2 hours: a rough guide, not a promise.</template>
               <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
+            </div>
+            <!-- each card's past record in full, or why it has none (record_basis, record_reason), by its number -->
+            <!-- newer servers: one plain note, said once, for the cards that lead with the last 4 weeks -->
+            <div v-if="recentLine" class="pad muted small recent-note" data-test="recent-note">{{ recentLine }}</div>
+            <div v-if="windows.some((w) => shownNote(w))" class="pad muted small rec-notes" data-test="record-notes">
+              <template v-for="(w, i) in windows" :key="`r-${w.start}-${w.property_id ?? ''}`">
+                <span v-if="shownNote(w)" class="rec-note">{{ i + 1 }}. {{ shownNote(w) }}</span>
+              </template>
+            </div>
+            <!-- which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
+            <div v-if="fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
+            <!-- for the owner, what to do when that card will never come: the server's words, and the way to the visit form -->
+            <div v-if="fitHintLine" class="pad muted small fit-hint" data-test="fit-hint">
+              <span data-test="fit-hint-words">{{ fitHintLine }}</span>
+              <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
             </div>
           </UiSection>
 
@@ -690,12 +796,15 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           sub="A card pull, a refill, a check: people change the odds"
           data-test="log-visit"
           :aria-expanded="visitOpen"
-          @click="forecastServer.blocked || (visitOpen = !visitOpen)"
+          @click="toggleVisit"
         >
           <template #right><MdiIcon :name="visitOpen ? 'chevron-up' : 'chevron-down'" :size="20" color="var(--ch-sub)" /></template>
         </UiRow>
+        <div v-if="admin && visitOpen" ref="visitEl">
         <VisitForm
-          v-if="admin && visitOpen"
+          :key="visitStart"
+          :taken-down="takenDown"
+          :start-kind="visitStart"
           :properties="properties ?? []"
           :cameras="allCameras"
           :picked="camValue"
@@ -703,6 +812,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           @save="saveVisit"
           @cancel="visitOpen = false"
         />
+        </div>
       </UiSection>
 
       <UiSection v-if="fc && notes.length" title="Notes">
@@ -738,6 +848,26 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 }
 .server-btn:active {
   background: var(--ch-soft);
+}
+/* Upload beside Server: the same look, an arrow and a word; the word gives way on the narrowest phones */
+.upload-btn {
+  gap: 6px;
+  padding: 0 12px;
+  margin-right: 4px;
+}
+/* two buttons beside the title: on a phone the title gives up some of its side space, so "Forecast" is not cut */
+@media (max-width: 400px) {
+  .two-actions :deep(ion-title) {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 359px) {
+  .upload-btn {
+    padding: 0 11px;
+  }
+  .upload-btn .word {
+    display: none;
+  }
 }
 .server-dot {
   position: absolute;
@@ -873,6 +1003,33 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 }
 .small {
   font-size: 12px;
+}
+.rec-note {
+  display: block;
+  margin-top: 4px;
+}
+/* its own line under the sits and their notes */
+.fit-note {
+  overflow-wrap: anywhere;
+}
+/* the owner's hint on its own line, its button 8px under the words (never touching) */
+.fit-hint {
+  display: block;
+  margin: 4px 0 8px;
+}
+/* under another note: a clear 10px between the two (their paddings alone would leave 28px) */
+.pad + .recent-note,
+.pad + .fit-note {
+  margin-top: -18px;
+}
+/* the owner's hint goes with the line above it (8px under), and its button sits on its own line, 8px under the words */
+.fit-hint {
+  margin-top: -20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
 }
 .grid {
   padding: 6px 8px 10px;

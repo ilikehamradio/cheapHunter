@@ -10,13 +10,15 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import UiSwitch from '../components/ui/UiSwitch.vue';
-import { confirmDialog, showAlert, toast } from '../composables/dialogs';
+import { confirmDialog, once, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
-  dayOnly, DowngradeBlocked, explainError, forecastServer, getStatus, isSetupRequired, loadPairing, pair, waitingForCameraNote, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
-  openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
+  dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, pair, refreshRole, waitingForCameraNote,
+  type ForecastResponse, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
+  disconnectWords, openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
+import { HttpError } from '../lib/platform/http';
 import { openExternal } from '../lib/platform/share';
 import { scanQrWithCamera } from '../lib/qrDecode';
 import { cameraLabels } from '../lib/serverUpload';
@@ -59,19 +61,73 @@ const admin = computed(() => paired.value?.role === 'admin');
 
 /** The server's status (admin only): what it holds, its cameras, and anything that needs a look. */
 const status = ref<ServerStatus | null>(null);
+/**
+ * Why the server can't be used just now, said once at the top instead of a "Connected" that isn't true:
+ *   removed: the server answered that this key no longer works (the device was removed, or the key changed);
+ *            trying again can't help, pairing again does, so the choices are put right under it;
+ *   unreachable: no answer at all (no signal, server off): a tap tries again;
+ *   problem: the server answered with an error of its own: a tap tries again.
+ */
+const trouble = ref<{ kind: 'removed' | 'unreachable' | 'problem'; text: string } | null>(null);
+const removed = computed(() => trouble.value?.kind === 'removed');
+function troubleOf(e: unknown): NonNullable<typeof trouble.value> {
+  if (e instanceof HttpError && e.status === 401) return { kind: 'removed', text: '' };
+  return { kind: isConnectionFailure(e) ? 'unreachable' : 'problem', text: explainError(e) };
+}
+const checking = ref(false);
 const statusLabels = computed(() => cameraLabels(status.value?.cameras ?? []));
 /** Photos at the top of a storage the server won't read until a camera is picked for them. */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
 async function loadStatus() {
-  if (!admin.value || forecastServer.blocked) {
+  if (!paired.value || forecastServer.blocked) {
     status.value = null;
+    trouble.value = null;
+    return;
+  }
+  if (!admin.value) {
+    // a share key has no status to read: ask the server which key this is, so a server that is off or a key the
+    // owner removed is said here too, not a bare "Connected"
+    status.value = null;
+    try {
+      await refreshRole();
+      trouble.value = null;
+    } catch (e) {
+      trouble.value = troubleOf(e);
+    }
     return;
   }
   hiddenUpdate.value = await dismissedUpdate();
   try {
     status.value = await getStatus();
-  } catch {
+    trouble.value = null;
+  } catch (e) {
     status.value = null; // offline: the tools below still show
+    trouble.value = troubleOf(e);
+    return;
+  }
+  // the forecast itself, for what the status doesn't say (which properties have no location). Best effort: the
+  // saved copy when the server can't be asked, nothing when there is none; the rows that need it just aren't shown
+  try {
+    forecast.value = (await loadForecast()).forecast;
+  } catch {
+    forecast.value = null;
+  }
+}
+/** The whole-server forecast, when it could be read (see loadStatus). */
+const forecast = ref<ForecastResponse | null>(null);
+const noLocation = computed(() => locationRow(status.value, forecast.value));
+/** "Forecast checked through": the day, when the server says one (newer servers, photos waiting); else no row. */
+const checkedThrough = computed(() => {
+  const t = fitThroughOf(forecast.value?.fit_through);
+  return t ? dayOnly(t) : null;
+});
+
+async function retryStatus() {
+  checking.value = true;
+  try {
+    await loadStatus();
+  } finally {
+    checking.value = false;
   }
 }
 
@@ -207,6 +263,7 @@ async function connect(payload: PairingPayload) {
     const { pairing, warnings } = await pair(payload, { confirmInsecure });
     pasted.value = url.value = token.value = '';
     way.value = null;
+    trouble.value = null;
     await toast(payload.code ? 'Connected: this device has its own key' : pairing.role === 'admin' ? 'Connected with the admin access key' : 'Connected with a read-only share key');
     if (warnings.length) await showAlert('Connected', warnings.join('\n\n'));
     router.navigate('/forecast', 'back', 'replace');
@@ -293,10 +350,10 @@ async function check() {
 }
 
 /** The server's own web Settings, inside the app, signed in with a one-time code (never the key). Admin only. */
-async function settings() {
+async function settings(section = '') {
   busy.value = 'settings';
   try {
-    await openServerSettings();
+    await openServerSettings(section);
     void loadStatus(); // back from Server settings: e.g. photos waiting for a camera have one now
   } catch (e) {
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
@@ -306,22 +363,15 @@ async function settings() {
   }
 }
 
-async function forget() {
-  if (
-    !(await confirmDialog(
-      'Disconnect from this server?',
-      'Cheap Hunter forgets the address, the key and the saved forecast. The server itself is not changed: you can connect again later.',
-      'Disconnect',
-      true,
-    ))
-  )
-    return;
+// once(): a second tap while the box is up or the disconnect is still running does nothing
+const forget = once(async () => {
+  if (!(await confirmDialog('Disconnect from this server?', disconnectWords(paired.value), 'Disconnect', true))) return;
   await unpair();
   await toast('Disconnected');
-}
+});
 
 
-async function stopHttp() {
+const stopHttp = once(async () => {
   if (
     !(await confirmDialog(
       `${httpOffLabel.value}?`,
@@ -333,7 +383,7 @@ async function stopHttp() {
     return;
   const r = await withdrawHttp();
   await toast(r === 'https' ? 'Now using the secure link (https)' : 'Disconnected: the server has no secure link (https)');
-}
+});
 
 /**
  * The Connection row in everyday words. The http risk stays said plainly (the https-first policy): safe only on a
@@ -412,9 +462,34 @@ const cameras = computed(() => {
     </template>
 
     <template v-else>
-    <UiSection v-if="paired" title="Connected">
+    <!-- one state at a time: Connected, or Not connected with the one reason and what to do about it. While the
+         server can't be reached the heading doesn't claim either: "Connected" over "Can't reach your server" disagreed -->
+    <UiSection v-if="paired" :title="removed ? 'Not connected' : trouble?.kind === 'unreachable' ? 'Your server' : 'Connected'" data-test="connected-section">
+      <UiRow
+        v-if="removed"
+        icon="link-variant-off"
+        icon-color="var(--ch-danger, #c62828)"
+        :label="admin ? 'This device was removed from your server' : 'This key no longer works'"
+        :sub="admin
+          ? 'Its key was removed or changed on the server, so this phone can no longer see the forecast. Pair again below.'
+          : 'The server’s owner removed or changed it. Ask them for a new key, then connect with it below.'"
+        data-test="server-removed"
+      />
+      <UiRow
+        v-else-if="trouble"
+        :icon="trouble.kind === 'unreachable' ? 'wifi-off' : 'alert-outline'"
+        icon-color="var(--ch-danger, #c62828)"
+        :label="checking ? 'Checking…' : trouble.kind === 'unreachable' ? 'Can\'t reach your server right now' : 'Your server answered with a problem'"
+        :sub="`${trouble.text} Tap to try again.`"
+        data-test="server-unreachable"
+        @click="checking || retryStatus()"
+      >
+        <!-- a try-again mark, not the › of a row that opens something -->
+        <template #right><MdiIcon name="refresh" :size="20" color="var(--ch-sub)" /></template>
+      </UiRow>
       <UiRow icon="server-network" label="Server" :value="paired.url" selectable />
       <UiRow
+        v-if="!removed"
         icon="shield-account-outline"
         label="Key"
         :value="paired.role === 'admin' ? 'Admin' : 'Read-only share'"
@@ -422,10 +497,15 @@ const cameras = computed(() => {
       />
       <!-- the http warning lives here, with the connection it's about (not on the forecast) -->
       <!-- the state in the label (not squeezed into a right-hand value beside the long note) -->
-      <UiRow v-if="connection" :icon="connection.icon" :label="`Connection: ${connection.value}`" :sub="connection.sub" data-test="connection-row" />
+      <UiRow v-if="connection && !removed" :icon="connection.icon" :label="`Connection: ${connection.value}`" :sub="connection.sub" data-test="connection-row" />
     </UiSection>
 
-    <UiSection v-if="admin" title="Server tools" data-test="server-tools">
+    <!-- removed: the way back in comes next, before anything that can't work without the key -->
+    <UiSection v-if="paired && removed" title="Pair again" data-test="pair-again">
+      <ForecastConnectChoices :question="admin ? 'How do you want to pair again?' : 'How do you want to connect again?'" @pick="pick" />
+    </UiSection>
+
+    <UiSection v-if="admin && !removed" title="Server tools" data-test="server-tools">
       <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="router.push('/forecast/share')" />
       <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="router.push('/forecast/upload')" />
       <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="router.push('/forecast/storage')" />
@@ -496,7 +576,7 @@ const cameras = computed(() => {
           <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
         </button>
       </div>
-      <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no weather forecast" sub="Set it in Server settings → Location & time." data-test="no-location" @click="busy || settings()" />
+      <UiRow v-if="noLocation" icon="alert-outline" :label="noLocation.label" :sub="noLocation.sub" data-test="no-location" @click="busy || settings('location')" />
       <UiRow
         v-if="waitingNote"
         icon="alert-outline"
@@ -506,6 +586,8 @@ const cameras = computed(() => {
         @click="busy || settings()"
       />
       <UiRow label="Photos up to" :value="dayOnly(status.data_as_of)" />
+      <!-- only when a camera's newer photos aren't in yet: the day the forecast learns from and is checked through -->
+      <UiRow v-if="checkedThrough" label="Forecast checked through" :value="checkedThrough" data-test="fit-through" />
       <UiRow label="Forecast built" :value="dayOnly(status.forecast_built_at)" />
       <UiRow v-if="status.queue" label="Photo queue" :value="`${status.queue.pending ?? 0} waiting${status.queue.errors ? ` · ${status.queue.errors} failed` : ''}`" />
       <UiRow
@@ -519,7 +601,7 @@ const cameras = computed(() => {
     </UiSection>
 
     <UiSection v-if="paired" title="Test or disconnect">
-      <UiRow icon="refresh" :label="busy === 'check' ? 'Testing…' : 'Test the connection'" sub="Checks the address and the key" @click="busy || check()" />
+      <UiRow v-if="!removed" icon="refresh" :label="busy === 'check' ? 'Testing…' : 'Test the connection'" sub="Checks the address and the key" @click="busy || check()" />
       <UiRow
         v-if="usesHttp(paired)"
         icon="link-variant-off"
@@ -531,10 +613,10 @@ const cameras = computed(() => {
       <UiRow icon="link-variant-off" label="Disconnect from this server" data-test="disconnect" @click="forget" />
     </UiSection>
 
-    <UiSection v-if="paired" title="Connect to another server">
+    <UiSection v-if="paired && !removed" title="Connect to another server">
       <ForecastConnectChoices @pick="pick" />
     </UiSection>
-    <ForecastConnectChoices v-else class="first-choices" @pick="pick" />
+    <ForecastConnectChoices v-else-if="!paired" class="first-choices" @pick="pick" />
     </template>
 
     <div class="muted note" data-test="pair-privacy">

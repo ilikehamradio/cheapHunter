@@ -9,8 +9,12 @@ export const VISIT_KINDS: { value: Exclude<VisitKind, ''>; label: string }[] = [
   { value: 'card', label: 'Pulled the card' },
   { value: 'refill', label: 'Filled the feeder' },
   { value: 'check', label: 'Checked the camera' },
+  { value: 'removed', label: 'Took the camera down' },
   { value: 'other', label: 'Something else' },
 ];
+
+/** The choices of "What did you do?": Took the camera down only for a server that takes it (takenDownSupported). */
+export const visitKinds = (takenDown: boolean) => VISIT_KINDS.filter((k) => takenDown || k.value !== 'removed');
 
 /**
  * One choice of "Which camera?": "c:<camera>", "p:<property>" (several cameras at a property, or somewhere at a
@@ -83,9 +87,11 @@ export function fromBox(v: string): Date | null {
 }
 
 /** Why the form can't be sent yet, in plain words; null when it can. A little ahead is fine (clocks differ). */
-export function visitProblem(where: string, at: Date | null, now = new Date()): string | null {
-  if (!where) return 'Pick the camera you were at.';
+export function visitProblem(where: string, at: Date | null, now = new Date(), kind: VisitKind = ''): string | null {
+  if (!where) return kind === 'removed' ? 'Pick the camera you took down.' : 'Pick the camera you were at.';
   if (!at) return 'Pick when you were there.';
   if (at.getTime() > now.getTime() + 3600e3) return 'That’s in the future: pick when you were there.';
+  // taking a camera down is about one camera: a whole property (or "somewhere") isn't enough, as on the server
+  if (kind === 'removed' && !where.startsWith('c:')) return 'Pick the camera you took down.';
   return null;
 }

@@ -24,3 +24,14 @@ web app (iPhone or Android) both ways.
 
 If it says **This backup is incomplete**, the file was cut short (a download or copy that didn't finish). Get the file
 again, then restore it. Nothing on the phone was changed.
+
+If part of a backup is damaged (a spot with no name, a place that isn't on the map, a date that isn't a date, an
+area whose outline can't be read; say, from a file edited by hand), the app says so before you restore: **Damaged in
+this backup and will be left out**, with how many spots, tracks or areas. Those are left out and everything else is
+restored. **Backup restored** then lists what came back and what was left out. A track that is left out takes its
+points with it.
+
+A setting in the backup that this version of the app can't use is ignored: the phone keeps its own.
+
+A restore is all or nothing. If it can't finish, it says **Nothing on this phone was changed**: update the app and try
+again, or restore an older backup.

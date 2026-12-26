@@ -243,15 +243,15 @@ The first time you open Cheap Hunter it shows a notice about what the app can an
 3. Tap **I understand and agree**.
 4. When your phone asks, **allow location**. Cheap Hunter uses it to show where you are. Your location stays on your
    phone.
-5. The map opens with a **Welcome** card: tap **Use my location** if it offers it (the map centers on your blue dot),
-   read the three tips (press and hold to mark a spot, tap land to see who manages it, More → How to…), then tap
-   **Got it**. It only shows once.
+5. The map opens with a **Welcome** card: read the three tips (press and hold to mark a spot, tap land to see who
+   manages it, More → How to…), tap **Use my location** if it offers it (the map centers on your blue dot), then tap
+   **Got it** beside it. It only shows once.
 
 ![The first-start notice, Read before using Cheap Hunter, with the button saying Scroll to the end to continue](images/start-disclaimer.webp)
 
 ![The end of the notice with the green I understand and agree button](images/start-disclaimer-accept.webp)
 
-![The Welcome card on the map: Use my location, three tips and Got it](images/start-welcome.webp)
+![The Welcome card on the map: three tips, then Use my location and Got it](images/start-welcome.webp)
 
 You can read the notice again any time: see [Read the disclaimer](#read-the-disclaimer-and-terms).
 
@@ -2165,7 +2165,7 @@ Cheap Hunter always tries a secure **https://** connection first. Nothing is sen
 2. **Anywhere else** (an internet address or a host name) you get a strong warning in two steps: **Continue**, then
    **Use http anyway**. Better: tap **Cancel** and set up https on the server.
 
-![Use an unencrypted connection? 192.168.1.50 didn't answer over https, but it does over plain http](images/forecast-http-home.webp)
+![Use an unencrypted connection? The server's home address didn't answer over https, but it does over plain http](images/forecast-http-home.webp)
 
 ![Unencrypted connection: not safe on the internet, with Cancel and Continue](images/forecast-http-strong-1.webp)
 
@@ -2193,19 +2193,52 @@ http. See the server's
    same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
    there's more than one to choose from.
 3. Tap a drop-down to change it.
-4. **Best sits**: the best 2-hour windows this week, best first. Under the time, in big numbers, the rough chance of
-   at least one visit in those 2 hours (such as **42%**; never more than 99%: nothing is certain). Right under it, how
-   that compares with a usual 2 hours in shooting light, in plain words (such as **4 times better than usual**), then
-   the weather (such as *27°F · clear · calm*). A rough guide, not a promise.
-   Under the cards, **how often it was right**: *Checked against your last 9 weeks of photos: the sits it rated best
-   had a deer visit 35% of the time, against 21% for a usual sit.* Your server checks its forecast against your own
-   photos once a day; the note shows once there's enough checked data. The sits and their numbers are the server's,
-   so they're the same as in the web app. No percentages yet? A note under the cards says why: **Checking the forecast against your photos…**
-   (for about a minute after the server is updated; pull down to refresh), **Needs more weeks of photos**, or **Not reliable
-   enough yet on your photos** (it checked and the percentages were off). Until then each card says **Checking…**,
-   **More weeks needed** or **Not reliable yet** where the percent goes; how it compares with usual still shows.
-5. **Tap a best sit** (or its **See this morning ›**, **See this afternoon ›** or **See this evening ›**; a night sit
-   says **See these hours ›**; a sit on another day names it: **See tomorrow morning ›**, **See Saturday evening ›**)
+4. **Best sits**: the best 2-hour windows this week, best first. On the left of each card: the day and its 2 hours, how
+   that compares with a usual 2 hours in shooting light, in plain words (such as **4 times better than usual**), and
+   the weather (such as *27°F · clear · calm*). On the right, in its own column, one of these:
+   - **a percent**, such as **42%**: the rough chance of at least one visit in those 2 hours (never more than 99%:
+     nothing is certain), with its past record in small text under it, such as *seen 4 of 12 past days* (how often it
+     came before, not the working behind the percent);
+   - **a past record**, such as **14 of 28** with *days deer came* under it: on 14 of the last 28 days your
+     cameras were running in those same hours, deer came, with the whole season in small print (*36 of 85 this
+     season*). It counts days your cameras ran, not your own sits, and it's what they saw, not your odds for next
+     week. Early in the season, with too few recent days, the card counts the whole season instead and says so
+     (*days deer came this season*). An older server shows the season count only. When there's no season line and
+     the server has an honest range, it adds that in small text, such as *about 20–55%*;
+   - **a rough range**, such as **15–43%** with *rough chance* under it, when one percent isn't reliable yet but a
+     range is and there's no past record; the note under the cards says why;
+   - **a short reason** when there's none of these: **Checking…**, **More weeks needed**, **All cameras only** (one
+     camera or property is picked; percentages are for all cameras together), **Not reliable yet** or **Location
+     needed** (no location is set yet: the banner at the top has a **Set the location** button).
+
+   A rough guide, not a promise. The short notes under the cards:
+   - **With a percent, what it means**: the chance of at least one visit in the 2 hours. **Better than usual**
+     compares it with a usual 2 hours in shooting light. Then **how often it was right**: *Checked against your last 9
+     weeks of photos: the sits it rated best had a deer visit 35% of the time, against 21% for a usual sit.* The note
+     shows once there's enough checked data.
+   - **With no percent, why**: *No % yet: on your photos, the forecast's percentages were too far off.* Your server
+     checks its forecast against your own photos once a day and shows percentages only when they come out close to what
+     happened, so they can appear later. Other reasons: it takes a few more weeks of photos, or it's **Checking the
+     forecast against your photos…** (for about a minute after the server is updated; pull down to refresh). How it
+     compares with usual still works as a rough guide.
+   - **What the day counts are**: *Day counts are what your cameras saw in the last 4 weeks, through Dec 26, not next
+     week's odds.* A week has often turned out about 2 days higher or lower. A card without a record says why by its
+     number.
+   - **Checked through …** (a small line under the cards): when one camera's newer photos aren't on the server yet
+     (often a card that hasn't been pulled), the server says which day its forecast is checked through, in its own
+     words, such as *Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after
+     its next card pull.* It only shows when something is waiting, and only with a server new enough to send it.
+     With the admin access key the server may add what to do if you took that camera down, with a **Log it**
+     button that opens **I was at a camera** with **Took the camera down** picked.
+   - **No location set** (a red banner above Best sits): the server doesn't know where your cameras are, so it has
+     no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
+     settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
+     follows when you come back. With several properties and a location on only some, the banner names the ones
+     without (such as *No location set for West Fork and North ridge*) and says which property the sits below are
+     for. With no location at all there are no sits (**No sits until the location is set**), or the cards say
+     **Location needed** in their right column. With a share key, the banner says the server's owner hasn't set it
+     yet: only the owner can.
+5. **Tap a best sit** (the whole card is one button; the **›** on its right says so)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
    under it, and it scrolls into view.
 6. **Next 7 days**: one row per day, one square per hour, from blue (quiet) to red (best). Past hours are grayed
@@ -2225,7 +2258,7 @@ http. See the server's
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)).
 
-![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with its chance of a visit as a big percent, how it compares with usual right under it, its weather and a See this morning link](images/forecast.webp)
+![Forecast: the Upload and Server buttons at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit (or its past record) and a › on the right](images/forecast.webp)
 
 ![Next 7 days: a button for each property, and one row per day of colored hour squares, each row with a › to open it](images/forecast-week.webp)
 
@@ -2347,9 +2380,9 @@ You need your server's admin access key; a share key can't fix animals.
 1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, in its
    [Last 14 days or another range](#see-the-last-14-days-or-any-range-of-days), or on a photo opened full size.
 2. Tap **Wrong animal?** under its photo. A picker opens right there on the screen, not as a pop-up.
-3. Tap what it really is: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Raccoon**, **Turkey**,
-   **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or
-   **Vehicle**. The one it says now is grayed out.
+3. Tap what it really is: **Not an animal** (a stump, leaves, a shadow, the feeder), **Buck**, **Doe**, **Deer (not
+   sure if buck or doe)**, **Fawn**, **Turkey**, **Raccoon**, **Coyote**, another animal, **Something else**,
+   **Person** or **Vehicle**. The one it says now is grayed out.
 4. More than one at once? Set **How many at once?** first (two does, not one).
 5. That's it: the picker closes and the card shows the new animal right away, with a small spinner on that card
    until your server has it. It counts as that in the season log, the visits and the forecast. Picked the wrong one?
@@ -2358,7 +2391,7 @@ You need your server's admin access key; a share key can't fix animals.
 6. If your server can't be reached, the card goes back to what it said and a short note at the bottom says the fix
    wasn't saved. Try again when you have a connection.
 
-![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Buck, Doe, Deer, Fawn, Raccoon, Turkey, Coyote and other buttons, No animal, Something else, Person, Vehicle, How many at once? and Close](images/forecast-fix-animal.webp)
+![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Not an animal, Buck, Doe, Deer, Fawn, Turkey, Raccoon, Coyote and other buttons, Something else, Person, Vehicle, How many at once? and Close](images/forecast-fix-animal.webp)
 
 ![After a tap: the picker has closed and the card says Doe, Checked by you, with a small spinner while it saves](images/forecast-fix-animal-saved.webp)
 
@@ -2389,6 +2422,9 @@ You need your server's admin access key; a share key can't fix animals.
 2. With no signal, or with the server down, the last forecast for each property and camera you looked at still
    shows, with a yellow note saying when it was saved.
 3. The app tries again by itself when the connection is back, or pull down to refresh.
+4. The **Server** screen says **Can't reach your server right now** at the top while it's down (with the admin
+   access key or a share key). Tap it to try again. If the server answers but has a problem of its own, it says
+   **Your server answered with a problem** instead.
 
 ![Offline: showing the forecast saved at a given time, it won't update until you have signal or your server is back](images/forecast-offline.webp)
 
@@ -2398,7 +2434,9 @@ You need your server's admin access key; a share key can't fix animals.
 - *"Couldn't reach the server".* Check your signal. If the server is only on your home network, it can't be reached
   away from home.
 - *"Pair again".* The key was changed or removed on the server. Get a new pairing code and
-  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy.
+  [pair again](#connect-the-app-to-your-forecast-server). A key the server no longer accepts deletes the saved copy. The **Server**
+  screen says **Not connected**: **This device was removed from your server** (with a share key: **This key no longer
+  works**: ask the owner for a new one), with the ways to connect again right under it.
 - *The web app can't connect but the phone app can.* The server must allow the web app (CORS): see the server's setup
   guide.
 </details>
@@ -2422,10 +2460,17 @@ You need your server's admin access key; a share key can't fix animals.
 3. Under **Test or disconnect**, **Test the connection** checks the address and the key now.
 4. **Turn off home-network mode** (or **Stop using the unencrypted link**) uses the server's secure link (https) if it
    has one, or disconnects.
-5. **Disconnect from this server** forgets the server and deletes the saved forecast. The server itself isn't
-   changed.
+5. **Disconnect from this server** forgets the server and deletes the saved forecast. If this device was added
+   with a pairing code, its key is also removed from your server, so connecting again needs a new pairing code (with
+   no connection at that moment, remove the device on the server later, under **Connect your phone**). An access key
+   or a share key you typed or scanned keeps working, and nothing else on the server changes.
 
 ![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
+
+If the owner removed this device (or changed the key) on the server, the screen says **Not connected** and **This
+device was removed from your server** instead, with **Pair again** and the ways to connect right under it; the tools
+that need the key are hidden until you do. If the server just can't be reached, it says **Can't reach your server right
+now**: tap it to try again.
 
 The key and the saved forecast stay on the phone and aren't in backups. To connect another server, use **Connect to
 another server** lower on the same screen. With the admin access key, the same screen also has the server's
@@ -2450,6 +2495,10 @@ Admin access key only.
 2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
+**Forecast checked through** shows under **Photos up to** only when a camera's newer photos aren't in yet (often a
+card that hasn't been pulled): it's the day the forecast learns from and is checked through. Newer photos count after
+the next card pull. Servers that don't send it show no such row.
+
 ![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](images/forecast-server.webp)
 
 Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a
@@ -2462,8 +2511,14 @@ A newer server version? See [Find out when your forecast server has a new versio
 Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
 [See your server check photos again with a better animal model](#see-your-server-check-photos-again-with-a-better-animal-model).
 
-"No location set: no weather forecast" means the server needs its location: tap it to set it in
-[Server settings](#change-your-servers-settings-from-the-app).
+**No location set: no sunrise, sunset, weather or week forecast** means the server needs its cameras' location: tap
+the row and [Server settings](#change-your-servers-settings-from-the-app) opens at **Location & time**. With several properties and a
+location on only some, the row names the ones without, such as **No location set for West Fork and North ridge**.
+The forecast shows the same as a red banner with **Set the location** (see
+[Read the trail-cam forecast](#read-the-trail-cam-forecast)).
+
+If the server can't be used, the top of the screen says why instead of **Connected**: see
+[Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server).
 
 [Back to contents](#contents)
 
@@ -2510,12 +2565,18 @@ only.
 3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.
 4. **What did you do?** Optional: **Pulled the card**, **Filled the feeder**, **Checked the camera** or
-   **Something else**.
+   **Something else**. On a server new enough to take it there is also **Took the camera down**: pick it when a
+   camera is gone for good, so the forecast stops waiting for its card. It needs one camera picked (**Several
+   cameras** isn't enough: the form says **Pick the camera you took down.**).
 5. **When?** **Just now** is picked. Tap **This morning** (8 AM today) or **Yesterday** (this time yesterday), or
    change the date and time in the box.
 6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](images/forecast-visit-form.webp)
+
+When the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *Took
+that camera down? Log it and the check catches up.*, with a **Log it** button that opens this form with **Took
+the camera down** picked.
 
 The visit counts for the camera's whole property. To delete one, use your forecast server's web page: **Settings →
 Cameras & properties → Visits to the spot**.
@@ -2601,14 +2662,19 @@ Revoking stops new access. It can't take back what the person already saw.
 
 ### Upload trail-camera photos to your forecast server
 
-*With the admin access key, tap Server on the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
+*With the admin access key, tap Upload at the top of the forecast (or Server, then Upload photos); pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
 
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
-1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
+1. On the forecast, tap **Upload** at the top right, beside **Server** (on a narrow phone it is the up-arrow
+   button). It is also under **Server → Server tools → Upload photos**. Back returns to where you came from.
 2. **Where they go** says where the server saves them.
-3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
-4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
+3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name. With several
+   cameras none is picked for you: if you tap **Upload** without one, the screen goes back to the picker, marks it
+   and says **Pick the camera these photos are from.**
+4. Tap **Choose photos (one or many)** and pick as many as you like. The button shows a small spinner until the
+   phone's picker is up. After a large selection, **Reading your selection: … of … photos** shows how far the phone
+   is with it. For a whole camera folder, open it (often
    called DCIM, on the phone or its SD card), then tap **⋮** and **Select all**.
 5. Tap **Upload**.
 6. The first time, the server's warning about writing to your storage shows: read it, check the box and tap
@@ -2774,6 +2840,12 @@ Admin access key only.
 ![The server's own Settings page, on its Cameras & properties tab](images/forecast-server-settings.webp)
 
 - Android app: the page opens inside the app. Web app: it opens in a new browser tab.
+- **Set the location** on the forecast's red **No location set** banner (and the **No location set** row under
+  Status) opens this page straight at **Location & time**.
+- **Use my location** on that page fills in where you are. In the Android app, the app asks you first (and uses
+  Android's location permission); your position goes only to your own server's page and isn't kept after the screen
+  closes. If the server is paired over plain http, Android doesn't allow a page to ask for the location and the
+  page hides the button: type the location (or paste "lat, lon") instead, or set up https on the server.
 - The app signs the page in with a one-time code. Your key is never given to the page, and the page never shows it.
 - The page comes from your server and can show your own photos.
 - Downloads (such as saving a backup) need a browser: tap **Server settings in a browser** (see [Open the web control panel](#open-your-servers-web-control-panel)).
@@ -2854,6 +2926,17 @@ web app (iPhone or Android) both ways.
 
 If it says **This backup is incomplete**, the file was cut short (a download or copy that didn't finish). Get the file
 again, then restore it. Nothing on the phone was changed.
+
+If part of a backup is damaged (a spot with no name, a place that isn't on the map, a date that isn't a date, an
+area whose outline can't be read; say, from a file edited by hand), the app says so before you restore: **Damaged in
+this backup and will be left out**, with how many spots, tracks or areas. Those are left out and everything else is
+restored. **Backup restored** then lists what came back and what was left out. A track that is left out takes its
+points with it.
+
+A setting in the backup that this version of the app can't use is ignored: the phone keeps its own.
+
+A restore is all or nothing. If it can't finish, it says **Nothing on this phone was changed**: update the app and try
+again, or restore an older backup.
 
 > **Good to know**
 >
@@ -3119,7 +3202,8 @@ Said no before? Close Cheap Hunter, open it again and tap **My location**: iPhon
 2. Check that the server is on.
 3. Away from home, a server that's only on your home network can't be reached. The saved forecast still shows.
 4. **"Pair again"**: the key was changed or removed on the server. [Pair again](#connect-the-app-to-your-forecast-server) with a new
-   pairing code.
+   pairing code. The **Server** screen then says **Not connected** and **This device was removed from your server**,
+   with **Pair again** and the ways to connect right under it.
 5. Tap **Re-check connection** to try now.
 
 ![The saved forecast shown when the server can't be reached](images/forecast-offline.webp)

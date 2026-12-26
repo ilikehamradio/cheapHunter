@@ -1,6 +1,6 @@
 ---
 title: Upload trail-camera photos to your forecast server
-summary: With the admin access key, tap Server on the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.
+summary: With the admin access key, tap Upload at the top of the forecast (or Server, then Upload photos); pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.
 keywords: upload, photos, sd card, trail camera, jpeg, send photos, server, dcim
 synonyms: send photos to my server, get pictures off the sd card, upload trail cam pictures, add photos to the forecast, card reader on phone
 section: Your forecast server
@@ -10,10 +10,15 @@ disclaimers: server-storage, photos-sharing, regs, http
 ---
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
-1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
+1. On the forecast, tap **Upload** at the top right, beside **Server** (on a narrow phone it is the up-arrow
+   button). It is also under **Server → Server tools → Upload photos**. Back returns to where you came from.
 2. **Where they go** says where the server saves them.
-3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name.
-4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
+3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name. With several
+   cameras none is picked for you: if you tap **Upload** without one, the screen goes back to the picker, marks it
+   and says **Pick the camera these photos are from.**
+4. Tap **Choose photos (one or many)** and pick as many as you like. The button shows a small spinner until the
+   phone's picker is up. After a large selection, **Reading your selection: … of … photos** shows how far the phone
+   is with it. For a whole camera folder, open it (often
    called DCIM, on the phone or its SD card), then tap **⋮** and **Select all**.
 5. Tap **Upload**.
 6. The first time, the server's warning about writing to your storage shows: read it, check the box and tap

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, MediaTypeSelection } from '@capacitor/camera';
+import { MediaTypeSelection } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
 import { IonContent, IonPage, onIonViewDidEnter, onIonViewWillLeave, useIonRouter } from '@ionic/vue';
 import * as maplibregl from 'maplibre-gl';
@@ -32,7 +32,7 @@ import { startTrackAsked, stopTrackAsked } from '../composables/trackStop';
 import { swallowGhostTap } from '../lib/ghostTap';
 import { coordMenu as buildCoordMenu, coordSource, SOURCE_CAPTION } from '../lib/coordShare';
 import { markSpotSheet } from '../lib/markSpot';
-import { chooseFromGallery } from '../lib/platform/gallery';
+import { chooseFromGallery, openCamera } from '../lib/platform/gallery';
 import { copyText, shareImage, shareText } from '../lib/platform/share';
 import { circlePolygon, degToCardinal, distanceM, formatArea, formatCoord, formatDistance, polygonAreaM2, type CoordFormat } from '../lib/geo';
 import { mapBus } from '../lib/mapBus';
@@ -716,7 +716,7 @@ async function coordMenu() {
   try {
     const r =
       pick === 'camera'
-        ? await Camera.takePhoto({ quality: 85, correctOrientation: true })
+        ? await openCamera({ quality: 85, correctOrientation: true })
         : (await chooseFromGallery({ mediaType: MediaTypeSelection.Photo, quality: 85, limit: 1 })).results[0];
     if (!r) return;
     const photo = await (await fetch(r.webPath ?? r.uri!)).blob();

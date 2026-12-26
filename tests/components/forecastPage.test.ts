@@ -44,6 +44,16 @@ vi.mock('@ionic/vue', () => {
     actionSheetController: { create: vi.fn() },
   };
 });
+/** Server settings: how the page was opened (true: the in-app screen, closed again; false: a new tab), or the error it throws. */
+const serverPage = vi.hoisted(() => ({ closed: true as boolean, fails: null as Error | null, opened: [] as { url: string; section: string }[] }));
+vi.mock('../../src/lib/platform/serverPage', () => ({
+  openServerPage: vi.fn(async (url: string, _code: string, _title: string, section = '') => {
+    if (serverPage.fails) throw serverPage.fails;
+    serverPage.opened.push({ url, section });
+    return serverPage.closed;
+  }),
+  clearServerPage: vi.fn(async () => {}),
+}));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));
@@ -81,6 +91,11 @@ let unclaimed = false;
 let refuse = 0;
 /** What POST /refills got ("I was at a camera"). */
 let posts: any[] = [];
+/** How many times the forecast was asked for, and what POST /admin/web-signin answers. */
+/** POST /refills is turned down with this (an older server, a date in the future). */
+let refillRefuses: { status: number; detail: unknown } | null = null;
+let forecastAsked = 0;
+let signinStatus = 200;
 /** A photo a few minutes ago, in the server's local-time form. */
 const recentTs = (() => {
   const now = new Date();
@@ -102,6 +117,10 @@ beforeEach(async () => {
   unclaimed = false;
   refuse = 0;
   posts = [];
+  forecastAsked = 0;
+  refillRefuses = null;
+  signinStatus = 200;
+  Object.assign(serverPage, { closed: true, fails: null, opened: [] });
   forecastServer.blocked = null;
   resetLaunchStateForTests();
   (globalThis as any).fetch = vi.fn(async (url: string, init: any = {}) => {
@@ -113,11 +132,16 @@ beforeEach(async () => {
     if (unclaimed) return res(503, { detail: "This server isn't set up yet.", setup_required: true, setup_url: '/setup' });
     if (refuse) return res(refuse, { detail: 'not allowed' });
     if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
-    if (path === '/api/v1/forecast') return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
+    if (path === '/api/v1/forecast') {
+      forecastAsked++;
+      return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
+    }
+    if (path === '/api/v1/admin/web-signin') return init.method === 'DELETE' ? res(200, {}) : res(tok === 'test-token' ? signinStatus : 403, { code: 'abc123', expires_in: 60 });
     if (path === '/api/v1/properties') return res(properties.status, properties.body);
     if (path === '/api/v1/status') return tok === 'test-token' ? res(200, { data_as_of: recentTs, forecast_built_at: recentTs, queue: { pending: 2 }, cameras: statusCameras ?? [{ camera: 'cam-a', name: 'Feeder', photos: 3, last_photo: recentTs }], ...statusExtra }) : res(403, {});
     if (path === '/api/v1/refills' && init.method === 'POST') {
       posts.push(JSON.parse(init.body));
+      if (refillRefuses) return res(refillRefuses.status, { detail: refillRefuses.detail });
       return tok === 'test-token' ? res(201, { refill_id: posts.length, ...JSON.parse(init.body) }) : res(403, {});
     }
     if (path === '/api/v1/admin/update-check' && init.method === 'PUT') {
@@ -177,8 +201,6 @@ test('admin (A12): best sits, I was at a camera under Activity; the server tools
   expect(w.get('[data-test="activity-section"]').text()).toContain('I was at a camera');
   expect(w.text()).not.toContain('Log a visit');
   // the server's raw average, rounded for people
-  // U2: visits a day in plain words, as the web app says it
-  expect(w.text()).toContain('Last 2 weeks: about 2 visits a day.');
   expect(w.text()).not.toContain('1.884');
   expect(w.text()).toMatch(/check your state's regulations/);
   // the admin rows live on the Server screen now, not in the forecast's scroll
@@ -233,7 +255,9 @@ test('best sits: the chance as the headline number, how it compares with usual r
     const block = cards[1].get('[data-test="win-chance"]');
     expect(block.element.children[0].textContent).toBe('42%');
     expect(block.get('.sr-only').text()).toBe('chance of a visit');
-    expect(cards[1].element.lastElementChild).toBe(block.element);
+    // B: a › at the far right after the %; "See … ›" is for screen readers only
+    expect(cards[1].element.lastElementChild!.className).toBe('win-go');
+    expect(cards[1].element.lastElementChild!.previousElementSibling).toBe(block.element);
     expect(block.find('[data-test="win-odds"]').exists()).toBe(false);
     expect(cards[1].get('.win-body [data-test="win-odds"]').text()).toBe('4 times better than usual');
     // the day and its two hours on one line, short ("Sat, Dec 26 · 4–6 PM")
@@ -246,7 +270,7 @@ test('best sits: the chance as the headline number, how it compares with usual r
     expect(html.indexOf('win-see')).toBeLessThan(html.indexOf('win-chance'));
     // the note says what the % is and what "usual" is, with a usual 2 hours' own chance (5% an hour: 10% in 2)
     // one "usual" number only (the accuracy note's): none in this sentence
-    expect(w.text()).toContain('The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours in shooting light. A rough guide, not a promise.');
+    expect(w.text()).toContain('The % is the chance of at least one visit in the 2 hours: a rough guide, not a promise.');
     expect(w.text()).not.toMatch(/shooting light \(\d+%\)/);
     // an older server without the usual hour: "chance of a visit" under the %
     forecast.animals.deer_all = { ...forecast.animals.deer_all, usual: undefined } as any;
@@ -255,6 +279,32 @@ test('best sits: the chance as the headline number, how it compares with usual r
     expect(w2.findAll('[data-test="win-p"]').map((x) => x.text())).toEqual(['99%', '42%']);
     expect(w2.findAll('[data-test="win-odds"]').map((x) => x.text())).toEqual(['chance of a visit', 'chance of a visit']);
     w2.unmount();
+  } finally {
+    forecast.animals.deer_all = original;
+  }
+});
+
+test("best sits follow the server's headline: the past record big with what it counts, each record in full in the note", async () => {
+  const original = forecast.animals.deer_all;
+  forecast.animals.deer_all = { ...original, show_pct: false, pct_reason: 'not_reliable', windows: [
+    { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9, headline: 'record', record_hits: 4, record_sits: 12,
+      pct_low: 20, pct_high: 55, record_basis: 'Seen on 4 of the 12 past days your cameras ran 6–8 AM this season' },
+    { start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: null, pct: null, ratio: 1.5, headline: 'reason', record_hits: null, record_sits: null,
+      record_reason: 'Only 2 past days with your cameras running 4–6 PM this season: a record takes 3.' },
+  ] } as any;
+  try {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const cards = w.findAll('button[data-test="win"]');
+    expect(cards[0].get('[data-test="win-record"]').text()).toBe('4 of 12');
+    // F2: a supplied record is shown, never "Not reliable yet" (the animal's pct_reason says not_reliable)
+    expect(cards[0].text()).not.toContain('Not reliable yet');
+    expect(cards[0].get('[data-test="win-caption"]').text()).toMatch(/^days (deer|an animal|an? \w[\w ]*) came$/);
+    expect(cards[0].get('[data-test="win-range"]').text()).toBe('about 20–55%');
+    expect(cards[1].get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
+    const notes = w.get('[data-test="record-notes"]').findAll('.rec-note').map((x) => x.text());
+    expect(notes).toEqual(['1. Seen on 4 of the 12 past days your cameras ran 6–8 AM this season',
+      '2. Only 2 past days with your cameras running 4–6 PM this season: a record takes 3.']);
   } finally {
     forecast.animals.deer_all = original;
   }
@@ -274,7 +324,7 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w.get('[data-test="win-odds"]').text()).toBe('2 times better than usual');
     expect(w.text()).not.toContain('(20%)');   // the server's usual_sit isn't a second "usual" number beside the note's 21%
     expect(w.get('[data-test="accuracy-note"]').text()).toBe(note);
-    expect(w.text()).toContain(`a day. ${note}`);
+    expect(w.text()).toContain(`not a promise. ${note}`);
     expect(w.text()).not.toMatch(/\.Checked/);                  // a space before it, whatever comes before
     w.unmount();
     // not enough checked data: no note
@@ -290,7 +340,7 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w2.get('[data-test="win-nodata"]').text()).toBe('Checking…');
     expect(w2.find('[data-test="win-p"]').exists()).toBe(false);
     expect(w2.get('button[data-test="win"]').text()).not.toMatch(/\d%/);
-    expect(w2.text()).toContain('Compared with a usual 2 hours in shooting light. A rough guide, not a promise.');
+    expect(w2.find('[data-test="sits-explained"]').exists()).toBe(false);
     expect(w2.text()).not.toContain('The % is');
     w2.unmount();
     // a stale % sent while the server says it isn't reliable (show_pct false) still never shows
@@ -312,6 +362,17 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w4b.get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
     expect(w4b.text()).not.toContain('Not enough data');
     w4b.unmount();
+    // activity swings: the server's range sits small under the past record (hybrid card), never "Not reliable yet" with it
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: true, windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, pct_low: 15, pct_high: 43, ratio: 1.9, headline: 'record', record_hits: 4, record_sits: 12 }] } as any;
+    const w4c = await show();
+    expect(w4c.get('[data-test="win-range"]').text()).toBe('about 15–43%');
+    expect(w4c.get('[data-test="win-record"]').text()).toBe('4 of 12');
+    expect(w4c.text()).not.toContain('Not reliable yet');
+    expect(w4c.find('[data-test="win-nodata"]').exists()).toBe(false);
+    w4c.unmount();
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: false, windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
     // ... unless the server says its first check is still running (self_check.pending)
     (forecast as any).self_check = { pending: true, checked_at: null, eta_minutes: 1 };
     const w5 = await show();
@@ -328,7 +389,7 @@ test('best sits: the % is big in its own right column, vertically centered; no-%
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
   expect(css).toMatch(/\.win-pct \{\s*font-size: 30px;\s*font-weight: 800;/);
   expect(css).toMatch(/@media \(max-width: 360px\) \{[^}]*\}\s*\.win-pct \{\s*font-size: 28px;/);
-  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 80px;\s*text-align: right;/);
+  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 92px;\s*text-align: right;/);
   // the no-% reason ("More weeks needed") is small, two short lines at most, never a headline
   expect(css).toMatch(/\.win-nodata \{\s*max-width: 6\.2em;[^}]*font-size: 12px;/);
 });
@@ -651,7 +712,7 @@ test('regression: after pairing another server, the old server\'s forecast is no
 
 test('an agreed http server: no dialogs, even across visits and outages; the "Not encrypted" note is on the Server screen only (A12)', async () => {
   down.add('https:');
-  await pair(manualPairing('http://192.168.1.20:8080', 'test-token'), { confirmInsecure: async () => true });
+  await pair(manualPairing('http://192.168.50.20:8080', 'test-token'), { confirmInsecure: async () => true });
   enterHooks.length = 0;
   const w = await show();
   expect(w.text()).not.toContain('Not encrypted');
@@ -733,7 +794,7 @@ test('offline: the property and camera choices still show, from the saved list',
 
 test('a guest with one property: the Cameras picker lists its cameras, "All cameras" first, no property choice', async () => {
   down.add('https:');
-  await pair(manualPairing('http://192.168.1.20:8080', 'chs_test-share-token'), { confirmInsecure: async () => true });
+  await pair(manualPairing('http://192.168.50.20:8080', 'chs_test-share-token'), { confirmInsecure: async () => true });
   properties = { status: 200, body: [twoProps[0]] };
   const w = await show();
   expect(w.text()).not.toContain('Not encrypted');
@@ -962,4 +1023,448 @@ test('I was at a camera: starts on the picked camera; Cancel closes it without s
   expect(posts).toEqual([]);
   forecastPick.propertyId = undefined;
   forecastPick.cameraId = undefined;
+});
+
+test('no location set: a banner names it; the owner gets "Set the location", a share key only the words', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; delete (forecast as any).location_missing; });
+  (forecast as any).location_missing = true;
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras’ location…',
+    windows: [{ start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const b = w.get('[data-test="no-location"]');
+  expect(b.text()).toContain('Location & time');
+  expect(b.find('[data-test="set-location"]').exists()).toBe(true);
+  expect(w.get('[data-test="win-nodata"]').text()).toBe('Location needed');
+  expect(w.text()).not.toContain('Not reliable yet');
+  expect(w.find('[data-test="pct-note"]').exists()).toBe(false);          // said once, in the banner
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, windows: [] } as any;   // no weather: no sits at all
+  const w0 = await show();
+  expect(w0.get('[data-test="no-sits-location"]').text()).toContain('until the location is set');
+  expect(w0.text()).not.toContain('No good windows in shooting light');
+  w0.unmount();
+  mounted.splice(mounted.indexOf(w0), 1);
+  w.unmount();
+  mounted.splice(mounted.indexOf(w), 1);
+  await pair(manualPairing(URL_, 'chs_test-share-token'));
+  const g = await show();
+  expect(g.get('[data-test="no-location"]').text()).toContain('owner hasn’t set');
+  expect(g.find('[data-test="set-location"]').exists()).toBe(false);
+});
+
+test('F10: pct_reason no_location alone (no location_missing field) still shows "Set the location", never "More weeks needed"', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; delete (forecast as any).location_missing; });
+  delete (forecast as any).location_missing;
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras’ location…',
+    windows: [{ start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  expect(w.get('[data-test="set-location"]').text()).toContain('Set the location');
+  expect(w.get('[data-test="win-nodata"]').text()).toBe('Location needed');
+  expect(w.text()).not.toContain('More weeks needed');
+  expect(w.text()).not.toContain('Not reliable yet');
+});
+
+describe('the no-location banner matches what is under it (M1, L5, L8)', () => {
+  const sit = (h: number, extra: Record<string, unknown> = {}) => ({ start: `${TOMORROW}T${String(h).padStart(2, '0')}:00:00`, end: `${TOMORROW}T${String(h + 2).padStart(2, '0')}:00:00`, p: 0.5, pct: 53, ratio: 4, ...extra });
+  /** Made-up: three properties, a location on one only; the sits (with percentages) are that one's. */
+  function mixed(windows = [sit(6, { property_id: 2, property: 'Home place' }), sit(16, { property_id: 2, property: 'Home place' })]) {
+    const saved = { deer: forecast.animals.deer_all, props: (forecast as any).properties };
+    onTestFinished(() => {
+      forecast.animals.deer_all = saved.deer;
+      (forecast as any).properties = saved.props;
+      delete (forecast as any).location_missing;
+      if (saved.props === undefined) delete (forecast as any).properties;
+    });
+    (forecast as any).location_missing = true;
+    (forecast as any).properties = [
+      { property_id: 1, name: 'West Fork', location_set: false, cameras: [] },
+      { property_id: 2, name: 'Home place', location_set: true, cameras: [] },
+      { property_id: 3, name: 'North ridge', location_set: false, cameras: [] },
+    ];
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: true, windows } as any;
+  }
+
+  test('a location on one of three properties: the banner names the two without, and does not say "no forecast" above sits with percentages', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const words = w.get('[data-test="no-location-words"]').text();
+    expect(words).toContain('No location set for West Fork and North ridge');
+    expect(words).toContain('The forecast below is for Home place.');
+    expect(words).not.toContain('Until then there’s no forecast for the coming week');
+    expect(w.findAll('[data-test="win"]')).toHaveLength(2);
+    expect(w.findAll('[data-test="win-p"]').map((p) => p.text())).toEqual(['53%', '53%']);
+    expect(w.find('[data-test="set-location"]').exists()).toBe(true);
+    expect(w.find('[data-test="sits-explained"]').exists()).toBe(true);
+  });
+
+  test('the same with a share key: the owner is named as the one to set it, no button', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    const words = w.get('[data-test="no-location-words"]').text();
+    expect(words).toContain('The server’s owner hasn’t set the location for West Fork and North ridge yet');
+    expect(words).toContain('The forecast below is for Home place.');
+    expect(w.find('[data-test="set-location"]').exists()).toBe(false);
+  });
+
+  test('no location anywhere and no sits: "no forecast for the coming week" is true, and nothing explains numbers that are not there (L8)', async () => {
+    mixed([]);
+    (forecast as any).properties = [{ property_id: 1, name: 'Home place', location_set: false, cameras: [] }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.get('[data-test="no-location-words"]').text()).toContain('Until then there’s no forecast for the coming week.');
+    expect(w.get('[data-test="no-sits-location"]').text()).toContain('No sits until the location is set');
+    expect(w.find('[data-test="sits-explained"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('Compared with a usual 2 hours');
+    expect(w.text()).not.toContain('the sits it rated best');
+  });
+
+  test('every property has its location: no banner at all', async () => {
+    mixed();
+    (forecast as any).location_missing = false;
+    (forecast as any).properties = [{ property_id: 2, name: 'Home place', location_set: true, cameras: [] }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="no-location"]').exists()).toBe(false);
+  });
+
+  test('Set the location in the app: opens Location & time, and the forecast is asked for again once the settings close', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const before = forecastAsked;
+    serverPage.closed = true;
+    await w.get('[data-test="set-location"]').trigger('click');
+    await flushPromises();
+    expect(serverPage.opened).toEqual([{ url: `${URL_}/app-signin`, section: 'location' }]);
+    expect(forecastAsked).toBe(before + 1);
+    expect(alerts).toEqual([]);
+  });
+
+  test('Set the location in the web app (a new tab): the forecast is not asked for until this page is looked at again (L5)', async () => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const before = forecastAsked;
+    serverPage.closed = false;
+    await w.get('[data-test="set-location"]').trigger('click');
+    await flushPromises();
+    expect(serverPage.opened).toHaveLength(1);
+    expect(forecastAsked).toBe(before); // nothing has been set yet
+    // away in the settings tab, then back
+    const see = (v: 'hidden' | 'visible') => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    onTestFinished(() => see('visible'));
+    see('hidden');
+    await flushPromises();
+    expect(forecastAsked).toBe(before);
+    see('visible');
+    await flushPromises();
+    expect(forecastAsked).toBe(before + 1);
+    // once only
+    see('hidden');
+    see('visible');
+    await flushPromises();
+    expect(forecastAsked).toBe(before + 1);
+  });
+
+  test.each([
+    ['a server too old to open its settings', () => { signinStatus = 404; }, "Couldn't open the server's settings", /too old to open its settings here/],
+    ['a server error', () => { signinStatus = 500; }, "Couldn't open the server's settings", /The server had a problem/],
+    ['the page failing to open', () => { serverPage.fails = new Error('Failed to fetch'); }, "Couldn't open the server's settings", /Couldn't reach the server/],
+  ])('Set the location with %s: its own words, and the button works again (L5)', async (_what, arrange, header, message) => {
+    mixed();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    arrange();
+    const before = forecastAsked;
+    await w.get('[data-test="set-location"]').trigger('click');
+    await flushPromises();
+    expect(alerts.map((a) => a.header)).toEqual([header]);
+    expect(alerts[0].message).toMatch(message);
+    expect(forecastAsked).toBe(before);
+    expect(w.get('[data-test="set-location"]').attributes('disabled')).toBeUndefined();
+  });
+});
+
+describe('"Checked through": the server\'s note under the best sits', () => {
+  const NOTE = "Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after its next card pull.";
+  const REGS = "Shooting hours shown are approximate: check your state's regulations.";
+  function withFit(fields: Record<string, unknown>) {
+    const savedNotes = forecast.notes;
+    onTestFinished(() => {
+      for (const k of ['fit_through', 'fit_hours_left_out', 'cameras_left_out', 'fit_note']) delete (forecast as any)[k];
+      forecast.notes = savedNotes;
+    });
+    Object.assign(forecast, fields);
+  }
+
+  test('a server that sends it: one small line under the sits, outside the cards, and not repeated in Notes', async () => {
+    withFit({ fit_through: '2026-12-12T17:00:00', fit_hours_left_out: 212, cameras_left_out: 1, fit_note: NOTE, notes: [REGS, NOTE] });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const line = w.get('[data-test="fit-note"]');
+    expect(line.text()).toBe(NOTE);
+    expect(line.classes()).toEqual(expect.arrayContaining(['small', 'muted', 'fit-note']));
+    // not inside a best-sit card, and after the cards
+    expect(line.element.closest('[data-test="win"]')).toBeNull();
+    const card = w.get('[data-test="win"]').element;
+    expect(card.compareDocumentPosition(line.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(w.text().split(NOTE)).toHaveLength(2); // said once on the whole page
+    expect(w.text()).toContain(REGS);             // the regulations note stays
+  });
+
+  test('a share key sees the same line (it is the server\'s to send or not)', async () => {
+    withFit({ fit_note: NOTE });
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    expect(w.get('[data-test="fit-note"]').text()).toBe(NOTE);
+  });
+
+  test('a server that does not send it (v0.1.42): no line, and the page is as before', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-note"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="win"]').length).toBeGreaterThan(0);
+    expect(w.text()).toContain(REGS);
+  });
+
+  test.each([
+    ['null', null], ['an empty string', ''], ['spaces', '   '], ['a number', 42], ['a list', ['x']], ['an object', { a: 1 }], ['true', true],
+  ])('fit_note that is %s: no line and nothing odd on the page', async (_what, v) => {
+    withFit({ fit_note: v, fit_through: 'whenever', fit_hours_left_out: 'many', cameras_left_out: -1 });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-note"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="win"]').length).toBeGreaterThan(0);
+    expect(w.text()).not.toMatch(/\bNaN\b|Invalid Date|\bundefined\b|\[object Object\]/);
+  });
+
+  test('the line has a clear 8 to 12 px above it under another note: neither squeezed nor a 28px hole (two paddings)', () => {
+    const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
+    const pad = +/\.pad \{\s*padding: (\d+)px;/.exec(readFileSync('src/theme/app.css', 'utf8'))![1];
+    const m = /\.pad \+ \.fit-note \{[^}]*margin-top: (-?\d+)px;/.exec(css);
+    expect(m).not.toBeNull();
+    const gap = 2 * pad + +m![1]; // the note above's bottom padding + this line's top padding + the margin
+    expect(gap).toBeGreaterThanOrEqual(8);
+    expect(gap).toBeLessThanOrEqual(12);
+  });
+});
+
+describe('Upload photos from the Forecast screen (asked for from real use)', () => {
+  test('the admin access key: a button in the title bar opens Upload photos; the best sits are not pushed down', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const b = w.get('[data-test="upload-shortcut"]');
+    expect(b.attributes('aria-label')).toBe('Upload photos');
+    expect(b.text()).toBe('Upload');
+    expect(b.find('svg').exists()).toBe(true);
+    // in the title bar (the actions slot), before Server: nothing is added to the page above the sits
+    const actions = b.element.parentElement!;
+    expect([...actions.children].slice(0, 2).map((c) => c.getAttribute('data-test'))).toEqual(['upload-shortcut', 'server-button']);
+    pushed.length = 0;
+    await b.trigger('click');
+    expect(pushed).toEqual(['/forecast/upload']); // a push: Back on Upload photos comes back to the forecast
+    // the Server button is as it was
+    expect(w.get('[data-test="server-button"]').text()).toBe('Server');
+    // two buttons beside the title: the page is marked so the title gives up side space (at 360 px it read "Fore…")
+    expect(w.find('.two-actions').exists()).toBe(true);
+  });
+
+  test('one button beside the title (a share key): the title keeps its usual space', async () => {
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    expect(w.find('[data-test="server-button"]').exists()).toBe(true);
+    expect(w.find('.two-actions').exists()).toBe(false);
+  });
+
+  test('never for a share key, with no server connected, or once the server has refused the key', async () => {
+    let w = await show(); // not paired
+    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+    w.unmount();
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    w = await show();
+    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+    expect(w.find('[data-test="server-button"]').exists()).toBe(true);
+    w.unmount();
+    await pair(manualPairing(URL_, 'test-token'));
+    refuse = 401;
+    w = await show();
+    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+  });
+});
+
+describe('Took the camera down (mirror of the server\'s visit form; made-up data)', () => {
+  const HINT = 'Took that camera down? Log it and the check catches up.';
+  const NOTE = "Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after its next card pull.";
+  const TWO = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [{ camera: 'cam-a', name: 'Feeder' }, { camera: 'cam-b', name: 'Ridge' }] }] };
+  const withFields = (over: Record<string, unknown>) => {
+    const keys = Object.keys(over);
+    Object.assign(forecast, over);
+    onTestFinished(() => keys.forEach((k) => delete (forecast as any)[k]));
+  };
+  const kindsOf = (f: any) => f.findAll('[data-test="visit-kind"] button').map((b: any) => b.text());
+
+  test('a server that does not take it (v0.1.42: no fit_hint field): the choice is not offered, the form is as before', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    await w.get('[data-test="log-visit"]').trigger('click');
+    expect(kindsOf(w.get('[data-test="visit-form"]'))).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Something else']);
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+  });
+
+  test.each([
+    ['no property list (404)', { status: 404, body: {} }],
+    ['a property with no cameras', { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [] }] }],
+    ['junk instead of a list', { status: 200, body: { properties: 'nope' } }],
+  ])('no camera to pick (%s): the choice would be a dead end, so it is left out, also from Log it', async (_n, answer) => {
+    withFields({ fit_through: '2026-12-12T00:00:00', fit_note: NOTE, fit_hint: HINT });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = answer as typeof properties;
+    const w = await show();
+    if (w.find('[data-test="fit-hint-log"]').exists()) await w.get('[data-test="fit-hint-log"]').trigger('click');
+    else await w.get('[data-test="log-visit"]').trigger('click');
+    await flushPromises();
+    const f = w.get('[data-test="visit-form"]');
+    expect(kindsOf(f)).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Something else']);
+    expect(f.find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false);
+  });
+
+  test('a server that takes it (fit_hint sent, even null): offered in the server\'s order and words; a camera must be picked', async () => {
+    withFields({ fit_hint: null });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false); // null: nothing to say
+    await w.get('[data-test="log-visit"]').trigger('click');
+    const f = w.get('[data-test="visit-form"]');
+    expect(kindsOf(f)).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Took the camera down', 'Something else']);
+    expect(f.find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false); // nothing picked for you
+    await f.findAll('[data-test="visit-kind"] button').find((b) => b.text() === 'Took the camera down')!.trigger('click');
+    // "Several cameras" is not one camera
+    await f.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Several cameras')!.trigger('click');
+    await f.get('[data-test="visit-save"]').trigger('click');
+    expect(f.get('[data-test="visit-problem"]').text()).toBe('Pick the camera you took down.');
+    expect(posts).toEqual([]);
+    await f.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Ridge')!.trigger('click');
+    await f.get('[data-test="visit-save"]').trigger('click');
+    await flushPromises();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ camera: 'cam-b', property_id: 1, kind: 'removed' });
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
+  });
+
+  test('the server\'s hint is shown as sent under its checked-through line, and Log it opens the form with the choice picked', async () => {
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: HINT });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    expect(w.get('[data-test="fit-note"]').text()).toBe(NOTE); // unchanged
+    expect(w.get('[data-test="fit-hint-words"]').text()).toBe(HINT);
+    // right under the note, in the same card (not above the sits)
+    expect(w.get('[data-test="fit-note"]').element.nextElementSibling).toBe(w.get('[data-test="fit-hint"]').element);
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
+    await w.get('[data-test="fit-hint-log"]').trigger('click');
+    await flushPromises();
+    const f = w.get('[data-test="visit-form"]');
+    expect(f.get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
+    // Cancel is a way back; the Activity row then opens the form with nothing picked
+    await f.get('[data-test="visit-cancel"]').trigger('click');
+    await w.get('[data-test="log-visit"]').trigger('click');
+    expect(w.get('[data-test="visit-form"]').find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false);
+    // and Log it while the form is already open picks it there too
+    await w.get('[data-test="fit-hint-log"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="visit-form"]').get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
+  });
+
+  test('a share key never sees the hint or Log it, whatever a server sends', async () => {
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: HINT });
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    expect(w.get('[data-test="fit-note"]').text()).toBe(NOTE);
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('log it');
+    expect(w.find('[data-test="log-visit"]').exists()).toBe(false);
+  });
+
+  test.each([[5], [''], ['   '], ['…'], [{}], [[]], [true], [0]])('a junk hint (%j) shows nothing, and the choice is still offered (the field is there)', async (junk) => {
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: junk });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+    expect(w.text()).not.toMatch(/undefined|\[object Object\]|\bnull\b|\btrue\b/);
+    await w.get('[data-test="log-visit"]').trigger('click');
+    expect(kindsOf(w.get('[data-test="visit-form"]'))).toContain('Took the camera down');
+  });
+
+  test('a hint with no checked-through line to sit under is not shown; a very long one is cut, never sideways', async () => {
+    withFields({ fit_hint: HINT });
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show();
+    expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+    w.unmount();
+    withFields({ fit_through: '2026-12-12T17:00:00', fit_note: NOTE, fit_hint: 'Log it. '.repeat(200) });
+    w = await show();
+    const words = w.get('[data-test="fit-hint-words"]').text();
+    expect(words.length).toBeLessThanOrEqual(300);
+    expect(words).toMatch(/…$/);
+  });
+
+  test('the server turns the visit down: its own words are shown, the form stays open with what was entered', async () => {
+    withFields({ fit_hint: null });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = TWO;
+    const w = await show();
+    await w.get('[data-test="log-visit"]').trigger('click');
+    const f = w.get('[data-test="visit-form"]');
+    await f.findAll('[data-test="visit-kind"] button').find((b) => b.text() === 'Took the camera down')!.trigger('click');
+    await f.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Ridge')!.trigger('click');
+    refillRefuses = { status: 422, detail: 'That date is in the future, so the camera can’t have been taken down then. Check the year.' };
+    await f.get('[data-test="visit-save"]').trigger('click');
+    await flushPromises();
+    expect(alerts.at(-1)?.header).toBe("Couldn't save the visit");
+    expect(alerts.at(-1)?.message).toContain('That date is in the future, so the camera can’t have been taken down then. Check the year.');
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(true);
+    expect(w.get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
+    // junk in place of words: still a plain message, never "[object Object]"
+    refillRefuses = { status: 422, detail: [{ loc: ['body', 'kind'], msg: 'String should match pattern' }] };
+    await f.get('[data-test="visit-save"]').trigger('click');
+    await flushPromises();
+    expect(String(alerts.at(-1)?.message)).not.toMatch(/\[object Object\]|undefined/);
+  });
+});
+
+test('last 4 weeks on the page: big recent count, season small, one plain note said once, numbered notes only for cards without a record, per-window reason', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; });
+  const at = (h: number) => ({ start: `${TOMORROW}T${String(h).padStart(2, '0')}:00:00`, end: `${TOMORROW}T${String(h + 2).padStart(2, '0')}:00:00` });
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'not_reliable', windows: [
+    { ...at(6), p: null, pct: null, ratio: 3, headline: 'record', record_hits: 14, record_sits: 28, record_period: 'recent', record_through: '2026-12-19', season_hits: 36, season_sits: 85, record_basis: 'Seen on 14 of the 28 days your cameras ran 6–8 AM in the 4 weeks through Dec 19.' },
+    { ...at(16), p: null, pct: null, ratio: 2, headline: 'record', record_hits: 4, record_sits: 12, record_period: 'season', record_through: '2026-11-12', season_hits: 4, season_sits: 12, record_basis: 'Seen on 4 of the 12 past days your cameras ran 4–6 PM this season, through Nov 12.' },
+    { ...at(10), p: null, pct: null, ratio: 1.5, headline: 'reason', record_hits: null, record_sits: null, record_period: null, record_reason: 'Only 2 past days with your cameras running 10 AM–12 PM this season: a record takes 3.', pct_reason: 'no_location' },
+  ] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const cards = w.findAll('[data-test="win"]');
+  expect(cards[0].get('[data-test="win-record"]').text()).toBe('14 of 28');
+  expect(cards[0].get('[data-test="win-season"]').text()).toBe('36 of 85 this season');
+  expect(cards[1].get('[data-test="win-caption"]').text()).toBe('days deer came this season');
+  expect(cards[1].text()).not.toContain('4 weeks');
+  expect(cards[2].get('[data-test="win-nodata"]').text()).toBe('Location needed');   // the sit's own pct_reason
+  for (const c of cards) expect(c.text()).not.toContain('Not reliable yet');
+  const note = w.get('[data-test="recent-note"]').text();
+  expect(note).toContain('last 4 weeks, through Dec 19, not next week’s odds');
+  expect(w.text().split('not next week’s odds')).toHaveLength(2);   // said once
+  const nums = w.get('[data-test="record-notes"]').text();
+  expect(nums).toContain('3. Only 2 past days');
+  expect(nums).not.toContain('Seen on 14');
 });

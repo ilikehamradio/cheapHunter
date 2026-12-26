@@ -126,7 +126,7 @@ test('a pasted setup link without the dashes opens the canonical link; canceling
 
 test('an http setup link is refused, with the reason', async () => {
   const w = await show();
-  await paste(w, 'http://192.168.1.20/setup?code=ABC-DEF-GHJ');
+  await paste(w, 'http://192.168.50.20/setup?code=ABC-DEF-GHJ');
   expect(alerts.at(-1)?.header).toBe('Setup link not opened');
   expect(alerts.at(-1)?.message).toMatch(/plain http/);
   expect(opened).toEqual([]);
