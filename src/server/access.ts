@@ -1,0 +1,177 @@
+/**
+ * Settings › Sharing & access and Backup & restore in the server shell: the server's address, the admin access key
+ * (asked for only when the owner taps Show, kept in memory only, gone when the screen is left), a new access key,
+ * making a backup and restoring one. Only the server shell uses this.
+ *
+ * Secrets: the access key and backup passwords are never logged, stored in the browser or put in an address.
+ */
+import { HttpError, getJson, postJson, putJson } from '../lib/platform/http';
+import { authHeaders, COOKIE_SESSION, SHELL_HEADER } from '../lib/chf/transport';
+
+export const ACCESS_ROUTES = [
+  'GET /web/api/pairing',
+  'POST /web/api/pairing/rotate',
+  'GET /web/api/admin/settings',
+  'PUT /web/api/admin/settings',
+  'POST /web/api/admin/backup',
+  'POST /web/api/admin/restore',
+] as const;
+
+const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+// ---------------------------------------------------------------- the server's address
+
+export type Address = { url: string; warning: string };
+
+export function normalizeAddress(raw: unknown): Address {
+  const r = obj(raw);
+  return { url: text(obj(r.values).public_url), warning: text(obj(r.warnings).public_url) };
+}
+
+/** What was typed as the address: the cleaned address ('' clears it), or the problem in plain words. */
+export function checkAddress(v: string): { url: string } | { problem: string } {
+  const t = String(v ?? '').trim().replace(/(?<=[^/:])\/+$/, '');
+  if (!t) return { url: '' };
+  if (t.length > 300) return { problem: 'That address is too long.' };
+  if (/\s/.test(t)) return { problem: 'An address has no spaces. It looks like https://forecast.example.com.' };
+  const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`;
+  if (!/^https?:\/\//i.test(full)) return { problem: 'The address must start with https:// (or http://).' };
+  try {
+    const u = new URL(full);
+    if (!u.hostname || u.username || u.password) return { problem: 'That isn’t an address a phone can open. It looks like https://forecast.example.com.' };
+  } catch {
+    return { problem: 'That isn’t an address a phone can open. It looks like https://forecast.example.com.' };
+  }
+  return { url: full };
+}
+
+// ---------------------------------------------------------------- the admin access key
+
+/** The key as the server gave it when the owner asked to see it, or why it isn't shown. */
+export type KeyAnswer = { key: string } | { hidden: string };
+
+export const KEY_DEVICE = 'This device is signed in with its own key, so your admin access key isn’t shown here. Open this page where you signed in with the access key itself.';
+
+export function normalizeKey(raw: unknown): KeyAnswer {
+  const r = obj(raw), key = text(r.token);
+  if (key && key.length <= 300 && !/\s/.test(key)) return { key };
+  if (r.device === true || r.in_app === true) return { hidden: KEY_DEVICE };
+  return { hidden: 'The server didn’t send the key. Try again in a minute.' };
+}
+
+// ---------------------------------------------------------------- backup and restore
+
+export const MIN_PASSWORD = 8;
+export const MAX_BACKUP_BYTES = 2 * 1024 ** 3;
+
+/** The two password boxes of "Protect with a password": '' when fine, else what to fix. */
+export function passwordProblem(on: boolean, a: string, b: string): string {
+  if (!on) return '';
+  if (a.length < MIN_PASSWORD) return `Use a password of at least ${MIN_PASSWORD} characters, or turn the password off.`;
+  if (a.length > 1024) return 'That password is too long.';
+  if (a !== b) return 'The two passwords don’t match.';
+  return '';
+}
+
+/** The file picked to restore: '' when it can be sent, else what's wrong. */
+export function fileProblem(f: { size: number } | null | undefined): string {
+  if (!f) return 'Choose the backup file first.';
+  if (!(f.size > 0)) return 'That file is empty. Choose the backup file.';
+  if (f.size > MAX_BACKUP_BYTES) return 'That file is too large to be a backup of this server (over 2 GB).';
+  return '';
+}
+
+/** A safe file name from the server's Content-Disposition, or a plain default. */
+export function backupName(disposition: string | null | undefined, protectedByPassword: boolean): string {
+  const m = /filename="?([A-Za-z0-9][A-Za-z0-9._-]{0,120})"?/.exec(disposition ?? '');
+  return m ? m[1] : `cheaphunter-forecast-backup${protectedByPassword ? '.enc' : '.tar.gz'}`;
+}
+
+/** UTF-8 text as base64 (the restore's X-Backup-Password header: never in the address). */
+export function b64(s: string): string {
+  let bin = '';
+  for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+export type Restored = { restarting: boolean };
+
+/** Why a restore was refused, in plain words (a password asked for, a wrong one, or the server's own reason). */
+export function restoreProblem(status: number, body: unknown): string {
+  const b = obj(body);
+  if (b.password === 'needed') return 'This backup is protected with a password. Type it under “Backup password” and press Restore again.';
+  if (b.password === 'wrong') return 'That password isn’t right for this backup. Check it (capital letters matter) and try again.';
+  if (status === 401) return 'You were signed out. Sign in again, then try once more.';
+  if (status === 413) return 'That file is too large to be a backup of this server.';
+  const d = text(b.detail);
+  return `Couldn’t restore${d ? `: ${d.replace(/\.$/, '')}` : ` (the server said HTTP ${status})`}. Nothing on this server was changed.`;
+}
+
+// ---------------------------------------------------------------- the calls
+
+type Fetch = typeof fetch;
+
+export function createAccessClient(base: string, http = { getJson, postJson, putJson }, doFetch: Fetch = (...a) => fetch(...a)) {
+  const at = (path: string) => base.replace(/\/+$/, '') + '/web/api' + path;
+  const opts = (timeoutMs = 30000) => ({ headers: authHeaders(COOKIE_SESSION), timeoutMs });
+  return {
+    async address(): Promise<Address> {
+      return normalizeAddress(await http.getJson(at('/admin/settings'), opts()));
+    },
+    async saveAddress(url: string): Promise<Address> {
+      return normalizeAddress(await http.putJson(at('/admin/settings'), { public_url: url }, opts()));
+    },
+    /** Only when the owner taps Show. */
+    async showKey(): Promise<KeyAnswer> {
+      return normalizeKey(await http.getJson(at('/pairing'), opts()));
+    },
+    /** A new access key: the server signs this browser in with it by itself (its cookie); the old one stops working. */
+    async newKey(): Promise<void> {
+      await http.postJson(at('/pairing/rotate'), {}, opts());
+    },
+    /** Make a backup and hand back the file (the password goes in the request body, used for this file only). */
+    async backup(password: string): Promise<{ blob: Blob; name: string }> {
+      const r = await doFetch(at('/admin/backup'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', [SHELL_HEADER]: '1' },
+        body: JSON.stringify({ password }),
+      });
+      if (!r.ok) {
+        let d: unknown;
+        try {
+          d = await r.json();
+        } catch {
+          // no JSON body
+        }
+        throw new HttpError(r.status, text(obj(d).detail) || undefined);
+      }
+      const blob = await r.blob();
+      if (!blob.size) throw new Error('The server sent an empty file. Try again.');
+      return { blob, name: backupName(r.headers.get('content-disposition'), !!password) };
+    },
+    /** Upload a backup to replace everything on this server. Throws a plain sentence when it is refused. */
+    async restore(file: Blob, password: string): Promise<Restored> {
+      let r: Response;
+      try {
+        r = await doFetch(at('/admin/restore'), {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Restore-Confirm': 'replace-everything', 'X-Backup-Password': b64(password), [SHELL_HEADER]: '1' },
+          body: file,
+        });
+      } catch {
+        throw new Error('Couldn’t reach the server. Nothing was changed. Check it’s running, then try again.');
+      }
+      let body: unknown;
+      try {
+        body = await r.json();
+      } catch {
+        body = null;
+      }
+      if (!r.ok || obj(body).ok !== true) throw new Error(restoreProblem(r.status, body));
+      return { restarting: obj(body).restarting === true };
+    },
+  };
+}

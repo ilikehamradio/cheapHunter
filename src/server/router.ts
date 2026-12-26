@@ -25,6 +25,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/settings/phone', component: () => import('./views/ConnectPage.vue'), meta: { admin: true } },
   { path: '/settings/cameras', component: () => import('./views/PlacesPage.vue'), meta: { admin: true } },
   { path: '/settings/location', component: () => import('./views/LocationPage.vue'), meta: { admin: true } },
+  { path: '/settings/sharing', component: () => import('./views/SharingPage.vue'), meta: { admin: true } },
+  { path: '/settings/backup', component: () => import('./views/BackupPage.vue'), meta: { admin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/forecast' },
 ];
 

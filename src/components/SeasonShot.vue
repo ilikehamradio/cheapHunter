@@ -155,7 +155,10 @@ defineExpose({ retry: load });
 }
 .shot {
   position: relative;
-  display: block;
+  /* a column from the top: in a card stretched to its row, the picture stays at the top (a button centers by itself) */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
   width: 100%;
   padding: 0;
   text-align: left;
@@ -254,6 +257,7 @@ defineExpose({ retry: load });
 }
 .nophoto .badge {
   position: static;
+  align-self: flex-start;
   display: inline-block;
   margin: 0 6px;
   border-radius: 10px;

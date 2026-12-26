@@ -137,7 +137,6 @@ onIonViewDidLeave(() => {
 });
 
 const address = computed(() => code.value?.url || origin());
-const usualPage = () => location.assign('/#settings/phone');
 </script>
 
 <template>
@@ -189,7 +188,7 @@ const usualPage = () => location.assign('/#settings/phone');
 
     <UiSection title="More">
       <UiRow label="Share with a hunting buddy" sub="A read-only key: they can look, not change anything" icon="share-variant-outline" data-test="connect-share" @click="router.push('/forecast/share')" />
-      <UiRow label="The server’s address and access key" sub="Opens the server’s usual page. You stay signed in." icon="key-outline" data-test="connect-usual" @click="usualPage" />
+      <UiRow label="The server’s address and access key" sub="Sharing &amp; access" icon="key-outline" data-test="connect-usual" @click="router.push('/settings/sharing')" />
     </UiSection>
   </AppPage>
 </template>

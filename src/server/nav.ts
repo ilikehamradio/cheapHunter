@@ -25,8 +25,8 @@ export const SERVER_SECTIONS: { id: string; label: string; icon: string; sub: st
   { id: 'cameras', label: 'Cameras & properties', icon: 'cctv', sub: 'Names, locations, rut dates, trips to your cameras', to: '/settings/cameras' },
   { id: 'location', label: 'Location & time', icon: 'map-marker-outline', sub: 'Where the weather is for, time zone, season dates', to: '/settings/location' },
   { id: 'animals', label: 'Animals', icon: 'paw', sub: 'Which animals live where your cameras are', to: '/settings/animals' },
-  { id: 'sharing', label: 'Sharing & access', icon: 'share-variant-outline', sub: 'Share keys, access key' },
-  { id: 'backup', label: 'Backup & restore', icon: 'content-save-outline', sub: 'Download a backup, restore, merge' },
+  { id: 'sharing', label: 'Sharing & access', icon: 'share-variant-outline', sub: 'Share keys, this server’s address, your access key', to: '/settings/sharing' },
+  { id: 'backup', label: 'Backup & restore', icon: 'content-save-outline', sub: 'Save everything to one file, or put it back', to: '/settings/backup' },
   { id: 'advanced', label: 'Advanced', icon: 'cog-outline', sub: 'How photos are checked and counted', to: '/settings/advanced' },
 ];
 
