@@ -264,7 +264,7 @@ test('no location set: says so and leads to Server settings', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   const r = w.get('[data-test="no-location"]');
-  expect(r.text()).toContain('No location set: no weather forecast');
+  expect(r.text()).toContain('No location set: no sunrise, sunset, weather or week forecast');
   expect(r.element.tagName).toBe('BUTTON');
 });
 

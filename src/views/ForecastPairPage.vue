@@ -307,10 +307,10 @@ async function check() {
 }
 
 /** The server's own web Settings, inside the app, signed in with a one-time code (never the key). Admin only. */
-async function settings() {
+async function settings(section = '') {
   busy.value = 'settings';
   try {
-    await openServerSettings();
+    await openServerSettings(section);
     void loadStatus(); // back from Server settings: e.g. photos waiting for a camera have one now
   } catch (e) {
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
@@ -519,7 +519,7 @@ const cameras = computed(() => {
           <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
         </button>
       </div>
-      <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no weather forecast" sub="Set it in Server settings → Location & time." data-test="no-location" @click="busy || settings()" />
+      <UiRow v-if="status.location_set === false" icon="alert-outline" label="No location set: no sunrise, sunset, weather or week forecast" sub="Tap to set your cameras’ location in Server settings → Location & time." data-test="no-location" @click="busy || settings('location')" />
       <UiRow
         v-if="waitingNote"
         icon="alert-outline"
