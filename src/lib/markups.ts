@@ -3,6 +3,7 @@
  * Waypoints are called "Spots" in the app; the code and the database keep the old name so
  * backups from any version restore.
  */
+import { colorOrNull, dateOrNull, latOrNull, lonOrNull, numberOrNull, outlineOrNull } from './backupClean';
 import { getDb, uid } from './db';
 import { normalizeFacing, normalizeFov } from './facing';
 import { cleanGame, gameKind, gameSubtype, gameSummary, NO_GAME, takenDate, withDefaultTakenAt, type GameFields } from './game';
@@ -97,20 +98,49 @@ export function parsePhotos(photos: string | null | undefined, photo?: string | 
   // a photo set through the old column only (older version, or data from before the list) still counts
   return photo && !list.includes(photo) ? [photo, ...list] : list;
 }
-const fromRow = (row: WaypointRow): Waypoint => {
-  const { photo, photos, game, game_subtype, game_other, weapon, weapon_other, antler_points, weight, weight_unit, taken_at, facing, fov, server_camera, server_id, ...r } = row;
+/** What a spot with no name shows as (a damaged saved spot; the app itself never saves one without a name). */
+export const NO_NAME = '(no name)';
+
+/** A date for a list row ("11/14/2026"), or '' when the saved value isn't a date: never "Invalid Date". */
+export function shortDate(ms: unknown): string {
+  const t = dateOrNull(ms);
+  return t !== null && t > 0 ? new Date(t).toLocaleDateString() : '';
+}
+
+/**
+ * A saved spot as the screens use it, or null when it can't be shown at all: its place isn't a number or isn't on
+ * the planet (a damaged row). Anything else that is wrong is set right, so no screen shows "NaN", "undefined" or
+ * "Invalid Date" or stops on it.
+ */
+const fromRow = (row: WaypointRow): Waypoint | null => {
+  const { photo, photos, game, game_subtype, game_other, weapon, weapon_other, antler_points, weight, weight_unit, taken_at, facing, fov, server_camera, server_id, ...raw } = row;
+  const lat = latOrNull(raw.lat);
+  const lon = lonOrNull(raw.lon);
+  if (lat === null || lon === null || typeof raw.id !== 'string') return null;
+  const icon = typeof raw.icon === 'string' && iconFor(raw.icon).id === raw.icon ? raw.icon : 'pin';
+  const r = {
+    id: raw.id,
+    name: typeof raw.name === 'string' && raw.name.trim() !== '' ? raw.name : NO_NAME,
+    icon,
+    color: colorOrNull(raw.color) ?? iconFor(icon).color,
+    lat,
+    lon,
+    notes: typeof raw.notes === 'string' ? raw.notes : null,
+    created: dateOrNull(raw.created) ?? 0,
+  };
+  const text = (v: unknown) => (typeof v === 'string' ? v : null);
   const g = cleanGame(r.icon, {
-    game: game ?? null,
-    gameSubtype: game_subtype ?? null,
-    gameOther: game_other ?? null,
-    weapon: weapon ?? null,
-    weaponOther: weapon_other ?? null,
-    antlerPoints: antler_points ?? null,
-    weight: weight ?? null,
+    game: text(game),
+    gameSubtype: text(game_subtype),
+    gameOther: text(game_other),
+    weapon: text(weapon),
+    weaponOther: text(weapon_other),
+    antlerPoints: numberOrNull(antler_points),
+    weight: numberOrNull(weight),
     weightUnit: weight_unit === 'kg' ? 'kg' : weight_unit === 'lb' ? 'lb' : null,
-    takenAt: taken_at ?? null,
+    takenAt: dateOrNull(taken_at),
   });
-  return { ...r, photos: parsePhotos(photos, photo), ...g, ...linkFields(r.icon, { facing, fov, serverCamera: server_camera, serverId: server_id }) };
+  return { ...r, photos: parsePhotos(text(photos), text(photo)), ...g, ...linkFields(r.icon, { facing, fov, serverCamera: server_camera, serverId: server_id }) };
 };
 /**
  * The facing and the forecast-camera link, cleaned: a facing is whole degrees 0-359 or null (any type); only a
@@ -155,7 +185,7 @@ export function spotSummary(w: Pick<Waypoint, 'icon'> & Partial<GameFields>): st
  */
 export function spotListLine(w: Pick<Waypoint, 'icon' | 'created'> & Partial<GameFields>, where: string): string {
   const taken = cleanGame(w.icon, w).takenAt;
-  return [spotSummary(w), where, taken == null ? new Date(w.created).toLocaleDateString() : ''].filter(Boolean).join(' · ');
+  return [spotSummary(w), where, taken == null ? shortDate(w.created) : ''].filter(Boolean).join(' · ');
 }
 
 /**
@@ -172,7 +202,8 @@ export function spotMatches(w: Waypoint, q: string): boolean {
 
 export async function listWaypoints() {
   const db = await getDb();
-  return (await db.all<WaypointRow>('SELECT * FROM waypoints ORDER BY created DESC')).map(fromRow);
+  // a damaged spot (no usable place) is left off every list and the map instead of breaking them
+  return (await db.all<WaypointRow>('SELECT * FROM waypoints ORDER BY created DESC')).map(fromRow).filter((w): w is Waypoint => w !== null);
 }
 
 export async function getWaypoint(id: string) {
@@ -261,7 +292,23 @@ export type Shape = { id: string; name: string; type: 'line' | 'polygon'; color:
 export async function listShapes(): Promise<Shape[]> {
   const db = await getDb();
   const rows = await db.all<any>('SELECT * FROM shapes ORDER BY created DESC');
-  return rows.map((r) => ({ ...r, coords: JSON.parse(r.coords) }));
+  const out: Shape[] = [];
+  for (const r of rows) {
+    // one area whose saved outline can't be read is left out, so the others still show on the list and the map
+    const type = r.type === 'line' || r.type === 'polygon' ? r.type : null;
+    const coords = type ? outlineOrNull(r.coords, type) : null;
+    if (!type || !coords || typeof r.id !== 'string') continue;
+    out.push({
+      id: r.id,
+      name: typeof r.name === 'string' && r.name.trim() !== '' ? r.name : NO_NAME,
+      type,
+      color: colorOrNull(r.color) ?? '#ffb300',
+      coords,
+      notes: typeof r.notes === 'string' ? r.notes : null,
+      created: dateOrNull(r.created) ?? 0,
+    });
+  }
+  return out;
 }
 
 export async function saveShape(name: string, type: Shape['type'], coords: [number, number][], color = '#ffb300') {

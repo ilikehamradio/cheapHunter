@@ -10,9 +10,10 @@
  * same way (a form POST), which stays signed in until the app ends the session (unpairing, pairing again).
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { openSystemScreen } from './systemScreen';
 
 type ServerPagePlugin = {
-  open(o: { url: string; code: string; title: string }): Promise<void>;
+  open(o: { url: string; code: string; title: string; section?: string }): Promise<void>;
   clear(o: { url: string }): Promise<void>;
 };
 
@@ -20,10 +21,15 @@ const ServerPage = registerPlugin<ServerPagePlugin>('ServerPage');
 
 const native = () => Capacitor.getPlatform() === 'android';
 
-/** Opens `url` (a POST of `code=<code>`). Resolves true once the in-app screen closes, false when it was a new tab. */
-export async function openServerPage(url: string, code: string, title: string): Promise<boolean> {
+/**
+ * Opens `url` (a POST of `code=<code>`, and `section=<word>` to open one Settings section first, e.g. "location").
+ * Resolves true once the in-app screen closes, false when it was a new tab.
+ */
+export async function openServerPage(url: string, code: string, title: string, section = ''): Promise<boolean> {
+  if (!/^[a-z]{0,20}$/.test(section)) section = '';
   if (native()) {
-    await ServerPage.open({ url, code, title });
+    // a slow screen (it signs in first): asked for once, never stacked (systemScreen.ts)
+    await openSystemScreen('server-page', () => ServerPage.open({ url, code, title, section }), { label: `Opening ${title}…` });
     return true;
   }
   const form = document.createElement('form');
@@ -37,6 +43,13 @@ export async function openServerPage(url: string, code: string, title: string): 
   field.name = 'code';
   field.value = code;
   form.appendChild(field);
+  if (section) {
+    const s = document.createElement('input');
+    s.type = 'hidden';
+    s.name = 'section';
+    s.value = section;
+    form.appendChild(s);
+  }
   document.body.appendChild(form);
   try {
     form.submit();

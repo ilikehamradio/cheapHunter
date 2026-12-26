@@ -131,7 +131,7 @@ const inside = (outer: SeasonVisit, v: SeasonVisit) => v.start >= outer.start &&
 
 /**
  * The season log as it will be once the server has the fix: only the one visit changes (moved to the picked animal,
- * checked by you, with the new count; gone from the animals for "No animal" and people). A new object: the old one
+ * checked by you, with the new count; gone from the animals for "Not an animal" and people). A new object: the old one
  * is kept to go back to. A visit that isn't there (already changed) leaves the log as it was.
  */
 export function applyFixLocally(s: Season, at: FixPlace, f: FixPick): Season {

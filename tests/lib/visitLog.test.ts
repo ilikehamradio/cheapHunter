@@ -60,3 +60,38 @@ test('the time box and what stops a save', () => {
   expect(visitProblem('c:a', new Date(2026, 11, 24, 14, 0), now)).toMatch(/future/);
   expect(visitProblem('c:a', new Date(2026, 11, 24, 12, 30), now)).toBeNull();
 });
+
+describe('Took the camera down (kind removed)', () => {
+  const now = new Date(2026, 11, 24, 12, 0);
+  test('offered only for a server that takes it, in the server\'s order', async () => {
+    const { visitKinds } = await import('../../src/lib/visitLog');
+    expect(visitKinds(true).map((k) => k.value)).toEqual(['card', 'refill', 'check', 'removed', 'other']);
+    expect(visitKinds(true).find((k) => k.value === 'removed')!.label).toBe('Took the camera down');
+    expect(visitKinds(false).map((k) => k.value)).toEqual(['card', 'refill', 'check', 'other']);
+  });
+  test('needs one camera: a property, "somewhere" or nothing picked says which camera, as the server does', () => {
+    for (const where of ['', 'p:1', 'any', 'c', 'x:cam', ' c:cam']) expect(visitProblem(where, now, now, 'removed'), where).toBe('Pick the camera you took down.');
+    expect(visitProblem('c:cam-a', now, now, 'removed')).toBeNull();
+    // the other checks still come first where they apply, and other kinds are as before
+    expect(visitProblem('c:cam-a', null, now, 'removed')).toBe('Pick when you were there.');
+    expect(visitProblem('c:cam-a', new Date(2026, 11, 24, 14, 0), now, 'removed')).toMatch(/future/);
+    for (const k of ['', 'card', 'refill', 'check', 'other'] as const) expect(visitProblem('p:1', now, now, k)).toBeNull();
+    expect(visitProblem('', now, now, 'card')).toBe('Pick the camera you were at.');
+  });
+  test('takenDownSupported: the field being there at all, never junk', async () => {
+    const { takenDownSupported, fitHint, normalizeForecast } = await import('../../src/lib/forecastServer');
+    const fc = (over: Record<string, unknown>) => normalizeForecast({ status: 'ok', animals: {}, hours: [], ...over });
+    expect(takenDownSupported(fc({}))).toBe(false);
+    expect(takenDownSupported(fc({ fit_hint: null }))).toBe(true);
+    expect(takenDownSupported(fc({ fit_hint: 'Log it.' }))).toBe(true);
+    expect(takenDownSupported(fc({ fit_hint: 5 }))).toBe(true);
+    for (const junk of [null, undefined, 5, 'x', [], true]) expect(takenDownSupported(junk)).toBe(false);
+    // the hint: only for the owner, only under a note, only real words
+    const note = 'Checked through Dec 12.';
+    expect(fitHint(fc({ fit_note: note, fit_hint: '  Log   it. ' }), true)).toBe('Log it.');
+    expect(fitHint(fc({ fit_note: note, fit_hint: 'Log it.' }), false)).toBeNull();
+    expect(fitHint(fc({ fit_hint: 'Log it.' }), true)).toBeNull();
+    for (const junk of [null, 5, '', ' ', '...', {}, [], true]) expect(fitHint(fc({ fit_note: note, fit_hint: junk }), true)).toBeNull();
+    for (const junk of [null, undefined]) expect(fitHint(junk, true)).toBeNull();
+  });
+});

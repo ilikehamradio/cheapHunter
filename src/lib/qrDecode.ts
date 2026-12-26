@@ -5,9 +5,9 @@
  * native code throws and the whole app crashes, which no JavaScript try/catch can stop. The photo comes from @capacitor/camera, which the
  * app already uses, so no native scanner plugin is needed. Nothing leaves the phone.
  */
-import { Camera, MediaTypeSelection } from '@capacitor/camera';
+import { MediaTypeSelection } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
-import { chooseFromGallery } from './platform/gallery';
+import { chooseFromGallery, openCamera } from './platform/gallery';
 
 /** Largest side, in pixels, the photo is scaled to for decoding (phone photos are huge; QR codes aren't). */
 const SIZES = [1200, 800, 1800];
@@ -80,7 +80,7 @@ export async function scanQrWithCamera(from: 'camera' | 'gallery' = 'camera'): P
   try {
     r =
       from === 'camera'
-        ? await Camera.takePhoto({ quality: 90, correctOrientation: true })
+        ? await openCamera({ quality: 90, correctOrientation: true })
         : (await chooseFromGallery({ mediaType: MediaTypeSelection.Photo, quality: 90, limit: 1 })).results[0];
   } catch (e: any) {
     if (/cancel/i.test(String(e?.message ?? e))) return null;

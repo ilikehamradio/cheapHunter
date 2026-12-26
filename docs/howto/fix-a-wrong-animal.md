@@ -1,7 +1,7 @@
 ---
 title: Fix a wrong animal
 summary: In the Season log (a day, Last 14 days or another range), tap Wrong animal? under a visit's photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.
-keywords: wrong animal, fix, correct, relabel, mislabeled, raccoon, doe, buck, no animal, person, undo, change again, learn, season log, last 14 days, recent activity
+keywords: wrong animal, fix, correct, relabel, mislabeled, raccoon, doe, buck, no animal, not an animal, person, undo, change again, learn, season log, last 14 days, recent activity
 synonyms: it says raccoon but it's a deer, those deer aren't raccoons, wrong label, change the animal, fix the ai, correct the model, teach it, nothing in the photo
 section: Forecast
 order: 75
@@ -13,9 +13,9 @@ You need your server's admin access key; a share key can't fix animals.
 1. Find the visit: on a [Season log](view-the-season-log.md) day card, in its
    [Last 14 days or another range](see-recent-activity.md), or on a photo opened full size.
 2. Tap **Wrong animal?** under its photo. A picker opens right there on the screen, not as a pop-up.
-3. Tap what it really is: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Raccoon**, **Turkey**,
-   **Coyote**, another animal, **No animal** (leaves, a shadow, the feeder), **Something else**, **Person** or
-   **Vehicle**. The one it says now is grayed out.
+3. Tap what it really is: **Not an animal** (a stump, leaves, a shadow, the feeder), **Buck**, **Doe**, **Deer (not
+   sure if buck or doe)**, **Fawn**, **Turkey**, **Raccoon**, **Coyote**, another animal, **Something else**,
+   **Person** or **Vehicle**. The one it says now is grayed out.
 4. More than one at once? Set **How many at once?** first (two does, not one).
 5. That's it: the picker closes and the card shows the new animal right away, with a small spinner on that card
    until your server has it. It counts as that in the season log, the visits and the forecast. Picked the wrong one?
@@ -24,7 +24,7 @@ You need your server's admin access key; a share key can't fix animals.
 6. If your server can't be reached, the card goes back to what it said and a short note at the bottom says the fix
    wasn't saved. Try again when you have a connection.
 
-![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Buck, Doe, Deer, Fawn, Raccoon, Turkey, Coyote and other buttons, No animal, Something else, Person, Vehicle, How many at once? and Close](../images/forecast-fix-animal.webp)
+![A Season log day with a visit's Wrong animal? picker open: What is it really?, big Not an animal, Buck, Doe, Deer, Fawn, Turkey, Raccoon, Coyote and other buttons, Something else, Person, Vehicle, How many at once? and Close](../images/forecast-fix-animal.webp)
 
 ![After a tap: the picker has closed and the card says Doe, Checked by you, with a small spinner while it saves](../images/forecast-fix-animal-saved.webp)
 

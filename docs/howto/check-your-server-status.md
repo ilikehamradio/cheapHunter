@@ -14,6 +14,10 @@ Admin access key only.
 2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
+**Forecast checked through** shows under **Photos up to** only when a camera's newer photos aren't in yet (often a
+card that hasn't been pulled): it's the day the forecast learns from and is checked through. Newer photos count after
+the next card pull. Servers that don't send it show no such row.
+
 ![The Server screen's Status: photos up to today, forecast built today, the photo queue and cameras with photo counts](../images/forecast-server.webp)
 
 Above it, **Server tools**: Share with someone, Upload photos, Photos & storage, Server settings, Server settings in a
@@ -26,5 +30,11 @@ A newer server version? See [Find out when your forecast server has a new versio
 Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
 [See your server check photos again with a better animal model](see-photos-checked-again.md).
 
-"No location set: no weather forecast" means the server needs its location: tap it to set it in
-[Server settings](open-server-settings.md).
+**No location set: no sunrise, sunset, weather or week forecast** means the server needs its cameras' location: tap
+the row and [Server settings](open-server-settings.md) opens at **Location & time**. With several properties and a
+location on only some, the row names the ones without, such as **No location set for West Fork and North ridge**.
+The forecast shows the same as a red banner with **Set the location** (see
+[Read the trail-cam forecast](read-the-forecast.md)).
+
+If the server can't be used, the top of the screen says why instead of **Connected**: see
+[Test or disconnect your forecast server](check-or-change-the-pairing.md).

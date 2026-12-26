@@ -3,10 +3,23 @@
 // request each with the file as the body, and the summary. Ionic's page plumbing and the file picker are stubbed.
 import { Preferences } from '@capacitor/preferences';
 import { flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, nextTick } from 'vue';
 
 const dialogs = vi.hoisted(() => ({ answer: 'confirm', headers: [] as string[] }));
-const picker = vi.hoisted(() => ({ files: [] as any[] }));
+const picker = vi.hoisted(() => ({ files: [] as any[], gate: null as Promise<unknown> | null, fail: null as unknown }));
+/** Android's own picker (PhotoPickPlugin): off unless a test turns it on; `say` is the page's progress listener. */
+const droid = vi.hoisted(() => ({ on: false, say: null as null | ((p: unknown) => void), answer: null as null | (() => Promise<unknown>) }));
+vi.mock('@capacitor/core', async (orig) => {
+  const real: any = await orig();
+  return {
+    ...real,
+    Capacitor: new Proxy(real.Capacitor, { get: (t, k) => (k === 'getPlatform' ? () => (droid.on ? 'android' : t.getPlatform()) : t[k]) }),
+    registerPlugin: (name: string, ...rest: unknown[]) =>
+      name === 'PhotoPick'
+        ? { pick: () => droid.answer!(), addListener: async (_e: string, cb: (p: unknown) => void) => ((droid.say = cb), { remove: async () => {} }) }
+        : real.registerPlugin(name, ...rest),
+  };
+});
 const life = vi.hoisted(() => ({ leave: [] as (() => void)[], enter: [] as (() => void)[] }));
 const awake = vi.hoisted(() => ({ log: [] as string[] }));
 const uplNav = vi.hoisted(() => ({ pushed: [] as string[] }));
@@ -30,7 +43,15 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));
-vi.mock('@capawesome/capacitor-file-picker', () => ({ FilePicker: { pickFiles: vi.fn(async () => ({ files: picker.files })) } }));
+vi.mock('@capawesome/capacitor-file-picker', () => ({
+  FilePicker: {
+    pickFiles: vi.fn(async () => {
+      if (picker.gate) await picker.gate;
+      if (picker.fail) throw picker.fail;
+      return { files: picker.files };
+    }),
+  },
+}));
 
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import ForecastUploadPage from '../../src/views/ForecastUploadPage.vue';
@@ -240,7 +261,65 @@ describe('Upload photos screen', () => {
     server.cameras = [{ camera: 'north_feeder', name: 'North Feeder' }, { camera: 'North Feeder', name: 'North Feeder' }];
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
-    expect(btn(w, 'camera').findAll('option').map((o: any) => o.text())).toEqual(['North Feeder (north_feeder)', 'North Feeder', 'New camera…']);
+    expect(btn(w, 'camera').findAll('option').map((o: any) => o.text())).toEqual(['Pick a camera…', 'North Feeder (north_feeder)', 'North Feeder', 'New camera…']);
+  });
+
+  test('several cameras: none is picked for you, and Upload asks which camera rather than guessing the first', async () => {
+    server.cameras = [{ camera: 'a', name: 'Brand new camera' }, { camera: 'b', name: 'Creek' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect((btn(w, 'camera').element as HTMLSelectElement).value).toBe('');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    const send = w.findAll('button').find((b: any) => /^Upload/.test(b.text()));
+    if (send) {
+      await send.trigger('click');
+      await settle();
+      expect(w.text()).toContain('Pick the camera these photos are from.');
+    }
+  });
+
+  test('Upload with no camera picked: said at the picker, which is brought into view and marked; gone once one is picked (L9)', async () => {
+    server.cameras = [{ camera: 'a', name: 'Brand new camera' }, { camera: 'b', name: 'Creek' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    const sel = btn(w, 'camera').element as HTMLSelectElement;
+    const seen: unknown[] = [];
+    sel.scrollIntoView = ((o: unknown) => void seen.push(o)) as any;
+    const focus = vi.spyOn(sel, 'focus');
+    expect(w.find('[data-test="camera-needed"]').exists()).toBe(false);
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    // the words are right under the picker (not under the Upload button, off screen from it on a short phone)
+    const hint = w.get('[data-test="camera-needed"]');
+    expect(hint.text()).toBe('Pick the camera these photos are from.');
+    expect(sel.nextElementSibling).toBe(hint.element);
+    expect(w.find('[data-test="message"]').exists()).toBe(false);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ block: 'center' });
+    expect(focus).toHaveBeenCalled();
+    expect(sel.classList.contains('needed')).toBe(true);
+    expect(sel.getAttribute('aria-invalid')).toBe('true');
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([]); // nothing was sent
+    // tapped again: asked again, still nothing sent
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(seen).toHaveLength(2);
+    // a camera picked: the hint and the mark go
+    await btn(w, 'camera').setValue('b');
+    await settle();
+    expect(w.find('[data-test="camera-needed"]').exists()).toBe(false);
+    expect(sel.classList.contains('needed')).toBe(false);
+    expect(sel.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('one camera: it is picked already', async () => {
+    server.cameras = [{ camera: 'b', name: 'Creek' }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect((btn(w, 'camera').element as HTMLSelectElement).value).toBe('b');
   });
 
   test('the signal goes mid-upload and stays gone: the summary and "Try those again" stay on screen', async () => {
@@ -520,5 +599,117 @@ describe('Upload photos screen', () => {
     server.choices = undefined;
     w = await show();
     expect(btn(w, 'save-to').exists()).toBe(false);
+  });
+});
+
+describe('Choose photos: the press shows at once, one picker, and it always lets go (reported from a phone)', () => {
+  const hide = (state: 'hidden' | 'visible') => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  let open!: () => void;
+  beforeEach(async () => {
+    const { resetSystemScreenForTests } = await import('../../src/lib/platform/systemScreen');
+    resetSystemScreenForTests();
+    picker.gate = new Promise<void>((ok) => (open = ok));
+    picker.fail = null;
+    hide('visible');
+  });
+  afterEach(() => {
+    picker.gate = null;
+    picker.fail = null;
+    hide('visible');
+  });
+  const pickerCalls = async () => ((await import('@capawesome/capacitor-file-picker')).FilePicker.pickFiles as any).mock.calls.length;
+
+  test('the spinner is on the button in the same tick as the tap; taps meanwhile open no second picker', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const before = await pickerCalls();
+    const b = btn(w, 'choose');
+    void b.trigger('click');
+    await nextTick();
+    expect(b.find('.spinner').exists()).toBe(true); // before the picker was even asked for
+    expect(b.attributes('disabled')).toBeDefined();
+    void b.trigger('click');
+    void b.trigger('click');
+    b.element.dispatchEvent(new Event('click')); // a tap that got past "disabled"
+    await settle();
+    expect((await pickerCalls()) - before).toBe(1);
+    // the picker is on screen: the spinner stops, the button still takes no tap
+    hide('hidden');
+    await nextTick();
+    expect(b.find('.spinner').exists()).toBe(false);
+    expect(b.attributes('disabled')).toBeDefined();
+    // back with the selection being read: a line says so
+    hide('visible');
+    await nextTick();
+    expect(btn(w, 'reading').text()).toContain('Reading your selection');
+    open();
+    await settle();
+    expect(btn(w, 'reading').exists()).toBe(false);
+    expect(b.attributes('disabled')).toBeUndefined();
+    expect(btn(w, 'picked').text()).toContain('2 photos');
+  });
+
+  test.each([
+    ['canceled', new Error('pickFiles canceled.'), null],
+    ['an error', new Error('boom'), 'boom'],
+    ['permission refused', new Error('Permission denied'), 'Permission denied'],
+    ['junk thrown', undefined, ''],
+  ])('%s: the button is free again, and only a real problem is told', async (_n, err, words) => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    picker.fail = err ?? { toString: () => 'x' };
+    const b = btn(w, 'choose');
+    await b.trigger('click');
+    hide('hidden');
+    hide('visible');
+    open();
+    await settle();
+    expect(b.find('.spinner').exists()).toBe(false);
+    expect(b.attributes('disabled')).toBeUndefined();
+    expect(btn(w, 'reading').exists()).toBe(false);
+    if (words === null) expect(btn(w, 'message').exists()).toBe(false);
+    else if (words) expect(btn(w, 'message').text()).toContain(words);
+    expect(w.text()).not.toMatch(/undefined|\[object Object\]/);
+    // and it works again
+    picker.fail = null;
+    picker.gate = null;
+    await b.trigger('click');
+    await settle();
+    expect(btn(w, 'picked').text()).toContain('2 photos');
+  });
+
+  test('Android, a whole card picked: "Reading your selection: 120 of 900 photos" with a bar while it is read; junk progress changes nothing', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    droid.on = true;
+    onTestFinished(() => void (droid.on = false));
+    let done!: (v: unknown) => void;
+    droid.answer = () => new Promise((ok) => (done = ok));
+    const b = btn(w, 'choose');
+    await b.trigger('click');
+    await settle();
+    hide('hidden'); // the picker is up
+    hide('visible'); // back: the selection is being read
+    await nextTick();
+    expect(btn(w, 'reading').text()).toBe('Reading your selection…'); // before the phone has said how far
+    droid.say!({ done: 120, total: 900 });
+    await nextTick();
+    expect(btn(w, 'reading').text()).toContain('Reading your selection: 120 of 900 photos…');
+    const bar = btn(w, 'reading').get('[role="progressbar"]');
+    expect(bar.attributes('aria-valuenow')).toBe('13');
+    for (const junk of [null, 'x', { done: 'a', total: 900 }, { done: 1000, total: 900 }, { done: -1, total: 900 }, { done: 1, total: 0 }, {}]) droid.say!(junk);
+    await nextTick();
+    expect(btn(w, 'reading').text()).toContain('120 of 900');
+    expect(w.text()).not.toMatch(/NaN|undefined|Infinity/);
+    expect(b.attributes('disabled')).toBeDefined(); // no second picker while it reads
+    droid.say!({ done: 900, total: 900 });
+    done({ files: [{ name: 'IMG_0001.JPG', size: 2048, mimeType: 'image/jpeg', path: 'content://media/1' }, { name: 'notes.txt', size: 5, mimeType: 'text/plain', path: 'content://media/2' }, null, { name: '' }] });
+    await settle();
+    expect(btn(w, 'reading').exists()).toBe(false);
+    expect(btn(w, 'picked').text()).toContain('1 photo');
+    expect(b.attributes('disabled')).toBeUndefined();
   });
 });

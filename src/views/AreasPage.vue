@@ -7,7 +7,7 @@ import UiEmpty from '../components/ui/UiEmpty.vue';
 import { choose, confirmDialog, promptDialog } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { distanceM, formatArea, formatDistance, polygonAreaM2 } from '../lib/geo';
-import { deleteShape, listShapes, renameShape, shareShapeGpx, type Shape } from '../lib/markups';
+import { deleteShape, listShapes, renameShape, shareShapeGpx, shortDate, type Shape } from '../lib/markups';
 import { mapBus } from '../lib/mapBus';
 import { settings } from '../lib/settings';
 
@@ -70,7 +70,7 @@ async function remove(s: Shape) {
       <span class="icon" :style="{ background: s.color }"><MdiIcon :name="s.type === 'polygon' ? 'vector-polygon' : 'vector-line'" :size="18" color="#fff" /></span>
       <div class="body">
         <div class="name">{{ s.name }}</div>
-        <div class="muted">{{ s.type === 'polygon' ? 'Area' : 'Line' }} · {{ size(s) }} · {{ new Date(s.created).toLocaleDateString() }}</div>
+        <div class="muted">{{ [s.type === 'polygon' ? 'Area' : 'Line', size(s), shortDate(s.created)].filter(Boolean).join(' · ') }}</div>
       </div>
       <button class="go" :aria-label="`More for ${s.name}: rename, share or delete`" :data-test="`area-menu-${s.id}`" @click.stop="rowMenu(s)">
         <MdiIcon name="dots-vertical" :size="24" color="var(--ch-sub)" /><span class="go-t" aria-hidden="true">More</span>
