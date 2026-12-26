@@ -1,7 +1,7 @@
 // The GPS page (src/views/GpsPage.vue), opened from the GPS pill: live updates, its own GPS hold (on while shown,
 // off when left or in the background, never stopping the map's or a track's watch), units, missing values and
 // the no-fix state. Ionic, the app events and the platform's location calls are faked (gpsPage.common.ts).
-import { flushPromises, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { effectScope } from 'vue';
 import { fake, fix } from './gpsPage.common';
 
@@ -11,7 +11,7 @@ vi.mock('../../src/lib/platform/location', async () => (await import('./gpsPage.
 vi.mock('../../src/components/ui/AppPage.vue', async () => (await import('./gpsPage.common')).appPageMock());
 vi.mock('../../src/lib/platform/share', async () => (await import('./gpsPage.common')).shareMock());
 
-import { holdMyLocation, useMyLocation } from '../../src/composables/useMyLocation';
+import { holdMyLocation, resetMyLocationForTests, useMyLocation } from '../../src/composables/useMyLocation';
 import { settings } from '../../src/lib/settings';
 import GpsPage from '../../src/views/GpsPage.vue';
 
@@ -21,7 +21,13 @@ const background = async (isActive: boolean) => {
   await flushPromises();
 };
 
+// each test starts from a fresh launch, in any order: the location state is the app's, kept between tests, and a test
+// that failed half way left the page (and its GPS hold) mounted
+enableAutoUnmount(afterEach);
 beforeEach(() => {
+  resetMyLocationForTests();
+  Object.assign(fake, { allow: true, watches: 0, onFix: null });
+  fake.appState.length = 0;
   fake.enter.length = fake.leave.length = 0;
   fake.copied.length = 0;
   settings.units = 'imperial';

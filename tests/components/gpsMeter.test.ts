@@ -1,6 +1,6 @@
 // GPS pill (src/components/GpsMeter.vue): it only reads the shared location, so it never turns the GPS on by itself;
 // it shows while the map's watch runs, or when location is refused. The platform's location calls are faked.
-import { flushPromises, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { effectScope } from 'vue';
 
 const gps = vi.hoisted(() => ({ allow: true, asked: 0, watching: 0, onFix: null as null | ((f: any) => void) }));
@@ -24,8 +24,16 @@ const pushed = vi.hoisted(() => [] as string[]);
 vi.mock('@ionic/vue', () => ({ useIonRouter: () => ({ push: (p: string) => void pushed.push(p) }) }));
 
 import GpsMeter from '../../src/components/GpsMeter.vue';
-import { useMyLocation } from '../../src/composables/useMyLocation';
+import { resetMyLocationForTests, useMyLocation } from '../../src/composables/useMyLocation';
 import { settings } from '../../src/lib/settings';
+
+// a fresh launch for each test, in any order (the location state is the app's, kept between tests)
+enableAutoUnmount(afterEach);
+beforeEach(() => {
+  resetMyLocationForTests();
+  Object.assign(gps, { allow: true, asked: 0, watching: 0, onFix: null });
+  toasts.length = pushed.length = 0;
+});
 
 const fix = (accuracy: number | null, time = Date.now()) => ({ lon: -108.45, lat: 33.3, accuracy, altitude: null, heading: null, speed: null, time });
 

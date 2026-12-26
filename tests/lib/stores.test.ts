@@ -66,6 +66,10 @@ describe('mapBus store', () => {
 });
 
 describe('settings store', () => {
+  // the store is the app's, kept between tests: each starts from the defaults, in any order (another test's
+  // "metric" used to be read as the default)
+  beforeEach(() => Object.assign(settings, structuredClone(DEFAULT_SETTINGS)));
+
   test('sensible hunting defaults', () => {
     const s = settings;
     expect(s).toMatchObject({ basemap: 'topo', units: 'imperial', coordFormat: 'dd', autoCache: true, shootingOffsetMin: 30, showParcels: true, showPublicLand: true });
@@ -83,7 +87,7 @@ describe('settings store', () => {
     expect(settingsLoaded.value).toBe(true);
     setSettings({ units: 'metric', acceptedDisclaimerVersion: 1 });
     await vi.waitFor(async () => expect(JSON.parse((await Preferences.get({ key: 'cheaphunter-settings' })).value!).units).toBe('metric'));
-    Object.assign(settings, DEFAULT_SETTINGS);
+    Object.assign(settings, structuredClone(DEFAULT_SETTINGS)); // a restart: not the defaults' own objects
     await loadSettings();
     expect(settings.units).toBe('metric');
     expect(settings.acceptedDisclaimerVersion).toBe(1);

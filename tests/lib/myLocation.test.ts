@@ -16,7 +16,13 @@ vi.mock('../../src/lib/platform/location', () => ({
   }),
 }));
 
-import { isPermissionDenied, retryLocation, useMyLocation } from '../../src/composables/useMyLocation';
+import { isPermissionDenied, resetMyLocationForTests, retryLocation, useMyLocation } from '../../src/composables/useMyLocation';
+
+// a fresh launch for each test, in any order (the location state is the app's, kept between tests)
+beforeEach(() => {
+  resetMyLocationForTests();
+  Object.assign(perm, { answers: [], asked: 0, watching: 0, stopped: 0, onError: null });
+});
 
 test('refused at first, allowed when asked again from a tap: the watch starts', async () => {
   perm.answers = [false, true];
