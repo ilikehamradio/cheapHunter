@@ -999,8 +999,13 @@ const FIT_NOTE_MAX = 600;
 export function fitThroughOf(v: unknown, now = new Date()): string | null {
   if (typeof v !== 'string' || !v.trim()) return null;
   const t = parseLocal(v.trim()).getTime();
-  return Number.isNaN(t) || t > now.getTime() + 86400e3 ? null : v.trim();
+  if (Number.isNaN(t) || t > now.getTime() + 86400e3) return null;
+  // a day from years ago is a camera whose clock was never set (Jan 1, 2000), not a day the forecast was checked
+  if (t < now.getTime() - FIT_THROUGH_OLDEST_MS) return null;
+  return v.trim();
 }
+/** Older than this, a "checked through" day isn't believed (about two years). */
+export const FIT_THROUGH_OLDEST_MS = 2 * 366 * 86400e3;
 
 /** The server's plain sentence about photos that aren't in yet, to show as sent under the best sits; null: none. */
 export function fitNote(fc: Pick<ForecastResponse, 'fit_note'> | null | undefined): string | null {
@@ -1014,7 +1019,10 @@ export function fitNote(fc: Pick<ForecastResponse, 'fit_note'> | null | undefine
 export function notesWithoutFit(fc: Pick<ForecastResponse, 'fit_note' | 'notes'> | null | undefined): string[] {
   const said = fitNote(fc);
   const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
-  return (Array.isArray(fc?.notes) ? fc.notes : []).filter((n): n is string => typeof n === 'string' && n.trim() !== '' && (!said || squash(n) !== said));
+  // a note too long for the line under the sits is cut there ("…"): the whole one in Notes is still the same sentence
+  const cut = said?.endsWith('…') ? said.slice(0, -1).trimEnd() : null;
+  const same = (n: string) => !!said && (squash(n) === said || (!!cut && cut.length >= 40 && squash(n).startsWith(cut)));
+  return (Array.isArray(fc?.notes) ? fc.notes : []).filter((n): n is string => typeof n === 'string' && n.trim() !== '' && !same(n));
 }
 
 // a window without a percentage (p null, newer servers) is kept when it has its ratio
@@ -1624,10 +1632,12 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
  * The server's honest range for a sit, "about 15–43%", or null (it sent one %, or none). The server sends whole
  * numbers from 1 to 99, low first; an answer that isn't that (damaged, or changed) is set right where it can be
  * (rounded, kept in 1..99, turned the right way round) and is no range at all where it can't (not numbers, or both
- * ends the same), so the card never shows "about 43–15%" or "about -5–150%".
+ * ends the same, or an end that is no percentage at all: below 0 or above 100), so the card never shows
+ * "about 43–15%", "about -5–150%" or an empty "about 1–99%".
  */
 export function sitRange(w: Pick<ForecastWindow, 'pct_low' | 'pct_high'>): string | null {
-  const end = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.min(99, Math.round(v))) : null);
+  // a percentage is 0 to 100: an end outside that (-5, 150) is damaged, and "about 1–99%" would say nothing
+  const end = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? Math.max(1, Math.min(99, Math.round(v))) : null);
   const a = end(w.pct_low);
   const b = end(w.pct_high);
   if (a === null || b === null || a === b) return null;

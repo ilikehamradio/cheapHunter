@@ -159,7 +159,10 @@ describe('L1: a range is shown only as whole numbers from 1 to 99, low first', (
     [{ pct_low: 15, pct_high: 43 }, 'about 15–43%'],
     [{ pct_low: 1, pct_high: 99 }, 'about 1–99%'],
     [{ pct_low: 43, pct_high: 15 }, 'about 15–43%'],         // the wrong way round
-    [{ pct_low: -5, pct_high: 150 }, 'about 1–99%'],         // out of 1..99
+    [{ pct_low: -5, pct_high: 150 }, null],                  // no percentages at all (round 2, N3): left out, never an empty "about 1–99%"
+    [{ pct_low: 15, pct_high: 150 }, null],
+    [{ pct_low: -1, pct_high: 40 }, null],
+    [{ pct_low: 0, pct_high: 100 }, 'about 1–99%'],          // real percentages at the very ends still read 1 to 99
     [{ pct_low: 15.3333, pct_high: 43.5 }, 'about 15–44%'],  // not whole numbers
     [{ pct_low: 0, pct_high: 12 }, 'about 1–12%'],
     [{ pct_low: 20, pct_high: 20 }, null],                    // not a range
