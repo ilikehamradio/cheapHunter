@@ -38,6 +38,10 @@ test('headline "pct": the % big, "seen 4 of 12 past days" small under it (M2: la
   const w = card({ headline: 'pct', pct: 31, recordHits: 4, recordSits: 12, pctLow: 20, pctHigh: 55 });
   expect(w.get('[data-test="win-p"]').text()).toBe('31%');
   expect(w.get('[data-test="win-record-line"]').text()).toBe('seen 4 of 12 past days');
+  // two short lines at most, broken only between the phrases (never spilling out of the column)
+  expect(w.get('[data-test="win-record-line"]').classes()).toContain('win-wrap');
+  expect(w.findAll('[data-test="win-record-line"] .nw').map((e) => e.text())).toEqual(['seen 4 of 12', 'past days']);
+  expect(card({ headline: 'pct', pct: 99, recordHits: 120, recordSits: 365 }).get('[data-test="win-chance"]').classes()).toContain('wide');
   expect(w.find('[data-test="win-range"]').exists()).toBe(false);
   expect(card({ headline: 'pct' }).find('[data-test="win-record-line"]').exists()).toBe(false);
   // headline "pct" but no % to trust: the record, else the reason

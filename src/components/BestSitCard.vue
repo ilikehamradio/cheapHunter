@@ -81,14 +81,15 @@ const wide = () => (record()?.s ?? 0) >= 100;
       <span v-if="weather" class="muted small" data-test="win-wx">{{ weather }}</span>
       <span :class="['win-see', { 'sr-only': chevron }]" data-test="win-see">{{ see }}</span>
     </span>
-    <span :class="['win-chance', { wide: kind() === 'record' && wide() }]" data-test="win-chance">
+    <span :class="['win-chance', { wide: kind() !== 'reason' && wide() }]" data-test="win-chance">
       <!-- one kind per card (see THE RULE above): a big % with the past record small under it, labeled ("seen 4 of 12
            past days"); a big "4 of 12" with what it counts and a range small under it when one is sent; a big range
            ("15–43%", "rough chance"); or the short reason. Bad or missing numbers fall through, never a wrong number -->
       <template v-if="kind() === 'pct'">
         <b class="win-pct" data-test="win-p">{{ okPct() }}%</b>
         <span class="sr-only"> chance of a visit</span>
-        <span v-if="record()" class="win-small" data-test="win-record-line">seen {{ record()!.h }} of {{ record()!.s }} past days</span>
+        <!-- two short lines at most, broken only between "seen 37 of 60" and "past days" -->
+        <span v-if="record()" class="win-small win-wrap" data-test="win-record-line"><span class="nw">seen {{ record()!.h }} of {{ record()!.s }}</span> <span class="nw">past days</span></span>
       </template>
       <template v-else-if="kind() === 'record'">
         <b :class="['win-record', { wide: wide() }]" data-test="win-record">{{ record()!.h }} of {{ record()!.s }}</b>
@@ -226,6 +227,12 @@ const wide = () => (record()?.s ?? 0) >= 100;
 .win-small {
   margin-top: 4px;
   font-size: 12px;
+  white-space: nowrap;
+}
+.win-small.win-wrap {
+  white-space: normal;
+}
+.win-small .nw {
   white-space: nowrap;
 }
 .win-nodata {
