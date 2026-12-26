@@ -8,7 +8,7 @@ order: 10
 image: navigate.webp
 disclaimers: gps-accuracy, not-survey
 ---
-1. Open a spot from **Spots**, or tap it on the map and tap **Navigate** on its card.
+1. Open a spot from **Spots** (or tap it on the map, then **Edit → All details** on its card).
 2. Scroll down to **Navigate here** and pick **Walking**, **UTV / ATV** or **Truck**.
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](get-road-directions.md)).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that
@@ -16,6 +16,9 @@ disclaimers: gps-accuracy, not-survey
 5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).
 
 ![The Ridge stand spot with Walking picked and the Start navigation button](../images/spot-stand.webp)
+
+**Quicker, from the map:** tap the spot, tap **Navigate** on its card and pick **Walking**, **UTV / ATV** or
+**Truck**. Navigation starts at once (Truck also opens your map app). Then follow the arrow as in steps 4 and 5.
 
 ![Navigating to Ridge stand: distance, direction, ETA, the climb and descent, an elevation profile, and the Following, North up, Walking, Map app and End buttons](../images/navigate.webp)
 

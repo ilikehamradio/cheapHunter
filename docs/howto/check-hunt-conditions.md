@@ -18,5 +18,5 @@ disclaimers: weather-credit, regs
 ![Weather: temperature, sky, wind from the southwest at 6 mph, and today's legal light, sunrise and sunset](../images/conditions.webp)
 
 The top line says where the weather is for: **Weather at the map center** with its coordinates (or **at your
-location**, if the map has never been moved yet). It comes from the National Weather Service. The last forecast is kept: with no signal it
+location**, before the map has shown any place yet). It comes from the National Weather Service. The last forecast is kept: with no signal it
 shows with the time it was saved.

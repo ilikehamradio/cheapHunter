@@ -28,10 +28,10 @@ piece. Then go on from step 4.
 <details>
 <summary>More detail</summary>
 
-- *"Too large — zoom in or lower the detail".* Make the frame smaller or pick less detail. Download the areas you
+- *"Too large — zoom in or lower the detail."* Make the frame smaller or pick less detail. Download the areas you
   hunt, not whole counties.
 - *The web app runs low on space.* Big downloads use a lot of storage on older phones. Delete areas you don't need.
 - Downloaded land data is a copy: it can be older than the county's records. Refresh it before the season.
-- With no signal, the map shows an **Offline** pill (or **No map signal** when the phone is connected but nothing
+- With no signal, the map shows an **Offline · downloaded areas only** pill (or **No map signal · downloaded areas only** when the phone is connected but nothing
   loads): only downloaded areas show. Tap it to see your offline areas.
 </details>

@@ -11,7 +11,7 @@ disclaimers: harvest-log, live-locations, regs
 1. Make a spot where you took the animal, or open an existing one.
 2. Under **Type**, tap **Harvest**.
 3. Under **Game**, tap the animal, e.g. **Deer**, then its kind, e.g. **Buck**.
-4. Under **Harvest details**, set the date and time taken, the **Weapon**, **Antler points** and **Weight** (lb or kg).
+4. Under **Harvest details (optional)**, set the **Date and time taken**, the **Weapon**, **Antler points** and **Weight** (lb or kg).
    All optional.
 5. Add notes and photos if you like, then tap **Save**.
 
