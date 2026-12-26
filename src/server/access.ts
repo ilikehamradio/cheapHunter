@@ -26,7 +26,7 @@ export type Address = { url: string; warning: string };
 
 export function normalizeAddress(raw: unknown): Address {
   const r = obj(raw);
-  return { url: text(obj(r.values).public_url), warning: text(obj(r.warnings).public_url) };
+  return { url: text(obj(r.values).public_url), warning: addressWords(obj(r.warnings).public_url).text };
 }
 
 /** What was typed as the address: the cleaned address ('' clears it), or the problem in plain words. */
@@ -174,4 +174,20 @@ export function createAccessClient(base: string, http = { getJson, postJson, put
       return { restarting: obj(body).restarting === true };
     },
   };
+}
+
+/** The server's note about its address, in plain words. `bad`: a phone can't use it, or it isn't safe to. */
+export function addressWords(raw: unknown): { text: string; bad: boolean } {
+  const s = typeof raw === 'string' ? raw.slice(0, 600) : '';
+  if (!s) return { text: '', bad: false };
+  const own = /^PUBLIC_URL is this server's own name \((.*?)\)/.exec(s);
+  if (own) {
+    const like = /reach it on, like (.*?)\.$/.exec(s)?.[1];
+    return { bad: true, text: `Your phone can’t reach this address: ${own[1]} only works on the computer running the server. Use the address other devices on your home network reach it on.${like ? ` Try ${like}.` : ''}` };
+  }
+  if (/^PUBLIC_URL is plain http:\/\/ on your home network/.test(s)) return { bad: false, text: 'This address starts with http://, so the connection isn’t encrypted. Fine at home; for use away from home, set up https (the How to pages show how).' };
+  if (/^PUBLIC_URL is plain http:\/\//.test(s)) return { bad: true, text: 'This address starts with http:// and isn’t on your home network, so the connection isn’t encrypted: anyone along the way could read your access key and take control of this server. Set up https before you use it.' };
+  if (/^PUBLIC_URL is not set/.test(s)) return { bad: true, text: 'Your server’s address isn’t set yet.' };
+  if (/^PUBLIC_URL must be/.test(s)) return { bad: true, text: 'That isn’t a web address. It should start with https:// (or http://), like https://forecast.example.com.' };
+  return { bad: /internet/.test(s), text: s.replace(/^PUBLIC_URL\b/, 'The address').replace(/\bPUBLIC_URL\b/g, 'the address').replace(/;? see docs\/\S+$/, '.') };
 }

@@ -33,6 +33,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/settings/photos/folders', component: () => import('./views/FoldersPage.vue'), meta: { admin: true } },
   { path: '/settings/models', component: () => import('./views/ModelsPage.vue'), meta: { admin: true } },
   { path: '/settings/sync', component: () => import('./views/SyncPage.vue'), meta: { admin: true } },
+  { path: '/setup', component: () => import('./views/SetupPage.vue'), meta: { open: true } },
   { path: '/teach', component: () => import('./views/TeachPage.vue'), meta: { admin: true } },
   { path: '/how-it-works', component: () => import('./views/MethodPage.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/forecast' },
@@ -40,8 +41,12 @@ export const routes: RouteRecordRaw[] = [
 
 export const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes });
 
+/** A server with no owner yet: every address opens first-run setup until it has one (the setup screen clears this). */
+export const setupGate = { needed: false };
+
 /** Nothing but the sign-in screen until this browser is signed in (the server refuses the data anyway). */
 router.beforeEach((to) => {
+  if (setupGate.needed && to.path !== '/setup') return { path: '/setup', query: typeof to.query.code === 'string' ? { code: to.query.code } : {} };
   if (to.meta.open) return true;
   if (!forecastServer.pairing) return { path: '/signin', query: to.fullPath !== '/forecast' ? { next: to.fullPath } : {} };
   // owner-only screens: a guest goes back to This week (the server refuses their data anyway)

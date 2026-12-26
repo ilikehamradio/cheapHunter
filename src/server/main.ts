@@ -8,7 +8,7 @@ import { loadSettings } from '../lib/settings';
 import { initTheme } from '../lib/theme';
 import ServerApp from './ServerApp.vue';
 import { startHost } from './host';
-import { router } from './router';
+import { router, setupGate } from './router';
 import { bootFailedHtml } from './bootFailed';
 
 import '@ionic/vue/css/core.css';
@@ -28,10 +28,7 @@ async function boot() {
   await loadSettings();
   initTheme();
   const state = await startHost();
-  if (state.kind === 'setup') {
-    location.replace('/setup');
-    return;
-  }
+  if (state.kind === 'setup') setupGate.needed = true; // no owner yet: every address opens first-run setup
   const app = createApp(ServerApp).use(IonicVue, { mode: 'md' }).use(router);
   if (state.kind === 'signin' && state.message) sessionStorage.setItem('chf-next-msg', state.message);
   await router.isReady();

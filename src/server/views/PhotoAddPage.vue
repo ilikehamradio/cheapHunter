@@ -305,7 +305,7 @@ async function finish(how: 'add' | 'use') {
               <option v-for="o in f.choices" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
             <textarea v-else-if="f.kind === 'textarea'" v-model="typed[f.name]" class="ch-input mono" rows="4" spellcheck="false" autocapitalize="off" :placeholder="f.placeholder" :data-test="`field-${f.name}`" />
-            <input v-else v-model="typed[f.name]" class="ch-input" :type="f.kind === 'password' ? 'password' : 'text'" :autocomplete="f.kind === 'password' ? 'new-password' : 'off'" autocapitalize="off" spellcheck="false" :placeholder="f.placeholder" :data-test="`field-${f.name}`" @change="(hostKey = null), checkPlain()" />
+            <input v-else v-model="typed[f.name]" class="ch-input" :type="f.kind === 'password' ? 'password' : 'text'" :autocomplete="f.kind === 'password' ? 'new-password' : 'off'" autocapitalize="off" spellcheck="false" :placeholder="f.placeholder" :data-test="`field-${f.name}`" @input="hostKey = null" />
             <span v-if="f.help" class="hint">{{ f.help }}</span>
           </label>
         </template>
