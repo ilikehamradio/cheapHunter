@@ -1,0 +1,7 @@
+/* The server shell on wide screens: the app's cards stay a readable width, centered. */
+@media (min-width: 992px) {
+  ion-toolbar {
+    --padding-start: max(12px, calc((100vw - 960px) / 2));
+    --padding-end: max(12px, calc((100vw - 960px) / 2));
+  }
+}

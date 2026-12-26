@@ -1,0 +1,31 @@
+import { createRouter, createWebHistory } from '@ionic/vue-router';
+import type { RouteRecordRaw } from 'vue-router';
+import { forecastServer } from '../lib/forecastServer';
+
+/**
+ * The server shell's screens. The forecast screens are the phone app's own views at the same paths, so their links to
+ * each other work unchanged. /forecast/pair (pairing a phone) means "this sign-in" here.
+ */
+export const routes: RouteRecordRaw[] = [
+  { path: '/', redirect: '/forecast' },
+  { path: '/signin', component: () => import('./views/SignInPage.vue'), meta: { open: true } },
+  { path: '/forecast', component: () => import('../views/ForecastPage.vue') },
+  { path: '/forecast/season', component: () => import('../views/ForecastSeasonPage.vue') },
+  { path: '/forecast/activity', redirect: (to) => ({ path: '/forecast/season', query: { ...to.query, view: 'recent' } }) },
+  { path: '/forecast/share', component: () => import('../views/ForecastSharePage.vue') },
+  { path: '/forecast/upload', component: () => import('../views/ForecastUploadPage.vue') },
+  { path: '/forecast/storage', component: () => import('../views/ForecastStoragePage.vue') },
+  { path: '/forecast/pair', redirect: '/account' },
+  { path: '/patterns', component: () => import('./views/PatternsPage.vue') },
+  { path: '/account', component: () => import('./views/AccountPage.vue') },
+  { path: '/:pathMatch(.*)*', redirect: '/forecast' },
+];
+
+export const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes });
+
+/** Nothing but the sign-in screen until this browser is signed in (the server refuses the data anyway). */
+router.beforeEach((to) => {
+  if (to.meta.open) return true;
+  if (!forecastServer.pairing) return { path: '/signin', query: to.fullPath !== '/forecast' ? { next: to.fullPath } : {} };
+  return true;
+});

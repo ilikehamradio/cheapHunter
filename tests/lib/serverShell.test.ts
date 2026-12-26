@@ -1,0 +1,133 @@
+// The server shell (src/server): its in-memory store, its navigation, and the build check that keeps phone-only code
+// (map, land, parcels, contacts, SQLite, third-party hosts) out of what the forecast server serves.
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix, resetShimKvForTests } from '../../src/server/shims/db';
+import { isTopLevel, SERVER_SECTIONS, TABS, tabsFor } from '../../src/server/nav';
+import { bootFailedHtml } from '../../src/server/bootFailed';
+// @ts-expect-error: a plain .mjs build script
+import { check, FORBIDDEN_MODULES } from '../../scripts/build/checkServerBundle.mjs';
+
+describe('in-memory store (no database in the browser)', () => {
+  beforeEach(() => resetShimKvForTests());
+
+  test('get, set, keys newest first, trim, delete by prefix', async () => {
+    expect(await kvGet('nope')).toBeNull();
+    await kvSet('fc:a', { n: 1 });
+    await kvSet('fc:b', { n: 2 });
+    await kvSet('other', 3);
+    expect((await kvGet<{ n: number }>('fc:a'))?.value).toEqual({ n: 1 });
+    expect(await kvKeys('fc:')).toEqual(['fc:b', 'fc:a']);
+    await kvSet('fc:a', { n: 9 });
+    expect(await kvKeys('fc:')).toEqual(['fc:a', 'fc:b']);
+    await kvTrimPrefix('fc:', 1);
+    expect(await kvKeys('fc:')).toEqual(['fc:a']);
+    await kvTrimPrefix('fc:', -5);
+    expect(await kvKeys('fc:')).toEqual([]);
+    await kvDeletePrefix('oth');
+    expect(await kvGet('other')).toBeNull();
+  });
+
+  test('undefined is kept as null; values are copies, not shared objects', async () => {
+    await kvSet('u', undefined);
+    expect((await kvGet('u'))?.value).toBeNull();
+    const o = { a: 1 };
+    await kvSet('o', o);
+    o.a = 2;
+    expect((await kvGet<{ a: number }>('o'))?.value).toEqual({ a: 1 });
+  });
+
+  test('rename keeps the newer copy, like the phone database', async () => {
+    await kvSet('old', 'first');
+    await kvSet('new', 'second');
+    await kvRename('old', 'new');
+    expect((await kvGet('new'))?.value).toBe('second');
+    expect(await kvGet('old')).toBeNull();
+    await kvSet('new2', 'a');
+    await kvSet('old2', 'b');
+    await kvRename('old2', 'new2');
+    expect((await kvGet('new2'))?.value).toBe('b');
+    await kvRename('missing', 'x');
+    expect(await kvGet('x')).toBeNull();
+  });
+});
+
+describe('navigation', () => {
+  test('four main screens with plain names; a guest without the season has no Season log or Patterns', () => {
+    expect(TABS.map((t) => t.label)).toEqual(['This week', 'Season log', 'Patterns', 'Settings']);
+    expect(tabsFor(true)).toHaveLength(4);
+    expect(tabsFor(false).map((t) => t.path)).toEqual(['/forecast', '/account']);
+  });
+
+  test('main screens show the bar, others a back arrow (trailing slash or not)', () => {
+    expect(isTopLevel('/forecast')).toBe(true);
+    expect(isTopLevel('/forecast/')).toBe(true);
+    expect(isTopLevel('/patterns')).toBe(true);
+    expect(isTopLevel('/forecast/share')).toBe(false);
+    expect(isTopLevel('/signin')).toBe(false);
+    expect(isTopLevel('')).toBe(false);
+  });
+
+  test('the server Settings sections match the server web app, each with a plain line under it', () => {
+    expect(SERVER_SECTIONS.map((s) => s.id)).toEqual(['phone', 'status', 'photos', 'cameras', 'location', 'animals', 'sharing', 'backup', 'advanced']);
+    for (const s of SERVER_SECTIONS) expect(s.sub.length).toBeGreaterThan(5);
+  });
+});
+
+describe('start-up failure page', () => {
+  test('the reason is escaped and cut short, with a way back', () => {
+    const h = bootFailedHtml('<img src=x onerror=alert(1)>' + 'x'.repeat(1000));
+    expect(h).not.toContain('<img');
+    expect(h).toContain('&#60;img');
+    expect(h.length).toBeLessThan(1200);
+    expect(h).toContain('href="/"');
+  });
+});
+
+describe('bundle check', () => {
+  const dist = (modules: string[], files: Record<string, string> = {}) => {
+    const d = mkdtempSync(join(tmpdir(), 'chf-shell-'));
+    mkdirSync(join(d, 'assets'));
+    writeFileSync(join(d, '.modules'), modules.join('\n'));
+    writeFileSync(join(d, 'index.html'), '<div id="app"></div>');
+    for (const [f, t] of Object.entries(files)) writeFileSync(join(d, f), t);
+    return d;
+  };
+
+  test('a clean build passes', () => {
+    const d = dist(['/x/src/lib/forecastServer.ts', '/x/src/views/ForecastPage.vue', '/x/node_modules/vue/dist/vue.js'], {
+      'assets/a.js': 'fetch("/api/v1/forecast"); const credit = "https://open-meteo.com/"',
+    });
+    expect(check(d).hits).toEqual([]);
+  });
+
+  test.each([
+    '/x/src/lib/landData.ts',
+    '/x/src/lib/parcelLand.ts',
+    '/x/src/lib/db.ts',
+    '/x/src/lib/sources.ts',
+    '/x/src/map/layers.ts',
+    '/x/src/views/ContactsPage.vue',
+    '/x/src/views/ParcelPage.vue?vue&type=script',
+    '/x/src/components/OfficialRecordButton.vue',
+    '/x/node_modules/maplibre-gl/dist/maplibre-gl.js',
+    '/x/node_modules/jeep-sqlite/dist/index.js',
+    '/x/node_modules/@capacitor-community/sqlite/dist/plugin.js',
+  ])('%s fails the build', (m) => {
+    expect(check(dist([m])).hits.length).toBeGreaterThan(0);
+  });
+
+  test('a third-party host, a wasm file or a missing module list fails the build', () => {
+    expect(check(dist([], { 'assets/a.js': 'fetch("https://services.arcgis.com/x")' })).hits.join()).toContain('arcgis');
+    expect(check(dist([], { 'assets/a.js': '"https://api.weather.gov/points"' })).hits.join()).toContain('weather.gov');
+    expect(check(dist([], { 'assets/sql.wasm': 'x' })).hits.join()).toContain('WebAssembly');
+    const d = mkdtempSync(join(tmpdir(), 'chf-shell-'));
+    expect(check(d).hits.join()).toContain('missing');
+  });
+
+  test('settings names that merely mention land do not trip it (only modules count)', () => {
+    expect(check(dist([], { 'assets/a.js': '{showPublicLand:!0,showParcels:!0}' })).hits).toEqual([]);
+    expect(FORBIDDEN_MODULES.length).toBeGreaterThan(3);
+  });
+});

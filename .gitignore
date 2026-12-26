@@ -47,3 +47,6 @@ public/assets/sql-wasm.wasm
 
 # test coverage reports
 coverage/
+
+# the server shell build (npm run build:server)
+dist-server/

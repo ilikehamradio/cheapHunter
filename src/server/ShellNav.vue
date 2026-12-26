@@ -1,0 +1,84 @@
+<script setup lang="ts">
+/** The server shell's navigation bar: the main screens, one tap each, the current one marked. 56 px tall targets. */
+import { useIonRouter } from '@ionic/vue';
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import MdiIcon from '../components/ui/MdiIcon.vue';
+import { forecastServer } from '../lib/forecastServer';
+import { canSeeSeason } from '../lib/serverPhotos';
+import { tabsFor } from './nav';
+
+const route = useRoute();
+const router = useIonRouter();
+const tabs = computed(() => {
+  const t = tabsFor(canSeeSeason(forecastServer.pairing));
+  // a guest has nothing to set: the last tab is about this sign-in only
+  return forecastServer.pairing?.role === 'admin' ? t : t.map((x) => (x.path === '/account' ? { ...x, label: 'Sign out', icon: 'key-outline' } : x));
+});
+const here = (p: string) => route.path.replace(/\/+$/, '') === p;
+function go(p: string) {
+  if (!here(p)) router.navigate(p, 'root', 'replace');
+}
+</script>
+
+<template>
+  <nav class="shell-nav" aria-label="Main screens" data-test="shell-nav">
+    <button
+      v-for="t in tabs"
+      :key="t.path"
+      type="button"
+      class="tab"
+      :class="{ on: here(t.path) }"
+      :aria-current="here(t.path) ? 'page' : undefined"
+      :data-test="`tab-${t.path}`"
+      @click="go(t.path)"
+    >
+      <MdiIcon :name="t.icon" :size="22" />
+      <span>{{ t.label }}</span>
+    </button>
+  </nav>
+</template>
+
+<style scoped>
+.shell-nav {
+  display: flex;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 56px;
+  border: 0;
+  background: none;
+  color: var(--ch-sub);
+  font: inherit;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  cursor: pointer;
+}
+.tab span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.tab.on {
+  color: var(--ch-brand-ink);
+  font-weight: 600;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--ion-color-primary);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .tab:hover {
+    background: var(--ch-soft);
+  }
+}
+</style>

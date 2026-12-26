@@ -17,7 +17,8 @@
     "sync": "vite build && cap sync android",
     "android": "bash scripts/dev/android-run.sh",
     "check-sources": "node --import ./scripts/dev/register.mjs scripts/dev/check-sources.ts",
-    "postinstall": "node scripts/dev/copy-web-assets.mjs"
+    "postinstall": "node scripts/dev/copy-web-assets.mjs",
+    "build:server": "vite build -c vite.server.config.ts && node scripts/build/checkServerBundle.mjs dist-server"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "2.0.1",

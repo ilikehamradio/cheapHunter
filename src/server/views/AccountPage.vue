@@ -1,0 +1,112 @@
+<script setup lang="ts">
+/**
+ * Settings on the server shell. The owner's settings still live on the server's usual pages while they're being
+ * moved here (docs/one-ui-parity.md in the server repo): each row opens that section there, already signed in (same
+ * site, same cookie). A guest sees which key they used and a way to sign out, nothing to change.
+ */
+import { onIonViewWillEnter, useIonRouter } from '@ionic/vue';
+import { computed, ref, shallowRef } from 'vue';
+import AppPage from '../../components/ui/AppPage.vue';
+import UiButton from '../../components/ui/UiButton.vue';
+import UiRow from '../../components/ui/UiRow.vue';
+import UiSection from '../../components/ui/UiSection.vue';
+import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
+import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
+import { signOut } from '../host';
+import { SERVER_SECTIONS } from '../nav';
+
+
+const router = useIonRouter();
+const p = computed(() => forecastServer.pairing);
+const admin = computed(() => p.value?.role === 'admin');
+const busy = ref(false);
+
+// what needs a look, named, each with the one place to fix it (the same three things as This week's Server dot)
+const status = shallowRef<ServerStatus | null>(null);
+onIonViewWillEnter(async () => {
+  if (!admin.value) return;
+  try {
+    status.value = await getStatus();
+  } catch {
+    // offline: nothing flagged, the rows below still open the server's pages
+  }
+});
+const needs = computed(() => {
+  const st = status.value;
+  if (!st) return [];
+  const out: { label: string; sub: string; hash: string; test: string }[] = [];
+  if (st.location_set === false)
+    out.push({ label: 'Set your location', sub: 'The weather and the forecast need to know where your cameras are.', hash: '#settings/location', test: 'need-location' });
+  const waiting = waitingForCameraNote(st);
+  if (waiting) out.push({ label: 'Pick a camera for some photos', sub: waiting, hash: '#settings/photos', test: 'need-camera' });
+  const update = visibleUpdateLine(updateInfo(st), null);
+  if (update) out.push({ label: 'A new version is out', sub: update, hash: '#settings/status', test: 'need-update' });
+  return out;
+});
+
+const open = (hash: string) => location.assign(`/${hash}`);
+
+async function out() {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await signOut();
+    router.navigate('/signin', 'root', 'replace');
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <AppPage title="Settings">
+    <template v-if="admin">
+      <UiSection v-if="needs.length" title="Needs a look">
+        <UiRow v-for="n in needs" :key="n.test" :label="n.label" :sub="n.sub" icon="alert-outline" icon-color="var(--ch-accent)" :data-test="n.test" @click="open(n.hash)" />
+      </UiSection>
+      <UiSection title="Your forecast">
+        <UiRow label="Share your forecast" sub="Read-only keys for a hunting buddy" icon="share-variant-outline" data-test="set-share" @click="router.push('/forecast/share')" />
+        <UiRow label="Upload photos" sub="From this computer or phone" icon="upload" data-test="set-upload" @click="router.push('/forecast/upload')" />
+        <UiRow label="Storage and imports" sub="How full it is, SD cards being copied" icon="harddisk" data-test="set-storage" @click="router.push('/forecast/storage')" />
+      </UiSection>
+      <UiSection title="On this server">
+        <UiRow
+          v-for="s in SERVER_SECTIONS"
+          :key="s.id"
+          :label="s.label"
+          :sub="s.sub"
+          :icon="s.icon"
+          :data-test="`set-${s.id}`"
+          @click="open(`#settings/${s.id}`)"
+        />
+      </UiSection>
+      <UiSection title="Photos and help">
+        <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="open('#teach')" />
+        <UiRow label="Photos" sub="All photos, download" icon="image-outline" data-test="set-photos" @click="open('#photos')" />
+        <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="open('howto')" />
+      </UiSection>
+      <p class="note">“On this server” and “Photos and help” open the server's usual pages for now. You stay signed in.</p>
+    </template>
+    <UiSection v-else title="Signed in">
+      <UiRow label="Shared by the owner" :sub="p?.label ? `Key: ${p.label}` : undefined" icon="key-outline" />
+      <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
+    </UiSection>
+    <div class="out">
+      <UiButton title="Sign out" kind="secondary" icon="key-outline" :loading="busy" data-test="sign-out" @click="out" />
+    </div>
+  </AppPage>
+</template>
+
+<style scoped>
+.note {
+  color: var(--ch-sub);
+  margin: 8px 20px 0;
+  font-size: 14px;
+}
+.note.in {
+  margin: 8px 14px 12px;
+}
+.out {
+  margin: 18px 16px 0;
+}
+</style>
