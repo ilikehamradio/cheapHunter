@@ -56,7 +56,8 @@ describe('junk from the server', () => {
   test('links to a section open the new page once it has moved', () => {
     expect(sectionRoute('#settings/location')).toBe('/settings/location');
     expect(sectionRoute('settings/cameras')).toBe('/settings/cameras');
-    expect(sectionRoute('#settings/photos')).toBeNull();
+    expect(sectionRoute('#settings/photos')).toBe('/settings/photos');
+    expect(sectionRoute('#settings/nothing-here')).toBeNull();
     expect(sectionRoute('#teach')).toBeNull();
     expect(sectionRoute('javascript:alert(1)')).toBeNull();
   });

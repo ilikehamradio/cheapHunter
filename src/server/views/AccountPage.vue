@@ -92,7 +92,7 @@ async function out() {
         <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="open('howto')" />
         <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="set-method" @click="router.push('/how-it-works')" />
       </UiSection>
-      <p class="note">Photos (where they come from) and How to open the server's usual pages for now. You stay signed in.</p>
+      <p class="note">How to opens the server's usual pages for now. You stay signed in.</p>
     </template>
     <UiSection v-else title="Signed in">
       <UiRow label="Shared by the owner" :sub="p?.label ? `Key: ${p.label}` : undefined" icon="key-outline" />

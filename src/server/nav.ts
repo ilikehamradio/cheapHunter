@@ -21,7 +21,7 @@ export const tabsFor = (canSeeSeason: boolean) => TABS.filter((t) => t.needs !==
 export const SERVER_SECTIONS: { id: string; label: string; icon: string; sub: string; to?: string }[] = [
   { id: 'phone', label: 'Connect your phone', icon: 'qrcode-scan', sub: 'A one-time code, added devices', to: '/settings/phone' },
   { id: 'status', label: 'Status', icon: 'server-network', sub: 'Photos waiting, updates', to: '/settings/status' },
-  { id: 'photos', label: 'Photos', icon: 'image-multiple-outline', sub: 'Where photos come from, folders, storage' },
+  { id: 'photos', label: 'Photos', icon: 'image-multiple-outline', sub: 'Where photos come from, folders, storage', to: '/settings/photos' },
   { id: 'cameras', label: 'Cameras & properties', icon: 'cctv', sub: 'Names, locations, rut dates, trips to your cameras', to: '/settings/cameras' },
   { id: 'location', label: 'Location & time', icon: 'map-marker-outline', sub: 'Where the weather is for, time zone, season dates', to: '/settings/location' },
   { id: 'animals', label: 'Animals', icon: 'paw', sub: 'Which animals live where your cameras are', to: '/settings/animals' },

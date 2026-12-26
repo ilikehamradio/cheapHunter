@@ -1,0 +1,574 @@
+<script setup lang="ts">
+/**
+ * Settings › Photos › Add a place for photos, in the new pages. One question per step, with Back on every step:
+ * what kind of place, how to reach it (the fields the server asks for, a cloud service's own sign-in page, or a
+ * pasted share link with its warning), which folder, and what the server found there before anything is used.
+ * A cloud sign-in happens on the service's own page, opened by the person: this page only shows the link.
+ * Passwords and links are sent once and cleared from the form.
+ */
+import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
+import { computed, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import AppPage from '../../components/ui/AppPage.vue';
+import UiButton from '../../components/ui/UiButton.vue';
+import UiRow from '../../components/ui/UiRow.vue';
+import UiSection from '../../components/ui/UiSection.vue';
+import { explainError } from '../../lib/forecastServer';
+import { HttpError } from '../../lib/platform/http';
+import { origin } from '../host';
+import { choiceGroups, createPhotosClient, formValues, lookedLine, plainHost, specFor, type Choice, type LinkLook, type Listing, type Looked, type Sources } from '../photos';
+
+type Step = 'choose' | 'form' | 'signin' | 'link' | 'folder';
+const router = useIonRouter();
+const route = useRoute();
+const api = createPhotosClient(origin());
+const src = ref<Sources | null>(null);
+const step = ref<Step>('choose');
+const error = ref('');
+const problem = ref('');
+const busy = ref('');
+let open = false;
+let localBase = '';
+
+const why = (e: unknown) => (e instanceof HttpError && e.detail ? `${e.detail[0].toUpperCase()}${e.detail.slice(1)}${/[.!?]$/.test(e.detail) ? '' : '.'}` : explainError(e));
+const groups = computed(() => (src.value ? choiceGroups(src.value) : []));
+
+// ---- a connection form (the server's fields)
+const provider = ref('');
+const typed = reactive<Record<string, string>>({});
+const spec = computed(() => src.value?.providers[provider.value] ?? null);
+const hostKey = ref<{ host: string; port: number; fingerprint: string; type: string } | null>(null);
+const trust = ref(false);
+const plainText = ref('');
+const plainOk = ref(false);
+
+// ---- a cloud sign-in
+const cloud = ref<Choice | null>(null);
+const signInUrl = ref('');
+const pasted = ref('');
+
+// ---- a share link
+const link = ref('');
+const linkLook = ref<LinkLook | null>(null);
+const linkPassword = ref('');
+const accepted = ref(false);
+
+// ---- the folder
+const remote = ref('');
+const listing = ref<Listing | null>(null);
+const looked = ref<Looked | null>(null);
+const keepResults = ref(true);
+
+function reset() {
+  for (const k of Object.keys(typed)) delete typed[k];
+  hostKey.value = null;
+  trust.value = false;
+  plainText.value = '';
+  plainOk.value = false;
+  signInUrl.value = '';
+  pasted.value = '';
+  link.value = '';
+  linkLook.value = null;
+  linkPassword.value = '';
+  accepted.value = false;
+  listing.value = null;
+  looked.value = null;
+  problem.value = '';
+}
+onIonViewWillEnter(async () => {
+  open = true;
+  reset();
+  step.value = 'choose';
+  try {
+    src.value = await api.sources();
+    error.value = '';
+    const c = typeof route.query.connection === 'string' ? route.query.connection : '';
+    if (c && src.value.remotes.some((r) => r.name === c)) await openFolder(c, '');
+  } catch (e) {
+    error.value = explainError(e);
+  }
+});
+onIonViewDidLeave(() => {
+  open = false;
+  reset();
+});
+
+function back() {
+  if (step.value === 'choose') return router.back();
+  if (step.value === 'folder' && looked.value) return void (looked.value = null);
+  reset();
+  step.value = 'choose';
+}
+function pick(c: Choice) {
+  reset();
+  if (c.kind === 'here') return router.back(); // a drive, the SFTP inbox and SD cards are on the Photos screen itself
+  if (c.kind === 'oauth') {
+    cloud.value = c;
+    step.value = 'signin';
+    return;
+  }
+  provider.value = c.key;
+  for (const f of src.value?.providers[c.key]?.fields ?? []) typed[f.name] = f.value;
+  step.value = 'form';
+}
+
+async function checkPlain() {
+  const p = spec.value;
+  if (!p?.plain) return;
+  const h = plainHost(typed);
+  if (h === null) return void ((plainText.value = ''), (plainOk.value = false));
+  try {
+    plainText.value = (await api.plainWarning(p.plain, h)) || 'This address is not encrypted: anyone on the way can read what is sent, the password included.';
+  } catch {
+    plainText.value = 'This address is not encrypted: anyone on the way can read what is sent, the password included.';
+  }
+}
+async function connect() {
+  const p = spec.value;
+  if (!p || busy.value) return;
+  const v = formValues(p, typed);
+  if ('problem' in v) return void (problem.value = v.problem);
+  await checkPlain();
+  if (plainText.value && !plainOk.value) return void (problem.value = 'Read the warning above and turn on “Send it unencrypted”, or use an https:// address.');
+  problem.value = '';
+  busy.value = 'connect';
+  try {
+    if (p.hostkey && !hostKey.value) {
+      hostKey.value = await api.hostKey(String(v.fields.host ?? ''), String(v.fields.port ?? ''));
+      trust.value = false;
+      return;
+    }
+    if (p.hostkey && !trust.value) return void (problem.value = 'Compare the key above with your server’s, then turn on “It matches”.');
+    const fields = { ...v.fields, ...(p.plain ? { plain_ok: plainOk.value } : {}), ...(hostKey.value ? { host_key_fingerprint: hostKey.value.fingerprint } : {}) };
+    const r = await api.connect(provider.value, fields);
+    for (const f of p.fields) if (f.secret) typed[f.name] = '';
+    await openFolder(r.name, r.start);
+  } catch (e) {
+    problem.value = `Couldn’t connect. ${why(e)}`;
+  } finally {
+    busy.value = '';
+  }
+}
+
+async function startSignIn() {
+  if (!cloud.value || busy.value) return;
+  busy.value = 'signin';
+  problem.value = '';
+  try {
+    const url = await api.signInStart(cloud.value.key);
+    if (!/^https:\/\//i.test(url)) throw new Error('The server didn’t give a sign-in address. Try again in a minute.');
+    signInUrl.value = url;
+  } catch (e) {
+    problem.value = why(e);
+  } finally {
+    busy.value = '';
+  }
+}
+async function finishSignIn() {
+  if (busy.value) return;
+  if (!pasted.value.trim()) return void (problem.value = 'Paste the address the sign-in page ended on.');
+  busy.value = 'finish';
+  problem.value = '';
+  try {
+    const name = await api.signInFinish(pasted.value.trim());
+    pasted.value = '';
+    signInUrl.value = '';
+    await openFolder(name, '');
+  } catch (e) {
+    problem.value = `Not signed in. ${why(e)}`;
+  } finally {
+    busy.value = '';
+  }
+}
+async function cancelSignIn() {
+  try {
+    await api.signInCancel();
+  } catch {
+    // nothing was waiting
+  }
+  back();
+}
+
+async function checkLink() {
+  if (busy.value) return;
+  if (!link.value.trim()) return void (problem.value = 'Paste the link first.');
+  busy.value = 'check';
+  problem.value = '';
+  linkLook.value = null;
+  accepted.value = false;
+  try {
+    linkLook.value = await api.linkCheck(link.value.trim());
+    plainText.value = linkLook.value.plain ? await api.plainWarning('http', linkLook.value.host).catch(() => 'This link is not encrypted: anyone on the way can read what is sent.') : '';
+  } catch (e) {
+    problem.value = why(e);
+  } finally {
+    busy.value = '';
+  }
+}
+async function addLink() {
+  const d = src.value?.disclaimer;
+  if (!d || !linkLook.value?.ok || busy.value) return;
+  if (!accepted.value) return void (problem.value = 'Read the warning and turn on the switch under it first.');
+  if (plainText.value && !plainOk.value) return void (problem.value = 'Turn on “Send it unencrypted”, or use an https:// link.');
+  busy.value = 'link';
+  problem.value = '';
+  try {
+    const r = await api.linkAdd(link.value.trim(), linkPassword.value, d.version, plainOk.value);
+    link.value = '';
+    linkPassword.value = '';
+    await openFolder(r.name, r.start);
+  } catch (e) {
+    problem.value = `Couldn’t connect. ${why(e)}`;
+  } finally {
+    busy.value = '';
+  }
+}
+
+async function openFolder(name: string, path: string) {
+  remote.value = name;
+  looked.value = null;
+  step.value = 'folder';
+  busy.value = `open:${path}`;
+  problem.value = '';
+  try {
+    if (name === 'local' && !localBase) localBase = await api.localBase();
+    const l = await api.browse(name, path);
+    if (open) listing.value = l;
+  } catch (e) {
+    problem.value = `Couldn’t list that folder. ${why(e)}`;
+  } finally {
+    busy.value = '';
+  }
+}
+const parts = computed(() => (listing.value?.path ? listing.value.path.split('/') : []));
+const here = computed(() => parts.value[parts.value.length - 1] ?? (remote.value === 'local' ? 'the server’s photo folder' : 'the top folder'));
+const sub = (d: string) => (listing.value?.path ? `${listing.value.path}/${d}` : d);
+const source = computed(() => specFor(remote.value, listing.value?.path ?? '', localBase));
+const already = computed(() => !!src.value?.storages.some((s) => s.spec === source.value));
+
+async function look() {
+  if (busy.value) return;
+  busy.value = 'look';
+  problem.value = '';
+  try {
+    const t = await api.look(source.value);
+    if (!t.ok) return void (problem.value = t.error || 'Couldn’t read that folder.');
+    looked.value = t;
+    keepResults.value = t.canKeep > 0;
+  } catch (e) {
+    problem.value = why(e);
+  } finally {
+    busy.value = '';
+  }
+}
+async function finish(how: 'add' | 'use') {
+  if (busy.value) return;
+  busy.value = how;
+  problem.value = '';
+  try {
+    if (how === 'add') await api.addStorage(source.value);
+    else await api.useSource(source.value, keepResults.value && (looked.value?.canKeep ?? 0) > 0);
+    router.navigate('/settings/photos/folders', 'back', 'replace');
+  } catch (e) {
+    problem.value = `Not saved. ${why(e)}`;
+  } finally {
+    busy.value = '';
+  }
+}
+</script>
+
+<template>
+  <AppPage title="Add a place for photos" :on-back="back">
+    <p v-if="error" class="err" role="alert" data-test="add-error">{{ error }}</p>
+    <template v-if="src">
+      <!-- 1: what kind of place -->
+      <template v-if="step === 'choose'">
+        <p class="lead">Where are the photos? The server only lists and reads them.</p>
+        <UiSection title="Simple">
+          <UiRow v-if="src.localBase" label="A folder on this server" sub="Photos already copied into the server’s photo folder" icon="folder-outline" data-test="add-local" @click="openFolder('local', '')" />
+          <UiRow v-if="src.disclaimer" label="A share link" sub="A link to a shared folder (Nextcloud, ownCloud)" icon="link-variant" data-test="add-link" @click="((step = 'link'), reset())" />
+        </UiSection>
+        <UiSection v-for="g in groups" :key="g.group" :title="g.group">
+          <UiRow v-for="c in g.choices" :key="`${c.kind}:${c.key}`" :label="c.label" :sub="c.blurb" :icon="c.kind === 'oauth' ? 'cloud-sync-outline' : c.kind === 'here' ? 'harddisk' : 'server-network'" :data-test="`add-${c.kind}-${c.key}`" @click="pick(c)" />
+        </UiSection>
+      </template>
+
+      <!-- 2a: your own server: the fields the server asks for -->
+      <form v-else-if="step === 'form' && spec" class="card" data-test="add-form" @submit.prevent="connect">
+        <h2>{{ spec.label }}</h2>
+        <p v-if="spec.note" class="hint first">{{ spec.note }}</p>
+        <template v-for="f in spec.fields" :key="f.name">
+          <label v-if="f.kind === 'check'" class="check"><input v-model="typed[f.name]" type="checkbox" true-value="true" false-value="" :data-test="`field-${f.name}`" /> {{ f.label }}</label>
+          <label v-else class="q">
+            <span class="lab">{{ f.label }}<span v-if="!f.required" class="dim"> (optional)</span></span>
+            <select v-if="f.kind === 'select'" v-model="typed[f.name]" class="wide" :data-test="`field-${f.name}`">
+              <option v-for="o in f.choices" :key="o.value" :value="o.value">{{ o.label }}</option>
+            </select>
+            <textarea v-else-if="f.kind === 'textarea'" v-model="typed[f.name]" class="ch-input mono" rows="4" spellcheck="false" autocapitalize="off" :placeholder="f.placeholder" :data-test="`field-${f.name}`" />
+            <input v-else v-model="typed[f.name]" class="ch-input" :type="f.kind === 'password' ? 'password' : 'text'" :autocomplete="f.kind === 'password' ? 'new-password' : 'off'" autocapitalize="off" spellcheck="false" :placeholder="f.placeholder" :data-test="`field-${f.name}`" @change="(hostKey = null), checkPlain()" />
+            <span v-if="f.help" class="hint">{{ f.help }}</span>
+          </label>
+        </template>
+        <div v-if="plainText" class="box bad" data-test="add-plain">
+          <p>{{ plainText }}</p>
+          <label class="check"><input v-model="plainOk" type="checkbox" data-test="add-plain-ok" /> Send it unencrypted</label>
+        </div>
+        <div v-if="hostKey" class="box" data-test="add-hostkey">
+          <p>The server at <b>{{ hostKey.host }}:{{ hostKey.port }}</b> identifies itself with this {{ hostKey.type }} key:</p>
+          <p class="mono fp">{{ hostKey.fingerprint }}</p>
+          <p class="hint">Compare it with the fingerprint your server or NAS shows in its SSH settings. If it matches, this server trusts that key from now on and refuses a different one. If it doesn’t match, stop here.</p>
+          <label class="check"><input v-model="trust" type="checkbox" data-test="add-trust" /> It matches: trust this server</label>
+        </div>
+        <p v-if="spec.tip" class="hint">{{ spec.tip }}</p>
+        <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+        <div class="btns">
+          <UiButton :title="hostKey ? 'Trust and connect' : 'Connect'" :loading="busy === 'connect'" data-test="add-connect" />
+          <UiButton title="Back" kind="ghost" type="button" @click="back" />
+        </div>
+      </form>
+
+      <!-- 2b: a cloud service: its own sign-in page, opened by you -->
+      <div v-else-if="step === 'signin' && cloud" class="card" data-test="add-signin">
+        <h2>{{ cloud.label }}</h2>
+        <template v-if="!signInUrl">
+          <p>You sign in on {{ cloud.label }}’s own page, so your password never reaches this server. The server asks only to read: it can’t change or delete anything.</p>
+          <p v-if="src.revoke[cloud.key]" class="hint">{{ src.revoke[cloud.key] }}</p>
+          <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+          <div class="btns">
+            <UiButton title="Get the sign-in link" :loading="busy === 'signin'" data-test="signin-start" @click="startSignIn" />
+            <UiButton title="Back" kind="ghost" @click="back" />
+          </div>
+        </template>
+        <template v-else>
+          <ol class="steps">
+            <li>Open the sign-in page and sign in. <a class="linkbtn" :href="signInUrl" target="_blank" rel="noopener noreferrer" data-test="signin-link">Open the {{ cloud.label }} sign-in page</a></li>
+            <li>At the end your browser shows a page that can’t be opened (its address starts with http://localhost). That’s expected: copy that whole address.</li>
+            <li>Paste it here.</li>
+          </ol>
+          <input v-model="pasted" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="The address the sign-in ended on" placeholder="http://localhost:53682/?state=…" data-test="signin-pasted" />
+          <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+          <div class="btns top">
+            <UiButton title="Finish" :loading="busy === 'finish'" data-test="signin-finish" @click="finishSignIn" />
+            <UiButton title="Cancel the sign-in" kind="ghost" data-test="signin-cancel" @click="cancelSignIn" />
+          </div>
+        </template>
+      </div>
+
+      <!-- 2c: a share link, with its warning -->
+      <div v-else-if="step === 'link'" class="card" data-test="add-linkstep">
+        <h2>Paste a share link</h2>
+        <p class="hint first">A Nextcloud or ownCloud link to a shared folder of your trail-camera photos. Nothing is read until you confirm below.</p>
+        <input v-model="link" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Share link" placeholder="https://cloud.example.com/s/…" data-test="link-url" @input="linkLook = null" />
+        <template v-if="linkLook && !linkLook.ok">
+          <p class="bad" data-test="link-no"><b>{{ linkLook.service ? `${linkLook.service}: ` : '' }}this link can’t be read here.</b> {{ linkLook.message }}</p>
+        </template>
+        <template v-else-if="linkLook && src.disclaimer">
+          <p data-test="link-ok"><b>{{ linkLook.label }}</b> on <b>{{ linkLook.host }}</b>. The server can read it without signing in.</p>
+          <label v-if="linkLook.password" class="q"><span class="lab">Link password <span class="dim">(if it has one)</span></span><input v-model="linkPassword" class="ch-input" type="password" autocomplete="new-password" data-test="link-password" /><span class="hint">Kept on this server only, never shown again.</span></label>
+          <div v-if="plainText" class="box bad">
+            <p>{{ plainText }}</p>
+            <label class="check"><input v-model="plainOk" type="checkbox" /> Send it unencrypted</label>
+          </div>
+          <div class="box bad" data-test="link-warning">
+            <h3>{{ src.disclaimer.title }}</h3>
+            <ul>
+              <li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li>
+            </ul>
+            <label class="check"><input v-model="accepted" type="checkbox" data-test="link-accept" /> {{ src.disclaimer.accept }}</label>
+          </div>
+        </template>
+        <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+        <div class="btns top">
+          <UiButton v-if="linkLook?.ok" title="Connect" :disabled="!accepted" :loading="busy === 'link'" data-test="link-connect" @click="addLink" />
+          <UiButton v-else title="Check the link" :loading="busy === 'check'" data-test="link-check" @click="checkLink" />
+          <UiButton title="Back" kind="ghost" @click="back" />
+        </div>
+      </div>
+
+      <!-- 3: which folder, then what's in it -->
+      <template v-else-if="step === 'folder'">
+        <template v-if="!looked">
+          <p class="lead">Open folders until you’re in the one that holds a folder per camera, then use it.</p>
+          <UiSection :title="`You’re in: ${here}`">
+            <UiRow v-if="parts.length" label="Up one folder" icon="chevron-up" data-test="folder-up" @click="openFolder(remote, parts.slice(0, -1).join('/'))" />
+            <UiRow v-for="d in listing?.dirs ?? []" :key="d" :label="d" icon="folder-outline" :data-test="`folder-${d}`" @click="openFolder(remote, sub(d))" />
+            <p v-if="listing && !listing.dirs.length" class="pad">No folders inside this one.</p>
+            <p v-if="!listing && !problem" class="pad" role="status">Listing…</p>
+            <div class="acts">
+              <p v-if="listing" class="hint flat">{{ listing.photos.toLocaleString('en-US') }} {{ listing.photos === 1 ? 'photo' : 'photos' }} right in this folder.</p>
+              <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+              <div class="btns top">
+                <UiButton v-if="listing" :title="`Use this folder`" icon="check" :loading="busy === 'look'" data-test="folder-use" @click="look" />
+                <UiButton title="Back" kind="ghost" @click="back" />
+              </div>
+              <p v-if="busy === 'look'" class="hint" role="status">Looking at the photos. On a big cloud folder this can take a minute.</p>
+            </div>
+          </UiSection>
+        </template>
+        <div v-else class="card" data-test="add-looked">
+          <h2>{{ here }}</h2>
+          <p data-test="looked-line">{{ lookedLine(looked) }}</p>
+          <p class="hint">Each folder inside it is one camera. You can change which camera a folder is on the next screen.</p>
+          <p v-if="looked.wrapper" class="hint">Everything here is inside one folder, “{{ looked.wrapper }}”. If that folder holds your camera folders, go back and open it.</p>
+          <p v-if="already" class="hint" data-test="looked-already">The server reads this folder already.</p>
+          <template v-else>
+            <label v-if="looked.canKeep" class="check"><input v-model="keepResults" type="checkbox" data-test="looked-keep" /> If I use it instead: keep the results of the {{ looked.canKeep.toLocaleString('en-US') }} photos the server knows that are here too</label>
+            <p v-if="looked.missing" class="hint warn">{{ looked.missing.toLocaleString('en-US') }} photos the server knows aren’t in this folder.</p>
+            <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+            <div class="btns top">
+              <UiButton title="Read this folder too" :loading="busy === 'add'" data-test="looked-add" @click="finish('add')" />
+              <UiButton title="Use it instead of the main one" kind="secondary" :loading="busy === 'use'" data-test="looked-use" @click="finish('use')" />
+            </div>
+            <p class="hint">“Too” keeps reading your other places. “Instead” moves the main place, where uploads go, to this folder.</p>
+          </template>
+          <div class="btns top"><UiButton title="Back" kind="ghost" @click="back" /></div>
+        </div>
+      </template>
+    </template>
+  </AppPage>
+</template>
+
+<style scoped>
+.err {
+  color: var(--ch-danger);
+  margin: 12px 20px 0;
+}
+.lead {
+  margin: 14px 20px 0;
+  font-size: 14px;
+  color: var(--ch-sub);
+}
+.card {
+  margin: 14px 16px 0;
+  padding: 14px;
+  border: 1px solid var(--ch-line);
+  border-radius: 12px;
+  background: var(--ch-card);
+  font-size: 14px;
+}
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.card p {
+  margin: 0 0 10px;
+}
+.q {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 0;
+}
+.lab {
+  font-weight: 600;
+  font-size: 13px;
+}
+.dim {
+  font-weight: 400;
+  color: var(--ch-sub);
+}
+.hint {
+  font-size: 12px;
+  color: var(--ch-sub);
+}
+.hint.first {
+  margin-top: 0;
+}
+.hint.flat {
+  margin: 0;
+}
+.hint.warn {
+  color: var(--ch-accent);
+}
+.wide {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--ch-line);
+  border-radius: 8px;
+  background: var(--ch-control);
+  color: var(--ch-ink);
+  font: inherit;
+}
+.mono {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.fp {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 0 0;
+}
+.check input {
+  margin-top: 3px;
+  flex: none;
+}
+.box {
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid var(--ch-line);
+  border-radius: 10px;
+}
+.box.bad {
+  border-color: var(--ch-danger);
+}
+.box h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.box ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.box li + li {
+  margin-top: 6px;
+}
+.box p:last-of-type {
+  margin-bottom: 0;
+}
+.bad {
+  color: var(--ch-danger);
+}
+p.bad {
+  margin: 12px 0 0;
+}
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.btns.top {
+  margin-top: 12px;
+}
+.steps {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+.steps li + li {
+  margin-top: 8px;
+}
+.linkbtn {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ch-brand);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.acts {
+  padding: 12px 14px;
+}
+.pad {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 14px;
+  color: var(--ch-sub);
+}
+</style>
