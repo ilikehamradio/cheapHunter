@@ -175,7 +175,7 @@ export const CLOCKS = [
 ] as const;
 export type Clock = (typeof CLOCKS)[number]['value'];
 
-export type Camera = { id: string; name: string; note: string; clock: Clock; propertyId: number | null; placed: boolean; spot: Spot | null; facing: number | null; fov: number | null };
+export type Camera = { id: string; name: string; note: string; clock: Clock; propertyId: number | null; placed: boolean; spot: Spot | null; facing: number | null; fov: number | null; isDefault: boolean };
 
 /** Which way a camera faces, picked from a list (degrees clockwise from north). */
 export const DIRECTIONS = [
@@ -231,12 +231,13 @@ export function normalizeCameras(raw: unknown): Camera[] {
       spot: coord(c.lat, 90) !== null && coord(c.lon, 180) !== null && !(c.lat === 0 && c.lon === 0) ? { lat: c.lat, lon: c.lon } : null,
       facing: degrees(c.facing, 0, 359),
       fov: degrees(c.fov, 1, 360),
+      isDefault: c.default === true,
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
 
-export type CameraForm = { name: string; note: string; clock: string; propertyId: number | null; spot?: string; facing?: number | null; fov?: number | null };
+export type CameraForm = { name: string; note: string; clock: string; propertyId: number | null; spot?: string; facing?: number | null; fov?: number | null; isDefault?: boolean };
 export function cameraPatch(c: Camera, f: CameraForm): { body: Record<string, unknown> } | { problem: string } {
   const body: Record<string, unknown> = {};
   const name = f.name.trim();
@@ -246,6 +247,7 @@ export function cameraPatch(c: Camera, f: CameraForm): { body: Record<string, un
   if (f.note.trim() !== c.note) body.note = f.note.trim().slice(0, 500);
   if (f.clock !== c.clock && CLOCKS.some((k) => k.value === f.clock)) body.clock = f.clock;
   if (f.propertyId !== null && f.propertyId !== c.propertyId) body.property_id = f.propertyId;
+  if (f.isDefault !== undefined && f.isDefault !== c.isDefault) body.default = f.isDefault;
   if (f.spot !== undefined) {
     const s = parseSpot(f.spot);
     if ('problem' in s) return { problem: s.problem };

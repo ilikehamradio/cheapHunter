@@ -18,7 +18,11 @@ import { explainError, localIso, type VisitKind } from '../../lib/forecastServer
 import { fmtClock, fmtDay } from '../../lib/serverPhotos';
 import { VISIT_KINDS } from '../../lib/visitLog';
 import { origin } from '../host';
+import { createCamToolsClient, viewBody, viewOf, plural, type ViewChoice, type Views } from '../camtools';
+import CopiesPanel from '../parts/CopiesPanel.vue';
 import FacingCompass from '../parts/FacingCompass.vue';
+import SameSpot from '../parts/SameSpot.vue';
+import ThingsList from '../parts/ThingsList.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import {
   addFeedTime, cameraPatch, CLOCKS, clockText, createPlacesClient, daysIn, DIRECTIONS, facingWords, feederLine, mdText, MONTHS, parseMd, parseSpot, propertyPatch, propertyValue, spinChoices, SPOT_HINT, spotText, toMd, WIDTHS, withOwn,
@@ -26,6 +30,12 @@ import {
 } from '../places';
 
 const api = createPlacesClient(origin());
+const tools = createCamToolsClient(origin());
+const views = ref<Views | null>(null);
+const copies = ref<Record<string, { copies: number; deletable: boolean }>>({});
+/** The camera whose Delete copies panel is open. */
+const copying = ref('');
+const things = ref<InstanceType<typeof ThingsList> | null>(null);
 const props = ref<Property[] | null>(null);
 const cams = ref<Camera[]>([]);
 const trips = ref<Trip[]>([]);
@@ -40,7 +50,7 @@ const saving = ref(false);
 const busyRow = reactive(new Set<string>());
 const problem = ref('');
 const pf = reactive({ name: '', note: '', spot: '', month: 0, day: 0 });
-const cf = reactive({ name: '', note: '', clock: 'local', propertyId: null as number | null, spot: '', facing: null as number | null, fov: null as number | null });
+const cf = reactive({ name: '', note: '', clock: 'local', propertyId: null as number | null, spot: '', facing: null as number | null, fov: null as number | null, isDefault: false, view: 'auto' as ViewChoice, mates: [] as string[] });
 const feeders = reactive(new Map<number, Feeder>());
 const ff = reactive<Feeder & { adding: string }>({ enabled: false, since: '', times: [], seconds: null, adding: '' });
 const locating = ref(false);
@@ -53,6 +63,9 @@ async function load(quiet = false) {
     props.value = p;
     cams.value = c;
     trips.value = t;
+    // which cameras watch the same spot, and how many copies each has: quietly, the forms work without them
+    void tools.views().then((v) => open && (views.value = v)).catch(() => {});
+    void tools.status().then((s) => open && (copies.value = s.copies)).catch(() => {});
     // each property's feeder, quietly: a row shows "…" until it's here, and one that can't be read just stays so
     for (const x of p)
       void api
@@ -200,20 +213,24 @@ async function deleteProperty(p: Property) {
 const propName = (id: number | null) => props.value?.find((p) => p.id === id)?.name ?? '';
 const clockLabel = (c: string) => CLOCKS.find((k) => k.value === c)?.label ?? '';
 function editCamera(c: Camera) {
-  Object.assign(cf, { name: c.name, note: c.note, clock: c.clock, propertyId: c.propertyId, spot: spotText(c.spot), facing: c.facing, fov: c.fov });
+  Object.assign(cf, { name: c.name, note: c.note, clock: c.clock, propertyId: c.propertyId, spot: spotText(c.spot), facing: c.facing, fov: c.fov, isDefault: c.isDefault, ...viewOf(views.value, c.id) });
   start(`c:${c.id}`);
 }
 async function saveCamera(c: Camera) {
   if (saving.value) return;
   const r = cameraPatch(c, cf);
   if ('problem' in r) return void (problem.value = r.problem);
-  if (!Object.keys(r.body).length) return close();
+  const v = cams.value.length > 1 ? viewBody(views.value, c.id, cf, cams.value.map((x) => x.id)) : { body: null };
+  if ('problem' in v) return void (problem.value = v.problem);
+  if (!Object.keys(r.body).length && !v.body) return close();
   const key = `c:${c.id}`;
   saving.value = true;
   busyRow.add(key);
   try {
-    const now = await api.saveCamera(c.id, r.body);
-    if (now) cams.value = cams.value.map((x) => (x.id === c.id ? now : x));
+    const now = Object.keys(r.body).length ? await api.saveCamera(c.id, r.body) : c;
+    // one camera is the default: the one before it stops being it
+    if (now) cams.value = cams.value.map((x) => (x.id === c.id ? now : now.isDefault && x.isDefault ? { ...x, isDefault: false } : x));
+    if (v.body) views.value = await tools.saveView(c.id, v.body);
     close();
     note.value = `Saved: ${now?.name ?? cf.name}.${'clock' in r.body ? ' Its photo times are being worked out again.' : ''}`;
     if ('property_id' in r.body) void load(true);
@@ -223,6 +240,11 @@ async function saveCamera(c: Camera) {
     saving.value = false;
     busyRow.delete(key);
   }
+}
+
+function closeCopies(changed: boolean) {
+  copying.value = '';
+  if (changed) void load(true);
 }
 
 // ---------------------------------------------------------------- feeder (one per property)
@@ -380,9 +402,15 @@ async function deleteTrip(t: Trip) {
           <UiRow :label="c.name" :sub="c.note || clockLabel(c.clock)" icon="cctv" :data-test="`cam-${c.id}`" @click="editCamera(c)">
             <template #right>
               <span v-if="busyRow.has(`c:${c.id}`)" class="spin small" role="status" aria-label="Saving" />
-              <span class="val">{{ propName(c.propertyId) }}</span>
+              <span class="val">{{ c.isDefault ? 'Default' : '' }}{{ c.isDefault && propName(c.propertyId) ? ' · ' : '' }}{{ propName(c.propertyId) }}</span>
             </template>
           </UiRow>
+          <div v-if="copies[c.id] && copying !== c.id && editing !== `c:${c.id}`" class="copyline" :data-test="`cam-copies-${c.id}`">
+            <span>{{ plural(copies[c.id].copies, 'file is a copy', 'files are copies') }} of a photo counted already.</span>
+            <UiButton v-if="copies[c.id].deletable" title="Delete copies…" kind="secondary" data-test="cam-copies-open" @click="copying = c.id" />
+            <span v-else class="hint tight">The server can only read that storage, so it can’t delete them.</span>
+          </div>
+          <CopiesPanel v-if="copying === c.id" :camera="c.id" :name="c.name" :api="tools" @close="closeCopies" />
           <form v-if="editing === `c:${c.id}`" class="form" :data-test="`cam-form-${c.id}`" @submit.prevent="saveCamera(c)">
             <label class="q"><span class="lab">Name</span><input v-model="cf.name" class="ch-input" maxlength="80" data-test="cam-name" /></label>
             <label class="q"><span class="lab">Note <span class="dim">(optional)</span></span><input v-model="cf.note" class="ch-input" maxlength="500" data-test="cam-note" /></label>
@@ -398,8 +426,7 @@ async function deleteTrip(t: Trip) {
                 <option v-for="k in CLOCKS" :key="k.value" :value="k.value">{{ k.label }}</option>
               </select>
             </label>
-            <!-- Reserved for the release of feat/delete-copies (server): the default-camera checkbox goes right here, under
-                 Note and its clock; "Same spot as" (several cameras, checkboxes) goes after "How wide it sees". -->
+            <label class="ck" data-test="cam-default-row"><input v-model="cf.isDefault" type="checkbox" data-test="cam-default" /> <span><b>Default camera</b><br /><span class="hint tight">Use this camera for new uploads.</span></span></label>
             <div class="q">
               <label class="lab" :for="`cspot-${c.id}`">Where it is <span class="dim">(optional)</span></label>
               <div class="line">
@@ -427,6 +454,7 @@ async function deleteTrip(t: Trip) {
                 </label>
               </div>
             </div>
+            <SameSpot v-if="cams.length > 1" v-model:view="cf.view" v-model:mates="cf.mates" :name="c.id" :others="cams.filter((x) => x.id !== c.id).map((x) => ({ id: x.id, name: x.name, sub: (props?.length ?? 0) > 1 && x.propertyId !== c.propertyId ? propName(x.propertyId) : '' }))" />
             <p class="hint" data-test="cam-facing-words">{{ facingWords(cf.facing, cf.fov) }}. Both are optional. Most trail cameras see about 40 to 60 degrees wide.</p>
             <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
             <div class="btns">
@@ -500,14 +528,37 @@ async function deleteTrip(t: Trip) {
         </template>
       </UiSection>
 
-      <!-- Reserved for the release of feat/delete-copies (server): "Delete copies" and the stump list get a section
-           of their own here, after Feeder. Nothing of them is built or linked yet. -->
+      <UiSection v-if="views?.lines.length" title="Cameras that count as one">
+        <p v-for="l in views.lines" :key="l" class="none" data-test="views-line">{{ l }}.</p>
+      </UiSection>
+
+      <ThingsList ref="things" :api="tools" />
 
     </template>
   </AppPage>
 </template>
 
 <style scoped>
+.ck {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.ck input {
+  flex: none;
+  margin-top: 3px;
+}
+.copyline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px 12px;
+  border-bottom: 1px solid var(--ch-line);
+  font-size: 13px;
+}
 .facing {
   display: flex;
   align-items: center;
