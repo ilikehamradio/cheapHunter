@@ -20,7 +20,7 @@ const tabs = computed(() => {
   // a guest has nothing to set: the last tab is about this sign-in only
   return forecastServer.pairing?.role === 'admin' ? t : t.map((x) => (x.path === '/account' ? { ...x, label: 'Sign out', icon: 'key-outline' } : x));
 });
-const testId = computed(() => );
+const testId = computed(() => 'shell-' + (props.side ? 'side' : 'nav'));
 const at = computed(() => route.path.replace(/\/+$/, ''));
 const here = (p: string) => (props.side ? tabOf(at.value) === p : at.value === p);
 function go(p: string) {
