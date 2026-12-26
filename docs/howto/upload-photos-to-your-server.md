@@ -26,7 +26,7 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
    **Upload** again.
 7. Keep the screen open until **Done** says how many were added.
 
-![Upload photos: Where they go, Which camera are they from? and Choose photos](../images/forecast-upload.webp)
+![Upload photos: Where they go, Which camera are they from? on the default camera, and Choose photos](../images/forecast-upload.webp)
 
 ![Three photos picked, with the Upload 3 photos button](../images/forecast-upload-picked.webp)
 

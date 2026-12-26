@@ -2412,6 +2412,9 @@ You need your server's admin access key; a share key can't fix animals.
 - **After Not an animal**, your server may show more photos of the same stump or salt block and ask whether to clear them
   too. The ones it's sure about are picked already: tap a photo to pick it or leave it out, tap **Whole photo** to see
   more, then **Clear**. **Undo** shows for a few seconds. **✕ No** leaves them as they are. Older servers don't ask.
+
+  ![After Not an animal: 10 more photos may show the same thing, cards of a stump with check marks, their dates and Whole photo buttons](images/forecast-same-thing.webp)
+
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
   **All of them**. Picking Buck changes only the buck in that visit.
 - **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server
@@ -2701,7 +2704,7 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
    **Upload** again.
 7. Keep the screen open until **Done** says how many were added.
 
-![Upload photos: Where they go, Which camera are they from? and Choose photos](images/forecast-upload.webp)
+![Upload photos: Where they go, Which camera are they from? on the default camera, and Choose photos](images/forecast-upload.webp)
 
 ![Three photos picked, with the Upload 3 photos button](images/forecast-upload-picked.webp)
 

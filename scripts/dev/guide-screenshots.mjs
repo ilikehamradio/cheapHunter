@@ -39,7 +39,7 @@
  *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
  *   answers that address's /api/ and /web/api/ from the local demo server too, so the cards show their photos as
  *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards) and
- *   forecast-fix-animal-more (More animals open) and forecast-same-thing (the offer after Not an animal).
+ *   forecast-fix-animal-more (More animals open).
  * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
  *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer (the
  *   Weather screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
@@ -1167,17 +1167,22 @@ async function main() {
         await visible('[data-test="fix-saving"]').waitFor({ state: 'detached', timeout: 15000 });
       }
       await settle(1500, 15000);
-      if (process.env.SHOTS_EXTRA) {
-        // after Not an animal: more photos of the same stump (a made-up answer; the demo server isn't changed)
-        const photos = Array.from({ length: 8 }, (_, i) => ({ det_id: 900 + i, photo_id: 1 + i, object_id: 1, ts: `2026-11-${10 + i}T1${i}:35:00`, sure: i < 4 || i > 5 }));
-        const answer = (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 201, json: { correction_id: 999, label: 'none', name: 'Not an animal', photos: 1, boxes: 1, same: { total: 10, photos } } }) : r.fallback());
-        await page.route('**/api/v1/corrections', answer);
-        await visible('[data-test="fix-open"]').nth(1).click();
+      // after Not an animal: more photos of the same stump, from the server itself: its own made-up stump and salt
+      // block are added to the demo first (tools/screenshots/objects_demo.py; an older server's checkout has none)
+      const objects = join(process.env.CHFORECAST, 'tools/screenshots/objects_demo.py');
+      if (existsSync(objects)) {
+        execFileSync(process.env.PYTHON ?? join(process.env.CHFORECAST, '.venv/bin/python'), [objects, join(work, 'fc-drive', 'CheapHunter')], { stdio: 'ignore' });
+        await open('/forecast/season');
+        await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
+        await settle(2500, 20000);
+        const stump = page.locator('.gallery .cardbox').filter({ hasText: /Doe · 9:00 AM/, visible: true }).first();
+        await scrollTo(stump);
+        await stump.locator('[data-test="fix-open"]').click();
         await visible('[data-test="fix-sheet"] [data-label="none"]').click();
         await visible('[data-test="same"]').waitFor({ timeout: 15000 });
+        await settle(1500, 15000);
         await scrollTo(visible('[data-test="same"]'));
         await shot('forecast-same-thing', { wait: 1200 });
-        await page.unroute('**/api/v1/corrections', answer);
       }
     }
 
@@ -1193,6 +1198,16 @@ async function main() {
       await page.waitForURL(/\/forecast\/upload/);
       await visible('[data-test="where"]').waitFor({ timeout: 30000 });
       await settle(1200, 15000);
+      // the owner's default camera, picked already and tagged in the list (servers that keep one)
+      await visible('select[data-test="camera"]').selectOption({ label: 'Water hole' });
+      if (await visible('[data-test="make-default"]').count()) {
+        await visible('[data-test="make-default"]').click();
+        await visible('[data-test="make-default"]').waitFor({ state: 'detached', timeout: 15000 });
+        await open('/forecast/pair');
+        await open('/forecast/upload');
+        await visible('[data-test="where"]').waitFor({ timeout: 30000 });
+        await settle(1200, 15000);
+      }
       await shot('forecast-upload');
       // three made-up photos (plain color, a made-up date in the file), named as a trail camera names them
       const photoDir = join(work, 'upload');
