@@ -171,7 +171,7 @@ function show(g: { cards: DayCard[] }, c: DayCard) {
   const start = g.cards.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
 }
-const teach = () => location.assign('/#teach');
+const teach = () => router.push('/teach');
 </script>
 
 <template>

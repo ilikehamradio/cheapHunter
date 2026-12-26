@@ -28,7 +28,7 @@ export function statusRows(st: ServerStatus | Record<string, unknown>): StatusRo
     out.push({ key: 'source', label: 'Photos come from', value: problem ? 'Problem' : 'OK', sub: problem ?? s.source_text, icon: 'folder-outline', warn: !!problem, fix: '#settings/photos' });
   }
   if (s.detector_installed === false)
-    out.push({ key: 'detector', label: 'Animal detector', value: 'Not yet', sub: 'Download the animal models so photos get checked.', icon: 'paw', warn: true, fix: '#settings/animals' });
+    out.push({ key: 'detector', label: 'Animal detector', value: 'Not yet', sub: 'Download the animal models so photos get checked.', icon: 'paw', warn: true, fix: '#models' });
   else if (s.detector_installed === true) out.push({ key: 'detector', label: 'Animal detector', value: 'Ready', icon: 'paw' });
   if (s.location_set === false)
     out.push({ key: 'location', label: 'Location', value: 'Not set', sub: 'The weather and the forecast need it.', icon: 'map-marker-outline', warn: true, fix: '#settings/location' });

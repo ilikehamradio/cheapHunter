@@ -37,7 +37,7 @@ const top = computed(() => isTopLevel(route.path));
       </div>
       <div v-if="!noPadBottom && !$slots.footer" class="page-bottom-space" />
     </ion-content>
-    <ion-footer v-if="$slots.footer || top" class="page-footer">
+    <ion-footer v-if="$slots.footer || top" class="page-footer" :class="{ 'nav-only': !$slots.footer }">
       <slot name="footer" />
       <ShellNav v-if="top" />
     </ion-footer>

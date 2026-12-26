@@ -3,8 +3,9 @@
  * Settings › Backup & restore, in the new pages. Make a backup: one file with everything but the photos and models,
  * protected with a password if wanted, saved by the browser. Restore: choose a backup file, confirm that it replaces
  * everything, and the server checks it completely before anything changes, then restarts by itself.
- * Bringing in results from another server still opens the server's usual page.
+ * Bringing in results from another server is a screen of its own, one tap from here.
  */
+import { useIonRouter } from '@ionic/vue';
 import { ref, shallowRef } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
@@ -87,7 +88,7 @@ async function restore() {
     restoring.value = false;
   }
 }
-const usualPage = () => location.assign('/#settings/backup');
+const router = useIonRouter();
 </script>
 
 <template>
@@ -134,7 +135,7 @@ const usualPage = () => location.assign('/#settings/backup');
     </UiSection>
 
     <UiSection title="More">
-      <UiRow label="Bring in results from another server" sub="Opens the server’s usual page. You stay signed in." icon="cloud-sync-outline" data-test="backup-merge" @click="usualPage" />
+      <UiRow label="Bring in results from another server" sub="So this server doesn’t check the same photos again" icon="cloud-sync-outline" data-test="backup-merge" @click="router.push('/settings/merge')" />
     </UiSection>
   </AppPage>
 </template>

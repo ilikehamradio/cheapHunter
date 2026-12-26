@@ -157,7 +157,7 @@ describe('Status rows', () => {
     expect(by.pending.value).toBe('12');
     expect(by.errors).toMatchObject({ warn: true, fix: '#settings/status' });
     expect(by.source).toMatchObject({ value: 'Problem', sub: "Can't reach the NAS", warn: true });
-    expect(by.detector).toMatchObject({ value: 'Not yet', fix: '#settings/animals' });
+    expect(by.detector).toMatchObject({ value: 'Not yet', fix: '#models' });
     expect(by.location).toMatchObject({ value: 'Not set', fix: '#settings/location' });
     expect(by.newest.value).toMatch(/Dec 25/);
   });

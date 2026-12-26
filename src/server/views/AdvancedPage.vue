@@ -3,9 +3,9 @@
  * Settings › Advanced, in the new pages: how photos are checked and counted. Every setting is a switch or a
  * drop-down in a right-hand column (nothing to type), and saves by itself: the new value shows at once with a small
  * spinner on its row; if the server turns it down, the old value comes back with the reason. Recount is one button.
- * The detection models and syncing with storage still open the server's usual page.
+ * Detection models and Sync photos with storage are screens of their own, one tap from here.
  */
-import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
+import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, reactive, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
@@ -104,7 +104,7 @@ onIonViewDidLeave(() => {
 });
 
 const recountText = computed(() => (data.value ? recountLine(data.value.recount, when) : ''));
-const usualPage = () => location.assign('/#settings/advanced');
+const router = useIonRouter();
 </script>
 
 <template>
@@ -141,8 +141,8 @@ const usualPage = () => location.assign('/#settings/advanced');
         </div>
       </UiSection>
       <UiSection title="More">
-        <UiRow label="Detection models" sub="Download or update the animal models" icon="paw" data-test="adv-models" @click="usualPage" />
-        <UiRow label="Sync photos with storage" sub="Match the server’s list to your folders" icon="refresh" data-test="adv-sync" @click="usualPage" />
+        <UiRow label="Detection models" sub="Download or update the animal models" icon="paw" data-test="adv-models" @click="router.push('/settings/models')" />
+        <UiRow label="Sync photos with storage" sub="Match the server’s list to your folders" icon="refresh" data-test="adv-sync" @click="router.push('/settings/sync')" />
       </UiSection>
       <p class="lead">“More” opens the server’s usual pages for now. You stay signed in.</p>
     </template>

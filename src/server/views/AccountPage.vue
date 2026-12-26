@@ -87,15 +87,17 @@ async function out() {
         />
       </UiSection>
       <UiSection title="Photos and help">
-        <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="open('#teach')" />
+        <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="router.push('/teach')" />
         <UiRow label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="set-photos" @click="router.push('/photos')" />
         <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="open('howto')" />
+        <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="set-method" @click="router.push('/how-it-works')" />
       </UiSection>
-      <p class="note">“On this server” and “Photos and help” open the server's usual pages for now. You stay signed in.</p>
+      <p class="note">Photos (where they come from) and How to open the server's usual pages for now. You stay signed in.</p>
     </template>
     <UiSection v-else title="Signed in">
       <UiRow label="Shared by the owner" :sub="p?.label ? `Key: ${p.label}` : undefined" icon="key-outline" />
       <UiRow v-if="photos" label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="guest-photos" @click="router.push('/photos')" />
+      <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="guest-method" @click="router.push('/how-it-works')" />
       <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
     </UiSection>
     <div class="out">

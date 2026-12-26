@@ -1,7 +1,37 @@
-/* The server shell on wide screens: the app's cards stay a readable width, centered. */
+/* The server shell on wide screens: the main screens are a menu down the left side, and the app's cards stay a
+   readable width, centered in what's left. Phones keep the bar at the bottom of the main screens. */
+.shell-side {
+  display: none;
+}
 @media (min-width: 992px) {
   ion-toolbar {
     --padding-start: max(12px, calc((100vw - 960px) / 2));
     --padding-end: max(12px, calc((100vw - 960px) / 2));
+  }
+  ion-app.has-side .shell-side {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 232px;
+    overflow-y: auto;
+    background: var(--ch-card, var(--ion-background-color));
+    border-right: 1px solid var(--ch-line);
+    z-index: 5;
+  }
+  ion-app.has-side > ion-router-outlet {
+    left: 232px;
+  }
+  ion-app.has-side ion-toolbar {
+    --padding-start: max(12px, calc((100vw - 232px - 960px) / 2));
+    --padding-end: max(12px, calc((100vw - 232px - 960px) / 2));
+  }
+  /* the bottom bar's job is done by the side menu */
+  ion-app.has-side .page-footer.nav-only {
+    display: none;
+  }
+  ion-app.has-side .page-footer .shell-nav:not(.side) {
+    display: none;
   }
 }

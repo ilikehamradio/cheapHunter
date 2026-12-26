@@ -27,6 +27,11 @@ export const routes: RouteRecordRaw[] = [
   { path: '/settings/location', component: () => import('./views/LocationPage.vue'), meta: { admin: true } },
   { path: '/settings/sharing', component: () => import('./views/SharingPage.vue'), meta: { admin: true } },
   { path: '/settings/backup', component: () => import('./views/BackupPage.vue'), meta: { admin: true } },
+  { path: '/settings/merge', component: () => import('./views/MergePage.vue'), meta: { admin: true } },
+  { path: '/settings/models', component: () => import('./views/ModelsPage.vue'), meta: { admin: true } },
+  { path: '/settings/sync', component: () => import('./views/SyncPage.vue'), meta: { admin: true } },
+  { path: '/teach', component: () => import('./views/TeachPage.vue'), meta: { admin: true } },
+  { path: '/how-it-works', component: () => import('./views/MethodPage.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/forecast' },
 ];
 

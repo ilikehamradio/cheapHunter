@@ -38,3 +38,10 @@ export function sectionRoute(hash: string): string | null {
   const id = /^#?settings\/([a-z]+)$/.exec(hash)?.[1];
   return SERVER_SECTIONS.find((s) => s.id === id)?.to ?? null;
 }
+
+/** The main screen a path belongs to (the side menu on wide screens marks it): Upload under This week, a setting under Settings. */
+export function tabOf(path: string): string {
+  const p = norm(path);
+  if (TABS.some((t) => t.path === p)) return p;
+  return p.startsWith('/forecast/') ? '/forecast' : '/account';
+}

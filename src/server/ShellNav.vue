@@ -1,13 +1,18 @@
 <script setup lang="ts">
-/** The server shell's navigation bar: the main screens, one tap each, the current one marked. 56 px tall targets. */
+/**
+ * The server shell's navigation: the main screens, one tap each, the current one marked. On a phone it is the bar at
+ * the bottom of the main screens; on a wide screen (992 px and up) it is a menu down the left side of every screen
+ * (`side`), which also marks the main screen a deeper one belongs to.
+ */
 import { useIonRouter } from '@ionic/vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { forecastServer } from '../lib/forecastServer';
 import { canSeeSeason } from '../lib/serverPhotos';
-import { tabsFor } from './nav';
+import { tabOf, tabsFor } from './nav';
 
+const props = defineProps<{ side?: boolean }>();
 const route = useRoute();
 const router = useIonRouter();
 const tabs = computed(() => {
@@ -15,14 +20,16 @@ const tabs = computed(() => {
   // a guest has nothing to set: the last tab is about this sign-in only
   return forecastServer.pairing?.role === 'admin' ? t : t.map((x) => (x.path === '/account' ? { ...x, label: 'Sign out', icon: 'key-outline' } : x));
 });
-const here = (p: string) => route.path.replace(/\/+$/, '') === p;
+const at = computed(() => route.path.replace(/\/+$/, ''));
+const here = (p: string) => (props.side ? tabOf(at.value) === p : at.value === p);
 function go(p: string) {
-  if (!here(p)) router.navigate(p, 'root', 'replace');
+  if (at.value !== p) router.navigate(p, 'root', 'replace');
 }
 </script>
 
 <template>
-  <nav class="shell-nav" aria-label="Main screens" data-test="shell-nav">
+  <nav class="shell-nav" :class="{ side }" aria-label="Main screens" :data-test="side ? 'shell-side' : 'shell-nav'">
+    <div v-if="side" class="brand">CheapHunter Forecast</div>
     <button
       v-for="t in tabs"
       :key="t.path"
@@ -30,7 +37,7 @@ function go(p: string) {
       class="tab"
       :class="{ on: here(t.path) }"
       :aria-current="here(t.path) ? 'page' : undefined"
-      :data-test="`tab-${t.path}`"
+      :data-test="`${side ? 'side' : 'tab'}-${t.path}`"
       @click="go(t.path)"
     >
       <MdiIcon :name="t.icon" :size="22" />
@@ -80,5 +87,32 @@ function go(p: string) {
   .tab:hover {
     background: var(--ch-soft);
   }
+}
+/* the side menu: a column of rows, icon then name */
+.side {
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+  padding: 8px;
+  gap: 2px;
+}
+.brand {
+  padding: 14px 12px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ch-ink);
+}
+.side .tab {
+  flex: none;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 0;
+  padding: 11px 12px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.side .tab.on {
+  background: var(--ch-soft);
 }
 </style>

@@ -7,7 +7,7 @@
  * Every answer goes through a normalize function first: a missing field, a wrong type or a value out of range ends
  * as "not set" or is dropped, never a crash, NaN or a silent wrong number.
  */
-import { deleteJson, getJson, patchJson, postJson } from '../lib/platform/http';
+import { deleteJson, getJson, patchJson, postJson, putJson } from '../lib/platform/http';
 import { authHeaders, COOKIE_SESSION } from '../lib/chf/transport';
 import type { VisitKind } from '../lib/forecastServer';
 
@@ -22,10 +22,12 @@ export const PLACES_ROUTES = [
   'GET /api/v1/refills',
   'POST /api/v1/refills',
   'DELETE /api/v1/refills/{refill_id}',
+  'GET /api/v1/feeder',
+  'PUT /api/v1/feeder',
 ] as const;
 
-export type PlacesHttp = { getJson: typeof getJson; postJson: typeof postJson; patchJson: typeof patchJson; deleteJson: typeof deleteJson };
-const defaultHttp: PlacesHttp = { getJson, postJson, patchJson, deleteJson };
+export type PlacesHttp = { getJson: typeof getJson; postJson: typeof postJson; patchJson: typeof patchJson; deleteJson: typeof deleteJson; putJson: typeof putJson };
+const defaultHttp: PlacesHttp = { getJson, postJson, patchJson, deleteJson, putJson };
 
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -173,7 +175,45 @@ export const CLOCKS = [
 ] as const;
 export type Clock = (typeof CLOCKS)[number]['value'];
 
-export type Camera = { id: string; name: string; note: string; clock: Clock; propertyId: number | null; placed: boolean };
+export type Camera = { id: string; name: string; note: string; clock: Clock; propertyId: number | null; placed: boolean; spot: Spot | null; facing: number | null; fov: number | null };
+
+/** Which way a camera faces, picked from a list (degrees clockwise from north). */
+export const DIRECTIONS = [
+  { value: 0, label: 'North' },
+  { value: 45, label: 'Northeast' },
+  { value: 90, label: 'East' },
+  { value: 135, label: 'Southeast' },
+  { value: 180, label: 'South' },
+  { value: 225, label: 'Southwest' },
+  { value: 270, label: 'West' },
+  { value: 315, label: 'Northwest' },
+] as const;
+/** How wide it sees, picked from a list (degrees). */
+export const WIDTHS = [
+  { value: 40, label: 'Narrow (about 40°)' },
+  { value: 50, label: 'Typical (about 50°)' },
+  { value: 60, label: 'Wide (about 60°)' },
+  { value: 90, label: 'Very wide (about 90°)' },
+  { value: 120, label: 'A third of a circle (120°)' },
+  { value: 360, label: 'All around (360°)' },
+] as const;
+export const TYPICAL_FOV = 50;
+const degrees = (v: unknown, min: number, max: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null);
+/** The list for a picker, with the camera's own value added when it isn't one of the usual ones (set elsewhere). */
+export function withOwn<T extends { value: number; label: string }>(list: readonly T[], own: number | null): { value: number; label: string }[] {
+  return own === null || list.some((x) => x.value === own) ? [...list] : [...list, { value: own, label: `As set (${own}°)` }].sort((a, b) => a.value - b.value);
+}
+/** The outline of what a camera sees, pointing up (north) before it is turned: as wide as fov, radius r. */
+export function cone(fov: number, r: number): string {
+  if (fov >= 360) return `M0,${-r} A${r},${r} 0 1 1 0,${r} A${r},${r} 0 1 1 0,${-r} Z`;
+  const a = ((fov / 2) * Math.PI) / 180, x = r * Math.sin(a), y = (-r * Math.cos(a)).toFixed(2);
+  return `M0,0 L${(-x).toFixed(2)},${y} A${r},${r} 0 ${fov > 180 ? 1 : 0} 1 ${x.toFixed(2)},${y} Z`;
+}
+export function facingWords(facing: number | null, fov: number | null): string {
+  if (facing === null || !Number.isFinite(facing)) return 'Facing not set';
+  const d = DIRECTIONS[Math.round((facing % 360) / 45) % 8].label.toLowerCase();
+  return `Faces ${d}${fov === null ? '' : fov >= 360 ? ', sees all around' : `, sees ${fov}° wide`}`;
+}
 
 /** GET /api/v1/cameras, cleaned and sorted by name. */
 export function normalizeCameras(raw: unknown): Camera[] {
@@ -188,12 +228,16 @@ export function normalizeCameras(raw: unknown): Camera[] {
       clock: CLOCKS.some((k) => k.value === c.clock) ? c.clock : 'local',
       propertyId: Number.isInteger(c.property_id) && c.property_id > 0 ? c.property_id : null,
       placed: coord(c.lat, 90) !== null && coord(c.lon, 180) !== null,
+      spot: coord(c.lat, 90) !== null && coord(c.lon, 180) !== null && !(c.lat === 0 && c.lon === 0) ? { lat: c.lat, lon: c.lon } : null,
+      facing: degrees(c.facing, 0, 359),
+      fov: degrees(c.fov, 1, 360),
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
 
-export function cameraPatch(c: Camera, f: { name: string; note: string; clock: string; propertyId: number | null }): { body: Record<string, unknown> } | { problem: string } {
+export type CameraForm = { name: string; note: string; clock: string; propertyId: number | null; spot?: string; facing?: number | null; fov?: number | null };
+export function cameraPatch(c: Camera, f: CameraForm): { body: Record<string, unknown> } | { problem: string } {
   const body: Record<string, unknown> = {};
   const name = f.name.trim();
   if (!name) return { problem: 'Give the camera a name.' };
@@ -202,7 +246,54 @@ export function cameraPatch(c: Camera, f: { name: string; note: string; clock: s
   if (f.note.trim() !== c.note) body.note = f.note.trim().slice(0, 500);
   if (f.clock !== c.clock && CLOCKS.some((k) => k.value === f.clock)) body.clock = f.clock;
   if (f.propertyId !== null && f.propertyId !== c.propertyId) body.property_id = f.propertyId;
+  if (f.spot !== undefined) {
+    const s = parseSpot(f.spot);
+    if ('problem' in s) return { problem: s.problem };
+    const now = 'spot' in s ? s.spot : null;
+    if (spotText(now) !== spotText(c.spot)) (body.lat = now?.lat ?? null), (body.lon = now?.lon ?? null);
+  }
+  if (f.facing !== undefined) {
+    const v = f.facing === null ? null : degrees(f.facing, 0, 359);
+    if (f.facing !== null && v === null) return { problem: 'Pick which way it faces from the list.' };
+    if (v !== c.facing) body.facing = v;
+  }
+  if (f.fov !== undefined) {
+    const v = f.fov === null ? null : degrees(f.fov, 1, 360);
+    if (f.fov !== null && v === null) return { problem: 'Pick how wide it sees from the list.' };
+    if (v !== c.fov) body.fov = v;
+  }
   return { body };
+}
+
+// ---------------------------------------------------------------- feeder (record keeping: when it drops feed)
+
+export type Feeder = { enabled: boolean; since: string; times: string[]; seconds: number | null };
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const MAX_FEED_TIMES = 12;
+export const SPIN_SECONDS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 45, 60];
+
+export function normalizeFeeder(raw: unknown): Feeder {
+  const r = obj(raw);
+  const times = [...new Set((Array.isArray(r.times) ? r.times : []).filter((t: unknown) => typeof t === 'string' && HHMM.test(t)) as string[])].sort().slice(0, MAX_FEED_TIMES);
+  const since = typeof r.since === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.since) && !Number.isNaN(Date.parse(r.since)) ? r.since : '';
+  return { enabled: r.enabled === true, since, times, seconds: Number.isInteger(r.seconds) && r.seconds >= 0 && r.seconds <= 600 ? r.seconds : null };
+}
+/** "17:00" as "5:00 PM". */
+export function clockText(t: string): string {
+  if (!HHMM.test(t)) return t;
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+/** Add a time from the browser's time picker: the new list, or what's wrong. */
+export function addFeedTime(times: string[], t: string): { times: string[] } | { problem: string } {
+  if (!HHMM.test(t)) return { problem: 'Pick a time first.' };
+  if (times.includes(t)) return { problem: `${clockText(t)} is in the list already.` };
+  if (times.length >= MAX_FEED_TIMES) return { problem: `That’s the most it can keep (${MAX_FEED_TIMES} times).` };
+  return { times: [...times, t].sort() };
+}
+export function feederLine(f: Feeder | null | undefined): string {
+  if (!f || !f.enabled) return 'No feeder';
+  return f.times.length ? f.times.map(clockText).join(', ') : 'In use, no times yet';
 }
 
 // ---------------------------------------------------------------- trips to the cameras
@@ -260,6 +351,12 @@ export function createPlacesClient(base: string, http: PlacesHttp = defaultHttp)
     async saveCamera(id: string, body: Record<string, unknown>): Promise<Camera | null> {
       return normalizeCameras([await http.patchJson(at(`/cameras/${encodeURIComponent(id)}`), body, opts(60000))])[0] ?? null;
     },
+    async feeder(propertyId: number): Promise<Feeder> {
+      return normalizeFeeder(await http.getJson(at(`/feeder?property=${propertyId}`), opts()));
+    },
+    async saveFeeder(propertyId: number, f: Feeder): Promise<Feeder> {
+      return normalizeFeeder(await http.putJson(at(`/feeder?property=${propertyId}`), { enabled: f.enabled, since: f.since || null, times: f.times, seconds: f.seconds }, opts()));
+    },
     async trips(): Promise<Trip[]> {
       return normalizeTrips(await http.getJson(at('/refills'), opts()));
     },
@@ -274,4 +371,10 @@ export function createPlacesClient(base: string, http: PlacesHttp = defaultHttp)
       await http.deleteJson(at(`/refills/${id}`), opts());
     },
   };
+}
+
+/** The "How long it spins" list, with the feeder's own value when it isn't one of the usual ones. */
+export function spinChoices(own: number | null): { value: number; label: string }[] {
+  const all = own === null || SPIN_SECONDS.includes(own) ? SPIN_SECONDS : [...SPIN_SECONDS, own].sort((a, b) => a - b);
+  return all.map((v) => ({ value: v, label: `${v} ${v === 1 ? 'second' : 'seconds'}` }));
 }

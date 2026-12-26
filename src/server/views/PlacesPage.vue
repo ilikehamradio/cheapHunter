@@ -12,14 +12,17 @@ import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
 import UiSection from '../../components/ui/UiSection.vue';
+import UiSwitch from '../../components/ui/UiSwitch.vue';
 import VisitForm from '../../components/VisitForm.vue';
 import { explainError, localIso, type VisitKind } from '../../lib/forecastServer';
 import { fmtClock, fmtDay } from '../../lib/serverPhotos';
 import { VISIT_KINDS } from '../../lib/visitLog';
 import { origin } from '../host';
+import FacingCompass from '../parts/FacingCompass.vue';
+import SettingRow from '../parts/SettingRow.vue';
 import {
-  cameraPatch, CLOCKS, createPlacesClient, daysIn, mdText, MONTHS, parseMd, parseSpot, propertyPatch, propertyValue, SPOT_HINT, spotText, toMd,
-  type Camera, type Property, type Trip,
+  addFeedTime, cameraPatch, CLOCKS, clockText, createPlacesClient, daysIn, DIRECTIONS, facingWords, feederLine, mdText, MONTHS, parseMd, parseSpot, propertyPatch, propertyValue, spinChoices, SPOT_HINT, spotText, toMd, WIDTHS, withOwn,
+  type Camera, type Feeder, type Property, type Trip,
 } from '../places';
 
 const api = createPlacesClient(origin());
@@ -37,7 +40,9 @@ const saving = ref(false);
 const busyRow = reactive(new Set<string>());
 const problem = ref('');
 const pf = reactive({ name: '', note: '', spot: '', month: 0, day: 0 });
-const cf = reactive({ name: '', note: '', clock: 'local', propertyId: null as number | null });
+const cf = reactive({ name: '', note: '', clock: 'local', propertyId: null as number | null, spot: '', facing: null as number | null, fov: null as number | null });
+const feeders = reactive(new Map<number, Feeder>());
+const ff = reactive<Feeder & { adding: string }>({ enabled: false, since: '', times: [], seconds: null, adding: '' });
 const locating = ref(false);
 
 async function load(quiet = false) {
@@ -48,6 +53,12 @@ async function load(quiet = false) {
     props.value = p;
     cams.value = c;
     trips.value = t;
+    // each property's feeder, quietly: a row shows "…" until it's here, and one that can't be read just stays so
+    for (const x of p)
+      void api
+        .feeder(x.id)
+        .then((f) => open && feeders.set(x.id, f))
+        .catch(() => {});
     if (!quiet) error.value = '';
   } catch (e) {
     if (!quiet) error.value = explainError(e);
@@ -102,7 +113,7 @@ function typical(p: Property) {
   if (d) Object.assign(pf, d);
 }
 
-function useMyLocation() {
+function useMyLocation(camera = false) {
   if (locating.value) return;
   if (!navigator.geolocation) {
     problem.value = 'This browser can’t give its location. Paste the numbers instead.';
@@ -114,13 +125,15 @@ function useMyLocation() {
     (g) => {
       locating.value = false;
       // rounded to about a kilometer: enough for sun times, weather and the rut date
-      pf.spot = `${Math.round(g.coords.latitude * 100) / 100}, ${Math.round(g.coords.longitude * 100) / 100}`;
+      // a camera: where you stand, to a few meters (it tells which cameras watch the same spot)
+      if (camera) cf.spot = `${Math.round(g.coords.latitude * 1e5) / 1e5}, ${Math.round(g.coords.longitude * 1e5) / 1e5}`;
+      else pf.spot = `${Math.round(g.coords.latitude * 100) / 100}, ${Math.round(g.coords.longitude * 100) / 100}`;
     },
     (e) => {
       locating.value = false;
       problem.value = e.code === 1 ? 'Location access was turned down. Paste the numbers instead, or allow location for this page.' : 'Couldn’t get your location. Paste the numbers instead.';
     },
-    { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 },
+    { enableHighAccuracy: camera, timeout: 15000, maximumAge: camera ? 0 : 600000 },
   );
 }
 const canLocate = typeof window !== 'undefined' && window.isSecureContext && !!navigator.geolocation;
@@ -187,7 +200,7 @@ async function deleteProperty(p: Property) {
 const propName = (id: number | null) => props.value?.find((p) => p.id === id)?.name ?? '';
 const clockLabel = (c: string) => CLOCKS.find((k) => k.value === c)?.label ?? '';
 function editCamera(c: Camera) {
-  Object.assign(cf, { name: c.name, note: c.note, clock: c.clock, propertyId: c.propertyId });
+  Object.assign(cf, { name: c.name, note: c.note, clock: c.clock, propertyId: c.propertyId, spot: spotText(c.spot), facing: c.facing, fov: c.fov });
   start(`c:${c.id}`);
 }
 async function saveCamera(c: Camera) {
@@ -211,7 +224,42 @@ async function saveCamera(c: Camera) {
     busyRow.delete(key);
   }
 }
-const usualPage = () => location.assign('/#settings/cameras');
+
+// ---------------------------------------------------------------- feeder (one per property)
+function editFeeder(p: Property) {
+  const f = feeders.get(p.id);
+  if (!f) return;
+  Object.assign(ff, { enabled: f.enabled, since: f.since, times: [...f.times], seconds: f.seconds, adding: '' });
+  start(`f:${p.id}`);
+}
+function addTime() {
+  const r = addFeedTime(ff.times, ff.adding);
+  if ('problem' in r) return void (problem.value = r.problem);
+  problem.value = '';
+  ff.times = r.times;
+  ff.adding = '';
+}
+async function saveFeeder(p: Property) {
+  if (saving.value) return;
+  // a time still in the picker counts: nobody should lose it for not pressing Add
+  if (ff.adding) {
+    addTime();
+    if (problem.value) return;
+  }
+  const key = `f:${p.id}`;
+  saving.value = true;
+  busyRow.add(key);
+  try {
+    feeders.set(p.id, await api.saveFeeder(p.id, { enabled: ff.enabled, since: ff.since, times: ff.times, seconds: ff.seconds }));
+    close();
+    note.value = 'Feeder saved.';
+  } catch (e) {
+    problem.value = `Not saved. ${explainError(e)}`;
+  } finally {
+    saving.value = false;
+    busyRow.delete(key);
+  }
+}
 
 // ---------------------------------------------------------------- trips to the cameras
 const formProps = computed(() => (props.value ?? []).map((p) => ({ property_id: p.id, name: p.name })));
@@ -273,7 +321,7 @@ async function deleteTrip(t: Trip) {
               <label class="lab" :for="`spot-${p.id}`">Location</label>
               <div class="line">
                 <input :id="`spot-${p.id}`" v-model="pf.spot" class="ch-input" inputmode="text" placeholder="36.07, -84.87" data-test="prop-spot" />
-                <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation" />
+                <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
               </div>
               <p class="hint">{{ SPOT_HINT }}</p>
             </div>
@@ -314,7 +362,7 @@ async function deleteTrip(t: Trip) {
             <label class="lab" for="spot-new">Location</label>
             <div class="line">
               <input id="spot-new" v-model="pf.spot" class="ch-input" placeholder="36.07, -84.87" data-test="prop-spot" />
-              <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation" />
+              <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
             </div>
             <p class="hint">{{ SPOT_HINT }} Sunrise, sunset, the weather and the typical rut date come from it.</p>
           </div>
@@ -350,6 +398,36 @@ async function deleteTrip(t: Trip) {
                 <option v-for="k in CLOCKS" :key="k.value" :value="k.value">{{ k.label }}</option>
               </select>
             </label>
+            <!-- Reserved for the release of feat/delete-copies (server): the default-camera checkbox goes right here, under
+                 Note and its clock; "Same spot as" (several cameras, checkboxes) goes after "How wide it sees". -->
+            <div class="q">
+              <label class="lab" :for="`cspot-${c.id}`">Where it is <span class="dim">(optional)</span></label>
+              <div class="line">
+                <input :id="`cspot-${c.id}`" v-model="cf.spot" class="ch-input" placeholder="36.07, -84.87" data-test="cam-spot" />
+                <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="cam-locate" @click="useMyLocation(true)" />
+              </div>
+              <p class="hint">Paste “latitude, longitude” from a maps app, or stand at the camera and tap Use mine. It stays on your server.</p>
+            </div>
+            <div class="facing">
+              <FacingCompass :facing="cf.facing" :fov="cf.fov" />
+              <div class="facing-picks">
+                <label class="q stack">
+                  <span class="lab">It faces</span>
+                  <select v-model="cf.facing" data-test="cam-facing">
+                    <option :value="null">Not set</option>
+                    <option v-for="d in withOwn(DIRECTIONS, c.facing)" :key="d.value" :value="d.value">{{ d.label }}</option>
+                  </select>
+                </label>
+                <label class="q stack">
+                  <span class="lab">How wide it sees</span>
+                  <select v-model="cf.fov" data-test="cam-fov">
+                    <option :value="null">Not set</option>
+                    <option v-for="w in withOwn(WIDTHS, c.fov)" :key="w.value" :value="w.value">{{ w.label }}</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <p class="hint" data-test="cam-facing-words">{{ facingWords(cf.facing, cf.fov) }}. Both are optional. Most trail cameras see about 40 to 60 degrees wide.</p>
             <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
             <div class="btns">
               <UiButton title="Save" :loading="saving" data-test="cam-save" />
@@ -377,15 +455,102 @@ async function deleteTrip(t: Trip) {
         <p v-if="trips.length > shownTrips.length" class="none">Showing the newest 20 of {{ trips.length }}.</p>
       </UiSection>
 
-      <UiSection title="More">
-        <UiRow label="Where a camera is and which way it faces" sub="Opens the server’s usual page. You stay signed in." icon="compass-outline" data-test="places-facing" @click="usualPage" />
-        <UiRow label="Feeder" sub="Opens the server’s usual page" icon="history" data-test="places-feeder" @click="usualPage" />
+      <UiSection title="Feeder">
+        <template v-for="p in props" :key="p.id">
+          <UiRow :label="props.length > 1 ? p.name : 'Automatic feeder'" :sub="feeders.get(p.id)?.enabled && feeders.get(p.id)?.since ? `Since ${feeders.get(p.id)?.since}` : undefined" icon="history" :data-test="`feeder-${p.id}`" @click="editFeeder(p)">
+            <template #right>
+              <span v-if="busyRow.has(`f:${p.id}`)" class="spin small" role="status" aria-label="Saving" />
+              <span class="val">{{ feeders.has(p.id) ? feederLine(feeders.get(p.id)) : '…' }}</span>
+            </template>
+          </UiRow>
+          <form v-if="editing === `f:${p.id}`" class="form" :data-test="`feeder-form-${p.id}`" @submit.prevent="saveFeeder(p)">
+            <SettingRow label="Automatic feeder in use" sub="Its drop times are shown on the forecast." tappable class="flush" data-test="feeder-on" @tap="ff.enabled = !ff.enabled">
+              <UiSwitch :model-value="ff.enabled" label="Automatic feeder in use" @update:model-value="(on) => (ff.enabled = on)" />
+            </SettingRow>
+            <template v-if="ff.enabled">
+              <label class="q pair">
+                <span class="lab pair-text">In use since <span class="dim">(optional)</span></span>
+                <input v-model="ff.since" type="date" class="ch-input date" data-test="feeder-since" />
+              </label>
+              <div class="q">
+                <span class="lab">When it feeds</span>
+                <div v-if="ff.times.length" class="chips" data-test="feeder-times">
+                  <button v-for="t in ff.times" :key="t" type="button" class="chip" :aria-label="`Remove ${clockText(t)}`" @click="ff.times = ff.times.filter((x) => x !== t)">{{ clockText(t) }} <span aria-hidden="true">✕</span></button>
+                </div>
+                <div class="line">
+                  <input v-model="ff.adding" type="time" class="ch-input" aria-label="New feeding time" data-test="feeder-time" />
+                  <UiButton title="Add" kind="secondary" icon="plus" type="button" data-test="feeder-add" @click="addTime" />
+                </div>
+              </div>
+              <label class="q pair">
+                <span class="lab pair-text">How long it spins</span>
+                <select v-model="ff.seconds" data-test="feeder-seconds">
+                  <option :value="null">Not set</option>
+                  <option v-for="s in spinChoices(feeders.get(p.id)?.seconds ?? null)" :key="s.value" :value="s.value">{{ s.label }}</option>
+                </select>
+              </label>
+            </template>
+            <p class="hint">Record keeping only: check your state’s baiting rules.</p>
+            <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
+            <div class="btns">
+              <UiButton title="Save" :loading="saving" data-test="feeder-save" />
+              <UiButton title="Cancel" kind="ghost" type="button" @click="close" />
+            </div>
+          </form>
+        </template>
       </UiSection>
+
+      <!-- Reserved for the release of feat/delete-copies (server): "Delete copies" and the stump list get a section
+           of their own here, after Feeder. Nothing of them is built or linked yet. -->
+
     </template>
   </AppPage>
 </template>
 
 <style scoped>
+.facing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.facing-picks {
+  flex: 1;
+  min-width: 0;
+}
+.facing-picks .q:first-child {
+  margin-top: 0;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.facing-picks select {
+  width: 100%;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+.chip {
+  padding: 6px 10px;
+  border: 1px solid var(--ch-line);
+  border-radius: 16px;
+  background: var(--ch-control);
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.date {
+  width: auto;
+}
+.flush {
+  padding-left: 0;
+  padding-right: 0;
+}
 .err {
   color: var(--ch-danger);
   margin: 12px 20px 0;

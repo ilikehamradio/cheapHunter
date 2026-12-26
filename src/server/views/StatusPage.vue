@@ -1,18 +1,22 @@
 <script setup lang="ts">
 /**
  * Settings › Status, in the new pages: what the server is doing, read-only. Each row: what it is on the left, its
- * number or state on the right. Anything with a fix opens the place to fix it (the server's usual pages for now).
+ * number or state on the right. Anything with a fix opens the place to fix it. Updates: the server's own daily check
+ * for a new version, on or off (off by default), what it found, and the way to the update steps.
  * Refreshes itself while open, in place (no flicker), with a small spinner in the header.
  */
 import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, ref, shallowRef } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
+import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
 import UiSection from '../../components/ui/UiSection.vue';
+import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
-import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
+import { setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine } from '../../lib/serverUpdates';
+import SettingRow from '../parts/SettingRow.vue';
 import { sectionRoute } from '../nav';
-import { statusRows } from '../status';
+import { statusRows, when } from '../status';
 
 const st = shallowRef<ServerStatus | null>(null);
 const loading = ref(false);
@@ -41,10 +45,38 @@ onIonViewDidLeave(() => {
 
 const rows = computed(() => (st.value ? statusRows(st.value) : []));
 const waiting = computed(() => waitingForCameraNote(st.value));
-const update = computed(() => (st.value ? visibleUpdateLine(updateInfo(st.value), null) : null));
+const upd = computed(() => updateInfo(st.value));
+const out = computed(() => updateLine(upd.value));
+/** What the daily check found, in one line ('' with the check off). */
+const found = computed(() => {
+  const u = upd.value;
+  if (!u.enabled || out.value) return '';
+  return u.latest ? `You have the newest version. Last checked ${when(u.checkedAt)}.` : 'Not checked yet: the first check runs within a few minutes.';
+});
+const saving = ref(false);
+const updError = ref('');
+/** The switch flips at once, with a small spinner; a failed save puts it back and says why. */
+async function setCheck(on: boolean) {
+  if (saving.value || !st.value || upd.value.enabled === null) return;
+  const was = st.value;
+  st.value = { ...was, update_check: on } as ServerStatus;
+  saving.value = true;
+  updError.value = '';
+  try {
+    await setUpdateCheck(on);
+    await load();
+  } catch (e) {
+    st.value = was;
+    updError.value = `Not saved. ${explainError(e)}`;
+  } finally {
+    saving.value = false;
+  }
+}
+const howTo = () => location.assign('/howto#update-the-server');
+const notes = () => window.open(upd.value.notesUrl, '_blank', 'noopener,noreferrer');
 const router = useIonRouter();
 const open = (hash: string) => {
-  const to = sectionRoute(hash);
+  const to = hash === '#models' ? '/settings/models' : sectionRoute(hash);
   if (to && to !== '/settings/status') router.push(to);
   else location.assign(`/${hash}`);
 };
@@ -65,13 +97,45 @@ const open = (hash: string) => {
         <UiRow v-if="waiting" label="Waiting for a camera" :sub="waiting" icon="alert-outline" icon-color="var(--ch-accent)" data-test="status-waiting" @click="open('#settings/photos')" />
       </UiSection>
       <UiSection title="This server">
-        <UiRow label="Version" :value="st.version ?? '?'" icon="server-network" :sub="update ?? undefined" data-test="status-version" @click="open('#settings/status')" />
+        <UiRow label="Version" :value="st.version ?? '?'" icon="server-network" data-test="status-version" />
+      </UiSection>
+      <UiSection title="Updates">
+        <SettingRow v-if="upd.enabled !== null" :label="UPDATE_CHECK_LABEL" :sub="`${UPDATE_CHECK_SUB} Off by default.`" :busy="saving" tappable data-test="status-update-check" @tap="setCheck(!upd.enabled)">
+          <UiSwitch :model-value="upd.enabled === true" :label="UPDATE_CHECK_LABEL" @update:model-value="setCheck" />
+        </SettingRow>
+        <div class="upd">
+          <p v-if="updError" class="bad" role="alert" data-test="status-update-error">{{ updError }}</p>
+          <p v-if="out" class="out" data-test="status-update-out"><b>{{ out }}.</b></p>
+          <p v-else-if="found" class="quiet" data-test="status-update-none">{{ found }}</p>
+          <div class="btns">
+            <UiButton title="How to update" :kind="out ? 'primary' : 'secondary'" data-test="status-update-howto" @click="howTo" />
+            <UiButton v-if="out" title="Release notes" kind="secondary" icon="open-in-new" data-test="status-update-notes" @click="notes" />
+          </div>
+        </div>
       </UiSection>
     </template>
   </AppPage>
 </template>
 
 <style scoped>
+.upd {
+  padding: 12px 14px;
+}
+.upd p {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.upd .quiet {
+  color: var(--ch-sub);
+}
+.upd .bad {
+  color: var(--ch-danger);
+}
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .err {
   color: var(--ch-danger);
   margin: 12px 20px 0;
