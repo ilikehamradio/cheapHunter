@@ -134,7 +134,7 @@ function fromText(text: string): [number, number] | null {
 
 /** The location in a link or shared text, or null if there isn't one. */
 export function findSharedLocation(input: string): SharedLocation | null {
-  const text = input.trim();
+  const text = typeof input === 'string' ? input.trim() : '';
   if (!text) return null;
   if (/^geo:/i.test(text)) return fromGeoUri(text);
   // links inside the text (Cheap Hunter's own shares end with a Google Maps link)

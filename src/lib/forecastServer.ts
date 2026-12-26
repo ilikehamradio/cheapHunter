@@ -609,7 +609,9 @@ export function explainError(e: unknown): string {
     if (e.status === 422 && e.detail) return plainInvalid(e.detail);
     return e.detail ? `${e.detail} (HTTP ${e.status})` : `The server said HTTP ${e.status}.`;
   }
-  const m = String((e as any)?.message ?? e);
+  const m = String((e as any)?.message ?? e ?? '').trim();
+  // nothing said at all (an error with no words): still say what to do
+  if (!m || m === 'undefined' || m === 'null' || m === '[object Object]') return "Something went wrong talking to the server. Try again; if it keeps happening, check the server's Settings.";
   if (/abort|timeout|timed out/i.test(m)) return "The server didn't answer in time.";
   // Android's certificate check: a self-signed certificate, or one for another name
   if (/trust anchor|certpath|certification path|self.signed|hostname .* not verified|SSLHandshake|SSLPeerUnverified|ERR_CERT/i.test(m))
@@ -920,7 +922,10 @@ export function normalizeForecast(raw: any): ForecastResponse {
 
 // a window without a percentage (p null, newer servers) is kept when it has its ratio
 const isWindow = (w: any): w is ForecastWindow =>
-  !!w && typeof w.start === 'string' && typeof w.end === 'string' && (typeof w.p === 'number' || (w.p === null && typeof w.ratio === 'number'));
+  !!w && isTime(w.start) && isTime(w.end) && (isNum(w.p) || (w.p === null && isNum(w.ratio)));
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A server time the screens can show (not "Invalid Date"). */
+const isTime = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(parseLocal(v).getTime());
 /** What a window or hour is ranked by: its chance, or (no percentage yet) how it compares with usual. */
 const rank = (x: { p: number | null; ratio?: number }) => (typeof x.p === 'number' ? x.p : (x.ratio ?? 0));
 
@@ -1206,6 +1211,12 @@ function photosState(r: any): Pick<ShareKeyList, 'photos' | 'photosNote' | 'phot
 /** A listed key without anything secret, whatever a server sends. */
 function scrubKey(k: any): ShareKey {
   const { token: _t, pairing: _p, qr_svg: _q, ...rest } = k;
+  // the lists the screens read, as lists (or null: everything), whatever an older or damaged answer has
+  const list = <T,>(v: unknown, ok: (x: unknown) => x is T): T[] | null => (Array.isArray(v) ? v.filter(ok) : null);
+  rest.scopes = list(k.scopes, (x): x is string => typeof x === 'string') ?? [];
+  // null is the server's "every place"; a missing or damaged list is never read as that
+  rest.properties = k.properties === null ? null : list(k.properties, (x): x is number => typeof x === 'number') ?? [];
+  rest.cameras = k.cameras === null ? null : list(k.cameras, (x): x is string => typeof x === 'string') ?? [];
   return rest as ShareKey;
 }
 
@@ -1491,9 +1502,11 @@ export function statusMessage(status?: string): string | null {
  * this phone's local wall clock so they show exactly as the server wrote them.
  */
 export function parseLocal(ts: string): Date {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(ts);
+  const m = typeof ts === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(ts) : null;
   if (!m) return new Date(NaN);
-  return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+  // Feb 30 or month 13 would roll over to another day: not a time (an hour the clocks skip still is one)
+  return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && +(m[4] ?? 0) < 24 && +(m[5] ?? 0) < 60 ? d : new Date(NaN);
 }
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -1560,7 +1573,7 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
   const by = new Map<string, DayRow>();
   const today = now ? localIso(now).slice(0, 10) : '';
   for (const h of hours ?? []) {
-    if (!h || typeof h.ts !== 'string' || (typeof h.p !== 'number' && !(h.p === null && typeof h.ratio === 'number'))) continue;
+    if (!h || !isTime(h.ts) || (!isNum(h.p) && !(h.p === null && isNum(h.ratio)))) continue;
     const date = h.ts.slice(0, 10);
     if (now && date < today) continue;
     let row = by.get(date);

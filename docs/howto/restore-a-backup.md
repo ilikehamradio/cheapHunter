@@ -24,3 +24,7 @@ web app (iPhone or Android) both ways.
 
 If it says **This backup is incomplete**, the file was cut short (a download or copy that didn't finish). Get the file
 again, then restore it. Nothing on the phone was changed.
+
+If part of a backup is damaged (a spot with no name or place, say, from a file edited by hand), that part is
+skipped and everything else is restored; **Backup restored** counts only what came back. Settings that make no sense
+keep this phone's own.
