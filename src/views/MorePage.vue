@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FilePicker } from '@capawesome/capacitor-file-picker';
+import { pickFiles } from '../lib/platform/pickers';
 import { onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
@@ -78,7 +78,7 @@ async function restore() {
   let bytes: Uint8Array;
   try {
     // no type filter: .zip and password-protected .chbk backups (no standard MIME type) can both be picked
-    const { files } = await FilePicker.pickFiles({ limit: 1, readData: false });
+    const { files } = await pickFiles('restore', { limit: 1, readData: false });
     if (!files.length) return;
     busy.value = 'restore';
     bytes = await readPicked(files[0]);

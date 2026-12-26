@@ -21,6 +21,7 @@ import { reactive } from 'vue';
 import type { SavedBackupKey } from './backup';
 import { userDataRev } from './db';
 import { deleteFile, fullUri } from './platform/files';
+import { openSystemScreen } from './platform/systemScreen';
 import { settings } from './settings';
 
 type BackupTargetPlugin = {
@@ -73,10 +74,15 @@ const canceled = (e: any) => /cancel/i.test(String(e?.message ?? e));
 export async function chooseBackupFile(encrypted = !!autoBackup.key): Promise<boolean> {
   let r;
   try {
-    r = await BackupTarget.pick({
-      name: `cheap-hunter-auto-backup.${encrypted ? 'chbk' : 'zip'}`,
-      mime: encrypted ? 'application/octet-stream' : 'application/zip',
-    });
+    r = await openSystemScreen(
+      'backup-file',
+      () =>
+        BackupTarget.pick({
+          name: `cheap-hunter-auto-backup.${encrypted ? 'chbk' : 'zip'}`,
+          mime: encrypted ? 'application/octet-stream' : 'application/zip',
+        }),
+      { label: 'Opening your files…' },
+    );
   } catch (e) {
     if (canceled(e)) return false;
     throw e;

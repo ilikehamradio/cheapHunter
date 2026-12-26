@@ -8,6 +8,8 @@ import { listenForSharedLocations } from './lib/incomingLocation';
 import { downloads } from './lib/regions';
 import { loadSettings } from './lib/settings';
 import { installResumeRecovery } from './lib/resumeRecovery';
+import { setSystemScreenHint } from './lib/platform/systemScreen';
+import { presentToast } from './composables/dialogs';
 import { initTheme } from './lib/theme';
 import { tracking } from './lib/tracking';
 import { router } from './router';
@@ -30,6 +32,8 @@ async function boot() {
   await tracking.init().catch(() => {});
   await router.isReady();
   app.mount('#app');
+  // a slow system screen asked for from a menu (no button left to carry a spinner): a small line says it's coming
+  setSystemScreenHint({ show: (message) => presentToast({ message, duration: 4000 }) });
   // back from another app: never a black or empty screen
   installResumeRecovery();
   // links / text other apps send to Cheap Hunter (Android "open with" and share sheet)

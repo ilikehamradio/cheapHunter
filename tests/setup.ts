@@ -22,3 +22,10 @@ if (process.env.LIVE !== '1' && !process.env.FORECAST_E2E_URL)
   globalThis.fetch = (async (input: unknown) => {
     throw new TypeError(`Tests never use the network: ${String((input as { url?: string })?.url ?? input)} was asked for with no fake fetch in place.`);
   }) as typeof fetch;
+
+// Nothing is painted in tests: "after the next painted frame" (lib/platform/systemScreen.ts and others) is the next
+// microtask, so a test's flushPromises() carries a tap through to the picker call. Fake timers still replace this.
+globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+  queueMicrotask(() => cb(0));
+  return 0;
+}) as typeof requestAnimationFrame;

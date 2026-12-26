@@ -10,6 +10,7 @@
  * same way (a form POST), which stays signed in until the app ends the session (unpairing, pairing again).
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { openSystemScreen } from './systemScreen';
 
 type ServerPagePlugin = {
   open(o: { url: string; code: string; title: string; section?: string }): Promise<void>;
@@ -27,7 +28,8 @@ const native = () => Capacitor.getPlatform() === 'android';
 export async function openServerPage(url: string, code: string, title: string, section = ''): Promise<boolean> {
   if (!/^[a-z]{0,20}$/.test(section)) section = '';
   if (native()) {
-    await ServerPage.open({ url, code, title, section });
+    // a slow screen (it signs in first): asked for once, never stacked (systemScreen.ts)
+    await openSystemScreen('server-page', () => ServerPage.open({ url, code, title, section }), { label: `Opening ${title}…` });
     return true;
   }
   const form = document.createElement('form');

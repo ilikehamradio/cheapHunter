@@ -5,7 +5,6 @@
 // asked of the server. Nothing is kept on the phone but a note of the run in progress, so a run cut off by the app
 // closing is told about next time (and its batch on the server closed). Photos are picked with Android's Files picker (their own names,
 // any folder or SD card), the screen stays on while they upload, and with several storages, Save to picks one.
-import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { onIonViewDidEnter, onIonViewWillLeave } from '@ionic/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
@@ -16,6 +15,8 @@ import { useNav } from '../composables/nav';
 import { explainError, forecastServer, loadPairing, usesHttp } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { keepScreenOn } from '../lib/platform/keepAwake';
+import { pickPhotos, type PickProgress } from '../lib/platform/pickers';
+import { opening, reading, waiting } from '../lib/platform/systemScreen';
 import {
   beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, getUploadInfo, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
   sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type RunState, type UploadInfo,
@@ -142,12 +143,18 @@ onIonViewDidEnter(() => {
 });
 onBeforeUnmount(() => void keepScreenOn(false));
 
+/** Which button shows the spinner while Android's picker comes up (lib/platform/systemScreen.ts). */
+const CHOOSE = 'upload-choose';
+/** While a large selection is read after the picker closes: how far (Android says; null until it does). */
+const readProgress = ref<PickProgress | null>(null);
+
 async function choose() {
-  if (!info.value) return;
+  if (!info.value || waiting(CHOOSE)) return;
   message.value = null;
+  readProgress.value = null;
   try {
-    const { files } = await FilePicker.pickFiles({ types: PICK_TYPES, limit: 0, readData: false });
-    const all: PickedPhoto[] = files.map((f) => ({ name: f.name, size: f.size, mimeType: f.mimeType, path: f.path, blob: f.blob }));
+    const all: PickedPhoto[] = await pickPhotos(CHOOSE, PICK_TYPES, (p) => (readProgress.value = p));
+    if (!info.value) return; // the screen moved on while the picker was up
     const s = sortPicked(all, info.value.limits.maxFileBytes);
     if (s.send.length > info.value.limits.maxFiles) {
       message.value = `That's ${s.send.length.toLocaleString()} photos: upload at most ${info.value.limits.maxFiles.toLocaleString()} at a time.`;
@@ -158,6 +165,8 @@ async function choose() {
     last.value = null;
   } catch (e: any) {
     if (!/cancel/i.test(String(e?.message ?? e))) message.value = explainError(e);
+  } finally {
+    readProgress.value = null;
   }
 }
 
@@ -332,7 +341,33 @@ function again() {
 
         <UiSection title="Photos">
           <div class="pad col">
-            <UiButton title="Choose photos (one or many)" icon="image-multiple-outline" kind="secondary" :disabled="busy" data-test="choose" @click="choose" />
+            <!-- the spinner is on at once and stays until Android's picker is up; no second tap meanwhile -->
+            <UiButton
+              title="Choose photos (one or many)"
+              icon="image-multiple-outline"
+              kind="secondary"
+              :disabled="busy || (waiting(CHOOSE) && !opening(CHOOSE))"
+              :loading="opening(CHOOSE)"
+              data-test="choose"
+              @click="choose"
+            />
+            <!-- back from the picker with a large selection: its names and sizes are still being read -->
+            <div v-if="reading(CHOOSE)" class="reading" role="status" data-test="reading">
+              <span class="spin" aria-hidden="true" />
+              <span v-if="readProgress">Reading your selection: {{ readProgress.done.toLocaleString() }} of {{ readProgress.total.toLocaleString() }} photos…</span>
+              <span v-else>Reading your selection…</span>
+              <div
+                v-if="readProgress"
+                class="bar thin"
+                role="progressbar"
+                aria-label="Photos read"
+                :aria-valuenow="Math.round((readProgress.done / readProgress.total) * 100)"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div class="fill" :style="{ width: `${(readProgress.done / readProgress.total) * 100}%` }" />
+              </div>
+            </div>
             <p class="muted small" data-test="pick-hint">
               Pick as many photos as you like, or a whole camera folder: open the folder (often called DCIM), then tap ⋮ and Select all.
               Camera photos (.JPG files), up to {{ fmtBytes(info.limits.maxFileBytes) }} each.
@@ -517,6 +552,30 @@ function again() {
 }
 .bar.thin {
   height: 6px;
+}
+/* a large selection being read: a small spinner and how far, in the photos card (nothing covers the page) */
+.reading {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 10px;
+  align-items: center;
+  font-size: 14px;
+}
+.reading .bar {
+  grid-column: 1 / -1;
+}
+.spin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--ch-brand-ink, currentColor);
+  border-right-color: transparent;
+  animation: reading-spin 0.8s linear infinite;
+}
+@keyframes reading-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .fill {
   height: 100%;
