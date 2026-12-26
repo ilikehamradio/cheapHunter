@@ -18,6 +18,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/forecast/pair', redirect: '/account' },
   { path: '/patterns', component: () => import('./views/PatternsPage.vue') },
   { path: '/account', component: () => import('./views/AccountPage.vue') },
+  { path: '/settings/status', component: () => import('./views/StatusPage.vue'), meta: { admin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/forecast' },
 ];
 
@@ -27,5 +28,7 @@ export const router = createRouter({ history: createWebHistory(import.meta.env.B
 router.beforeEach((to) => {
   if (to.meta.open) return true;
   if (!forecastServer.pairing) return { path: '/signin', query: to.fullPath !== '/forecast' ? { next: to.fullPath } : {} };
+  // owner-only screens: a guest goes back to This week (the server refuses their data anyway)
+  if (to.meta.admin && forecastServer.pairing.role !== 'admin') return { path: '/forecast' };
   return true;
 });

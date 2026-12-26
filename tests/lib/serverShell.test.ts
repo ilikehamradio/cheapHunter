@@ -131,3 +131,34 @@ describe('bundle check', () => {
     expect(FORBIDDEN_MODULES.length).toBeGreaterThan(3);
   });
 });
+
+describe('Status rows', () => {
+  test.each([{}, { queue: 'x' }, { queue: { done: -1, pending: NaN, errors: 'many' } }, { data_as_of: 'Feb 30', forecast_built_at: 12 }])('junk %j: no crash, no NaN', async (raw) => {
+    const { statusRows } = await import('../../src/server/status');
+    const rows = statusRows(raw as any);
+    expect(rows.map((r) => r.key)).toEqual(['done', 'newest', 'built']);
+    expect(rows.find((r) => r.key === 'done')?.value).toBe('?');
+    expect(rows.find((r) => r.key === 'newest')?.value).toBe('not yet');
+    expect(JSON.stringify(rows)).not.toContain('NaN');
+  });
+
+  test('problems are named, flagged and lead to the fix', async () => {
+    const { statusRows } = await import('../../src/server/status');
+    const rows = statusRows({
+      queue: { done: 1718, pending: 12, errors: 2 },
+      data_as_of: '2026-12-25T18:49:00',
+      source_text: 'Folder on this server',
+      source_problem: "Can't reach the NAS",
+      detector_installed: false,
+      location_set: false,
+    } as any);
+    const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+    expect(by.done.value).toBe('1,718');
+    expect(by.pending.value).toBe('12');
+    expect(by.errors).toMatchObject({ warn: true, fix: '#settings/status' });
+    expect(by.source).toMatchObject({ value: 'Problem', sub: "Can't reach the NAS", warn: true });
+    expect(by.detector).toMatchObject({ value: 'Not yet', fix: '#settings/animals' });
+    expect(by.location).toMatchObject({ value: 'Not set', fix: '#settings/location' });
+    expect(by.newest.value).toMatch(/Dec 25/);
+  });
+});

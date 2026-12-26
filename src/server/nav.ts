@@ -17,9 +17,10 @@ export const isTopLevel = (path: string) => TABS.some((t) => t.path === norm(pat
 export const tabsFor = (canSeeSeason: boolean) => TABS.filter((t) => t.needs !== 'season' || canSeeSeason);
 
 /** The server's Settings sections (webapp/app.js SET_SECTIONS), in its order, and where each opens. */
-export const SERVER_SECTIONS: { id: string; label: string; icon: string; sub: string }[] = [
+/** `to`: the section has moved into the new pages (otherwise it opens the server's usual Settings section). */
+export const SERVER_SECTIONS: { id: string; label: string; icon: string; sub: string; to?: string }[] = [
   { id: 'phone', label: 'Connect your phone', icon: 'qrcode-scan', sub: 'Pairing code, added devices' },
-  { id: 'status', label: 'Status', icon: 'server-network', sub: 'Photos waiting, updates' },
+  { id: 'status', label: 'Status', icon: 'server-network', sub: 'Photos waiting, updates', to: '/settings/status' },
   { id: 'photos', label: 'Photos', icon: 'image-multiple-outline', sub: 'Where photos come from, folders, storage' },
   { id: 'cameras', label: 'Cameras & properties', icon: 'cctv', sub: 'Names, places, which way they face' },
   { id: 'location', label: 'Location & time', icon: 'map-marker-outline', sub: 'Where the weather is for, time zone' },

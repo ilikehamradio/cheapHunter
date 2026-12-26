@@ -77,7 +77,7 @@ async function out() {
           :sub="s.sub"
           :icon="s.icon"
           :data-test="`set-${s.id}`"
-          @click="open(`#settings/${s.id}`)"
+          @click="s.to ? router.push(s.to) : open(`#settings/${s.id}`)"
         />
       </UiSection>
       <UiSection title="Photos and help">
