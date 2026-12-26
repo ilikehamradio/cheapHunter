@@ -44,5 +44,9 @@ if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in 
 }
 
 boot().catch((e) => {
-  document.body.innerHTML = `<div style="padding:24px;font-family:sans-serif;background:#2f5d3a;color:#fff;position:fixed;inset:0">Startup failed: ${String(e?.message ?? e)}</div>`;
+  // the error's words as text, never as markup (they can carry a file or database's contents)
+  const box = document.createElement('div');
+  box.style.cssText = 'padding:24px;font-family:sans-serif;background:#2f5d3a;color:#fff;position:fixed;inset:0';
+  box.textContent = `Startup failed: ${String(e?.message ?? e)}`;
+  document.body.replaceChildren(box);
 });
