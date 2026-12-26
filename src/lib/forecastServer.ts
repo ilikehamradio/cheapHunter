@@ -146,6 +146,10 @@ export type PropertyForecast = {
   property_id: number;
   name: string;
   location_set?: boolean;
+  /** Newer servers: this property's own "checked through" hour and what waits (see ForecastResponse). */
+  fit_through?: string | null;
+  fit_hours_left_out?: number;
+  cameras_left_out?: number;
   cameras?: { camera: string; name: string }[];
   notes?: string[];
   hours?: ForecastHour[];
@@ -168,6 +172,15 @@ export type ForecastResponse = {
   self_check?: { pending?: boolean; checked_at?: string | null; eta_minutes?: number };
   /** Newer servers: some property in the selection has no location (no sunrise, sunset, weather or week forecast). */
   location_missing?: boolean;
+  /**
+   * Newer servers, when a camera's newer photos aren't in yet (often a card not pulled): the hour the forecast
+   * learns from and is checked through (null: nothing waits), how many running hours and cameras are left out for
+   * now, and the same in a plain sentence to show as sent. Dates and counts only. Older servers send none of these.
+   */
+  fit_through?: string | null;
+  fit_hours_left_out?: number;
+  cameras_left_out?: number;
+  fit_note?: string | null;
 };
 
 /**
@@ -934,6 +947,20 @@ export function normalizeForecast(raw: any): ForecastResponse {
   }
   const out: ForecastResponse = { ...raw, animals, hours: Array.isArray(raw.hours) ? raw.hours : [] };
   if (raw.properties !== undefined) out.properties = Array.isArray(raw.properties) ? raw.properties.filter((p: any) => p && typeof p === 'object') : undefined;
+  // the "checked through" fields: only values the screens can show; anything else is as if the server sent none
+  const through = fitThroughOf(raw.fit_through);
+  if (through) out.fit_through = through;
+  else if (raw.fit_through === null) out.fit_through = null;
+  else delete out.fit_through;
+  for (const k of ['fit_hours_left_out', 'cameras_left_out'] as const) {
+    const n = raw[k];
+    if (typeof n === 'number' && Number.isFinite(n) && n >= 0) out[k] = Math.round(n);
+    else delete out[k];
+  }
+  const note = typeof raw.fit_note === 'string' ? raw.fit_note.replace(/\s+/g, ' ').trim() : '';
+  if (note) out.fit_note = note.length > FIT_NOTE_MAX ? `${note.slice(0, FIT_NOTE_MAX - 1).trimEnd()}…` : note;
+  else if (raw.fit_note === null) out.fit_note = null;
+  else delete out.fit_note;
   // only a real yes or no counts (junk falls back to each property's own location_set)
   if (typeof raw.location_missing !== 'boolean') delete out.location_missing;
   // Released servers (through v0.1.42) never say "no_location": with no location on any property they call the
@@ -947,6 +974,35 @@ export function normalizeForecast(raw: any): ForecastResponse {
   if (raw.selection !== undefined && (typeof raw.selection !== 'object' || raw.selection === null)) delete out.selection;
   if (raw.notes !== undefined && !Array.isArray(raw.notes)) delete out.notes;
   return out;
+}
+
+/** The longest "checked through" note shown: a few sentences (one per property), never a screen of text. */
+const FIT_NOTE_MAX = 600;
+
+/**
+ * The server's "checked through" hour when it is a time the screens can show and isn't ahead of now (a day's leeway:
+ * the server's clock is the camera's, not the phone's); otherwise null. A forecast can't have been checked through
+ * a day that hasn't happened.
+ */
+export function fitThroughOf(v: unknown, now = new Date()): string | null {
+  if (typeof v !== 'string' || !v.trim()) return null;
+  const t = parseLocal(v.trim()).getTime();
+  return Number.isNaN(t) || t > now.getTime() + 86400e3 ? null : v.trim();
+}
+
+/** The server's plain sentence about photos that aren't in yet, to show as sent under the best sits; null: none. */
+export function fitNote(fc: Pick<ForecastResponse, 'fit_note'> | null | undefined): string | null {
+  return typeof fc?.fit_note === 'string' && fc.fit_note.trim() ? fc.fit_note.trim() : null;
+}
+
+/**
+ * The forecast's notes as the Notes section lists them: the server repeats its "checked through" sentence there,
+ * and it is already shown under the best sits, so it isn't said twice.
+ */
+export function notesWithoutFit(fc: Pick<ForecastResponse, 'fit_note' | 'notes'> | null | undefined): string[] {
+  const said = fitNote(fc);
+  const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+  return (Array.isArray(fc?.notes) ? fc.notes : []).filter((n): n is string => typeof n === 'string' && n.trim() !== '' && (!said || squash(n) !== said));
 }
 
 // a window without a percentage (p null, newer servers) is kept when it has its ratio

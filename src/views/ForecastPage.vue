@@ -19,7 +19,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, locationBanner, locationMissing, noPctLabel, openServerSettings, pctNote, sitRange, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, fitNote, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, sitRange, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -264,7 +264,10 @@ onBeforeUnmount(() => offBack?.());
 const locationNote = computed(() => locationBanner(fc.value, { admin: admin.value, sits: windows.value.length }));
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
-const notes = computed(() => fc.value?.notes ?? []);
+/** Notes, without the "checked through" sentence when it already shows under the best sits. */
+const notes = computed(() => notesWithoutFit(fc.value));
+/** The server's sentence about photos that aren't in yet (a card not pulled): which day the forecast is checked through. */
+const fitLine = computed(() => fitNote(fc.value));
 
 function pickAnimal() {
   const list = animals.value;
@@ -633,6 +636,8 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
             </div>
+            <!-- which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
+            <div v-if="fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
           </UiSection>
 
           <UiSection v-if="grid.length" :title="`Next ${grid.length} days`">
@@ -1018,6 +1023,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 }
 .small {
   font-size: 12px;
+}
+/* its own line under the sits and their notes, with clear space above it */
+.fit-note {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
 }
 .grid {
   padding: 6px 8px 10px;

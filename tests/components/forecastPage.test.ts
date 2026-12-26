@@ -1138,3 +1138,65 @@ describe('the no-location banner matches what is under it (M1, L5, L8)', () => {
     expect(w.get('[data-test="set-location"]').attributes('disabled')).toBeUndefined();
   });
 });
+
+describe('"Checked through": the server\'s note under the best sits', () => {
+  const NOTE = "Checked through Dec 12, when one camera's photos stop (likely a card not pulled yet). Newer photos from 1 camera count after the next card pull.";
+  const REGS = "Shooting hours shown are approximate: check your state's regulations.";
+  function withFit(fields: Record<string, unknown>) {
+    const savedNotes = forecast.notes;
+    onTestFinished(() => {
+      for (const k of ['fit_through', 'fit_hours_left_out', 'cameras_left_out', 'fit_note']) delete (forecast as any)[k];
+      forecast.notes = savedNotes;
+    });
+    Object.assign(forecast, fields);
+  }
+
+  test('a server that sends it: one small line under the sits, outside the cards, and not repeated in Notes', async () => {
+    withFit({ fit_through: '2026-12-12T17:00:00', fit_hours_left_out: 212, cameras_left_out: 1, fit_note: NOTE, notes: [REGS, NOTE] });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const line = w.get('[data-test="fit-note"]');
+    expect(line.text()).toBe(NOTE);
+    expect(line.classes()).toEqual(expect.arrayContaining(['small', 'muted', 'fit-note']));
+    // not inside a best-sit card, and after the cards
+    expect(line.element.closest('[data-test="win"]')).toBeNull();
+    const card = w.get('[data-test="win"]').element;
+    expect(card.compareDocumentPosition(line.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(w.text().split(NOTE)).toHaveLength(2); // said once on the whole page
+    expect(w.text()).toContain(REGS);             // the regulations note stays
+  });
+
+  test('a share key sees the same line (it is the server\'s to send or not)', async () => {
+    withFit({ fit_note: NOTE });
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    expect(w.get('[data-test="fit-note"]').text()).toBe(NOTE);
+  });
+
+  test('a server that does not send it (v0.1.42): no line, and the page is as before', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-note"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="win"]').length).toBeGreaterThan(0);
+    expect(w.text()).toContain(REGS);
+  });
+
+  test.each([
+    ['null', null], ['an empty string', ''], ['spaces', '   '], ['a number', 42], ['a list', ['x']], ['an object', { a: 1 }], ['true', true],
+  ])('fit_note that is %s: no line and nothing odd on the page', async (_what, v) => {
+    withFit({ fit_note: v, fit_through: 'whenever', fit_hours_left_out: 'many', cameras_left_out: -1 });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-note"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="win"]').length).toBeGreaterThan(0);
+    expect(w.text()).not.toMatch(/\bNaN\b|Invalid Date|\bundefined\b|\[object Object\]/);
+  });
+
+  test('the line has clear space above it (its own margin, not squeezed under the text above)', () => {
+    const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
+    const m = /\.fit-note \{[^}]*margin-top: (\d+)px;/.exec(css);
+    expect(m).not.toBeNull();
+    expect(+m![1]).toBeGreaterThanOrEqual(8);
+    expect(+m![1]).toBeLessThanOrEqual(12);
+  });
+});

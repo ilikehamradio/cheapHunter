@@ -26,6 +26,10 @@ disclaimers: forecast-limits, regs, weather-credit
    enough yet on your photos** (it checked and the percentages were off). When deer activity swings a lot week to week, a card shows a range such as **about 15–43%** instead (the note says how
    wide and how often a range that wide held). Otherwise each card says **Checking…**,
    **More weeks needed** or **Not reliable yet** where the percent goes; how it compares with usual still shows.
+   - **Checked through …** (a small line under the cards): when one camera's newer photos aren't on the server yet
+     (often a card that hasn't been pulled), the server says which day its forecast is checked through, in its own
+     words, such as *Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after
+     the next card pull.* It only shows when something is waiting, and only with a server new enough to send it.
    - **No location set** (a red banner above Best sits): the server doesn't know where your cameras are, so it has
      no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
      settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast

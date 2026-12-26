@@ -14,7 +14,7 @@ import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
-  dayOnly, DowngradeBlocked, explainError, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, pair, refreshRole, waitingForCameraNote,
+  dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, pair, refreshRole, waitingForCameraNote,
   type ForecastResponse, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
   openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
@@ -116,6 +116,11 @@ async function loadStatus() {
 /** The whole-server forecast, when it could be read (see loadStatus). */
 const forecast = ref<ForecastResponse | null>(null);
 const noLocation = computed(() => locationRow(status.value, forecast.value));
+/** "Forecast checked through": the day, when the server says one (newer servers, photos waiting); else no row. */
+const checkedThrough = computed(() => {
+  const t = fitThroughOf(forecast.value?.fit_through);
+  return t ? dayOnly(t) : null;
+});
 
 async function retryStatus() {
   checking.value = true;
@@ -587,6 +592,8 @@ const cameras = computed(() => {
         @click="busy || settings()"
       />
       <UiRow label="Photos up to" :value="dayOnly(status.data_as_of)" />
+      <!-- only when a camera's newer photos aren't in yet: the day the forecast learns from and is checked through -->
+      <UiRow v-if="checkedThrough" label="Forecast checked through" :value="checkedThrough" data-test="fit-through" />
       <UiRow label="Forecast built" :value="dayOnly(status.forecast_built_at)" />
       <UiRow v-if="status.queue" label="Photo queue" :value="`${status.queue.pending ?? 0} waiting${status.queue.errors ? ` · ${status.queue.errors} failed` : ''}`" />
       <UiRow

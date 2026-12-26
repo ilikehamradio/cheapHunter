@@ -615,3 +615,58 @@ describe('no location on some properties only (M1): the Status row names them', 
     expect(w.find('[data-test="no-location"]').exists()).toBe(false);
   });
 });
+
+describe('Status: "Forecast checked through" beside "Photos up to"', () => {
+  const day = (ts: string) => {
+    const d = new Date(+ts.slice(0, 4), +ts.slice(5, 7) - 1, +ts.slice(8, 10));
+    return d.toLocaleDateString([], { year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', month: 'short', day: 'numeric' });
+  };
+  /** A day two weeks back, as the server writes it (never today or yesterday, whatever day the tests run). */
+  const BACK = (() => {
+    const d = new Date(Date.now() - 14 * 86400e3);
+    const z = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T17:00:00`;
+  })();
+  const rows = (w: Awaited<ReturnType<typeof show>>) => w.get('[data-test="server-status"]').findAll('.row').map((r) => r.text());
+
+  test('a server that sends fit_through: the day, right after Photos up to', async () => {
+    forecastAnswer = { status: 'ok', animals: {}, hours: [], fit_through: BACK, fit_hours_left_out: 212, cameras_left_out: 1 };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const r = w.get('[data-test="fit-through"]');
+    expect(r.text()).toBe(`Forecast checked through${day(BACK)}`);
+    expect(r.text()).not.toMatch(/\d:\d\d|AM|PM/); // a day, never a time of day
+    const all = rows(w);
+    const at = all.findIndex((t) => t.startsWith('Photos up to'));
+    expect(all[at + 1]).toContain('Forecast checked through');
+    expect(all[at + 2]).toContain('Forecast built');
+  });
+
+  test.each([
+    ['a server that does not send it (v0.1.42)', { status: 'ok', animals: {}, hours: [] }],
+    ['null: nothing waits', { status: 'ok', animals: {}, hours: [], fit_through: null }],
+    ['an empty string', { status: 'ok', animals: {}, fit_through: '' }],
+    ['words', { status: 'ok', animals: {}, fit_through: 'last week' }],
+    ['a number', { status: 'ok', animals: {}, fit_through: 20261212 }],
+    ['a list', { status: 'ok', animals: {}, fit_through: [BACK] }],
+    ['Feb 30', { status: 'ok', animals: {}, fit_through: '2026-02-30T06:00:00' }],
+    ['a date years ahead', { status: 'ok', animals: {}, fit_through: '2099-01-01T00:00:00' }],
+    ['no forecast to read (404)', null],
+  ])('%s: no row, and the Status is as before', async (_what, fc) => {
+    forecastAnswer = fc;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-through"]').exists()).toBe(false);
+    const all = rows(w);
+    const at = all.findIndex((t) => t.startsWith('Photos up to'));
+    expect(all[at + 1]).toContain('Forecast built');
+    expect(w.get('[data-test="server-status"]').text()).not.toMatch(/\bNaN\b|Invalid Date|\bundefined\b|—Forecast checked/);
+  });
+
+  test('a share key has no Status, so no row', async () => {
+    forecastAnswer = { status: 'ok', animals: {}, fit_through: BACK };
+    await pair(manualPairing(URL_, 'buddy-token'));
+    const w = await show();
+    expect(w.find('[data-test="fit-through"]').exists()).toBe(false);
+  });
+});
