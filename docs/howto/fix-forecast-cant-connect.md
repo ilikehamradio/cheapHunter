@@ -14,7 +14,8 @@ disclaimers: http
 4. **"Pair again"**: the key was changed or removed on the server. [Pair again](pair-a-forecast-server.md) with a new
    pairing code. The **Server** screen then says **Not connected** and **This device was removed from your server**,
    with **Pair again** and the ways to connect right under it.
-5. Tap **Re-check connection** to try now.
+5. If **Re-check connection** shows, tap it to try now. Otherwise the app tries again by itself when the connection is
+   back.
 
 ![The saved forecast shown when the server can't be reached](../images/forecast-offline.webp)
 

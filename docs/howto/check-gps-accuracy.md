@@ -19,10 +19,12 @@ may be, for example **GPS good · within 16 ft**.
      **Poor**).
    - **No GPS fix**: no new position for 15 seconds (2 minutes in the web app, where the browser may only update
      when you move).
+   - **GPS off**: location is off for Cheap Hunter. Tap **My location** to allow it.
 3. Tap the pill for the live [GPS page](see-live-gps-details.md).
 
 ![The top of the map: the coordinate pill with its Share button, and the GPS pill reading GPS good, within 16 ft](../images/map-gps-pill.webp)
 
 - The light-blue circle around the blue dot is the same distance.
 - Under heavy cover, stand still for half a minute or step into an opening before you mark a spot.
-- The pill shows only while the app is already using your location, and uses no extra battery.
+- The pill shows only while the app is already using your location (or says **GPS off** when location is off for
+  Cheap Hunter), and uses no extra battery.
