@@ -91,6 +91,9 @@ export type ForecastWindow = {
   ratio?: number;
   /** The chance as a whole percentage, 1..99, or null like p (newer servers). */
   pct?: number | null;
+  /** Newer servers, when one % isn't reliable but the activity swings are measured: the honest range, 1..99. */
+  pct_low?: number | null;
+  pct_high?: number | null;
   /** Multi-property servers only. */
   property_id?: number;
   property?: string;
@@ -1506,6 +1509,11 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
   if (typeof w.pct === 'number') return w.pct;
   if (w.pct === null || typeof w.p !== 'number') return null;
   return Math.max(1, Math.min(99, Math.round(w.p * 100)));
+}
+
+/** The server's honest range for a sit, "about 15–43%", or null (it sent one %, or none). */
+export function sitRange(w: Pick<ForecastWindow, 'pct_low' | 'pct_high'>): string | null {
+  return typeof w.pct_low === 'number' && typeof w.pct_high === 'number' ? `about ${w.pct_low}–${w.pct_high}%` : null;
 }
 
 /** Why there's no percentage (the server's pct_note), or null when there is one or the server is older. */

@@ -1,7 +1,7 @@
 // Newer forecast servers (the accuracy work): p is null for an hour or best sit until the server's own check finds
 // its percentages reliable; ratio (times usual) and q (the web app's color band) still rank and describe them.
 import * as mod from '../../src/lib/forecastServer';
-import { bestWindows, dayRows, gridHourLabel, noPctLabel, normalizeForecast, pctPending, sitPct, sitWords } from '../../src/lib/forecastServer';
+import { bestWindows, dayRows, gridHourLabel, noPctLabel, sitRange, normalizeForecast, pctPending, sitPct, sitWords } from '../../src/lib/forecastServer';
 
 const fc = normalizeForecast({
   status: 'ok',
@@ -84,4 +84,10 @@ test('noPctLabel: the real reason a sit has no %, from pct_reason or an older se
   expect(noPctLabel({ self_check: { pending: true } } as any, { pct_note: null })).toBe('Checking…');
   expect(noPctLabel(null, { pct_note: "Not enough data yet for a percentage for this animal: … weren't reliable enough." })).toBe('Not reliable yet');
   expect(noPctLabel(null, { pct_note: 'Not enough data yet for a percentage: …' })).toBe('More weeks needed');
+});
+
+test("sitRange: the server's honest range for a sit, or null", () => {
+  expect(sitRange({ pct_low: 15, pct_high: 43 })).toBe('about 15–43%');
+  expect(sitRange({ pct_low: null, pct_high: null })).toBeNull();
+  expect(sitRange({})).toBeNull();
 });
