@@ -18,7 +18,7 @@ import { keepScreenOn } from '../lib/platform/keepAwake';
 import { pickPhotos, type PickProgress } from '../lib/platform/pickers';
 import { opening, reading, waiting } from '../lib/platform/systemScreen';
 import {
-  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, getUploadInfo, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
+  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, firstCamera, getUploadInfo, makeDefaultCamera, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
   sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type RunState, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
@@ -70,8 +70,9 @@ async function load(quiet = false, followed = 0) {
   if (!quiet) loadError.value = null;
   try {
     info.value = await getUploadInfo(storeArg());
-    // one camera: that one; several: none picked (the first in the list is a guess that sends photos to the wrong camera)
-    if (!camera.value && info.value.cameras.length < 2) camera.value = info.value.cameras[0]?.camera ?? NEW;
+    // the only camera, or the default; several and no default: none picked (the first in the list is a guess that sends
+    // photos to the wrong camera). One picked already stays.
+    if (!camera.value) camera.value = info.value.cameras.length ? firstCamera(info.value.cameras) : NEW;
     if (store.value === null) store.value = info.value.defaultStorage;
     if (followed < 2 && followCamera()) return load(quiet, followed + 1); // at most twice, whatever the server answers
   } catch (e) {
@@ -98,6 +99,29 @@ watch(camera, () => {
   needCamera.value = false;
   if (!busy.value && followCamera()) void load();
 });
+
+/** Another camera is picked and the server keeps a default: it can become that. */
+const canDefault = computed(() => {
+  const cams = info.value?.cameras ?? [];
+  return cams.length > 1 && cams.some((c) => c.default !== undefined) && cams.some((c) => c.camera === camera.value && !c.default);
+});
+const defaultError = ref<string | null>(null);
+watch(camera, () => (defaultError.value = null));
+/** Shown at once; back as it was, saying why, when the server doesn't take it. */
+async function makeDefault() {
+  const i = info.value;
+  const id = camera.value;
+  if (!i || !canDefault.value) return;
+  const before = i.cameras;
+  defaultError.value = null;
+  i.cameras = before.map((c) => ({ ...c, default: c.camera === id }));
+  try {
+    await makeDefaultCamera(id);
+  } catch (e) {
+    i.cameras = before;
+    defaultError.value = `Not saved as the default. ${explainError(e)}`;
+  }
+}
 
 async function pickStore(ev: Event) {
   const id = Number((ev.target as HTMLSelectElement).value);
@@ -321,9 +345,11 @@ function again() {
           <div class="pad col">
             <select ref="cameraEl" v-model="camera" class="field" :class="{ needed: needCamera }" aria-label="Camera" data-test="camera" :disabled="busy" :aria-invalid="needCamera || undefined">
               <option v-if="!camera" value="" disabled>Pick a camera…</option>
-              <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}</option>
+              <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}{{ c.default ? ' · Default' : '' }}</option>
               <option :value="NEW">New camera…</option>
             </select>
+            <button v-if="canDefault" type="button" class="mkdefault" data-test="make-default" @click="makeDefault">Make this the default</button>
+            <p v-if="defaultError" class="err small" role="alert" data-test="default-error">{{ defaultError }}</p>
             <p v-if="needCamera" class="err small" role="alert" data-test="camera-needed">Pick the camera these photos are from.</p>
             <input
               v-if="camera === NEW"
@@ -505,6 +531,17 @@ function again() {
 }
 .err {
   color: var(--ch-danger);
+}
+.mkdefault {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-control);
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 14px;
 }
 .field.needed {
   border-color: var(--ch-danger);

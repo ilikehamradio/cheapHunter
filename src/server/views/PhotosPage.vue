@@ -8,14 +8,17 @@ import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue'
 import { computed, reactive, ref } from 'vue';
 import FixAnimalSheet from '../../components/FixAnimalSheet.vue';
 import PhotoViewer, { type ViewerItem } from '../../components/PhotoViewer.vue';
+import SameOfferPanel from '../../components/SameOffer.vue';
 import SeasonShot from '../../components/SeasonShot.vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiEmpty from '../../components/ui/UiEmpty.vue';
+import { presentToast, toast } from '../../composables/dialogs';
 import { useSeasonFixes } from '../../composables/seasonFixes';
-import { canFixAnimals, type FixPick } from '../../lib/fixAnimal';
+import { canFixAnimals, pickedGroup, whyNotSaved, type FixPick } from '../../lib/fixAnimal';
+import { clearSame, undoClear, type SameOffer, type SamePhoto } from '../../lib/sameThing';
 import { explainError, forecastServer } from '../../lib/forecastServer';
-import { badge, canSeePhotos, cardTime, fmtDay, getSeason, PhotoUrls, type DayCard, type Season } from '../../lib/serverPhotos';
+import { badge, canSeePhotos, cardTime, fmtClock, fmtDay, getSeason, PhotoUrls, type DayCard, type Season } from '../../lib/serverPhotos';
 import { galleries, skippedLine } from '../gallery';
 
 const STEP = 12;
@@ -27,6 +30,8 @@ const error = ref('');
 const shown = reactive<Record<string, number>>({});
 const fixing = ref<string | null>(null);
 const viewer = ref<{ items: ViewerItem[]; start: number } | null>(null);
+/** After a fix to "Not an animal": older photos that may show the same thing, under that card (or in the viewer). */
+const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean } | null>(null);
 let urls = new PhotoUrls(4, 600);
 let open = false;
 
@@ -58,28 +63,110 @@ onIonViewDidLeave(() => {
   open = false;
   viewer.value = null;
   fixing.value = null;
+  offer.value = null;
+  fixes.reset();
   urls.clear();
   urls = new PhotoUrls(4, 600);
 });
 
-const fixes = useSeasonFixes(season, async () => (open && allowed.value ? getSeason() : null));
+const quiet = async () => (open && allowed.value ? getSeason() : null);
+const cards = computed(() => list.value.flatMap((g) => visible(g)));
+const fixes = useSeasonFixes(season, quiet, (key) => cards.value.some((c) => c.key === key) || !!viewer.value?.items.some((x) => x.key === key));
 const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id] ?? id).join(' + ');
+const fixFrom = (c: DayCard) => (c.group === 'deer_all' ? null : c.group);
 const fixWas = (c: DayCard) => `${badge(c)} · ${cardTime(c)}`;
-const visible = (g: { group: string; cards: DayCard[] }) => g.cards.slice(0, shown[g.group] ?? STEP);
+function visible(g: { group: string; cards: DayCard[] }) {
+  return g.cards.slice(0, shown[g.group] ?? STEP);
+}
+function toggleFix(c: DayCard) {
+  fixes.failed.delete(c.key);
+  offer.value = null;
+  fixing.value = fixing.value === c.key ? null : c.key;
+}
 
+/** The log again, quietly: now, and once more when the server has had a moment to count the photos again. */
+function catchUp() {
+  for (const ms of [0, 4000])
+    setTimeout(async () => {
+      const was = season.value;
+      if (!was || fixes.saving.size) return;
+      const fresh = await quiet().catch(() => null);
+      if (fresh && season.value === was && !fixes.saving.size) season.value = fresh;
+    }, ms);
+}
+/** The picked photos are cleared: the panel goes at once, the server finishes behind it, and a message has Undo. */
+async function clearPicked(xs: SamePhoto[]) {
+  offer.value = null;
+  const r = await clearSame(xs);
+  if (r.error) void toast(`Couldn’t clear ${r.photos ? 'all of them' : 'the photos'}: ${whyNotSaved(r.error)}`, 5000);
+  if (!r.photos) return;
+  catchUp();
+  const n = `${r.photos} ${r.photos === 1 ? 'photo' : 'photos'}`;
+  const t = await presentToast({
+    message: `${n} cleared. ${r.photos === 1 ? 'It doesn’t' : 'They don’t'} count as an animal any more.`,
+    duration: 8000,
+    ...(r.batches.length ? { buttons: [{ text: 'Undo', role: 'undo' }] } : {}),
+  });
+  if ((await t.onDidDismiss()).role !== 'undo') return;
+  try {
+    await undoClear(r.batches);
+    void toast(`${n} count again.`);
+  } catch (e) {
+    void toast(`Couldn’t undo: ${whyNotSaved(e)}`, 5000);
+  }
+  catchUp();
+}
+/** "Whole photo" in the offer: the viewer, only to look (the offer stays as it is behind it). */
+function openSame(i: number) {
+  const items = (offer.value?.same.photos ?? []).map((x) => ({ id: x.photo_id, key: `same|${x.det_id}`, caption: `${fmtDay(x.ts.slice(0, 10))} · ${fmtClock(x.ts)}` }));
+  viewer.value = { items, start: i };
+}
+function closeViewer() {
+  viewer.value = null;
+  if (offer.value) offer.value.inside = false;
+}
+/** Picked in the picker under card c: shown on it at once, saved in the background. */
 function picked(c: DayCard, p: FixPick) {
   fixing.value = null;
-  fixes.fix(c.key, { group: c.group, start: c.start, cameras: c.cameras }, p);
+  fixes.fix(c.key, { group: pickedGroup(p, c.group), start: c.start, cameras: c.cameras }, p, {
+    saved: (r) => {
+      if (r.same && !fixing.value) offer.value = { same: r.same, key: c.key, after: c.key, inside: false };
+    },
+  });
 }
+/** Picked in the photo viewer: the same, on that photo's own card, and the viewer's caption follows. */
 function pickedInViewer(item: ViewerItem, p: FixPick) {
-  const c = list.value.flatMap((g) => g.cards).find((x) => x.photo === item.id);
-  if (c) picked(c, p);
+  const f = item.fix;
+  if (!f) return;
+  const all = list.value.flatMap((g) => g.cards);
+  const same = (x: DayCard) => x.photo === item.id && x.group === f.at.group;
+  const c = all.find((x) => x.key === item.key && same(x)) ?? all.find(same);
+  if (c) (item.key = c.key), (f.at = { group: c.group, start: c.start, cameras: c.cameras });
+  const was = { caption: item.caption, fix: { ...f } };
+  const animal = p.group !== 'none' && p.group !== 'people';
+  offer.value = null;
+  fixes.fix(item.key, was.fix.at, p, {
+    show: () => {
+      item.caption = was.caption.replace(/^[^·]*·/, `${p.name} ·`);
+      item.fix = { ...was.fix, from: p.label, was: `Checked by you: ${p.name}` };
+      if (animal) (item.fix.target = { photo_id: item.id, from: p.label }), (item.fix.at = { ...was.fix.at, group: p.label });
+    },
+    back: () => {
+      item.caption = was.caption;
+      item.fix = { ...was.fix };
+    },
+    saved: (r) => {
+      if (p.looked && item.fix) item.fix.target = { correction_id: r.correction_id };
+      if (r.same && !fixing.value) offer.value = { same: r.same, key: item.key, after: item.key, inside: !!viewer.value?.items.some((x) => x.key === item.key) };
+    },
+  });
 }
 function show(g: { cards: DayCard[] }, c: DayCard) {
   const items = g.cards.map((x) => ({
     id: x.photo as number,
+    key: x.key,
     caption: `${x.name} · ${fmtDay(x.start.slice(0, 10))} · ${cardTime(x)} · ${camNames(x)}`,
-    fix: fixable.value ? { target: { photo_id: x.photo as number, from: x.group }, from: x.group, was: fixWas(x) } : undefined,
+    fix: fixable.value ? { target: { photo_id: x.photo as number, from: x.group }, from: fixFrom(x), was: fixWas(x), at: { group: x.group, start: x.start, cameras: x.cameras } } : undefined,
   }));
   const start = g.cards.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
@@ -107,18 +194,21 @@ const teach = () => location.assign('/#teach');
           </div>
           <div class="grid">
             <template v-for="c in visible(g)" :key="c.key">
-              <SeasonShot :card="c" :urls="urls" :named="false" :cameras="`${fmtDay(c.start.slice(0, 10))} · ${camNames(c)}`" :guest="guest" :fixable="fixable" :fixing="fixing === c.key" :saving="fixes.saving.has(c.key)" @open="show(g, c)" @fix="fixing = fixing === c.key ? null : c.key" />
+              <SeasonShot :card="c" :urls="urls" :named="false" :cameras="`${fmtDay(c.start.slice(0, 10))} · ${camNames(c)}`" :guest="guest" :fixable="fixable" :fixing="fixing === c.key" :saving="fixes.saving.has(c.key)" :failed="fixes.failed.get(c.key)?.text" @retry="fixes.failed.get(c.key)?.retry()" @open="show(g, c)" @fix="toggleFix(c)" />
               <FixAnimalSheet
                 v-if="fixing === c.key"
                 class="sheet"
                 :target="{ card: { group: c.group, start: c.start, end: c.end, cameras: c.cameras } }"
-                :from="c.group"
+                :from="fixFrom(c)"
                 :was="fixWas(c)"
                 :most="c.most"
+                :kinds="c.kinds"
+                :photo="c.photo"
                 what="This visit"
                 @close="fixing = null"
                 @pick="(p) => picked(c, p)"
               />
+              <SameOfferPanel v-if="offer && !offer.inside && offer.after === c.key" class="sheet" :offer="offer.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
             </template>
           </div>
           <div v-if="g.cards.length > visible(g).length" class="more">
@@ -139,7 +229,7 @@ const teach = () => location.assign('/#teach');
       </template>
       <p class="foot">Photos are shown, never stored in this browser.<template v-if="guest"> Photos where the server spotted a person or a vehicle are never shared.</template></p>
     </template>
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" @close="viewer = null" @fix="pickedInViewer" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" @clear="clearPicked" @offer-close="offer = null" @close="closeViewer" @fix="pickedInViewer" />
   </AppPage>
 </template>
 

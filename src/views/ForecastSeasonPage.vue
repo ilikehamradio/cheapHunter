@@ -20,8 +20,11 @@ import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonShot from '../components/SeasonShot.vue';
 import FixAnimalSheet from '../components/FixAnimalSheet.vue';
-import { canFixAnimals, type FixPick } from '../lib/fixAnimal';
+import { canFixAnimals, pickedGroup, whyNotSaved, type FixPick } from '../lib/fixAnimal';
+import SameOfferPanel from '../components/SameOffer.vue';
+import { presentToast, toast } from '../composables/dialogs';
 import { useSeasonFixes } from '../composables/seasonFixes';
+import { clearSame, undoClear, type SameOffer, type SamePhoto } from '../lib/sameThing';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -31,7 +34,7 @@ import { useNav } from '../composables/nav';
 import { ACTIVITY_NOTICE, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, refreshRole, selectionFor } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
-  badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
+  badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtClock, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
   dayTotals, daysBetween, fmtSpan, parseSeasonView, photosNeedApp, RANGES, rangeSpan, rangeWords, recentCards, recentTotals, seasonViewQuery, serverToday, spottedIn, spottedOn,
   startDay, WEB_PHOTOS_NOTE, type DayCard, type Season, type SeasonRange,
 } from '../lib/serverPhotos';
@@ -83,6 +86,15 @@ const recentGroup = ref<'all' | string>('all');
  * animal at once, with a small spinner until the server has it (useSeasonFixes): no reload, no redraw.
  */
 const fixing = ref<{ key: string; card: DayCard } | null>(null);
+/**
+ * After "Not an animal": more photos of the same thing, offered where its card was (after: the card before it) or, inside,
+ * under the photo in the viewer (key: that photo's card).
+ */
+const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean } | null>(null);
+function closeSheets() {
+  fixing.value = null;
+  offer.value = null;
+}
 const fixable = computed(() => canFixAnimals(pairing.value));
 /**
  * Thumbnails' object URLs: each photo's fetched once and kept while the screen is open (switching days, animals or
@@ -234,13 +246,13 @@ const recentVisible = computed(() => recentShown.value.flatMap((x) => x.cards));
 function pickRecentGroup(g: 'all' | string) {
   if (g === recentGroup.value) return;
   recentGroup.value = g;
-  fixing.value = null;
+  closeSheets();
   fresh();
 }
 function pickView(v: 'calendar' | 'range') {
   if (v === view.value) return;
   view.value = v;
-  fixing.value = null;
+  closeSheets();
   fresh();
   showInAddress();
 }
@@ -250,14 +262,14 @@ function pickRange(r: SeasonRange) {
   if (r === 'custom') custom.value = { ...span.value };
   rangeId.value = r;
   view.value = 'range';
-  fixing.value = null;
+  closeSheets();
   fresh();
   showInAddress();
 }
 function setCustom(which: 'from' | 'to', v: string) {
   if (!v || v === span.value[which]) return;
   custom.value = { ...span.value, [which]: v };
-  fixing.value = null;
+  closeSheets();
   fresh();
   showInAddress();
 }
@@ -280,7 +292,7 @@ function showInAddress() {
 async function showDay(d: string) {
   view.value = 'calendar';
   showInAddress();
-  fixing.value = null;
+  closeSheets();
   const r = range.value;
   if (r) calMonth.value = Math.min(r.max, Math.max(r.min, monthOf(d)));
   await pickDay(d);
@@ -348,7 +360,7 @@ function goMonth(k: number) {
   if (next === calMonth.value) return;
   calMonth.value = next;
   dayPicked.value = false;
-  fixing.value = null;
+  closeSheets();
   settleDay();
   fresh();
 }
@@ -362,7 +374,7 @@ async function pickDay(d: string) {
   auto.value = '';
   if (!same) {
     group.value = 'all';
-    fixing.value = null;
+    closeSheets();
     fresh();
   }
   // bring the day's photos into view when they start low on the screen (a short phone)
@@ -373,13 +385,15 @@ async function pickDay(d: string) {
 function pickGroup(g: 'all' | string) {
   if (g === group.value) return;
   group.value = g;
-  fixing.value = null;
+  closeSheets();
   fresh();
 }
 const fixFrom = (c: DayCard) => (c.group === 'deer_all' ? null : c.group);
 const fixWas = (c: DayCard) => `${badge(c)} · ${cardTime(c)}`;
 const fixTop = computed(() => !!fixing.value && !shownCards.value.some((c) => c.key === fixing.value!.key));
 function toggleFix(c: DayCard) {
+  fixes.failed.delete(c.key);
+  offer.value = null;
   fixing.value = fixing.value?.key === c.key ? null : { key: c.key, card: c };
 }
 /** The season log again, quietly, for the fixes (no loading state, the cards and their photos stay); null on failure. */
@@ -387,29 +401,109 @@ async function quietSeason() {
   if (!pairing.value || !allowed.value) return null;
   return getSeason(selectionFor(forecastPick.propertyId, forecastPick.cameraId));
 }
-const fixes = useSeasonFixes(season, quietSeason);
+const fixes = useSeasonFixes(
+  season,
+  quietSeason,
+  (key) => shownCards.value.some((c) => c.key === key) || !!viewer.value?.items.some((x) => x.key === key),
+);
+/** The card before this one on screen (null: it's the first). */
+function before(key: string) {
+  const i = shownCards.value.findIndex((c) => c.key === key);
+  return i > 0 ? shownCards.value[i - 1].key : null;
+}
+const offerTop = computed(() => !!offer.value && !offer.value.inside && !shownCards.value.some((c) => c.key === offer.value!.after));
+/** The picked photos are cleared: the panel goes at once, the server finishes behind it, and a message has Undo. */
+async function clearPicked(xs: SamePhoto[]) {
+  offer.value = null;
+  const r = await clearSame(xs);
+  if (r.error) void toast(`Couldn’t clear ${r.photos ? 'all of them' : 'the photos'}: ${whyNotSaved(r.error)}`, 5000);
+  if (!r.photos) return;
+  catchUp();
+  const n = `${r.photos} ${r.photos === 1 ? 'photo' : 'photos'}`;
+  const t = await presentToast({
+    message: `${n} cleared. ${r.photos === 1 ? 'It doesn’t' : 'They don’t'} count as an animal any more.`,
+    duration: 8000,
+    ...(r.batches.length ? { buttons: [{ text: 'Undo', role: 'undo' }] } : {}),
+  });
+  if ((await t.onDidDismiss()).role !== 'undo') return;
+  try {
+    await undoClear(r.batches);
+    void toast(`${n} count again.`);
+  } catch (e) {
+    void toast(`Couldn’t undo: ${whyNotSaved(e)}`, 5000);
+  }
+  catchUp();
+}
+/** The log again, quietly: now, and once more when the server has had a moment to count the photos again. */
+function catchUp() {
+  for (const ms of [0, 4000])
+    setTimeout(async () => {
+      const was = season.value;
+      if (!was || fixes.saving.size) return;
+      const fresh = await quietSeason().catch(() => null);
+      if (fresh && season.value === was && !fixes.saving.size) season.value = fresh;
+    }, ms);
+}
+/** "Whole photo" in the offer: the viewer, only to look (the offer stays as it is behind it). */
+function openSame(i: number) {
+  const items = (offer.value?.same.photos ?? []).map((x) => ({ id: x.photo_id, key: `same|${x.det_id}`, caption: `${fmtDay(x.ts.slice(0, 10))} · ${fmtClock(x.ts)}` }));
+  viewer.value = { items, start: i };
+}
+function closeViewer() {
+  viewer.value = null;
+  if (offer.value) offer.value.inside = false; // not answered in the viewer: it's in the list
+}
 /** Picked in the picker under card c: shown on it at once, saved in the background. */
 function picked(c: DayCard, p: FixPick) {
   fixing.value = null;
-  fixes.fix(c.key, { group: p.target && 'card' in p.target ? p.target.card.group : c.group, start: c.start, cameras: c.cameras }, p);
+  const after = before(c.key);
+  fixes.fix(c.key, { group: pickedGroup(p, c.group), start: c.start, cameras: c.cameras }, p, {
+    saved: (r) => {
+      if (r.same && !fixing.value) offer.value = { same: r.same, key: c.key, after, inside: false };
+    },
+  });
   if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
 }
-/** Picked in the photo viewer: the same, on the card of that photo (the viewer's caption follows). */
+/**
+ * Picked in the photo viewer: the same, on that photo's own card (another animal in the same photo has a card of its
+ * own), and the viewer's caption follows. Once saved, "Wrong animal?" again fixes exactly that fix again.
+ */
 function pickedInViewer(item: ViewerItem, p: FixPick) {
-  const c = listCards.value.find((x) => x.photo === item.id);
-  if (!c) return;
-  picked(c, p);
-  if (p.group !== 'none' && p.group !== 'people' && item.fix) {
-    item.fix.from = p.label;
-    item.fix.target = { photo_id: item.id, from: p.label };
-    item.caption = item.caption.replace(/^[^·]*·/, `${p.name} ·`);
-  }
+  const f = item.fix;
+  if (!f) return;
+  const same = (x: DayCard) => x.photo === item.id && x.group === f.at.group;
+  const c = listCards.value.find((x) => x.key === item.key && same(x)) ?? listCards.value.find(same);
+  if (c) (item.key = c.key), (f.at = { group: c.group, start: c.start, cameras: c.cameras });
+  const was = { caption: item.caption, fix: { ...f } };
+  const animal = p.group !== 'none' && p.group !== 'people';
+  const after = before(item.key);
+  offer.value = null;
+  fixes.fix(item.key, was.fix.at, p, {
+    show: () => {
+      item.caption = was.caption.replace(/^[^·]*·/, `${p.name} ·`);
+      item.fix = { ...was.fix, from: p.label, was: `Checked by you: ${p.name}` };
+      if (animal) (item.fix.target = { photo_id: item.id, from: p.label }), (item.fix.at = { ...was.fix.at, group: p.label });
+    },
+    back: () => {
+      item.caption = was.caption;
+      item.fix = { ...was.fix };
+    },
+    saved: (r) => {
+      if (p.looked && item.fix) item.fix.target = { correction_id: r.correction_id };
+      if (r.same && !fixing.value) offer.value = { same: r.same, key: item.key, after, inside: !!viewer.value?.items.some((x) => x.key === item.key) };
+    },
+  });
+  if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
 }
 function open(c: DayCard) {
   const items = withPhotos.value.map((x) => ({
     id: x.photo as number,
+    key: x.key,
     caption: `${x.name} · ${fmtDay(x.start.slice(0, 10))} · ${cardTime(x)} · ${camNames(x)}`,
-    fix: fixable.value ? { target: { photo_id: x.photo as number, from: fixFrom(x) ?? undefined }, from: fixFrom(x), was: fixWas(x) } : undefined,
+    // from the card's own group, "All deer" too: other animals in the photo stay as they are
+    fix: fixable.value
+      ? { target: { photo_id: x.photo as number, from: x.group }, from: fixFrom(x), was: fixWas(x), at: { group: x.group, start: x.start, cameras: x.cameras } }
+      : undefined,
   }));
   const start = withPhotos.value.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
@@ -481,7 +575,7 @@ useRetryWhenBack(
 /** Forget what was shown: each visit starts afresh on this month (another key may be paired by now), nothing kept in memory. */
 function forget() {
   viewer.value = null;
-  fixing.value = null;
+  closeSheets();
   fixes.reset();
   urls.clear();
   shownFor = null;
@@ -606,6 +700,7 @@ async function refresh(ev: CustomEvent) {
               <p class="note" data-test="recent-note">{{ recentNote }}</p>
             </div>
             <div class="recentlist" :key="gen">
+              <SameOfferPanel v-if="offerTop" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
               <FixAnimalSheet
                 v-if="fixing && fixTop"
                 :target="{ card: { group: fixing.card.group, start: fixing.card.start, end: fixing.card.end, cameras: fixing.card.cameras } }"
@@ -613,6 +708,7 @@ async function refresh(ev: CustomEvent) {
                 :was="fixWas(fixing.card)"
                 :most="fixing.card.most"
                 :kinds="fixing.card.kinds"
+                :photo="photos ? fixing.card.photo : null"
                 what="This visit"
                 @close="fixing = null"
                 @pick="(p) => picked(fixing!.card, p)"
@@ -633,6 +729,8 @@ async function refresh(ev: CustomEvent) {
                       :fixable="fixable"
                       :fixing="fixing?.key === c.key"
                       :saving="fixes.saving.has(c.key)"
+                      :failed="fixes.failed.get(c.key)?.text"
+                      @retry="fixes.failed.get(c.key)?.retry()"
                       @open="open(c)"
                       @fix="toggleFix(c)"
                     />
@@ -643,10 +741,12 @@ async function refresh(ev: CustomEvent) {
                       :was="fixWas(c)"
                       :most="c.most"
                       :kinds="c.kinds"
+                      :photo="photos ? c.photo : null"
                       what="This visit"
                       @close="fixing = null"
                       @pick="(p) => picked(c, p)"
                     />
+                    <SameOfferPanel v-if="offer && !offer.inside && offer.after === c.key" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
                   </template>
                 </div>
               </section>
@@ -740,6 +840,7 @@ async function refresh(ev: CustomEvent) {
               </div>
 
               <div class="gallery" :key="gen">
+                <SameOfferPanel v-if="offerTop" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
                 <FixAnimalSheet
                   v-if="fixing && fixTop"
                   :target="{ card: { group: fixing.card.group, start: fixing.card.start, end: fixing.card.end, cameras: fixing.card.cameras } }"
@@ -747,6 +848,7 @@ async function refresh(ev: CustomEvent) {
                   :was="fixWas(fixing.card)"
                   :most="fixing.card.most"
                   :kinds="fixing.card.kinds"
+                  :photo="photos ? fixing.card.photo : null"
                   what="This visit"
                   @close="fixing = null"
                   @pick="(p) => picked(fixing!.card, p)"
@@ -761,6 +863,8 @@ async function refresh(ev: CustomEvent) {
                     :fixable="fixable"
                     :fixing="fixing?.key === c.key"
                     :saving="fixes.saving.has(c.key)"
+                    :failed="fixes.failed.get(c.key)?.text"
+                    @retry="fixes.failed.get(c.key)?.retry()"
                     @open="open(c)"
                     @fix="toggleFix(c)"
                   />
@@ -771,10 +875,12 @@ async function refresh(ev: CustomEvent) {
                     :was="fixWas(c)"
                     :most="c.most"
                     :kinds="c.kinds"
+                    :photo="photos ? c.photo : null"
                     what="This visit"
                     @close="fixing = null"
                     @pick="(p) => picked(c, p)"
                   />
+                  <SameOfferPanel v-if="offer && !offer.inside && offer.after === c.key" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
                 </template>
               </div>
               <div v-if="cards.length > visible.length" ref="moreAt" class="more">
@@ -800,7 +906,7 @@ async function refresh(ev: CustomEvent) {
       </template>
     </template>
 
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" @close="viewer = null" @fix="pickedInViewer" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" @clear="clearPicked" @offer-close="offer = null" @close="closeViewer" @fix="pickedInViewer" />
   </AppPage>
 </template>
 

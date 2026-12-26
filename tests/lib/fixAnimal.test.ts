@@ -1,6 +1,7 @@
 // "Wrong animal?" shown at once: only the fixed visit changes in the season log, the rest is the same, and the
 // day's cards keep their keys (so the screen keeps the same cards and photos). Made-up data.
-import { applyFixLocally, queueFix, type FixPick } from '../../src/lib/fixAnimal';
+import { applyFixLocally, normalizeChoices, normalizeLook, othersText, queueFix, scopeText, whyNotSaved, type FixPick } from '../../src/lib/fixAnimal';
+import { HttpError } from '../../src/lib/platform/http';
 import { dayCards, dayUnits, type Season, type SeasonVisit } from '../../src/lib/serverPhotos';
 
 const v = (start: string, end: string, cam: string, photo: number, most = 1): SeasonVisit => ({ start, end, most, cameras: [cam], photo, confidence: 0.7, checked: false });
@@ -119,4 +120,19 @@ test('fixes are saved one after another, in the order picked, even when one fail
   await expect(b).rejects.toThrow();
   await expect(c).resolves.toMatchObject({ label: 'buck' });
   expect(order).toEqual(['doe', 'fawn', 'buck']);
+});
+
+test('junk in the picker or in what a fix would change is left out', () => {
+  expect(normalizeChoices({ choices: [null, 7, { label: 'elk' }, { label: 'elk', name: 'Elk', group: 'odd', hint: 5, more: 'yes' }, { label: 'elk', name: 'Again' }] })).toEqual([{ label: 'elk', name: 'Elk', group: 'animal' }]);
+  expect(normalizeChoices('x')).toEqual([]);
+  for (const x of [null, [], 'x', {}, { photos: 1.5 }]) expect(normalizeLook(x)).toBeNull();
+  const l = normalizeLook({ photos: 2, start: 5, end: '?', most: 900, labels: [null, { label: null, name: 'Not sure' }], now: 3, others: { a: 1 } })!;
+  expect(l).toEqual({ photos: 2, start: null, end: null, most: 50, labels: [{ label: null, name: 'Not sure' }], now: null, others: [] });
+  expect(scopeText(l)).toBe('This changes the whole visit: 2 photos.');
+  expect(othersText(l)).toBe('');
+});
+
+test('why a fix was not saved: plain words for a busy server, with or without its own', () => {
+  expect(whyNotSaved(new HttpError(503, 'Not saved, and nothing was changed: a sync is running'))).toBe('A sync is running.');
+  for (const d of [undefined, '', ' . ']) expect(whyNotSaved(new HttpError(503, d))).toBe('The server is busy right now. Try again in a moment.');
 });
