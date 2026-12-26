@@ -20,7 +20,7 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { FileTransfer } from '@capacitor/file-transfer';
 import { adminRequest } from './forecastServer';
-import { assertSafeToSend, getJson, HttpError, postJson } from './platform/http';
+import { assertSafeToSend, getJson, HttpError, patchJson, postJson } from './platform/http';
 
 export type UploadResult = 'added' | 'already' | 'not_photo' | 'too_big' | 'failed';
 export type Counts = Record<UploadResult, number>;
@@ -37,7 +37,8 @@ export type UploadInfo = {
   warning: WriteWarning | null;
   reminder: string;
   limits: { maxFileBytes: number; maxFiles: number };
-  cameras: { camera: string; name: string }[];
+  /** default: the camera the owner made the default (missing on a server that keeps none). */
+  cameras: { camera: string; name: string; default?: boolean }[];
   /** Save to: every storage the server reads, with whether it can take uploads (none from an older server). */
   storages: StorageChoice[];
   /** The server's default storage (where photos go without a choice). */
@@ -104,8 +105,17 @@ export function normalizeInfo(raw: any): UploadInfo {
     limits: { maxFileBytes: num(raw?.limits?.max_file_bytes, DEFAULT_MAX_FILE), maxFiles: num(raw?.limits?.max_files, DEFAULT_MAX_FILES) },
     cameras: cams
       .filter((c: any) => c && typeof c.camera === 'string' && c.camera)
-      .map((c: any) => ({ camera: c.camera.slice(0, 64), name: str(c.name, 100) || c.camera.slice(0, 64) })),
+      .map((c: any) => ({ camera: c.camera.slice(0, 64), name: str(c.name, 100) || c.camera.slice(0, 64), ...(typeof c.default === 'boolean' ? { default: c.default } : {}) })),
   };
+}
+
+/** The camera the picker starts on: the only one, or the default; '' when there are several and none is the default. */
+export const firstCamera = (cams: UploadInfo['cameras']) => (cams.length === 1 ? cams[0] : cams.find((c) => c.default))?.camera ?? '';
+
+/** Make a camera the default: the server keeps it (one at a time), so its web page starts on it too. */
+export async function makeDefaultCamera(camera: string): Promise<void> {
+  const { url, headers } = await adminRequest(`/cameras/${encodeURIComponent(camera)}`);
+  await patchJson(url, { default: true }, { headers, timeoutMs: 20000 });
 }
 
 /** Save to is offered only when more than one storage can take uploads. */

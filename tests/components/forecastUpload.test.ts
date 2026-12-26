@@ -64,7 +64,7 @@ const WARNING = {
   accept: "I've read this. I have a backup, and I'm responsible for my storage and files.",
 };
 let calls: { method: string; path: string; body?: any; headers?: any; query?: string }[] = [];
-let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string }[]; down?: boolean; choices?: any; full?: boolean };
+let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string; default?: unknown }[]; patch?: number; down?: boolean; choices?: any; full?: boolean };
 
 beforeEach(async () => {
   await Preferences.clear();
@@ -99,6 +99,7 @@ beforeEach(async () => {
       if (role !== 'admin') return res(403, { detail: "this is a read-only share key: it can't do that" });
       if (server.old) return res(404, { detail: 'Not Found' });
     }
+    if (u.pathname.startsWith('/api/v1/cameras/') && method === 'PATCH') return res(server.patch ?? 200, {});
     if (u.pathname === '/api/v1/admin/uploads' && method === 'GET')
       return res(200, {
         // Save to's ?storage=: that storage's own answer
@@ -711,5 +712,73 @@ describe('Choose photos: the press shows at once, one picker, and it always lets
     expect(btn(w, 'reading').exists()).toBe(false);
     expect(btn(w, 'picked').text()).toContain('1 photo');
     expect(b.attributes('disabled')).toBeUndefined();
+  });
+});
+describe('the default camera', () => {
+  const start = async (cameras: any[]) => {
+    server.cameras = cameras;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = mount(ForecastUploadPage);
+    for (let i = 0; i < 6; i++) await flushPromises();
+    return w;
+  };
+  const value = (w: any) => (w.get('[data-test="camera"]').element as HTMLSelectElement).value;
+  const A = { camera: 'creek', name: 'Creek crossing' };
+  const B = { camera: 'ridge', name: 'Ridge' };
+
+  test('starts on it, tagged; another one picked can become the default, shown at once', async () => {
+    const w = await start([{ ...A, default: false }, { ...B, default: true }]);
+    expect(value(w)).toBe('ridge');
+    expect(w.get('option[value="ridge"]').text()).toBe('Ridge · Default');
+    expect(w.find('[data-test="make-default"]').exists()).toBe(false);
+    await w.get('[data-test="camera"]').setValue('creek');
+    await w.get('[data-test="make-default"]').trigger('click');
+    await flushPromises();
+    expect(calls.filter((c) => c.method === 'PATCH')).toMatchObject([{ path: '/api/v1/cameras/creek', body: { default: true } }]);
+    expect(w.get('option[value="creek"]').text()).toBe('Creek crossing · Default');
+    expect(w.get('option[value="ridge"]').text()).toBe('Ridge');
+    expect(w.find('[data-test="make-default"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  test('not saved: the tag goes back and it says why', async () => {
+    const w = await start([{ ...A, default: false }, { ...B, default: true }]);
+    await w.get('[data-test="camera"]').setValue('creek');
+    server.patch = 500;
+    await w.get('[data-test="make-default"]').trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(w.get('option[value="ridge"]').text()).toBe('Ridge · Default');
+    expect(w.get('[data-test="default-error"]').text()).toContain('Not saved as the default.');
+    expect(value(w)).toBe('creek');
+    w.unmount();
+  });
+
+  test('a camera already picked stays, also after an upload asks the server again', async () => {
+    server.accepted = true;
+    const w = await start([{ ...A, default: false }, { ...B, default: true }]);
+    await w.get('[data-test="camera"]').setValue('creek');
+    await w.get('[data-test="choose"]').trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    await w.get('[data-test="upload"]').trigger('click');
+    await vi.waitFor(() => expect(w.find('[data-test="summary"]').exists()).toBe(true));
+    await flushPromises();
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/admin/uploads')!.body.camera).toBe('creek');
+    expect(value(w)).toBe('creek');
+    w.unmount();
+  });
+
+  test.each([['an older server', [A, B]], ['junk', [{ ...A, default: 'yes' }, { ...B, default: 1 }]]])('%s: none picked, nothing offered', async (_n, cams) => {
+    const w = await start(cams);
+    expect(value(w)).toBe('');
+    await w.get('[data-test="camera"]').setValue('ridge');
+    expect(w.find('[data-test="make-default"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  test('one camera only: that one, with nothing to offer', async () => {
+    const w = await start([{ ...A, default: false }]);
+    expect(value(w)).toBe('creek');
+    expect(w.find('[data-test="make-default"]').exists()).toBe(false);
+    w.unmount();
   });
 });
