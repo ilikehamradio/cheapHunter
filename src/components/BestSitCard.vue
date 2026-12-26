@@ -3,8 +3,10 @@
  * One best-sit card (Forecast > Best sits, and the unified UI): the whole card is one button that opens that sit.
  * Left: the rank circle, then the text column (the day and its two hours on one line, the property on "All
  * properties", how it compares with usual, the weather, "See this morning ›"). Right: the chance in its own column,
- * vertically centered, so the card stays short: the % big, a range ("about 15–43%") a little smaller, or, with no
- * reliable % yet, the reason ("More weeks needed") as small text on two short lines at most. Never on its own line.
+ * vertically centered, so the card stays short. By the server's headline: an honest % big, with the past record ("4 of 12
+ * days") small under it; or the past record big ("4 of 12", "days deer came": past days the cameras ran through those
+ * hours, not the user's sits) with a range ("about 20–55%") small under it when the server sends one; or the reason ("More weeks needed") as
+ * small text on two short lines at most. Never on its own line.
  *
  * chevron: the B look, no "See … ›" button (kept for screen readers) and a › at the far right instead.
  */
@@ -19,18 +21,32 @@ const props = withDefaults(
     see: string;
     /** the server's own, calibrated % (1-99), or null while it has none it trusts */
     pct: number | null;
-    /** a range around it, when the server sends one (pct_low, pct_high) */
+    /** a range around the chance, when the server sends one (pct_low, pct_high): shown under the past record */
     pctLow?: number | null;
     pctHigh?: number | null;
+    /** the server's choice for the right column: "pct", "record" or "reason" (older servers: none) */
+    headline?: string | null;
+    /** the past record: on how many of the past days the cameras ran through these hours the animal came, of how many */
+    recordHits?: number | null;
+    recordSits?: number | null;
+    /** what the record counts, under it ("days deer came", "days a buck came") */
+    recordCaption?: string;
     /** why there's no %: "Checking…", "More weeks needed", "Not reliable yet" */
     reason?: string;
     chevron?: boolean;
   }>(),
-  { where: null, odds: null, weather: null, pctLow: null, pctHigh: null, reason: 'More weeks needed', chevron: false },
+  { where: null, odds: null, weather: null, pctLow: null, pctHigh: null, reason: 'More weeks needed', chevron: false, recordHits: null, recordSits: null, recordCaption: 'days an animal came', headline: null },
 );
 defineEmits<{ select: [] }>();
-const range = () =>
-  props.pct !== null && typeof props.pctLow === 'number' && typeof props.pctHigh === 'number' && props.pctLow < props.pctHigh;
+const okRange = () =>
+  typeof props.pctLow === 'number' && typeof props.pctHigh === 'number' && props.pctLow >= 0 && props.pctHigh <= 100 && props.pctLow < props.pctHigh;
+/** a past record that makes sense (whole numbers, 0 <= hits <= sits, at least one sit), or null */
+const record = () => {
+  const h = props.recordHits, s = props.recordSits;
+  return Number.isInteger(h) && Number.isInteger(s) && (s as number) > 0 && (h as number) >= 0 && (h as number) <= (s as number) ? { h: h as number, s: s as number } : null;
+};
+const showPct = () => props.pct !== null && props.headline !== 'record' && props.headline !== 'reason';
+const showRecord = () => !!record() && props.headline !== 'reason';
 </script>
 
 <template>
@@ -46,10 +62,23 @@ const range = () =>
       <span :class="['win-see', { 'sr-only': chevron }]" data-test="win-see">{{ see }}</span>
     </span>
     <span class="win-chance" data-test="win-chance">
-      <b v-if="pct !== null && range()" class="win-pct win-range" data-test="win-p"><span class="about">about</span>{{ pctLow }}–{{ pctHigh }}%</b>
-      <b v-else-if="pct !== null" class="win-pct" data-test="win-p">{{ pct }}%</b>
-      <b v-else class="win-nodata" data-test="win-nodata">{{ reason }}</b>
-      <span class="sr-only">{{ pct !== null ? ' chance of a visit' : ' for a percentage' }}</span>
+      <!-- by the server's headline: "pct" a big % with the past record small under it ("4 of 12 days"); "record" a big
+           "4 of 12" with what it counts ("days deer came") and a range small under it when one is sent; "reason" (or
+           nothing to trust) the short reason. Bad or missing numbers fall through, never a wrong number -->
+      <template v-if="showPct()">
+        <b class="win-pct" data-test="win-p">{{ pct }}%</b>
+        <span class="sr-only"> chance of a visit</span>
+        <span v-if="record()" class="win-small" data-test="win-record-line">{{ record()!.h }} of {{ record()!.s }} days</span>
+      </template>
+      <template v-else-if="showRecord()">
+        <b class="win-record" data-test="win-record">{{ record()!.h }} of {{ record()!.s }}</b>
+        <span class="win-caption" data-test="win-caption">{{ recordCaption }}</span>
+        <span v-if="okRange()" class="win-small" data-test="win-range">about {{ pctLow }}–{{ pctHigh }}%</span>
+      </template>
+      <template v-else>
+        <b class="win-nodata" data-test="win-nodata">{{ reason }}</b>
+        <span class="sr-only"> for a percentage</span>
+      </template>
     </span>
     <span v-if="chevron" class="win-go" aria-hidden="true">›</span>
   </button>
@@ -133,7 +162,7 @@ const range = () =>
 .win-chance {
   flex: none;
   align-self: center;
-  max-width: 80px;
+  max-width: 92px;
   text-align: right;
 }
 .win-chance > b {
@@ -146,17 +175,27 @@ const range = () =>
   font-variant-numeric: tabular-nums;
   color: var(--ch-brand-ink);
 }
-/* a range: "about" small on top, the range a little smaller than a single % so it fits at 320 px */
-.win-pct.win-range {
+/* the past record as the headline ("4 of 12"), what it counts ("days deer came"), and the small line under a headline */
+.win-record {
   font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--ch-brand-ink);
 }
-.win-range .about {
+.win-caption,
+.win-small {
   display: block;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--ch-sub);
+}
+.win-small {
+  margin-top: 4px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .win-nodata {
   max-width: 6.2em; /* small, two short lines ("More weeks / needed"), never a headline */
@@ -192,9 +231,6 @@ const range = () =>
   }
   .win-pct {
     font-size: 28px;
-  }
-  .win-pct.win-range {
-    font-size: 18px;
   }
   .win-odds {
     font-size: 13px;

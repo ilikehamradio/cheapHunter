@@ -94,6 +94,14 @@ export type ForecastWindow = {
   /** An honest range around pct ("about 15–43%"), whole percentages, when the server sends one (newer servers). */
   pct_low?: number | null;
   pct_high?: number | null;
+  /** The past record (newer servers): how many of the past sits like this one had a visit, of how many. */
+  record_hits?: number | null;
+  record_sits?: number | null;
+  /** What the card's right column leads with (newer servers): the %, the past record or the reason. */
+  headline?: 'pct' | 'record' | 'reason' | null;
+  /** The past record in full ("Seen on 4 of the 12 past days your cameras ran 6–8 AM this season"), or why there is none. */
+  record_basis?: string | null;
+  record_reason?: string | null;
   /** Multi-property servers only. */
   property_id?: number;
   property?: string;

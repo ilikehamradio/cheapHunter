@@ -262,6 +262,30 @@ test('best sits: the chance as the headline number, how it compares with usual r
   }
 });
 
+test("best sits follow the server's headline: the past record big with what it counts, each record in full in the note", async () => {
+  const original = forecast.animals.deer_all;
+  forecast.animals.deer_all = { ...original, show_pct: false, pct_reason: 'not_reliable', windows: [
+    { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9, headline: 'record', record_hits: 4, record_sits: 12,
+      pct_low: 20, pct_high: 55, record_basis: 'Seen on 4 of the 12 past days your cameras ran 6–8 AM this season' },
+    { start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: null, pct: null, ratio: 1.5, headline: 'reason', record_hits: null, record_sits: null,
+      record_reason: 'Only 2 past days with your cameras running 4–6 PM this season: a record takes 3.' },
+  ] } as any;
+  try {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    const cards = w.findAll('button[data-test="win"]');
+    expect(cards[0].get('[data-test="win-record"]').text()).toBe('4 of 12');
+    expect(cards[0].get('[data-test="win-caption"]').text()).toMatch(/^days (deer|an animal|an? \w[\w ]*) came$/);
+    expect(cards[0].get('[data-test="win-range"]').text()).toBe('about 20–55%');
+    expect(cards[1].get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
+    const notes = w.get('[data-test="record-notes"]').findAll('.rec-note').map((x) => x.text());
+    expect(notes).toEqual(['1. Seen on 4 of the 12 past days your cameras ran 6–8 AM this season',
+      '2. Only 2 past days with your cameras running 4–6 PM this season: a record takes 3.']);
+  } finally {
+    forecast.animals.deer_all = original;
+  }
+});
+
 test("best sits use the server's own window numbers and its 'how often it was right' note", async () => {
   const original = forecast.animals.deer_all;
   const note = 'Checked against your last 9 weeks of photos: the sits it rated best had a deer visit 35% of the time, against 21% for a usual sit.';
@@ -330,7 +354,7 @@ test('best sits: the % is big in its own right column, vertically centered; no-%
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
   expect(css).toMatch(/\.win-pct \{\s*font-size: 30px;\s*font-weight: 800;/);
   expect(css).toMatch(/@media \(max-width: 360px\) \{[^}]*\}\s*\.win-pct \{\s*font-size: 28px;/);
-  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 80px;\s*text-align: right;/);
+  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 92px;\s*text-align: right;/);
   // the no-% reason ("More weeks needed") is small, two short lines at most, never a headline
   expect(css).toMatch(/\.win-nodata \{\s*max-width: 6\.2em;[^}]*font-size: 12px;/);
 });

@@ -14,17 +14,25 @@ disclaimers: forecast-limits, regs, weather-credit
    same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
    there's more than one to choose from.
 3. Tap a drop-down to change it.
-4. **Best sits**: the best 2-hour windows this week, best first. Under the time, in big numbers, the rough chance of
-   at least one visit in those 2 hours (such as **42%**; never more than 99%: nothing is certain). Right under it, how
-   that compares with a usual 2 hours in shooting light, in plain words (such as **4 times better than usual**), then
-   the weather (such as *27°F · clear · calm*). A rough guide, not a promise.
+4. **Best sits**: the best 2-hour windows this week, best first. On the left of each card: the day and its 2 hours, how
+   that compares with a usual 2 hours in shooting light, in plain words (such as **4 times better than usual**), and
+   the weather (such as *27°F · clear · calm*). On the right, in its own column, one of these:
+   - **a percent**, such as **42%**: the rough chance of at least one visit in those 2 hours (never more than 99%:
+     nothing is certain), with its past record in small text under it, such as *4 of 12 days*;
+   - **a past record**, such as **4 of 12** with *days deer came* under it: on 4 of the 12 past days this season your
+     cameras were running in those same hours, deer came. It counts days your cameras ran, not your own sits. When
+     the server has an honest range it adds it in small text, such as *about 20–55%*;
+   - **a short reason** when there's neither: **Checking…**, **More weeks needed** or **Not reliable yet**.
+
+   A rough guide, not a promise. Under the cards, each card's past record in full, by its number (*1. Seen on 4 of
+   the 12 past days your cameras ran 6–8 AM this season*), or why it has none.
    Under the cards, **how often it was right**: *Checked against your last 9 weeks of photos: the sits it rated best
    had a deer visit 35% of the time, against 21% for a usual sit.* Your server checks its forecast against your own
    photos once a day; the note shows once there's enough checked data. The sits and their numbers are the server's,
    so they're the same as in the web app. No percentages yet? A note under the cards says why: **Checking the forecast against your photos…**
    (for about a minute after the server is updated; pull down to refresh), **Needs more weeks of photos**, or **Not reliable
-   enough yet on your photos** (it checked and the percentages were off). Until then each card says **Checking…**,
-   **More weeks needed** or **Not reliable yet** where the percent goes; how it compares with usual still shows.
+   enough yet on your photos** (it checked and the percentages were off). Until then each card shows its past record or
+   a short reason where the percent goes; how it compares with usual still shows.
 5. **Tap a best sit** (the whole card is one button; the **›** on its right says so)
    to see its hours: its day opens as big hour blocks, its two hours get a thick outline, the first one's words open
    under it, and it scrolls into view.
@@ -45,7 +53,7 @@ disclaimers: forecast-limits, regs, weather-credit
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](check-or-change-the-pairing.md)).
 
-![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit as a big percent and a › on the right](../images/forecast.webp)
+![Forecast: the Server button at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit (or its past record) and a › on the right](../images/forecast.webp)
 
 ![Next 7 days: a button for each property, and one row per day of colored hour squares, each row with a › to open it](../images/forecast-week.webp)
 

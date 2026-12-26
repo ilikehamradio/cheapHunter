@@ -205,6 +205,11 @@ watch([animal, propertyId, cameraId], closeBubble);
 const gridEl = ref<HTMLElement | null>(null);
 const dayEl = ref<HTMLElement | null>(null);
 /** A sit's card link by its hour and day ("See this morning ›", "See tomorrow morning ›", "See Saturday evening ›"). */
+/** What a past record counts, under it: "days deer came", "days a buck came", "days an animal came" (as on the web app). */
+const recordCaption = computed(() => {
+  const n = (current.value?.name ?? '').toLowerCase();
+  return !n || /^any( animal)?$/.test(n) ? 'days an animal came' : /deer/.test(n) ? 'days deer came' : `days ${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n} came`;
+});
 const sitSee = (w: ForecastWindow) => sitLinkAt(w.start, localIso().slice(0, 10));
 /** A sit's two hours, short ("7–9 AM"; "11 AM–1 PM" across noon), so the day and time fit one line on a phone. */
 const sitTime = (w: ForecastWindow) => fmtWindow(w).time.replace(/(\s)(AM|PM) – (\d+(?::\d+)?)\s\2$/, "–$3$1$2").replace(" – ", "–");
@@ -567,6 +572,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 :pct-low="w.pct_low ?? null"
                 :pct-high="w.pct_high ?? null"
                 :reason="noPctLabel(fc, current)"
+                :record-hits="w.record_hits ?? null"
+                :record-sits="w.record_sits ?? null"
+                :record-caption="recordCaption"
+                :headline="w.headline ?? null"
                 chevron
                 @select="goSit(w)"
               />
@@ -585,6 +594,12 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <template v-if="typeof current.recent_per_day === 'number'"> Last 2 weeks: {{ perDay(current.recent_per_day) }}.</template>
               <!-- how often it was right: the server's own check against the photos (none until there's enough data) -->
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
+            </div>
+            <!-- each card's past record in full, or why it has none (record_basis, record_reason), by its number -->
+            <div v-if="windows.some((w) => w.record_basis || w.record_reason)" class="pad muted small rec-notes" data-test="record-notes">
+              <template v-for="(w, i) in windows" :key="`r-${w.start}-${w.property_id ?? ''}`">
+                <span v-if="w.record_basis || w.record_reason" class="rec-note">{{ i + 1 }}. {{ w.record_basis || w.record_reason }}</span>
+              </template>
             </div>
           </UiSection>
 
@@ -874,6 +889,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 }
 .small {
   font-size: 12px;
+}
+.rec-note {
+  display: block;
+  margin-top: 4px;
 }
 .grid {
   padding: 6px 8px 10px;
