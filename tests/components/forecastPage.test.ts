@@ -306,6 +306,15 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w4b.get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
     expect(w4b.text()).not.toContain('Not enough data');
     w4b.unmount();
+    // activity swings: the server's range where the % goes, and never "Not reliable yet" with it
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: true, windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, pct_low: 15, pct_high: 43, ratio: 1.9 }] } as any;
+    const w4c = await show();
+    expect(w4c.get('[data-test="win-range"]').text()).toBe('about 15–43%');
+    expect(w4c.find('[data-test="win-nodata"]').exists()).toBe(false);
+    w4c.unmount();
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: false, windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
     // ... unless the server says its first check is still running (self_check.pending)
     (forecast as any).self_check = { pending: true, checked_at: null, eta_minutes: 1 };
     const w5 = await show();

@@ -19,7 +19,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, locationMissing, noPctLabel, openServerSettings, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, locationMissing, noPctLabel, openServerSettings, pctNote, sitRange, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -587,8 +587,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                      in its place, never an uncalibrated number -->
                 <span class="win-chance" data-test="win-chance">
                   <b v-if="shownPct(w) !== null" class="win-pct" data-test="win-p">{{ shownPct(w) }}%</b>
+                  <b v-else-if="sitRange(w)" class="win-range" data-test="win-range">{{ sitRange(w) }}</b>
                   <b v-else class="win-nodata" data-test="win-nodata">{{ noPctLabel(fc, current) }}</b>
-                  <span class="sr-only">{{ shownPct(w) !== null ? ' chance of a visit' : ' for a percentage' }}</span>
+                  <span class="sr-only">{{ shownPct(w) !== null || sitRange(w) ? ' chance of a visit' : ' for a percentage' }}</span>
                   <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
                   <span v-else-if="shownPct(w) !== null" class="win-odds" data-test="win-odds">chance of a visit</span>
                 </span>
@@ -791,6 +792,14 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   font-size: 30px;
   font-weight: 800;
   line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--ch-brand-ink);
+}
+.win-range {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--ch-brand-ink);
 }
