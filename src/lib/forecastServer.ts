@@ -1541,9 +1541,17 @@ export const pct = (p: number) => `${Math.round(p * 100)}%`;
  * app shows), or null while the server has no reliable percentage (p null). Older servers: from p, capped at 99.
  */
 export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
-  if (typeof w.pct === 'number') return w.pct;
-  if (w.pct === null || typeof w.p !== 'number') return null;
+  // only a whole 1..99 from the server is a percentage (never "150%", "-3%", "53.7%" or "0%"); junk means none
+  if (w.pct !== undefined) return typeof w.pct === 'number' && Number.isInteger(w.pct) && w.pct >= 1 && w.pct <= 99 ? w.pct : null;
+  // an older server without pct: from p (0..1), capped at 1..99, the same as the web app
+  if (typeof w.p !== 'number' || !Number.isFinite(w.p) || w.p < 0 || w.p > 1) return null;
   return Math.max(1, Math.min(99, Math.round(w.p * 100)));
+}
+
+/** A sit's past record in full, or why it has none (record_basis, else record_reason): text only, else null. */
+export function recordNote(w: Pick<ForecastWindow, 'record_basis' | 'record_reason'>): string | null {
+  for (const t of [w.record_basis, w.record_reason]) if (typeof t === 'string' && t.trim()) return t.trim();
+  return null;
 }
 
 /** The server's honest range for a sit, "about 15–43%", or null (it sent one %, or none). */

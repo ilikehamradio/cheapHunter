@@ -109,3 +109,15 @@ test("sitRange: the server's honest range for a sit, or null", () => {
   expect(sitRange({ pct_low: null, pct_high: null })).toBeNull();
   expect(sitRange({})).toBeNull();
 });
+
+test('M3/L5/L6: windowPct takes only a whole 1..99 (or an older server\'s p in 0..1); recordNote only text', async () => {
+  const { windowPct, recordNote } = await import('../../src/lib/forecastServer');
+  expect(windowPct({ pct: 49, p: 0.2 } as any)).toBe(49);
+  for (const pct of [0, 100, 150, -3, 53.7, NaN, Infinity, '49', null, {}]) expect(windowPct({ pct, p: 0.4 } as any)).toBeNull();
+  expect(windowPct({ p: 0.49 } as any)).toBe(49);                 // no pct field at all: from p, the same as the web app
+  expect(windowPct({ p: 0.001 } as any)).toBe(1);
+  for (const p of [-0.1, 1.5, NaN, '0.4', null, undefined]) expect(windowPct({ p } as any)).toBeNull();
+  expect(recordNote({ record_basis: '  Seen on 4 of the 12 past days  ', record_reason: 'x' } as any)).toBe('Seen on 4 of the 12 past days');
+  expect(recordNote({ record_basis: { a: 1 }, record_reason: 'Only 2 past days' } as any)).toBe('Only 2 past days');
+  for (const v of [null, undefined, 42, {}, [], '   ']) expect(recordNote({ record_basis: v, record_reason: v } as any)).toBeNull();
+});

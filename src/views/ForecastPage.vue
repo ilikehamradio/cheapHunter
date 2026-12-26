@@ -20,7 +20,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, locationMissing, noPctLabel, openServerSettings, pctNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, locationMissing, noPctLabel, openServerSettings, pctNote, recordNote, windowPct, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -619,9 +619,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <template v-if="accuracyNote(current)">{{ ' ' }}<span data-test="accuracy-note">{{ accuracyNote(current) }}</span></template>
             </div>
             <!-- each card's past record in full, or why it has none (record_basis, record_reason), by its number -->
-            <div v-if="windows.some((w) => w.record_basis || w.record_reason)" class="pad muted small rec-notes" data-test="record-notes">
+            <div v-if="windows.some((w) => recordNote(w))" class="pad muted small rec-notes" data-test="record-notes">
               <template v-for="(w, i) in windows" :key="`r-${w.start}-${w.property_id ?? ''}`">
-                <span v-if="w.record_basis || w.record_reason" class="rec-note">{{ i + 1 }}. {{ w.record_basis || w.record_reason }}</span>
+                <span v-if="recordNote(w)" class="rec-note">{{ i + 1 }}. {{ recordNote(w) }}</span>
               </template>
             </div>
           </UiSection>

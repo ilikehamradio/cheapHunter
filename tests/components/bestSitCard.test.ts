@@ -34,10 +34,10 @@ test('headline "record": a big "4 of 12" with what it counts, and a range small 
     expect(card({ headline: 'record', pct: null, recordHits: 4, recordSits: 12, pctLow: lo, pctHigh: hi }).find('[data-test="win-range"]').exists()).toBe(false);
 });
 
-test('headline "pct": the % big, "4 of 12 days" small under it; never a range', () => {
+test('headline "pct": the % big, "seen 4 of 12 past days" small under it (M2: labeled, not the working behind the %); never a range', () => {
   const w = card({ headline: 'pct', pct: 31, recordHits: 4, recordSits: 12, pctLow: 20, pctHigh: 55 });
   expect(w.get('[data-test="win-p"]').text()).toBe('31%');
-  expect(w.get('[data-test="win-record-line"]').text()).toBe('4 of 12 days');
+  expect(w.get('[data-test="win-record-line"]').text()).toBe('seen 4 of 12 past days');
   expect(w.find('[data-test="win-range"]').exists()).toBe(false);
   expect(card({ headline: 'pct' }).find('[data-test="win-record-line"]').exists()).toBe(false);
   // headline "pct" but no % to trust: the record, else the reason
@@ -88,26 +88,48 @@ test('B look (chevron): a › at the far right, "See … ›" kept for screen re
   expect(card().find('.win-go').exists()).toBe(false);
 });
 
-test('M4: a range with no record sits small under the reason in the right column, never a stacked line on the left', () => {
+test('M1/M4: a range with no record leads the right column, big "15–43%" with "rough chance"; never a reason and a number together', () => {
   const w = card({ pct: null, pctLow: 15, pctHigh: 43, reason: 'Not reliable yet' });
   const col = w.get('[data-test="win-chance"]');
-  expect(col.get('[data-test="win-range"]').text()).toBe('about 15–43%');
-  expect(col.get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
+  expect(col.get('[data-test="win-range-head"]').text()).toBe('15–43%');
+  expect(col.get('[data-test="win-caption"]').text()).toBe('rough chance');
+  expect(col.text()).not.toMatch(/Not reliable|More weeks|about/);
   expect(w.get('.win-body').text()).not.toMatch(/%/);
-  expect(card({ pct: null, pctLow: 85, pctHigh: 99 }).get('[data-test="win-range"]').text()).toBe('about 85–99%');
+  expect(card({ pct: null, pctLow: 85, pctHigh: 99 }).get('[data-test="win-range-head"]').text()).toBe('85–99%');
   // the server's "reason" headline means no number at all
-  expect(card({ headline: 'reason', pct: null, pctLow: 15, pctHigh: 43 }).find('[data-test="win-range"]').exists()).toBe(false);
+  const r = card({ headline: 'reason', pct: null, pctLow: 15, pctHigh: 43 });
+  expect(r.find('[data-test="win-range-head"]').exists()).toBe(false);
+  expect(r.text()).not.toMatch(/\d%/);
 });
 
-test('L1: junk ranges are never shown as sent (inverted, out of 0..100, equal, NaN, text); fractions are rounded', () => {
-  for (const [lo, hi] of [[43, 15], [-5, 150], [20, 20], [NaN, 40], [10, Infinity], ['15', '43'], [20.4, 20.2], [null, 43]]) {
+test('L1/L3: junk ranges are never shown as sent (inverted, outside 1..99, 0–100, equal, NaN, text); fractions are rounded', () => {
+  for (const [lo, hi] of [[43, 15], [-5, 150], [0, 100], [0, 40], [20, 100], [20, 20], [20.4, 20.2], [NaN, 40], [10, Infinity], ['15', '43'], [null, 43]]) {
     for (const extra of [{}, { headline: 'record', recordHits: 4, recordSits: 12 }]) {
       const w = card({ pct: null, pctLow: lo, pctHigh: hi, ...extra });
       expect(w.find('[data-test="win-range"]').exists()).toBe(false);
-      expect(w.text()).not.toMatch(/NaN|undefined|Infinity|-5|150/);
+      expect(w.find('[data-test="win-range-head"]').exists()).toBe(false);
+      expect(w.text()).not.toMatch(/NaN|undefined|Infinity|-5|150|0–100/);
     }
   }
-  expect(card({ pct: null, pctLow: 15.3333, pctHigh: 43.5 }).get('[data-test="win-range"]').text()).toBe('about 15–44%');
+  expect(card({ pct: null, pctLow: 15.3333, pctHigh: 43.5 }).get('[data-test="win-range-head"]').text()).toBe('15–44%');
+});
+
+test('L1: a three-digit record gets the wider column and a step smaller text, on one line', () => {
+  const w = card({ headline: 'record', pct: null, recordHits: 100, recordSits: 365 });
+  expect(w.get('[data-test="win-chance"]').classes()).toContain('wide');
+  expect(w.get('[data-test="win-record"]').classes()).toContain('wide');
+  expect(w.get('[data-test="win-record"]').text()).toBe('100 of 365');
+  expect(card({ headline: 'record', pct: null, recordHits: 4, recordSits: 12 }).get('[data-test="win-chance"]').classes()).not.toContain('wide');
+  for (const [h, s] of [[4, 1e308], [99999, 100000], [4, 10000]])
+    expect(card({ headline: 'record', pct: null, recordHits: h, recordSits: s }).find('[data-test="win-record"]').exists()).toBe(false);
+});
+
+test('L2/L4 the one rule: headline "record" with a bad record falls to a good %, then the range, then the reason; "reason" always the reason', () => {
+  expect(card({ headline: 'record', pct: 40, recordHits: 15, recordSits: 12 }).get('[data-test="win-p"]').text()).toBe('40%');
+  expect(card({ headline: 'record', pct: null, recordHits: null, recordSits: null, pctLow: 15, pctHigh: 43 }).get('[data-test="win-range-head"]').text()).toBe('15–43%');
+  expect(card({ headline: 'pct', pct: 150, recordHits: 4, recordSits: 12 }).get('[data-test="win-record"]').text()).toBe('4 of 12');
+  expect(card({ headline: 'banana', pct: 31 }).get('[data-test="win-p"]').text()).toBe('31%');
+  expect(card({ headline: 'reason', pct: 31, recordHits: 4, recordSits: 12, reason: 'Checking…' }).get('[data-test="win-nodata"]').text()).toBe('Checking…');
 });
 
 test('M5/F2: a supplied record never leaves "Not reliable yet" as the card headline', () => {
