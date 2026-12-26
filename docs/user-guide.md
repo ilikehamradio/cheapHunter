@@ -2545,12 +2545,18 @@ only.
 3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.
 4. **What did you do?** Optional: **Pulled the card**, **Filled the feeder**, **Checked the camera** or
-   **Something else**.
+   **Something else**. On a server new enough to take it there is also **Took the camera down**: pick it when a
+   camera is gone for good, so the forecast stops waiting for its card. It needs one camera picked (**Several
+   cameras** isn't enough: the form says **Pick the camera you took down.**).
 5. **When?** **Just now** is picked. Tap **This morning** (8 AM today) or **Yesterday** (this time yesterday), or
    change the date and time in the box.
 6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](images/forecast-visit-form.webp)
+
+When the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *If you
+took that camera down, log it and the check catches up.*, with a **Log it** button that opens this form with **Took
+the camera down** picked.
 
 The visit counts for the camera's whole property. To delete one, use your forecast server's web page: **Settings →
 Cameras & properties → Visits to the spot**.
@@ -2636,16 +2642,19 @@ Revoking stops new access. It can't take back what the person already saw.
 
 ### Upload trail-camera photos to your forecast server
 
-*With the admin access key, tap Server on the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
+*With the admin access key, tap Upload at the top of the forecast (or Server, then Upload photos); pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
 
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
-1. On the forecast, tap **Server** at the top right, then **Upload photos** under **Server tools**.
+1. On the forecast, tap **Upload** at the top right, beside **Server** (on a narrow phone it is the up-arrow
+   button). It is also under **Server → Server tools → Upload photos**. Back returns to where you came from.
 2. **Where they go** says where the server saves them.
 3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name. With several
    cameras none is picked for you: if you tap **Upload** without one, the screen goes back to the picker, marks it
    and says **Pick the camera these photos are from.**
-4. Tap **Choose photos (one or many)** and pick as many as you like. For a whole camera folder, open it (often
+4. Tap **Choose photos (one or many)** and pick as many as you like. The button shows a small spinner until the
+   phone's picker is up. After a large selection, **Reading your selection: … of … photos** shows how far the phone
+   is with it. For a whole camera folder, open it (often
    called DCIM, on the phone or its SD card), then tap **⋮** and **Select all**.
 5. Tap **Upload**.
 6. The first time, the server's warning about writing to your storage shows: read it, check the box and tap
