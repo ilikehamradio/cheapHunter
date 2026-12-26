@@ -15,6 +15,7 @@ import { canSeePhotos } from '../../lib/serverPhotos';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
 import { signOut } from '../host';
 import { sectionRoute, SERVER_SECTIONS } from '../nav';
+import OwnerNotices from '../parts/OwnerNotices.vue';
 
 
 const router = useIonRouter();
@@ -67,6 +68,7 @@ async function out() {
 <template>
   <AppPage title="Settings">
     <template v-if="admin">
+      <OwnerNotices />
       <UiSection v-if="needs.length" title="Needs a look">
         <UiRow v-for="n in needs" :key="n.test" :label="n.label" :sub="n.sub" icon="alert-outline" icon-color="var(--ch-accent)" :data-test="n.test" @click="open(n.hash)" />
       </UiSection>

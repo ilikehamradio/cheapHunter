@@ -14,6 +14,7 @@ import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
 import { setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine } from '../../lib/serverUpdates';
+import OwnerNotices from '../parts/OwnerNotices.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import { sectionRoute } from '../nav';
 import { statusRows, when } from '../status';
@@ -88,6 +89,7 @@ const open = (hash: string) => {
       <span v-if="loading" class="spin" aria-label="Loading" />
     </template>
     <p v-if="error" class="err" role="alert" data-test="status-error">{{ error }}</p>
+    <OwnerNotices />
     <template v-if="st">
       <UiSection title="Photos">
         <template v-for="r in rows" :key="r.key">

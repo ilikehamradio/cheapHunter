@@ -235,3 +235,48 @@ describe('the Cameras screen', () => {
     expect(of('PUT', '/view')).toHaveLength(0);
   });
 });
+
+describe('the two notices', () => {
+  const Viewer = defineComponent({ props: ['items'], emits: ['close'], setup: (p) => () => h('div', { 'data-test': 'viewer-fake' }, (p.items as { caption: string }[]).map((x) => x.caption).join(',')) });
+  const notices = async () => {
+    const { default: OwnerNotices } = await import('../../src/server/parts/OwnerNotices.vue');
+    const w = mount(OwnerNotices, { global: { stubs: { PhotoViewer: Viewer } } });
+    await flushPromises();
+    return w;
+  };
+  const STATUS = { fixes_to_check: { photos: 2, note: 'Two photos were read again. Check their labels.', list: [{ photo_id: 4, path: 'A/x.JPG' }, { photo_id: 5, path: 'A/y.JPG' }] }, odd_times: { note: '3 photos have a date no camera has. They’re left out.' } };
+  test('each is a card with its buttons on a line of their own; Look opens the photos, Done and OK close them', async () => {
+    let left: unknown = { photos: 1, note: 'One more came in.', list: [{ photo_id: 9, path: 'A/z.JPG' }] };
+    answer = (c) => (c.path.endsWith('/api/v1/status') ? { body: STATUS } : c.path.endsWith('/fixes-to-check/seen') ? { body: { fixes_to_check: left } } : undefined);
+    const w = await notices();
+    const fix = w.get('[data-test="notice-fixes"]');
+    expect(fix.element.children[0].tagName).toBe('P');
+    expect(fix.element.children[1].querySelectorAll('button')).toHaveLength(2);
+    await w.get('[data-test="notice-fixes-look"]').trigger('click');
+    expect(w.get('[data-test="viewer-fake"]').text()).toBe('A/x.JPG,A/y.JPG');
+    await w.get('[data-test="notice-fixes-done"]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/fixes-to-check/seen')[0].body).toEqual({ photo_ids: [4, 5] });
+    expect(w.get('[data-test="notice-fixes"]').text()).toContain('One more came in.');
+    left = null;
+    await w.get('[data-test="notice-fixes-done"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="notice-fixes"]').exists()).toBe(false);
+    await w.get('[data-test="notice-odd-ok"]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/odd-times/seen')).toHaveLength(1);
+    expect(w.find('[data-test="notice-odd"]').exists()).toBe(false);
+  });
+  test('a refusal keeps the notice and says why; no notices and a server that is down show nothing', async () => {
+    answer = (c) => (c.path.endsWith('/api/v1/status') ? { body: STATUS } : { status: 500, body: {} });
+    const w = await notices();
+    await w.get('[data-test="notice-odd-ok"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="notice-odd"]').exists()).toBe(true);
+    expect(w.get('[data-test="notice-problem"]').text()).not.toBe('');
+    answer = () => ({ status: 500, body: {} });
+    expect((await notices()).text()).toBe('');
+    answer = () => ({ body: {} });
+    expect((await notices()).text()).toBe('');
+  });
+});
