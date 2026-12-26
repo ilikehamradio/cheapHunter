@@ -2201,7 +2201,8 @@ http. See the server's
    - **a past record**, such as **4 of 12** with *days deer came* under it: on 4 of the 12 past days this season your
      cameras were running in those same hours, deer came. It counts days your cameras ran, not your own sits. When
      the server has an honest range it adds it in small text, such as *about 20–55%*;
-   - **a short reason** when there's neither: **Checking…**, **More weeks needed** or **Not reliable yet**.
+   - **a short reason** when there's neither: **Checking…**, **More weeks needed**, **Not reliable yet** or **Location
+     needed** (no location is set yet: the banner at the top has a **Set the location** button).
 
    A rough guide, not a promise. Under the cards, each card's past record in full, by its number (*1. Seen on 4 of
    the 12 past days your cameras ran 6–8 AM this season*), or why it has none.
@@ -2396,6 +2397,8 @@ You need your server's admin access key; a share key can't fix animals.
 2. With no signal, or with the server down, the last forecast for each property and camera you looked at still
    shows, with a yellow note saying when it was saved.
 3. The app tries again by itself when the connection is back, or pull down to refresh.
+4. With the admin access key, the **Server** screen says **Can't reach your server right now** at the top while it's
+   down. Tap it to try again.
 
 ![Offline: showing the forecast saved at a given time, it won't update until you have signal or your server is back](images/forecast-offline.webp)
 
@@ -2861,6 +2864,10 @@ web app (iPhone or Android) both ways.
 
 If it says **This backup is incomplete**, the file was cut short (a download or copy that didn't finish). Get the file
 again, then restore it. Nothing on the phone was changed.
+
+If part of a backup is damaged (a spot with no name or place, say, from a file edited by hand), that part is
+skipped and everything else is restored; **Backup restored** counts only what came back. Settings that make no sense
+keep this phone's own.
 
 > **Good to know**
 >

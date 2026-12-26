@@ -66,7 +66,8 @@ async function load(quiet = false, followed = 0) {
   if (!quiet) loadError.value = null;
   try {
     info.value = await getUploadInfo(storeArg());
-    if (!camera.value) camera.value = info.value.cameras[0]?.camera ?? NEW;
+    // one camera: that one; several: none picked (the first in the list is a guess that sends photos to the wrong camera)
+    if (!camera.value && info.value.cameras.length < 2) camera.value = info.value.cameras[0]?.camera ?? NEW;
     if (store.value === null) store.value = info.value.defaultStorage;
     if (followed < 2 && followCamera()) return load(quiet, followed + 1); // at most twice, whatever the server answers
   } catch (e) {
@@ -159,6 +160,10 @@ async function choose() {
 async function upload() {
   const i = info.value;
   if (!i || !picked.value.length || busy.value) return;
+  if (!camera.value) {
+    message.value = 'Pick the camera these photos are from.';
+    return;
+  }
   let name = camName.value;
   const typed = camera.value === NEW || !camera.value;
   // a typed name that is a camera already there: add to that camera rather than making a second one with its name
@@ -295,6 +300,7 @@ function again() {
         <UiSection title="Which camera are they from?">
           <div class="pad col">
             <select v-model="camera" class="field" aria-label="Camera" data-test="camera" :disabled="busy">
+              <option v-if="!camera" value="" disabled>Pick a camera…</option>
               <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}</option>
               <option :value="NEW">New camera…</option>
             </select>

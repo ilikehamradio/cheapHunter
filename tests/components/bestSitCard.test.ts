@@ -87,3 +87,34 @@ test('B look (chevron): a › at the far right, "See … ›" kept for screen re
   expect(w.get('[data-test="win-see"]').classes()).toContain('sr-only');
   expect(card().find('.win-go').exists()).toBe(false);
 });
+
+test('M4: a range with no record sits small under the reason in the right column, never a stacked line on the left', () => {
+  const w = card({ pct: null, pctLow: 15, pctHigh: 43, reason: 'Not reliable yet' });
+  const col = w.get('[data-test="win-chance"]');
+  expect(col.get('[data-test="win-range"]').text()).toBe('about 15–43%');
+  expect(col.get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
+  expect(w.get('.win-body').text()).not.toMatch(/%/);
+  expect(card({ pct: null, pctLow: 85, pctHigh: 99 }).get('[data-test="win-range"]').text()).toBe('about 85–99%');
+  // the server's "reason" headline means no number at all
+  expect(card({ headline: 'reason', pct: null, pctLow: 15, pctHigh: 43 }).find('[data-test="win-range"]').exists()).toBe(false);
+});
+
+test('L1: junk ranges are never shown as sent (inverted, out of 0..100, equal, NaN, text); fractions are rounded', () => {
+  for (const [lo, hi] of [[43, 15], [-5, 150], [20, 20], [NaN, 40], [10, Infinity], ['15', '43'], [20.4, 20.2], [null, 43]]) {
+    for (const extra of [{}, { headline: 'record', recordHits: 4, recordSits: 12 }]) {
+      const w = card({ pct: null, pctLow: lo, pctHigh: hi, ...extra });
+      expect(w.find('[data-test="win-range"]').exists()).toBe(false);
+      expect(w.text()).not.toMatch(/NaN|undefined|Infinity|-5|150/);
+    }
+  }
+  expect(card({ pct: null, pctLow: 15.3333, pctHigh: 43.5 }).get('[data-test="win-range"]').text()).toBe('about 15–44%');
+});
+
+test('M5/F2: a supplied record never leaves "Not reliable yet" as the card headline', () => {
+  for (const reason of ['Not reliable yet', 'More weeks needed', 'Checking…'])
+    for (const headline of ['record', null, 'pct']) {
+      const w = card({ headline, pct: null, recordHits: 10, recordSits: 61, reason, pctLow: 9, pctHigh: 28 });
+      expect(w.get('[data-test="win-record"]').text()).toBe('10 of 61');
+      expect(w.text()).not.toContain(reason);
+    }
+});

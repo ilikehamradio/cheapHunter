@@ -38,8 +38,13 @@ const props = withDefaults(
   { where: null, odds: null, weather: null, pctLow: null, pctHigh: null, reason: 'More weeks needed', chevron: false, recordHits: null, recordSits: null, recordCaption: 'days an animal came', headline: null },
 );
 defineEmits<{ select: [] }>();
-const okRange = () =>
-  typeof props.pctLow === 'number' && typeof props.pctHigh === 'number' && props.pctLow >= 0 && props.pctHigh <= 100 && props.pctLow < props.pctHigh;
+/** a range that makes sense (finite, 0..100, low under high once rounded to whole percents), or null */
+const range = () => {
+  const l = props.pctLow, h = props.pctHigh;
+  if (typeof l !== 'number' || typeof h !== 'number' || !Number.isFinite(l) || !Number.isFinite(h)) return null;
+  const lo = Math.round(l), hi = Math.round(h);
+  return lo >= 0 && hi <= 100 && lo < hi ? { lo, hi } : null;
+};
 /** a past record that makes sense (whole numbers, 0 <= hits <= sits, at least one sit), or null */
 const record = () => {
   const h = props.recordHits, s = props.recordSits;
@@ -73,11 +78,13 @@ const showRecord = () => !!record() && props.headline !== 'reason';
       <template v-else-if="showRecord()">
         <b class="win-record" data-test="win-record">{{ record()!.h }} of {{ record()!.s }}</b>
         <span class="win-caption" data-test="win-caption">{{ recordCaption }}</span>
-        <span v-if="okRange()" class="win-small" data-test="win-range">about {{ pctLow }}–{{ pctHigh }}%</span>
+        <span v-if="range()" class="win-small" data-test="win-range">about {{ range()!.lo }}–{{ range()!.hi }}%</span>
       </template>
       <template v-else>
         <b class="win-nodata" data-test="win-nodata">{{ reason }}</b>
         <span class="sr-only"> for a percentage</span>
+        <!-- a server that sends a range but no record (and no "reason" headline): the range small under the reason, in this column -->
+        <span v-if="headline !== 'reason' && range()" class="win-small" data-test="win-range">about {{ range()!.lo }}–{{ range()!.hi }}%</span>
       </template>
     </span>
     <span v-if="chevron" class="win-go" aria-hidden="true">›</span>

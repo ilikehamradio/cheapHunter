@@ -129,8 +129,11 @@ export type AnimalForecast = {
   /** Newer servers: false while its percentages aren't reliable yet (then p is null), with pct_note saying why. */
   show_pct?: boolean;
   pct_note?: string | null;
-  /** Newer servers: why there's no percentage in a word (checking, more_weeks, not_reliable); null when shown. */
-  pct_reason?: 'checking' | 'more_weeks' | 'not_reliable' | null;
+  /**
+   * Newer servers: why there's no percentage in a word (no_location, checking, more_weeks, not_reliable); null when
+   * shown. no_location: no location is set for sunrise, sunset and weather (the owner fixes it in Location & time).
+   */
+  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'not_reliable' | null;
   /** Newer servers: "how often it was right" from the self-check's replay; null without enough checked data. */
   accuracy_note?: string | null;
 };
@@ -171,6 +174,8 @@ export type ForecastResponse = {
   selection?: { all?: boolean; cameras?: string[]; properties?: number[] };
   /** Newer servers: the forecast's own check against the photos; pending while the first one runs. */
   self_check?: { pending?: boolean; checked_at?: string | null; eta_minutes?: number };
+  /** Newer servers: some property in the selection has no location (no sunrise, sunset, weather or week forecast). */
+  location_missing?: boolean;
 };
 
 /**
@@ -618,15 +623,20 @@ export function explainError(e: unknown): string {
     if (e.status === 404) return e.detail ?? 'The server has no such page. Is this a CheapHunter Forecast server?';
     if (e.status >= 500) return `The server had a problem (HTTP ${e.status}).`;
     if (e.status === 422 && e.detail) return plainInvalid(e.detail);
-    return e.detail ? `${e.detail} (HTTP ${e.status})` : `The server said HTTP ${e.status}.`;
+    // the server words its own answers for people (an expired pairing code, a bad name): no "(HTTP 400)" after them
+    if (e.detail) return /[.!?]$/.test(e.detail.trim()) ? e.detail.trim() : `${e.detail.trim()}.`;
+    return `The server said HTTP ${e.status}.`;
   }
-  const m = String((e as any)?.message ?? e);
+  const m = String((e as any)?.message ?? e ?? '').trim();
+  // nothing said at all (an error with no words): still say what to do
+  if (!m || m === 'undefined' || m === 'null' || m === '[object Object]') return "Something went wrong talking to the server. Try again; if it keeps happening, check the server's Settings.";
   if (/abort|timeout|timed out/i.test(m)) return "The server didn't answer in time.";
   // Android's certificate check: a self-signed certificate, or one for another name
   if (/trust anchor|certpath|certification path|self.signed|hostname .* not verified|SSLHandshake|SSLPeerUnverified|ERR_CERT/i.test(m))
     return "The server's https certificate isn't one this phone trusts (self-signed, expired or for another name). Cheap Hunter needs a real certificate: see the server's setup guide.";
-  // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …")
-  if (/failed to fetch|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
+  // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …"); a
+  // desktop runtime's fetch (Electron, Node's undici) says "fetch failed"
+  if (/failed to fetch|fetch failed|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
   return m;
 }
 
@@ -709,10 +719,16 @@ export async function probeServer(url: string, explicit?: 'https' | 'http'): Pro
     health = await checkHealth(httpUrl, PROBE_TIMEOUT);
   } catch (e) {
     if (e instanceof NotForecastServer) throw e;
-    throw new Error(`Couldn't reach the server over https (${explainError(httpsError)}) or http (${explainError(e)}).`);
+    throw new Error(unreachableBoth(explainError(httpsError), explainError(e)));
   }
   const u = new URL(httpUrl);
   return { scheme: 'http', url: httpUrl, health, prompt: { origin: u.origin, host: u.host, level: riskOf(u.hostname), httpsError: explainError(httpsError) } };
+}
+
+/** Neither https nor http answered: one plain sentence when both failed the same way (no signal, wrong address). */
+export function unreachableBoth(httpsWhy: string, httpWhy: string): string {
+  if (httpsWhy === httpWhy) return httpsWhy;
+  return `Couldn't reach the server. Over https: ${httpsWhy} Over plain http: ${httpWhy}`;
 }
 
 /** Ask before plain http. Returns the agreement, or throws PairingCanceled. */
@@ -931,7 +947,10 @@ export function normalizeForecast(raw: any): ForecastResponse {
 
 // a window without a percentage (p null, newer servers) is kept when it has its ratio
 const isWindow = (w: any): w is ForecastWindow =>
-  !!w && typeof w.start === 'string' && typeof w.end === 'string' && (typeof w.p === 'number' || (w.p === null && typeof w.ratio === 'number'));
+  !!w && isTime(w.start) && isTime(w.end) && (isNum(w.p) || (w.p === null && isNum(w.ratio)));
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A server time the screens can show (not "Invalid Date"). */
+const isTime = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(parseLocal(v).getTime());
 /** What a window or hour is ranked by: its chance, or (no percentage yet) how it compares with usual. */
 const rank = (x: { p: number | null; ratio?: number }) => (typeof x.p === 'number' ? x.p : (x.ratio ?? 0));
 
@@ -1044,7 +1063,7 @@ export class ServerSettingsUnavailable extends Error {}
  * is never given to the page, and the server doesn't show it there. When the in-app screen closes, its session is
  * ended on the server and its cookie is cleared on the phone.
  */
-export async function openServerSettings(): Promise<void> {
+export async function openServerSettings(section = ''): Promise<void> {
   const { url, headers } = await adminRequest(SIGNIN);
   const p = await current();
   let r: any;
@@ -1057,7 +1076,7 @@ export async function openServerSettings(): Promise<void> {
   }
   const code = typeof r?.code === 'string' ? r.code : '';
   if (!code) throw new Error("The server didn't send a sign-in code.");
-  const closed = await openServerPage(p.url + '/app-signin', code, 'Server settings');
+  const closed = await openServerPage(p.url + '/app-signin', code, 'Server settings', section);
   if (closed) await endServerSettings(p);
 }
 
@@ -1217,6 +1236,12 @@ function photosState(r: any): Pick<ShareKeyList, 'photos' | 'photosNote' | 'phot
 /** A listed key without anything secret, whatever a server sends. */
 function scrubKey(k: any): ShareKey {
   const { token: _t, pairing: _p, qr_svg: _q, ...rest } = k;
+  // the lists the screens read, as lists (or null: everything), whatever an older or damaged answer has
+  const list = <T,>(v: unknown, ok: (x: unknown) => x is T): T[] | null => (Array.isArray(v) ? v.filter(ok) : null);
+  rest.scopes = list(k.scopes, (x): x is string => typeof x === 'string') ?? [];
+  // null is the server's "every place"; a missing or damaged list is never read as that
+  rest.properties = k.properties === null ? null : list(k.properties, (x): x is number => typeof x === 'number') ?? [];
+  rest.cameras = k.cameras === null ? null : list(k.cameras, (x): x is string => typeof x === 'string') ?? [];
   return rest as ShareKey;
 }
 
@@ -1502,9 +1527,11 @@ export function statusMessage(status?: string): string | null {
  * this phone's local wall clock so they show exactly as the server wrote them.
  */
 export function parseLocal(ts: string): Date {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(ts);
+  const m = typeof ts === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(ts) : null;
   if (!m) return new Date(NaN);
-  return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+  // Feb 30 or month 13 would roll over to another day: not a time (an hour the clocks skip still is one)
+  return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && +(m[4] ?? 0) < 24 && +(m[5] ?? 0) < 60 ? d : new Date(NaN);
 }
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -1519,9 +1546,29 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
   return Math.max(1, Math.min(99, Math.round(w.p * 100)));
 }
 
+/** The server's honest range for a sit, "about 15–43%", or null (it sent one %, or none). */
+export function sitRange(w: Pick<ForecastWindow, 'pct_low' | 'pct_high'>): string | null {
+  return typeof w.pct_low === 'number' && typeof w.pct_high === 'number' ? `about ${w.pct_low}–${w.pct_high}%` : null;
+}
+
 /** Why there's no percentage (the server's pct_note), or null when there is one or the server is older. */
-export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct'> | undefined): string | null {
+export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct' | 'pct_reason'> | undefined): string | null {
+  if (a?.pct_reason === 'no_location') return null; // the page's location banner says it, with the way to fix it
   return a && a.show_pct === false && typeof a.pct_note === 'string' && a.pct_note ? a.pct_note : null;
+}
+
+/**
+ * No location is set for some property in the forecast (newer servers: location_missing; older ones: a property's
+ * location_set false), so no sunrise, sunset or weather and no week forecast.
+ */
+export function locationMissing(fc: Pick<ForecastResponse, 'location_missing' | 'properties'> & { animals?: unknown } | null | undefined): boolean {
+  if (!fc) return false;
+  if (fc.location_missing === true) return true;
+  // an animal's pct_reason no_location says so too (so the card's "Location needed" always has the banner's fix beside it)
+  const animals = fc.animals && typeof fc.animals === 'object' ? Object.values(fc.animals as Record<string, unknown>) : [];
+  if (animals.some((a) => !!a && typeof a === 'object' && (a as { pct_reason?: unknown }).pct_reason === 'no_location')) return true;
+  if (typeof fc.location_missing === 'boolean') return false;
+  return (Array.isArray(fc.properties) ? fc.properties : []).some((p) => !!p && p.location_set === false);
 }
 
 /**
@@ -1538,8 +1585,9 @@ export function pctPending(fc: Pick<ForecastResponse, 'self_check'> | null | und
  */
 export function noPctLabel(fc: Pick<ForecastResponse, 'self_check'> | null | undefined,
   a: Pick<AnimalForecast, 'pct_note' | 'pct_reason'> | undefined): string {
-  const r = fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
-  return r === 'checking' ? 'Checking…' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
+  // no location: the real cause, before "Checking…" (the check can't pass without one)
+  const r = a?.pct_reason === 'no_location' ? 'no_location' : fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
+  return r === 'no_location' ? 'Location needed' : r === 'checking' ? 'Checking…' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
 }
 
 /** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */
@@ -1571,7 +1619,7 @@ export function dayRows(hours: AnimalForecast['hours'], days = 7, now?: Date): D
   const by = new Map<string, DayRow>();
   const today = now ? localIso(now).slice(0, 10) : '';
   for (const h of hours ?? []) {
-    if (!h || typeof h.ts !== 'string' || (typeof h.p !== 'number' && !(h.p === null && typeof h.ratio === 'number'))) continue;
+    if (!h || !isTime(h.ts) || (!isNum(h.p) && !(h.p === null && isNum(h.ratio)))) continue;
     const date = h.ts.slice(0, 10);
     if (now && date < today) continue;
     let row = by.get(date);

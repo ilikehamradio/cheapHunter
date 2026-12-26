@@ -275,6 +275,8 @@ test("best sits follow the server's headline: the past record big with what it c
     const w = await show();
     const cards = w.findAll('button[data-test="win"]');
     expect(cards[0].get('[data-test="win-record"]').text()).toBe('4 of 12');
+    // F2: a supplied record is shown, never "Not reliable yet" (the animal's pct_reason says not_reliable)
+    expect(cards[0].text()).not.toContain('Not reliable yet');
     expect(cards[0].get('[data-test="win-caption"]').text()).toMatch(/^days (deer|an animal|an? \w[\w ]*) came$/);
     expect(cards[0].get('[data-test="win-range"]').text()).toBe('about 20–55%');
     expect(cards[1].get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
@@ -338,6 +340,17 @@ test("best sits use the server's own window numbers and its 'how often it was ri
     expect(w4b.get('[data-test="win-nodata"]').text()).toBe('Not reliable yet');
     expect(w4b.text()).not.toContain('Not enough data');
     w4b.unmount();
+    // activity swings: the server's range sits small under the past record (hybrid card), never "Not reliable yet" with it
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: true, windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, pct_low: 15, pct_high: 43, ratio: 1.9, headline: 'record', record_hits: 4, record_sits: 12 }] } as any;
+    const w4c = await show();
+    expect(w4c.get('[data-test="win-range"]').text()).toBe('about 15–43%');
+    expect(w4c.get('[data-test="win-record"]').text()).toBe('4 of 12');
+    expect(w4c.text()).not.toContain('Not reliable yet');
+    expect(w4c.find('[data-test="win-nodata"]').exists()).toBe(false);
+    w4c.unmount();
+    forecast.animals.deer_all = { ...forecast.animals.deer_all, show_range: false, windows: [
+      { start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
     // ... unless the server says its first check is still running (self_check.pending)
     (forecast as any).self_check = { pending: true, checked_at: null, eta_minutes: 1 };
     const w5 = await show();
@@ -988,4 +1001,46 @@ test('I was at a camera: starts on the picked camera; Cancel closes it without s
   expect(posts).toEqual([]);
   forecastPick.propertyId = undefined;
   forecastPick.cameraId = undefined;
+});
+
+test('no location set: a banner names it; the owner gets "Set the location", a share key only the words', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; delete (forecast as any).location_missing; });
+  (forecast as any).location_missing = true;
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras’ location…',
+    windows: [{ start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const b = w.get('[data-test="no-location"]');
+  expect(b.text()).toContain('Location & time');
+  expect(b.find('[data-test="set-location"]').exists()).toBe(true);
+  expect(w.get('[data-test="win-nodata"]').text()).toBe('Location needed');
+  expect(w.text()).not.toContain('Not reliable yet');
+  expect(w.find('[data-test="pct-note"]').exists()).toBe(false);          // said once, in the banner
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, windows: [] } as any;   // no weather: no sits at all
+  const w0 = await show();
+  expect(w0.get('[data-test="no-sits-location"]').text()).toContain('until the location is set');
+  expect(w0.text()).not.toContain('No good windows in shooting light');
+  w0.unmount();
+  mounted.splice(mounted.indexOf(w0), 1);
+  w.unmount();
+  mounted.splice(mounted.indexOf(w), 1);
+  await pair(manualPairing(URL_, 'chs_test-share-token'));
+  const g = await show();
+  expect(g.get('[data-test="no-location"]').text()).toContain('owner hasn’t set');
+  expect(g.find('[data-test="set-location"]').exists()).toBe(false);
+});
+
+test('F10: pct_reason no_location alone (no location_missing field) still shows "Set the location", never "More weeks needed"', async () => {
+  const saved = forecast.animals.deer_all;
+  onTestFinished(() => { forecast.animals.deer_all = saved; delete (forecast as any).location_missing; });
+  delete (forecast as any).location_missing;
+  forecast.animals.deer_all = { ...forecast.animals.deer_all, show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras’ location…',
+    windows: [{ start: `${TOMORROW}T06:00:00`, end: `${TOMORROW}T08:00:00`, p: null, pct: null, ratio: 1.9 }] } as any;
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  expect(w.get('[data-test="set-location"]').text()).toContain('Set the location');
+  expect(w.get('[data-test="win-nodata"]').text()).toBe('Location needed');
+  expect(w.text()).not.toContain('More weeks needed');
+  expect(w.text()).not.toContain('Not reliable yet');
 });

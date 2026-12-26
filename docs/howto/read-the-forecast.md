@@ -22,7 +22,8 @@ disclaimers: forecast-limits, regs, weather-credit
    - **a past record**, such as **4 of 12** with *days deer came* under it: on 4 of the 12 past days this season your
      cameras were running in those same hours, deer came. It counts days your cameras ran, not your own sits. When
      the server has an honest range it adds it in small text, such as *about 20–55%*;
-   - **a short reason** when there's neither: **Checking…**, **More weeks needed** or **Not reliable yet**.
+   - **a short reason** when there's neither: **Checking…**, **More weeks needed**, **Not reliable yet** or **Location
+     needed** (no location is set yet: the banner at the top has a **Set the location** button).
 
    A rough guide, not a promise. Under the cards, each card's past record in full, by its number (*1. Seen on 4 of
    the 12 past days your cameras ran 6–8 AM this season*), or why it has none.

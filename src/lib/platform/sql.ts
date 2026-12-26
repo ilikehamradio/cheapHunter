@@ -13,6 +13,8 @@ export interface SqlDb {
   exec(sql: string): Promise<void>;
   /** Statements applied in one transaction (all or nothing). */
   batch(statements: [string, SqlValue[]][]): Promise<void>;
+  /** Save now what a browser keeps in memory for a moment (the web app); nothing to do on a phone. */
+  flush?(): Promise<void>;
 }
 
 type Opener = (name: string) => Promise<SqlDb>;

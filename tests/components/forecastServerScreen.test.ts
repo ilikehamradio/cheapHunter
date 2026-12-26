@@ -264,8 +264,22 @@ test('no location set: says so and leads to Server settings', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   const r = w.get('[data-test="no-location"]');
-  expect(r.text()).toContain('No location set: no weather forecast');
+  expect(r.text()).toContain('No location set: no sunrise, sunset, weather or week forecast');
   expect(r.element.tagName).toBe('BUTTON');
+});
+
+test('the server can\'t be reached: said at the top (not just "Connected"), with a tap to try again', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  down.add('https:');
+  const w = await show();
+  const r = w.get('[data-test="server-unreachable"]');
+  expect(r.text()).toContain("Can't reach your server right now");
+  expect(r.text()).toContain('Check your signal');
+  down.clear();
+  await r.trigger('click');
+  await flushPromises();
+  expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
+  expect(w.text()).toContain('Photo queue');
 });
 
 describe('check for new versions (the server’s setting)', () => {
