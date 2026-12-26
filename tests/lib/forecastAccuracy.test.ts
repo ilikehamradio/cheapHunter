@@ -85,3 +85,15 @@ test('noPctLabel: the real reason a sit has no %, from pct_reason or an older se
   expect(noPctLabel(null, { pct_note: "Not enough data yet for a percentage for this animal: … weren't reliable enough." })).toBe('Not reliable yet');
   expect(noPctLabel(null, { pct_note: 'Not enough data yet for a percentage: …' })).toBe('More weeks needed');
 });
+
+test('no location: the real cause first, never "Not reliable yet" or "Checking…"', async () => {
+  const { locationMissing, pctNote } = await import('../../src/lib/forecastServer');
+  expect(noPctLabel(null, { pct_reason: 'no_location', pct_note: 'x' })).toBe('Location needed');
+  expect(noPctLabel({ self_check: { pending: true } } as any, { pct_reason: 'no_location', pct_note: 'x' })).toBe('Location needed');
+  expect(pctNote({ show_pct: false, pct_reason: 'no_location', pct_note: 'Set your cameras…' })).toBe('Set your cameras…');
+  expect(locationMissing({ location_missing: true } as any)).toBe(true);
+  expect(locationMissing({ location_missing: false, properties: [{ location_set: false }] } as any)).toBe(false);
+  expect(locationMissing({ properties: [{ property_id: 1, name: 'A', location_set: false }] } as any)).toBe(true);   // an older server
+  expect(locationMissing({ properties: [] } as any)).toBe(false);
+  expect(locationMissing(null)).toBe(false);
+});

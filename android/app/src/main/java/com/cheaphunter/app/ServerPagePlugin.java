@@ -26,7 +26,9 @@ public class ServerPagePlugin extends Plugin {
             call.reject("Not a server address or no sign-in code");
             return;
         }
-        ServerPageActivity.hand(url, code);
+        // the Settings section to open first (e.g. "location"): a plain word only, or none
+        String section = call.getString("section", "");
+        ServerPageActivity.hand(url, code, section != null && section.matches("[a-z]{1,20}") ? section : "");
         Intent i = new Intent(getContext(), ServerPageActivity.class);
         i.putExtra(ServerPageActivity.EXTRA_TITLE, call.getString("title", "Server settings"));
         startActivityForResult(call, i, "closed");

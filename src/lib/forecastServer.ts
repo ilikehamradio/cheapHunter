@@ -118,8 +118,11 @@ export type AnimalForecast = {
   /** Newer servers: false while its percentages aren't reliable yet (then p is null), with pct_note saying why. */
   show_pct?: boolean;
   pct_note?: string | null;
-  /** Newer servers: why there's no percentage in a word (checking, more_weeks, not_reliable); null when shown. */
-  pct_reason?: 'checking' | 'more_weeks' | 'not_reliable' | null;
+  /**
+   * Newer servers: why there's no percentage in a word (no_location, checking, more_weeks, not_reliable); null when
+   * shown. no_location: no location is set for sunrise, sunset and weather (the owner fixes it in Location & time).
+   */
+  pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'not_reliable' | null;
   /** Newer servers: "how often it was right" from the self-check's replay; null without enough checked data. */
   accuracy_note?: string | null;
 };
@@ -160,6 +163,8 @@ export type ForecastResponse = {
   selection?: { all?: boolean; cameras?: string[]; properties?: number[] };
   /** Newer servers: the forecast's own check against the photos; pending while the first one runs. */
   self_check?: { pending?: boolean; checked_at?: string | null; eta_minutes?: number };
+  /** Newer servers: some property in the selection has no location (no sunrise, sunset, weather or percentages). */
+  location_missing?: boolean;
 };
 
 /**
@@ -1033,7 +1038,7 @@ export class ServerSettingsUnavailable extends Error {}
  * is never given to the page, and the server doesn't show it there. When the in-app screen closes, its session is
  * ended on the server and its cookie is cleared on the phone.
  */
-export async function openServerSettings(): Promise<void> {
+export async function openServerSettings(section = ''): Promise<void> {
   const { url, headers } = await adminRequest(SIGNIN);
   const p = await current();
   let r: any;
@@ -1046,7 +1051,7 @@ export async function openServerSettings(): Promise<void> {
   }
   const code = typeof r?.code === 'string' ? r.code : '';
   if (!code) throw new Error("The server didn't send a sign-in code.");
-  const closed = await openServerPage(p.url + '/app-signin', code, 'Server settings');
+  const closed = await openServerPage(p.url + '/app-signin', code, 'Server settings', section);
   if (closed) await endServerSettings(p);
 }
 
@@ -1509,8 +1514,18 @@ export function windowPct(w: Pick<ForecastWindow, 'p' | 'pct'>): number | null {
 }
 
 /** Why there's no percentage (the server's pct_note), or null when there is one or the server is older. */
-export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct'> | undefined): string | null {
+export function pctNote(a: Pick<AnimalForecast, 'pct_note' | 'show_pct' | 'pct_reason'> | undefined): string | null {
   return a && a.show_pct === false && typeof a.pct_note === 'string' && a.pct_note ? a.pct_note : null;
+}
+
+/**
+ * No location is set for some property in the forecast (newer servers: location_missing; older ones: a property's
+ * location_set false), so no sunrise, sunset or weather and no percentages.
+ */
+export function locationMissing(fc: Pick<ForecastResponse, 'location_missing' | 'properties'> | null | undefined): boolean {
+  if (!fc) return false;
+  if (typeof fc.location_missing === 'boolean') return fc.location_missing;
+  return (fc.properties ?? []).some((p) => p.location_set === false);
 }
 
 /**
@@ -1527,8 +1542,9 @@ export function pctPending(fc: Pick<ForecastResponse, 'self_check'> | null | und
  */
 export function noPctLabel(fc: Pick<ForecastResponse, 'self_check'> | null | undefined,
   a: Pick<AnimalForecast, 'pct_note' | 'pct_reason'> | undefined): string {
-  const r = fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
-  return r === 'checking' ? 'Checking…' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
+  // no location: the real cause, before "Checking…" (the check can't pass without one)
+  const r = a?.pct_reason === 'no_location' ? 'no_location' : fc?.self_check?.pending ? 'checking' : a?.pct_reason || (pctPending(fc, a) ? 'checking' : /reliable/.test(a?.pct_note || '') ? 'not_reliable' : 'more_weeks');
+  return r === 'no_location' ? 'Location needed' : r === 'checking' ? 'Checking…' : r === 'not_reliable' ? 'Not reliable yet' : 'More weeks needed';
 }
 
 /** "How often it was right" from the server's self-check, or null (an older server, or not enough checked data yet). */

@@ -1,8 +1,11 @@
 package com.cheaphunter.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -13,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -27,6 +31,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -38,24 +43,29 @@ import java.nio.charset.StandardCharsets;
 /**
  * The forecast server's own web Settings, inside the app (ServerPagePlugin). Only the server's own address stays in
  * this screen: any other link opens in the browser. Plain system WebView, no JavaScript bridge to the app, no file
- * access. Leaving the screen clears the server's sign-in cookies and the page's own saved data (its web storage: last
+ * access. "Use my location" on the page works: the server's own page (never another site) may ask for this phone's
+ * position once the user says yes in a dialog, and Android's own location permission is asked for if needed; the
+ * answer is kept for this screen only. The position goes only to the user's own server, as in a browser. Leaving the screen clears the server's sign-in cookies and the page's own saved data (its web storage: last
  * camera, selection, theme); the app then ends the session on the server too.
  */
 public class ServerPageActivity extends AppCompatActivity {
     static final String EXTRA_TITLE = "title";
     private static String pendingUrl;
     private static String pendingCode;
+    private static String pendingSection;
 
-    /** Hand over the address and one-time code, in memory only. The screen takes them once. */
-    static synchronized void hand(String url, String code) {
+    /** Hand over the address, one-time code and the Settings section to open, in memory only. The screen takes them once. */
+    static synchronized void hand(String url, String code, String section) {
         pendingUrl = url;
         pendingCode = code;
+        pendingSection = section == null ? "" : section;
     }
 
     private static synchronized String[] take() {
-        String[] out = pendingUrl == null || pendingCode == null ? null : new String[] { pendingUrl, pendingCode };
+        String[] out = pendingUrl == null || pendingCode == null ? null : new String[] { pendingUrl, pendingCode, pendingSection };
         pendingUrl = null;
         pendingCode = null;
+        pendingSection = null;
         return out;
     }
 
@@ -74,6 +84,12 @@ public class ServerPageActivity extends AppCompatActivity {
     private String pageUrl;
     private boolean cleared;
     private ValueCallback<Uri[]> filePick;
+    private GeolocationPermissions.Callback geoCallback;
+    private String geoOrigin;
+    private final ActivityResultLauncher<String[]> askLocation = registerForActivityResult(
+        new ActivityResultContracts.RequestMultiplePermissions(),
+        granted -> answerGeo(hasLocation())
+    );
     private final ActivityResultLauncher<Intent> pickFiles = registerForActivityResult(
         new ActivityResultContracts.StartActivityForResult(),
         r -> {
@@ -146,7 +162,7 @@ public class ServerPageActivity extends AppCompatActivity {
         ws.setDomStorageEnabled(true);
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
-        ws.setGeolocationEnabled(false);
+        ws.setGeolocationEnabled(true); // only the server's own page, only after a yes (onGeolocationPermissionsShowPrompt)
         ws.setSupportMultipleWindows(false);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptCookie(true);
@@ -173,6 +189,21 @@ public class ServerPageActivity extends AppCompatActivity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onGeolocationPermissionsShowPrompt(String o, GeolocationPermissions.Callback callback) {
+                // another site never gets it (only the server's own address is shown here anyway)
+                if (o == null || !isWebAddress(o) || !origin.equals(origin(Uri.parse(o)))) {
+                    callback.invoke(o, false, false);
+                    return;
+                }
+                askGeo(o, callback);
+            }
+
+            @Override
+            public void onGeolocationPermissionsHidePrompt() {
+                answerGeo(false);
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePick != null) filePick.onReceiveValue(null);
                 filePick = callback;
@@ -197,9 +228,43 @@ public class ServerPageActivity extends AppCompatActivity {
             }
         });
 
-        byte[] body = ("code=" + URLEncoder.encode(got[1], StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
+        String form = "code=" + URLEncoder.encode(got[1], StandardCharsets.UTF_8);
+        if (got[2] != null && !got[2].isEmpty()) form += "&section=" + URLEncoder.encode(got[2], StandardCharsets.UTF_8);
+        byte[] body = form.getBytes(StandardCharsets.UTF_8);
         got[1] = null;
         web.postUrl(pageUrl, body);
+    }
+
+    private boolean hasLocation() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Ask first ("Use my location" was tapped on the server's page), then Android's permission if the app has none. */
+    private void askGeo(String o, GeolocationPermissions.Callback callback) {
+        answerGeo(false); // an older question still open: no
+        geoOrigin = o;
+        geoCallback = callback;
+        new AlertDialog.Builder(this)
+            .setTitle("Use this phone's location?")
+            .setMessage("Your server's settings page asks for this phone's location, to fill in where your cameras are. It goes only to your own server.")
+            .setPositiveButton("Allow", (d, w) -> {
+                if (hasLocation()) answerGeo(true);
+                else askLocation.launch(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION });
+            })
+            .setNegativeButton("Not now", (d, w) -> answerGeo(false))
+            .setOnCancelListener(d -> answerGeo(false))
+            .show();
+    }
+
+    /** Answer the page once; never remembered past this screen (retain = false). */
+    private void answerGeo(boolean allow) {
+        if (geoCallback == null) return;
+        GeolocationPermissions.Callback cb = geoCallback;
+        String o = geoOrigin;
+        geoCallback = null;
+        geoOrigin = null;
+        cb.invoke(o, allow, false);
     }
 
     private void openOutside(Uri u) {
