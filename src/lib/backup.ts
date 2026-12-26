@@ -393,6 +393,8 @@ export async function restoreBackup(bytes: Uint8Array, password = '', opts: { ke
     const patch = Object.fromEntries(Object.entries(prefs).filter(([k]) => k in settings));
     setSettings(patch as Partial<SettingsData>);
   }
+  // the web app: saved to the browser before "Backup restored" shows, so a reload or closed tab right after keeps it
+  await db.flush?.();
   return c;
 }
 

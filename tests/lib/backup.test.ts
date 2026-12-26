@@ -493,3 +493,15 @@ describe('a cut-short backup and newer edits on the phone (A34)', () => {
     expect(await restoreDifferences(readBackup(bytes).backup)).toMatchObject({ total: 0 });
   });
 });
+
+test('a restore is saved (flushed) before it reports done, so a reload or closed tab right after keeps it (the web app)', async () => {
+  const { bytes } = await createBackup();
+  const db = await getDb();
+  const order: string[] = [];
+  (db as { flush?: () => Promise<void> }).flush = async () => void order.push('flush');
+  await restoreBackup(bytes).then(() => order.push('done'));
+  expect(order).toEqual(['flush', 'done']);
+  delete (db as { flush?: () => Promise<void> }).flush;
+  // a database with no flush (a phone): the restore still works
+  await expect(restoreBackup(bytes)).resolves.toBeTruthy();
+});

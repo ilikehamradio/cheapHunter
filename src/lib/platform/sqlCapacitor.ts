@@ -59,6 +59,9 @@ export async function openCapacitorDb(name: string): Promise<SqlDb> {
       await conn.executeSet(statements.map(([statement, values]) => ({ statement, values })), true);
       persist();
     },
+    flush: async () => {
+      if (web && timer !== undefined) await save();
+    },
   };
 }
 
