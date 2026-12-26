@@ -122,7 +122,7 @@ const usualPage = () => location.assign('/#settings/advanced');
         Made by Microsoft AI for Good Lab (MegaDetector, Apache-2.0) and the Imageomics Institute (BioCLIP 2, MIT)<template v-if="data.embedder">. Telling species apart with: {{ data.embedder }}</template>. The server downloads them from this project’s GitHub releases and checks every file before using it. Nothing about you, your location or your photos is sent.
       </p>
       <UiSection title="More">
-        <UiRow label="Your own species model, and checking photos again" sub="Opens the server’s usual page. You stay signed in." icon="tune" data-test="models-usual" @click="usualPage" />
+        <UiRow label="Your own species model, and checking photos again" sub="Opens the server’s usual page. You stay signed in." icon="cog-outline" data-test="models-usual" @click="usualPage" />
       </UiSection>
     </template>
   </AppPage>

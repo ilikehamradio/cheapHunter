@@ -152,7 +152,7 @@ async function revert() {
 
 <template>
   <AppPage title="Teach">
-    <UiEmpty v-if="noModels" icon="paw-off" title="The animal models aren’t installed" body="Teach needs the models that spot animals and tell species apart. It’s a one-time download." data-test="teach-nomodels">
+    <UiEmpty v-if="noModels" icon="paw" title="The animal models aren’t installed" body="Teach needs the models that spot animals and tell species apart. It’s a one-time download." data-test="teach-nomodels">
       <UiButton title="Detection models" data-test="teach-models" @click="router.push('/settings/models')" />
     </UiEmpty>
     <p v-if="error" class="err" role="alert" data-test="teach-error">{{ error }}</p>

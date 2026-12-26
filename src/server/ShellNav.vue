@@ -20,6 +20,7 @@ const tabs = computed(() => {
   // a guest has nothing to set: the last tab is about this sign-in only
   return forecastServer.pairing?.role === 'admin' ? t : t.map((x) => (x.path === '/account' ? { ...x, label: 'Sign out', icon: 'key-outline' } : x));
 });
+const testId = computed(() => );
 const at = computed(() => route.path.replace(/\/+$/, ''));
 const here = (p: string) => (props.side ? tabOf(at.value) === p : at.value === p);
 function go(p: string) {
@@ -28,7 +29,7 @@ function go(p: string) {
 </script>
 
 <template>
-  <nav class="shell-nav" :class="{ side }" aria-label="Main screens" :data-test="side ? 'shell-side' : 'shell-nav'">
+  <nav class="shell-nav" :class="{ side }" aria-label="Main screens" :data-test="testId">
     <div v-if="side" class="brand">CheapHunter Forecast</div>
     <button
       v-for="t in tabs"
