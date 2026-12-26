@@ -121,7 +121,7 @@ const range = () =>
 /* the card's link: what a tap does ("See this morning ›") */
 .win-body > .win-see {
   display: inline-block;
-  margin-top: 4px;
+  margin-top: 8px; /* never touching the text above it */
   padding: 4px 10px;
   border-radius: 6px;
   background: var(--ch-brand);
