@@ -2440,8 +2440,10 @@ You need your server's admin access key; a share key can't fix animals.
 3. Under **Test or disconnect**, **Test the connection** checks the address and the key now.
 4. **Turn off home-network mode** (or **Stop using the unencrypted link**) uses the server's secure link (https) if it
    has one, or disconnects.
-5. **Disconnect from this server** forgets the server and deletes the saved forecast. The server itself isn't
-   changed.
+5. **Disconnect from this server** forgets the server and deletes the saved forecast. If this device was added
+   with a pairing code, its key is also removed from your server, so connecting again needs a new pairing code (with
+   no connection at that moment, remove the device on the server later, under **Connect your phone**). An access key
+   or a share key you typed or scanned keeps working, and nothing else on the server changes.
 
 ![Connected: the server address, the key (Admin) and a Home network only connection, then the Server tools: Share with someone, Upload photos and more](images/forecast-paired.webp)
 

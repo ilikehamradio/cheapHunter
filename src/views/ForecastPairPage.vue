@@ -10,13 +10,13 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import UiSwitch from '../components/ui/UiSwitch.vue';
-import { confirmDialog, showAlert, toast } from '../composables/dialogs';
+import { confirmDialog, once, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
   dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, pair, refreshRole, waitingForCameraNote,
   type ForecastResponse, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
-  openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
+  disconnectWords, openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { openExternal } from '../lib/platform/share';
@@ -363,22 +363,15 @@ async function settings(section = '') {
   }
 }
 
-async function forget() {
-  if (
-    !(await confirmDialog(
-      'Disconnect from this server?',
-      'Cheap Hunter forgets the address, the key and the saved forecast. The server itself is not changed: you can connect again later.',
-      'Disconnect',
-      true,
-    ))
-  )
-    return;
+// once(): a second tap while the box is up or the disconnect is still running does nothing
+const forget = once(async () => {
+  if (!(await confirmDialog('Disconnect from this server?', disconnectWords(paired.value), 'Disconnect', true))) return;
   await unpair();
   await toast('Disconnected');
-}
+});
 
 
-async function stopHttp() {
+const stopHttp = once(async () => {
   if (
     !(await confirmDialog(
       `${httpOffLabel.value}?`,
@@ -390,7 +383,7 @@ async function stopHttp() {
     return;
   const r = await withdrawHttp();
   await toast(r === 'https' ? 'Now using the secure link (https)' : 'Disconnected: the server has no secure link (https)');
-}
+});
 
 /**
  * The Connection row in everyday words. The http risk stays said plainly (the https-first policy): safe only on a

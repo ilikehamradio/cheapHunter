@@ -342,6 +342,18 @@ async function redeemCode(url: string, code: string): Promise<string> {
   return token;
 }
 
+/**
+ * What the Disconnect box says. A device paired with a pairing code has its own key, and disconnecting removes that
+ * key on the server (forgetDevice), so the box must not say the server is left alone. Any other key (the admin
+ * access key, a share key) is only forgotten by the app and keeps working.
+ */
+export function disconnectWords(p: Pick<ServerPairing, 'token'> | null | undefined): string {
+  const forgets = 'Cheap Hunter forgets the address, the key and the saved forecast.';
+  if (typeof p?.token === 'string' && p.token.startsWith(DEVICE_PREFIX))
+    return `${forgets} This device's key is also removed from your server, so connecting again needs a new pairing code. Nothing else on the server changes. If the server can't be reached right now, remove this device there later (Settings → Connect your phone).`;
+  return `${forgets} Nothing on the server changes and the key still works, so you can connect again with it later.`;
+}
+
 /** Best effort, quickly: a device key from a pairing code stops working when the app disconnects from it. */
 async function forgetDevice(p: ServerPairing | null | undefined) {
   if (!p || !p.token.startsWith(DEVICE_PREFIX)) return;

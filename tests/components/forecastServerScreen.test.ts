@@ -36,7 +36,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));
 
-import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import { disconnectWords, forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import ForecastPairPage from '../../src/views/ForecastPairPage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -241,6 +241,50 @@ test('A23: Disconnect asks in plain words; canceling keeps the server', async ()
   await w.get('[data-test="disconnect"]').trigger('click');
   await flushPromises();
   expect(forecastServer.pairing).toBeNull();
+});
+
+test('a fast double tap on Disconnect or on Turn off home-network mode asks once (made-up data)', async () => {
+  down.add('https:');
+  await pair(manualPairing('http://10.0.0.20:8080', 'test-token'), { confirmInsecure: async () => true }); // a made-up private address; the fake fetch answers
+  const w = await show();
+  answer.role = 'cancel';
+  for (const [row, header] of [['disconnect', 'Disconnect from this server?'], ['http-off', '?']] as const) {
+    alerts.length = 0;
+    const el = w.get(`[data-test="${row}"]`);
+    void el.trigger('click');
+    void el.trigger('click');
+    void el.trigger('click');
+    await flushPromises();
+    expect(alerts.filter((a) => (a as { header?: string }).header?.endsWith(header))).toHaveLength(1);
+    expect(alerts).toHaveLength(1);
+  }
+  expect(forecastServer.pairing).not.toBeNull();
+  // and the row still works afterwards
+  alerts.length = 0;
+  await w.get('[data-test="disconnect"]').trigger('click');
+  await flushPromises();
+  expect(alerts).toHaveLength(1);
+});
+
+test('the Disconnect box says what really happens: a device added by code loses its key on the server; another key keeps working', async () => {
+  const words = (token: unknown) => disconnectWords({ token } as never);
+  expect(words('chd_made-up-device-key')).toContain("This device's key is also removed from your server");
+  expect(words('chd_made-up-device-key')).toContain('needs a new pairing code');
+  expect(words('chd_made-up-device-key')).toContain("If the server can't be reached right now");
+  for (const t of ['test-token', 'chs_test-share-token', '', 'CHD_x', ' chd_x']) {
+    expect(words(t)).toContain('Nothing on the server changes and the key still works');
+    expect(words(t)).not.toContain('removed from your server');
+  }
+  // junk: never a crash, never the old claim
+  for (const p of [null, undefined, {}, { token: 5 }, { token: null }] as never[]) expect(disconnectWords(p)).toContain('Nothing on the server changes');
+  for (const t of ['chd_x', 'test-token']) expect(words(t)).not.toMatch(/The server itself is not changed|undefined|null/);
+  // on the screen
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  answer.role = 'cancel';
+  await w.get('[data-test="disconnect"]').trigger('click');
+  await flushPromises();
+  expect((alerts.at(-1) as { message?: string }).message).toBe(disconnectWords({ token: 'test-token' }));
 });
 
 test('photos waiting for a camera: the status says so and leads to Server settings (admin only)', async () => {
