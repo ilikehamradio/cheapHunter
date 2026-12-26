@@ -228,16 +228,22 @@ test('best sits: the chance as the headline number, how it compares with usual r
     expect(cards).toHaveLength(2);
     // an older server without pct: worked out from p, and a near-certain sit still reads as a rough guess (never 100%)
     expect(cards.map((c) => c.get('[data-test="win-p"]').text())).toEqual(['99%', '42%']);
-    // the % and its words are one block, the words right after the %; screen readers hear "42% chance of a visit"
+    // the % is its own column on the card's right (the card's last part, outside the text column); screen readers hear
+    // "42% chance of a visit"; the words that compare it with usual are in the text column
     const block = cards[1].get('[data-test="win-chance"]');
     expect(block.element.children[0].textContent).toBe('42%');
     expect(block.get('.sr-only').text()).toBe('chance of a visit');
-    expect(block.get('[data-test="win-odds"]').text()).toBe('4 times better than usual');
+    expect(cards[1].element.lastElementChild).toBe(block.element);
+    expect(block.find('[data-test="win-odds"]').exists()).toBe(false);
+    expect(cards[1].get('.win-body [data-test="win-odds"]').text()).toBe('4 times better than usual');
+    // the day and its two hours on one line, short ("Sat, Dec 26 · 4–6 PM")
+    expect(cards[1].get('.win-when').text()).toMatch(/^\w{3}, \w{3} \d{1,2} · 4–6\s?PM$/);
     for (const c of cards) expect(c.text().match(/\d+%/g)).toHaveLength(1);
-    // the day and time come first, the weather and the See button after the %
+    // the day and time first, then the words, the weather and the See button; the % last (the right column)
     const html = cards[1].html();
-    expect(html.indexOf('win-day')).toBeLessThan(html.indexOf('win-chance'));
-    expect(html.indexOf('win-chance')).toBeLessThan(html.indexOf('win-see'));
+    expect(html.indexOf('win-day')).toBeLessThan(html.indexOf('win-odds'));
+    expect(html.indexOf('win-odds')).toBeLessThan(html.indexOf('win-see'));
+    expect(html.indexOf('win-see')).toBeLessThan(html.indexOf('win-chance'));
     // the note says what the % is and what "usual" is, with a usual 2 hours' own chance (5% an hour: 10% in 2)
     // one "usual" number only (the accuracy note's): none in this sentence
     expect(w.text()).toContain('The % is the chance of at least one visit in the 2 hours. “Better than usual” compares it with a usual 2 hours in shooting light. A rough guide, not a promise.');
@@ -317,12 +323,14 @@ test("best sits use the server's own window numbers and its 'how often it was ri
   }
 });
 
-test('best sits: the % is the biggest text on the card, a bit smaller on a narrow phone; long names wrap', () => {
+test('best sits: the % is big in its own right column, vertically centered; no-% reasons small; long names wrap', () => {
   const css = readFileSync('src/views/ForecastPage.vue', 'utf8');
   expect(css).toMatch(/\.win-body \{\s*flex: 1;\s*min-width: 0;\s*overflow-wrap: anywhere;/);
   expect(css).toMatch(/\.win-pct \{\s*font-size: 30px;\s*font-weight: 800;/);
-  expect(css).toMatch(/@media \(max-width: 360px\) \{\s*\.win-pct \{\s*font-size: 28px;/);
-  expect(css).toMatch(/\.win-chance > \* \{\s*display: block;/);
+  expect(css).toMatch(/@media \(max-width: 360px\) \{[^}]*\}\s*\.win-pct \{\s*font-size: 28px;/);
+  expect(css).toMatch(/\.win-chance \{\s*flex: none;\s*align-self: center;\s*max-width: 76px;\s*text-align: right;/);
+  // the no-% reason ("More weeks needed") is small, two short lines at most, never a headline
+  expect(css).toMatch(/\.win-nodata \{\s*max-width: 6\.2em;[^}]*font-size: 12px;/);
 });
 
 test('something on the Server screen needs a look: a dot on the Server button (admin only), the details stay there', async () => {

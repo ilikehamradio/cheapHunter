@@ -205,6 +205,8 @@ const gridEl = ref<HTMLElement | null>(null);
 const dayEl = ref<HTMLElement | null>(null);
 /** A sit's card link by its hour and day ("See this morning ›", "See tomorrow morning ›", "See Saturday evening ›"). */
 const sitSee = (w: ForecastWindow) => sitLinkAt(w.start, localIso().slice(0, 10));
+/** A sit's two hours, short ("7–9 AM"; "11 AM–1 PM" across noon), so the day and time fit one line on a phone. */
+const sitTime = (w: ForecastWindow) => fmtWindow(w).time.replace(/(\s)(AM|PM) – (\d+(?::\d+)?)\s\2$/, "–$3$1$2").replace(" – ", "–");
 /**
  * A best-sit card tapped (as on the web app): the grid shows that sit's property (its tab, on "All properties"),
  * opens its day, outlines its two hours, shows the first one's words and brings it on screen (no smooth scroll when
@@ -548,32 +550,36 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         <template v-if="animals.length">
           <UiSection :title="`Best sits · ${current?.name ?? ''}`">
             <!-- each card is a button (as on the web app): it shows that sit in the grid below, "See this morning ›" says so -->
-            <button
-              v-for="(w, i) in windows"
-              :key="`${w.start}-${w.property_id ?? ''}`"
-              type="button"
-              class="win"
-              data-test="win"
-              @click="goSit(w)"
-            >
-              <span class="rank">{{ i + 1 }}</span>
-              <span class="win-body">
-                <span class="win-day">{{ fmtWindow(w).day }}</span>
-                <span class="muted">{{ fmtWindow(w).time }}<template v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)"> · {{ w.property }}</template></span>
-                <!-- the chance as the headline number (the server's own, calibrated pct), and right under it how it
-                     compares with usual (the server's ratio), as one block. No reliable % yet: the reason (noPctLabel)
-                     in its place, never an uncalibrated number -->
+            <!-- a tablet: the cards side by side (two or more columns), no wide empty gap between the words and the % -->
+            <div class="wins">
+              <button
+                v-for="(w, i) in windows"
+                :key="`${w.start}-${w.property_id ?? ''}`"
+                type="button"
+                class="win"
+                data-test="win"
+                @click="goSit(w)"
+              >
+                <span class="rank">{{ i + 1 }}</span>
+                <span class="win-body">
+                  <!-- the day and the two hours on one line (each part kept whole, so a narrow phone wraps at the " · ") -->
+                  <span class="win-when"><span class="win-day">{{ fmtWindow(w).day }}</span> · <span class="win-time">{{ sitTime(w) }}</span></span>
+                  <span v-if="w.property && (multiProperty || propertyId === undefined && properties && properties.length > 1)" class="muted small win-where">{{ w.property }}</span>
+                  <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
+                  <span v-else-if="shownPct(w) !== null" class="win-odds" data-test="win-odds">chance of a visit</span>
+                  <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
+                  <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
+                </span>
+                <!-- the chance as the headline number (the server's own, calibrated pct), big, in its own column on the
+                     card's right, vertically centered, so the card stays short. No reliable % yet: the reason
+                     (noPctLabel) there, small, two short lines at most, never an uncalibrated number -->
                 <span class="win-chance" data-test="win-chance">
                   <b v-if="shownPct(w) !== null" class="win-pct" data-test="win-p">{{ shownPct(w) }}%</b>
                   <b v-else class="win-nodata" data-test="win-nodata">{{ noPctLabel(fc, current) }}</b>
                   <span class="sr-only">{{ shownPct(w) !== null ? ' chance of a visit' : ' for a percentage' }}</span>
-                  <span v-if="sitSays(w).odds" class="win-odds" data-test="win-odds">{{ sitSays(w).odds }}</span>
-                  <span v-else-if="shownPct(w) !== null" class="win-odds" data-test="win-odds">chance of a visit</span>
                 </span>
-                <span v-if="sitSays(w).weather" class="muted small" data-test="win-wx">{{ sitSays(w).weather }}</span>
-                <span class="win-see" data-test="win-see">{{ sitSee(w) }}</span>
-              </span>
-            </button>
+              </button>
+            </div>
             <div v-if="!windows.length && result?.stale" class="pad muted">No good windows left in this saved forecast. It updates when you have signal or your server is back.</div>
             <div v-else-if="!windows.length" class="pad muted">No good windows in shooting light this week.</div>
             <!-- no percentage yet: the server says why ("Checking the forecast against your photos… (about 1 min)" or
@@ -757,11 +763,14 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   font-weight: 600;
   color: var(--ch-brand-ink);
 }
-/* the chance is the card's headline number, with how it compares with usual right under it */
-.win-body > .win-chance {
-  margin: 4px 0 2px;
+/* the chance: the card's headline number, in its own column on the right, vertically centered (the card stays short) */
+.win-chance {
+  flex: none;
+  align-self: center;
+  max-width: 76px;
+  text-align: right;
 }
-.win-chance > * {
+.win-chance > b {
   display: block;
 }
 .win-pct {
@@ -772,8 +781,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   color: var(--ch-brand-ink);
 }
 .win-nodata {
-  font-size: 18px;
-  font-weight: 700;
+  max-width: 6.2em; /* small, two short lines ("Not enough / data yet"), never a headline */
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.25;
   color: var(--ch-sub);
 }
@@ -785,9 +796,28 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+.win-when > span {
+  white-space: nowrap;
+}
+@media (min-width: 600px) {
+  .wins {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+}
 @media (max-width: 360px) {
+  button.win { /* button.*: after the base rules below */
+    gap: 8px;
+    padding: 10px;
+  }
   .win-pct {
     font-size: 28px;
+  }
+  .win-odds {
+    font-size: 13px;
+  }
+  button.win .win-body > .win-see {
+    font-size: 13px;
   }
 }
 .unpaired {
@@ -935,8 +965,8 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 /* the card's link: what a tap does ("See this morning ›") */
 .win-body > .win-see {
   display: inline-block;
-  margin-top: 6px;
-  padding: 5px 12px;
+  margin-top: 4px;
+  padding: 4px 10px;
   border-radius: 6px;
   background: var(--ch-brand);
   color: #fff;
@@ -960,9 +990,13 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   min-width: 0;
   overflow-wrap: anywhere; /* a long name without spaces wraps, never under the chance */
 }
-.win-day {
+.win-when {
   font-size: 15px;
   font-weight: 600;
+}
+.win-time {
+  font-weight: 400;
+  color: var(--ch-sub);
 }
 .small {
   font-size: 12px;
