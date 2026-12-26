@@ -433,7 +433,7 @@ onMounted(begin);
           </template>
           <template v-else-if="found.ok && found.photos">
             <h1>Are these your cameras?</h1>
-            <p data-test="setup-found">The server found {{ found.photos.toLocaleString('en-US') }} photos. Each folder is one camera:</p>
+            <p data-test="setup-found">The server found {{ found.photos.toLocaleString('en-US') }} {{ found.photos === 1 ? 'photo' : 'photos' }}. Each folder is one camera:</p>
             <ul class="cams">
               <li v-for="c in found.cameras" :key="c.name"><span>{{ c.name }}</span><b>{{ c.photos.toLocaleString('en-US') }}</b></li>
             </ul>
@@ -508,7 +508,7 @@ onMounted(begin);
             <label class="animal"><input v-model="saved" type="checkbox" data-test="setup-key-saved" /><span>I saved my key somewhere safe</span></label>
           </template>
           <p v-else-if="keyNote" class="hint" data-test="setup-key-note">{{ keyNote }}</p>
-          <p v-if="rut" class="rut" data-test="setup-rut"><span><b>Rut peak.</b> {{ rut.label }}. {{ rut.date ? 'Change it' : 'Enter it' }} in Settings › Cameras &amp; properties. Check your state’s regulations.</span><b v-if="rut.date" class="num">{{ rut.date }}</b></p>
+          <p v-if="rut" class="rut" data-test="setup-rut"><span><b>Rut peak.</b> {{ rut.date ? `${rut.label}. Change it` : 'Set yours' }} in Settings › Cameras &amp; properties. Check your state’s regulations.</span><b v-if="rut.date" class="num">{{ rut.date }}</b></p>
           <p class="hint">To add your phone: Settings › Connect your phone. Forecasts are a guide, not a promise, and not legal advice: check your state’s regulations on seasons, legal shooting hours, baiting and trail cameras.</p>
           <div class="btns">
             <UiButton title="Open my forecast" :disabled="!!key && !saved" :loading="busy === 'finish'" data-test="setup-finish" @click="finish" />

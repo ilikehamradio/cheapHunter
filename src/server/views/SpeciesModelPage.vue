@@ -256,18 +256,17 @@ async function show(job: string) {
 }
 .row {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  flex-direction: column;
+  gap: 2px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--ch-line);
 }
 .lab {
-  flex: 1;
-  font-size: 15px;
+  font-size: 12px;
+  color: var(--ch-sub);
 }
 .val {
-  text-align: right;
-  font-size: 14px;
+  font-size: 15px;
 }
 .acts {
   padding: 12px 14px;
