@@ -1659,14 +1659,14 @@ Only the location is sent. Cheap Hunter has no owner information to send.
 1. Open a spot from **Spots** (or tap it on the map, then **Edit → All details** on its card).
 2. Scroll down to **Navigate here** and pick **Walking**, **UTV / ATV** or **Truck**.
 3. Tap **Start navigation** (or **Drive there** for Truck: see [Get road directions](#get-road-directions-to-a-spot)).
-
-   Quicker: tap the spot on the map, tap **Navigate** on its card and pick **Walking**, **UTV / ATV** or **Truck**.
-   Navigation starts at once (Truck also opens your map app).
 4. Follow the arrow. The orange banner shows the **distance**, the **direction** (e.g. NNE 27°) and an **ETA** that
    allows for the terrain.
 5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).
 
 ![The Ridge stand spot with Walking picked and the Start navigation button](images/spot-stand.webp)
+
+**Quicker, from the map:** tap the spot, tap **Navigate** on its card and pick **Walking**, **UTV / ATV** or
+**Truck**. Navigation starts at once (Truck also opens your map app). Then follow the arrow as in steps 4 and 5.
 
 ![Navigating to Ridge stand: distance, direction, ETA, the climb and descent, an elevation profile, and the Following, North up, Walking, Map app and End buttons](images/navigate.webp)
 
@@ -2522,8 +2522,8 @@ only.
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.
 4. **What did you do?** Optional: **Pulled the card**, **Filled the feeder**, **Checked the camera** or
    **Something else**.
-5. **When?** **Just now** is picked. Tap **This morning** (8 AM today) or **Yesterday** (this time yesterday), or
-   change the date and time in the box.
+5. **When?** **Just now** is picked. Tap **This morning** (8 AM today, offered once it's past 8:30 AM) or
+   **Yesterday** (this time yesterday), or change the date and time in the box.
 6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](images/forecast-visit-form.webp)
@@ -2882,8 +2882,10 @@ Android app only. Browsers don't let web apps save files on their own.
 
 1. Tap **More** and switch on **Automatic backup**.
 2. Type a password to encrypt it (and again to confirm), or leave it blank, then tap **Next**.
-3. Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).
-4. **Back up now** runs it right away. **Password** changes the encryption, **Stop automatic backups** turns it off.
+3. A **Choose where to save** box explains the next screen: tap **OK**.
+4. Pick a folder and save the file there, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).
+   The app replaces this one file each time.
+5. **Back up now** runs it right away. **Password** changes the encryption, **Stop automatic backups** turns it off.
 
 ![More, Your data, where Automatic backup sits in the Android app (the web app shows a note instead)](images/settings-your-data.webp)
 

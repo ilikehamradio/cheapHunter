@@ -12,6 +12,11 @@
  * browser only (CAMERA_PLACES). The upload group sends three made-up plain-color photos to the throwaway demo server.
  * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, fixanimal,
  * upload, serversettings, camlink, facing, stack, select, howto, gps.
+ * SHOTS_LOCAL=1 reaches nothing but this computer (127.0.0.1): no map tiles, land data, weather or place search.
+ * Only for the groups whose pictures show no map (LOCAL_GROUPS: settings, forecast, storage, season, fixanimal,
+ * upload, serversettings, howto), so SHOTS_ONLY must name some of those and no others.
+ * No picture shows a folder of this computer: the demo server's throwaway folders read as /photos and /data
+ * (guideShotPaths.mjs), and a shot that still shows the work, temporary or home folder stops the run.
  *
  * Works like scripts/dev/screenshots.mjs (the README shots):
  * - Serves dist/ with `vite preview` on 127.0.0.1 and drives a headless Chromium with a fresh, throwaway profile at
@@ -27,7 +32,9 @@
  *   The app shows no owner for any parcel; the official-record button is shown but never pressed.
  * - Forecast screens use the forecast server's own made-up demo (Gila Wilderness, New Mexico). The demo server
  *   is reached as the example home address http://192.168.1.50 (and, for the strong http warning only,
- *   http://forecast.example.com): the browser answers those addresses itself from the local demo server.
+ *   http://forecast.example.com): the browser answers those addresses itself from the local demo server. Nothing
+ *   is ever sent to them: every request passes the route in main(), which answers the http ones from 127.0.0.1
+ *   and stops the https ones (and with SHOTS_LOCAL=1 the browser has a dead proxy for all but 127.0.0.1 besides).
  *   For the shots that need the Android app's look with photos (the Season log's ranges, Wrong animal?), the
  *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
  *   answers that address's /api/ and /web/api/ from the local demo server too, so the cards show their photos as
@@ -50,6 +57,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import { nextPrefs } from './guideShotPrefs.mjs';
+import { leakedPath, shownPaths } from './guideShotPaths.mjs';
+import { PAIR } from './guideShotSelectors.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'docs/images'));
@@ -64,6 +73,9 @@ const FC_TOKEN = 'demo-admin-token-not-a-real-secret';
 const WIDTH = Number(process.env.SHOTS_WIDTH ?? 720);
 const QUALITY = Number(process.env.SHOTS_QUALITY ?? 70);
 const ONLY = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(',')) : null;
+/** The groups whose pictures show no map: the only ones SHOTS_LOCAL=1 may take. */
+const LOCAL_GROUPS = new Set(['settings', 'forecast', 'storage', 'season', 'fixanimal', 'upload', 'serversettings', 'howto']);
+const LOCAL = !!process.env.SHOTS_LOCAL;
 const ZONE = 'America/Chicago'; // the map location's time zone
 
 /** Phone viewport (CSS px) and the status bar / gesture bar insets. */
@@ -218,7 +230,7 @@ const PHONE_CHROME = `(() => {
 // ---------------------------------------------------------------------------------------------- made-up storage status
 /** Check for new versions: a made-up newer release in the server's status (forecast-update-check), answered in the browser. */
 const MOCK_UPDATE = {
-  update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-11-20T06:00:00',
+  version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30', checked_at: '2026-11-20T06:00:00',
   release_url: 'https://github.com/ilikehamradio/CheapHunterForecast/releases/tag/v0.1.30',
 };
 /** Checking photos again after a better animal model (forecast-recheck): a made-up run half way, answered in the browser. */
@@ -297,6 +309,8 @@ async function startForecast(work) {
 // ---------------------------------------------------------------------------------------------- shooting
 async function main() {
   checkInside();
+  if (LOCAL && (!ONLY || [...ONLY].some((g) => !LOCAL_GROUPS.has(g))))
+    throw new Error(`SHOTS_LOCAL=1 takes only groups without a map: set SHOTS_ONLY to some of ${[...LOCAL_GROUPS].join(',')}`);
   if (!existsSync(join(ROOT, 'dist/index.html'))) throw new Error('no dist/: run npm run build:web first');
   execFileSync('magick', ['-version'], { stdio: 'ignore' });
   const { chromium } = playwright();
@@ -328,6 +342,9 @@ async function main() {
     if (mockStorage) console.log("==> Using made-up storage status (drive, SFTP inbox, a live SD card copy)");
 
     ctx = await chromium.launchPersistentContext(join(work, 'profile'), {
+      // SHOTS_LOCAL: under the route below, a dead local proxy (nothing listens on port 9; only 127.0.0.1 goes
+      // around it), so a request the route missed fails on this computer and can't leave it
+      ...(LOCAL ? { proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } } : {}),
       headless: true, viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
       colorScheme: 'light', timezoneId: ZONE, locale: 'en-US', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
     });
@@ -376,7 +393,7 @@ async function main() {
         }
         return route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
       }
-      if (!ALLOWED_HOSTS.has(u.hostname)) {
+      if (!ALLOWED_HOSTS.has(u.hostname) || (LOCAL && u.hostname !== '127.0.0.1')) {
         if (process.env.SHOTS_DEBUG) console.error('blocked', u.href);
         return route.abort();
       }
@@ -417,6 +434,14 @@ async function main() {
     const shot = async (name, opts = {}) => {
       const pg = opts.page ?? page;
       await pg.waitForTimeout(opts.wait ?? 400);
+      // this computer's folders never show: the demo server's read as /photos and /data, anything else stops the run
+      const seen = await pg.evaluate((swaps) => {
+        const it = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n; (n = it.nextNode());) for (const [real, shown] of swaps) if (n.nodeValue.includes(real)) n.nodeValue = n.nodeValue.split(real).join(shown);
+        return document.body.innerText + '\n' + [...document.querySelectorAll('input, textarea')].map((i) => i.value).join('\n');
+      }, shownPaths(work));
+      const leak = leakedPath(seen, [work, tmpdir(), homedir()]);
+      if (leak) throw new Error(`${name}: the page shows a folder of this computer (${leak})`);
       // clip: part of the screen only (CSS px), e.g. the top of the map for the GPS pill
       await pg.screenshot({ path: join(pngDir, `${name}.png`), animations: 'disabled', ...(opts.clip ? { clip: opts.clip } : {}) });
       shots.push(name);
@@ -836,20 +861,20 @@ async function main() {
       console.log('==> Forecast');
       await open('/forecast');
       // not connected (A10): one question, three big choices; each opens its one short step on the Server screen
-      await visible('[data-test="connect-choices"]').waitFor();
+      await visible(PAIR.choices).waitFor();
       await shot('forecast-unpaired');
-      await visible('[data-test="connect-scan"]').click();
+      await visible(PAIR.scan).click();
       await page.waitForURL(/\/forecast\/pair/);
-      await visible('[data-test="step-scan"]').waitFor();
+      await visible(PAIR.stepScan).waitFor();
       await shot('forecast-pair', { wait: 800 });
 
-      await visible('[data-test="other-ways"]').click();
-      await visible('[data-test="connect-type"]').click();
-      await visible('input[aria-label="Server address"]').fill(FC_PUBLIC);
-      await visible('input[aria-label="Access key or pairing code"]').fill(FC_TOKEN);
-      await scrollTo(visible('input[aria-label="Server address"]'), 'center');
+      await visible(PAIR.otherWays).click();
+      await visible(PAIR.type).click();
+      await visible(PAIR.address).fill(FC_PUBLIC);
+      await visible(PAIR.key).fill(FC_TOKEN);
+      await scrollTo(visible(PAIR.address), 'center');
       await shot('forecast-manual');
-      await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
+      await visible('ion-content').getByRole('button', { name: PAIR.connect, exact: true }).click();
       await page.locator('ion-alert', { hasText: 'not safe on the internet' }).waitFor({ timeout: 30000 });
       await shot('forecast-http-strong-1', { wait: 900 });
       await alertBtn('Continue').click();

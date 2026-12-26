@@ -20,8 +20,8 @@ only.
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.
 4. **What did you do?** Optional: **Pulled the card**, **Filled the feeder**, **Checked the camera** or
    **Something else**.
-5. **When?** **Just now** is picked. Tap **This morning** (8 AM today) or **Yesterday** (this time yesterday), or
-   change the date and time in the box.
+5. **When?** **Just now** is picked. Tap **This morning** (8 AM today, offered once it's past 8:30 AM) or
+   **Yesterday** (this time yesterday), or change the date and time in the box.
 6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](../images/forecast-visit-form.webp)

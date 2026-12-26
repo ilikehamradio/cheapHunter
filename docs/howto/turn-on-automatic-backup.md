@@ -12,8 +12,10 @@ Android app only. Browsers don't let web apps save files on their own.
 
 1. Tap **More** and switch on **Automatic backup**.
 2. Type a password to encrypt it (and again to confirm), or leave it blank, then tap **Next**.
-3. Choose one file, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).
-4. **Back up now** runs it right away. **Password** changes the encryption, **Stop automatic backups** turns it off.
+3. A **Choose where to save** box explains the next screen: tap **OK**.
+4. Pick a folder and save the file there, on the phone or in a storage app (Proton Drive, Google Drive, Dropbox…).
+   The app replaces this one file each time.
+5. **Back up now** runs it right away. **Password** changes the encryption, **Stop automatic backups** turns it off.
 
 ![More, Your data, where Automatic backup sits in the Android app (the web app shows a note instead)](../images/settings-your-data.webp)
 
