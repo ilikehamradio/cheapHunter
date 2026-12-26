@@ -1223,6 +1223,15 @@ describe('Upload photos from the Forecast screen (asked for from real use)', () 
     expect(pushed).toEqual(['/forecast/upload']); // a push: Back on Upload photos comes back to the forecast
     // the Server button is as it was
     expect(w.get('[data-test="server-button"]').text()).toBe('Server');
+    // two buttons beside the title: the page is marked so the title gives up side space (at 360 px it read "Fore…")
+    expect(w.find('.two-actions').exists()).toBe(true);
+  });
+
+  test('one button beside the title (a share key): the title keeps its usual space', async () => {
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const w = await show();
+    expect(w.find('[data-test="server-button"]').exists()).toBe(true);
+    expect(w.find('.two-actions').exists()).toBe(false);
   });
 
   test('never for a share key, with no server connected, or once the server has refused the key', async () => {
@@ -1259,6 +1268,23 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     await w.get('[data-test="log-visit"]').trigger('click');
     expect(kindsOf(w.get('[data-test="visit-form"]'))).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Something else']);
     expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
+  });
+
+  test.each([
+    ['no property list (404)', { status: 404, body: {} }],
+    ['a property with no cameras', { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [] }] }],
+    ['junk instead of a list', { status: 200, body: { properties: 'nope' } }],
+  ])('no camera to pick (%s): the choice would be a dead end, so it is left out, also from Log it', async (_n, answer) => {
+    withFields({ fit_through: '2026-12-12T00:00:00', fit_note: NOTE, fit_hint: HINT });
+    await pair(manualPairing(URL_, 'test-token'));
+    properties = answer as typeof properties;
+    const w = await show();
+    if (w.find('[data-test="fit-hint-log"]').exists()) await w.get('[data-test="fit-hint-log"]').trigger('click');
+    else await w.get('[data-test="log-visit"]').trigger('click');
+    await flushPromises();
+    const f = w.get('[data-test="visit-form"]');
+    expect(kindsOf(f)).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Something else']);
+    expect(f.find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false);
   });
 
   test('a server that takes it (fit_hint sent, even null): offered in the server\'s order and words; a camera must be picked', async () => {

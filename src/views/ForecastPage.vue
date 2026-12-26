@@ -526,7 +526,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 </script>
 
 <template>
-  <AppPage title="Forecast">
+  <AppPage title="Forecast" :class="{ 'two-actions': admin && !keyRefused }">
     <template #actions>
       <!-- Upload photos without going through Server (asked for from real use): in the title bar, so the best sits
            stay where they are. Only for a key that may upload (the admin access key); Back comes back here -->
@@ -831,6 +831,12 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   gap: 6px;
   padding: 0 12px;
   margin-right: 4px;
+}
+/* two buttons beside the title: on a phone the title gives up some of its side space, so "Forecast" is not cut */
+@media (max-width: 400px) {
+  .two-actions :deep(ion-title) {
+    padding-inline: 8px;
+  }
 }
 @media (max-width: 359px) {
   .upload-btn {

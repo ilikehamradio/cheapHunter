@@ -24,7 +24,8 @@ const emit = defineEmits<{
 const groups = computed(() => whereGroups(props.properties, props.cameras));
 const chips = computed(() => whereAsChips(groups.value));
 const where = ref(startWhere(groups.value, props.picked));
-const kinds = computed(() => visitKinds(!!props.takenDown));
+// with no camera to pick (the server's list didn't load, or it has none) the choice would be a dead end: left out
+const kinds = computed(() => visitKinds(!!props.takenDown && groups.value.some((g) => g.picks.some((x) => x.camera))));
 const kind = ref<VisitKind>(props.startKind && kinds.value.some((k) => k.value === props.startKind) ? props.startKind : '');
 const picks = ref(whenPicks());
 const when = ref<string | null>('now');
