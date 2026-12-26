@@ -7,6 +7,19 @@ import { defineComponent, h, nextTick } from 'vue';
 
 const dialogs = vi.hoisted(() => ({ answer: 'confirm', headers: [] as string[] }));
 const picker = vi.hoisted(() => ({ files: [] as any[], gate: null as Promise<unknown> | null, fail: null as unknown }));
+/** Android's own picker (PhotoPickPlugin): off unless a test turns it on; `say` is the page's progress listener. */
+const droid = vi.hoisted(() => ({ on: false, say: null as null | ((p: unknown) => void), answer: null as null | (() => Promise<unknown>) }));
+vi.mock('@capacitor/core', async (orig) => {
+  const real: any = await orig();
+  return {
+    ...real,
+    Capacitor: new Proxy(real.Capacitor, { get: (t, k) => (k === 'getPlatform' ? () => (droid.on ? 'android' : t.getPlatform()) : t[k]) }),
+    registerPlugin: (name: string, ...rest: unknown[]) =>
+      name === 'PhotoPick'
+        ? { pick: () => droid.answer!(), addListener: async (_e: string, cb: (p: unknown) => void) => ((droid.say = cb), { remove: async () => {} }) }
+        : real.registerPlugin(name, ...rest),
+  };
+});
 const life = vi.hoisted(() => ({ leave: [] as (() => void)[], enter: [] as (() => void)[] }));
 const awake = vi.hoisted(() => ({ log: [] as string[] }));
 const uplNav = vi.hoisted(() => ({ pushed: [] as string[] }));
@@ -666,5 +679,37 @@ describe('Choose photos: the press shows at once, one picker, and it always lets
     await b.trigger('click');
     await settle();
     expect(btn(w, 'picked').text()).toContain('2 photos');
+  });
+
+  test('Android, a whole card picked: "Reading your selection: 120 of 900 photos" with a bar while it is read; junk progress changes nothing', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    droid.on = true;
+    onTestFinished(() => void (droid.on = false));
+    let done!: (v: unknown) => void;
+    droid.answer = () => new Promise((ok) => (done = ok));
+    const b = btn(w, 'choose');
+    await b.trigger('click');
+    await settle();
+    hide('hidden'); // the picker is up
+    hide('visible'); // back: the selection is being read
+    await nextTick();
+    expect(btn(w, 'reading').text()).toBe('Reading your selection…'); // before the phone has said how far
+    droid.say!({ done: 120, total: 900 });
+    await nextTick();
+    expect(btn(w, 'reading').text()).toContain('Reading your selection: 120 of 900 photos…');
+    const bar = btn(w, 'reading').get('[role="progressbar"]');
+    expect(bar.attributes('aria-valuenow')).toBe('13');
+    for (const junk of [null, 'x', { done: 'a', total: 900 }, { done: 1000, total: 900 }, { done: -1, total: 900 }, { done: 1, total: 0 }, {}]) droid.say!(junk);
+    await nextTick();
+    expect(btn(w, 'reading').text()).toContain('120 of 900');
+    expect(w.text()).not.toMatch(/NaN|undefined|Infinity/);
+    expect(b.attributes('disabled')).toBeDefined(); // no second picker while it reads
+    droid.say!({ done: 900, total: 900 });
+    done({ files: [{ name: 'IMG_0001.JPG', size: 2048, mimeType: 'image/jpeg', path: 'content://media/1' }, { name: 'notes.txt', size: 5, mimeType: 'text/plain', path: 'content://media/2' }, null, { name: '' }] });
+    await settle();
+    expect(btn(w, 'reading').exists()).toBe(false);
+    expect(btn(w, 'picked').text()).toContain('1 photo');
+    expect(b.attributes('disabled')).toBeUndefined();
   });
 });
