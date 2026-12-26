@@ -59,6 +59,9 @@ const admin = computed(() => paired.value?.role === 'admin');
 
 /** The server's status (admin only): what it holds, its cameras, and anything that needs a look. */
 const status = ref<ServerStatus | null>(null);
+/** The status couldn't be fetched just now (no signal, server off): said at the top, not a "Connected" with no hint. */
+const unreachable = ref<string | null>(null);
+const checking = ref(false);
 const statusLabels = computed(() => cameraLabels(status.value?.cameras ?? []));
 /** Photos at the top of a storage the server won't read until a camera is picked for them. */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
@@ -70,8 +73,19 @@ async function loadStatus() {
   hiddenUpdate.value = await dismissedUpdate();
   try {
     status.value = await getStatus();
-  } catch {
+    unreachable.value = null;
+  } catch (e) {
     status.value = null; // offline: the tools below still show
+    unreachable.value = explainError(e);
+  }
+}
+
+async function retryStatus() {
+  checking.value = true;
+  try {
+    await loadStatus();
+  } finally {
+    checking.value = false;
   }
 }
 
@@ -413,6 +427,15 @@ const cameras = computed(() => {
 
     <template v-else>
     <UiSection v-if="paired" title="Connected">
+      <UiRow
+        v-if="admin && unreachable"
+        icon="wifi-off"
+        icon-color="var(--ch-danger, #c62828)"
+        :label="checking ? 'Checking…' : 'Can\'t reach your server right now'"
+        :sub="`${unreachable} Tap to try again.`"
+        data-test="server-unreachable"
+        @click="checking || retryStatus()"
+      />
       <UiRow icon="server-network" label="Server" :value="paired.url" selectable />
       <UiRow
         icon="shield-account-outline"
