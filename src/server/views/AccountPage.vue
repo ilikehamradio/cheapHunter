@@ -15,6 +15,9 @@ import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
 import { signOut } from '../host';
 import { sectionRoute, SERVER_SECTIONS } from '../nav';
 import OwnerNotices from '../parts/OwnerNotices.vue';
+import SettingRow from '../parts/SettingRow.vue';
+import { LOOKS, setLook } from '../look';
+import { settings } from '../../lib/settings';
 
 
 const router = useIonRouter();
@@ -105,6 +108,13 @@ async function out() {
       <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="guest-howto" @click="router.push('/howto')" />
       <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="guest-method" @click="router.push('/how-it-works')" />
       <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
+    </UiSection>
+    <UiSection title="This browser">
+      <SettingRow label="Light or dark" sub="Kept in this browser only" data-test="set-look">
+        <select class="ch-select" aria-label="Light or dark" :value="settings.appearance ?? 'system'" data-test="set-look-pick" @change="setLook(($event.target as HTMLSelectElement).value)">
+          <option v-for="l in LOOKS" :key="l.value" :value="l.value">{{ l.label }}</option>
+        </select>
+      </SettingRow>
     </UiSection>
     <div class="out">
       <UiButton title="Sign out" kind="secondary" icon="key-outline" :loading="busy" data-test="sign-out" @click="out" />

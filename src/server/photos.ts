@@ -18,6 +18,8 @@ export const PHOTO_ROUTES = [
   'GET /web/api/admin/sources/remotes/{name}',
   'PUT /web/api/admin/sources/remotes/{name}',
   'POST /web/api/admin/sources/sharelink/change',
+  'POST /web/api/admin/sources/sharelink/accept',
+  'POST /web/api/admin/storages/note/seen',
   'POST /web/api/admin/sources/sftp/hostkey',
   'GET /web/api/admin/sources/plain-warning',
   'POST /web/api/admin/sources/oauth/start',
@@ -56,7 +58,7 @@ const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 // ---------------------------------------------------------------- what the server reads now, and what it offers
 
 export type Storage = { id: number; name: string; where: string; isDefault: boolean; reading: boolean; ok: boolean; error: string; photos: number; writable: boolean; spec: string };
-export type Remote = { name: string; label: string; kind: 'link' | 'oauth' | 'form' | 'other'; connected: boolean; current: boolean; problem: string; provider: string; hasPassword: boolean; ownApp: boolean };
+export type Remote = { name: string; label: string; kind: 'link' | 'oauth' | 'form' | 'other'; connected: boolean; current: boolean; problem: string; provider: string; hasPassword: boolean; ownApp: boolean; needsAccept: boolean };
 export type Choice = { key: string; kind: 'here' | 'form' | 'oauth'; label: string; blurb: string; group: string };
 export type Field = { name: string; label: string; kind: 'text' | 'password' | 'check' | 'select' | 'textarea'; required: boolean; value: string; placeholder: string; help: string; choices: { value: string; label: string }[]; secret: boolean };
 export type Provider = { label: string; fields: Field[]; note: string; tip: string; hostkey: boolean; plain: string };
@@ -147,7 +149,7 @@ export function normalizeSources(raw: unknown): Sources {
       .map(obj)
       .filter((x) => NAME.test(text(x.name)))
       .slice(0, 50)
-      .map((x) => ({ name: text(x.name), label: text(x.label, 120) || text(x.name), kind: x.edit === 'link' || x.share_link ? 'link' : x.edit === 'oauth' ? 'oauth' : x.edit === 'form' ? 'form' : 'other', connected: x.connected !== false, current: x.current === true, problem: text(x.problem, 300), provider: KEY.test(text(x.provider)) ? text(x.provider) : '', hasPassword: x.has_password === true, ownApp: text(x.client_id, 300) !== '' })),
+      .map((x) => ({ name: text(x.name), label: text(x.label, 120) || text(x.name), kind: x.edit === 'link' || x.share_link ? 'link' : x.edit === 'oauth' ? 'oauth' : x.edit === 'form' ? 'form' : 'other', connected: x.connected !== false, current: x.current === true, problem: text(obj(x.problem).message, 300) || text(x.problem, 300), needsAccept: x.share_link === true && x.accepted_ok === false, provider: KEY.test(text(x.provider)) ? text(x.provider) : '', hasPassword: x.has_password === true, ownApp: text(x.client_id, 300) !== '' })),
     choices,
     groups: arr(r.groups).map((g) => text(g, 60)).filter(Boolean).slice(0, 12),
     providers,
@@ -249,7 +251,7 @@ export function normalizeLink(raw: unknown): LinkLook {
 // ---------------------------------------------------------------- folders and cameras
 
 export type FolderRow = { storage: number; folder: string; name: string; photos: number; read: boolean; camera: string; cameraExists: boolean; newName: string; waiting: boolean; top: boolean; joinable: boolean };
-export type Folders = { storages: { id: number; name: string; folders: FolderRow[]; more: number; error: string; short: string; topThere: boolean; tidy: Tidy | null }[]; cameras: { id: string; name: string }[] };
+export type Folders = { storages: { id: number; name: string; folders: FolderRow[]; more: number; error: string; short: string; topThere: boolean; tidy: Tidy | null }[]; cameras: { id: string; name: string }[]; note: string; waiting: string; fingerprints: { done: number; total: number } | null };
 export const NEW_CAMERA = '+new';
 
 export function normalizeFolders(raw: unknown): Folders {
@@ -274,6 +276,9 @@ export function normalizeFolders(raw: unknown): Folders {
           .map((f) => ({ storage: s.id, folder: text(f.folder, 255), name: text(f.name, 255) || text(f.folder, 255), photos: count(f.photos), read: f.read !== false, camera: text(f.camera, 64), cameraExists: f.camera_exists === true, newName: text(f.new_camera_name, 64), waiting: f.waiting === true, top: f.top === true, joinable: f.top !== true && f.read !== false && f.in_storage !== false && f.waiting !== true })),
       })),
     cameras: arr(r.cameras).map(obj).filter((c) => text(c.camera, 64)).slice(0, 500).map((c) => ({ id: text(c.camera, 64), name: text(c.name, 80) || text(c.camera, 64) })),
+    note: text(obj(r.default_note).message, 500),
+    waiting: r.imports_waiting ? text(obj(r.imports_waiting).problem, 500) || (count(obj(r.imports_waiting).waiting) ? `${count(obj(r.imports_waiting).waiting).toLocaleString('en-US')} imported ${count(obj(r.imports_waiting).waiting) === 1 ? 'photo waits' : 'photos wait'} on this server to be sent to your storage.` : '') : '',
+    fingerprints: count(obj(r.fingerprints).total) && obj(r.fingerprints).finished !== true ? { done: Math.min(count(obj(r.fingerprints).done), count(obj(r.fingerprints).total)), total: count(obj(r.fingerprints).total) } : null,
   };
 }
 export const folderKey = (f: { storage: number; folder: string }) => `${f.storage}|${f.folder}`;
@@ -403,6 +408,10 @@ export function createPhotosClient(base: string, http: PhotosHttp = { getJson, p
     signInCancel: async () => void (await http.postJson(at('/sources/oauth/cancel'), {}, opts())),
     // a share link
     linkCheck: async (url: string) => normalizeLink(await http.postJson(at('/sources/sharelink/check'), { url }, opts())),
+    /** The warning about public links read and accepted again: a paused share link is read again. */
+    linkAccept: async (name: string, version: number) => void (await http.postJson(at('/sources/sharelink/accept'), { name, accept: true, disclaimer_version: version }, opts(60000))),
+    /** "The place uploads go to changed": read. */
+    noteSeen: async () => void (await http.postJson(at('/storages/note/seen'), {}, opts())),
     linkAdd: async (url: string, password: string, version: number, plainOk: boolean) => {
       const r = obj(await http.postJson(at('/sources/sharelink'), { url, password, accept: true, disclaimer_version: version, plain_ok: plainOk }, opts(SLOW)));
       return { name: text(r.name, 64), start: text(r.start, 1000) };

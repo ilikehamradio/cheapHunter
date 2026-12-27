@@ -28,6 +28,7 @@ const problem = ref('');
 /** The storage or connection whose actions are open ('s:1', 'r:name'), and the one being removed. */
 const openRow = ref('');
 const removing = ref('');
+const acceptOk = ref(false);
 const driveOpen = ref(false);
 const driveFs = ref('exfat');
 const busy = ref('');
@@ -81,6 +82,7 @@ async function run(key: string, fn: () => Promise<unknown>, done: string) {
   }
 }
 const toggle = (key: string) => {
+  acceptOk.value = false;
   openRow.value = openRow.value === key ? '' : key;
   removing.value = '';
   problem.value = '';
@@ -154,6 +156,15 @@ async function addKey() {
             <template #right><span class="val">{{ r.current ? 'In use' : '' }}</span></template>
           </UiRow>
           <div v-if="openRow === `r:${r.name}`" class="acts">
+            <div v-if="r.needsAccept && src.disclaimer" class="ask" data-test="remote-accept">
+              <p class="bad">This share link is paused: its warning changed or was never accepted, so no photos are read from it.</p>
+              <p class="wt">{{ src.disclaimer.title }}</p>
+              <ul class="points"><li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li></ul>
+              <label class="yes"><input v-model="acceptOk" type="checkbox" data-test="remote-accept-box" /><span>{{ src.disclaimer.accept }}</span></label>
+              <div class="btns">
+                <UiButton title="Accept" :disabled="!acceptOk" :loading="busy === `acc:${r.name}`" data-test="remote-accept-go" @click="run(`acc:${r.name}`, () => api.linkAccept(r.name, src!.disclaimer!.version), 'Accepted: the share link is read again.')" />
+              </div>
+            </div>
             <div v-if="removing === `r:${r.name}`" class="ask">
               <p>Remove the connection “{{ r.label }}”? Its saved password or sign-in is deleted from this server.</p>
               <div class="btns">
@@ -339,6 +350,25 @@ async function addKey() {
   font-size: 13px;
   overflow-x: auto;
   user-select: all;
+}
+.wt {
+  font-weight: 600;
+}
+.points {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--ch-sub);
+}
+.yes {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.yes input {
+  margin-top: 3px;
 }
 .say {
   margin: 0 0 12px;

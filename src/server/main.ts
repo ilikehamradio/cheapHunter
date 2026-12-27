@@ -10,6 +10,7 @@ import ServerApp from './ServerApp.vue';
 import { startHost } from './host';
 import { router, setupGate } from './router';
 import { bootFailedHtml } from './bootFailed';
+import { loadLook } from './look';
 
 import '@ionic/vue/css/core.css';
 import '@ionic/vue/css/normalize.css';
@@ -26,6 +27,7 @@ async function boot() {
     .then((rs) => rs.filter((r) => new URL(r.scope).pathname.startsWith(import.meta.env.BASE_URL)).forEach((r) => void r.unregister()))
     .catch(() => {});
   await loadSettings();
+  loadLook();
   initTheme();
   const state = await startHost();
   if (state.kind === 'setup') setupGate.needed = true; // no owner yet: every address opens first-run setup

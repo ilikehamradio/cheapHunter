@@ -115,3 +115,27 @@ describe('nothing else goes to the older pages', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('Light or dark', () => {
+  test('is picked from a list in Settings, kept in this browser only, and junk in its slot follows the device', async () => {
+    const { loadLook, setLook } = await import('../../src/server/look');
+    const { settings } = await import('../../src/lib/settings');
+    localStorage.clear();
+    expect(loadLook()).toBe('system');
+    const w = mount(AccountPage);
+    await flushPromises();
+    await w.get('[data-test="set-look-pick"]').setValue('dark');
+    expect(settings.appearance).toBe('dark');
+    expect(localStorage.getItem('chf-next-look')).toBe('dark');
+    expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
+    expect(loadLook()).toBe('dark');
+    expect(setLook('system')).toBe('system');
+    expect(localStorage.getItem('chf-next-look')).toBeNull();
+    for (const junk of ['purple', '', '<b>', 'DARK', '{"a":1}']) {
+      localStorage.setItem('chf-next-look', junk);
+      expect(loadLook()).toBe('system');
+      expect(setLook(junk)).toBe('system');
+    }
+    expect(setLook(null)).toBe('system');
+  });
+});

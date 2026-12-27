@@ -38,9 +38,14 @@ export type Check = {
   synced: { removed: number; queued: number; moved: number; camerasRemoved: number };
   /** The place that was (or is being) checked; 0 when the server didn't say. */
   storage: number;
+  /** The first of the photos no longer in storage and of the ones whose size changed (paths inside the storage). */
+  missingPaths: string[];
+  changedPaths: string[];
 };
 
 const RUNNING: Record<string, string> = { listing: 'Listing your storage…', comparing: 'Comparing with the server’s list…', thumbnails: 'Making thumbnails ahead…', syncing: 'Syncing…' };
+
+const paths = (v: unknown): string[] => (Array.isArray(v) ? v : []).map((p) => text(p, 500)).filter(Boolean).slice(0, 200);
 
 export function normalizeCheck(raw: unknown): Check {
   const r = obj(raw), s = text(r.state, 20);
@@ -86,6 +91,8 @@ export function normalizeCheck(raw: unknown): Check {
     cameras,
     synced: { removed: count(y.removed), queued: count(y.queued), moved: count(y.moved), camerasRemoved: Array.isArray(y.cameras_removed) ? y.cameras_removed.length : 0 },
     storage: count(r.storage),
+    missingPaths: paths(r.missing_paths),
+    changedPaths: paths(r.changed_paths),
   };
 }
 
@@ -167,7 +174,7 @@ export function createSyncClient(base: string, http: SyncHttp = { getJson, postJ
   const opts = () => ({ headers: authHeaders(COOKIE_SESSION), timeoutMs: 30000 });
   return {
     get: async () => normalizeCheck(await http.getJson(at('/check'), opts())),
-    start: async (storage = 0) => void (await http.postJson(at('/check'), storage > 0 ? { storage } : {}, opts())),
+    start: async (storage = 0, thumbnails = true) => void (await http.postJson(at('/check'), { ...(storage > 0 ? { storage } : {}), ...(thumbnails ? {} : { prebuild: false }) }, opts())),
     /** The places the server reads now, to pick which one to check: the default (uploads go there) first. */
     places: async (): Promise<SyncPlace[]> =>
       normalizeSources(await http.getJson(`${base.replace(/\/+$/, '')}/web/api/admin/sources`, opts()))

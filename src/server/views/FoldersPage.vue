@@ -24,6 +24,21 @@ const saving = ref(false);
 const error = ref('');
 const note = ref('');
 const problem = ref('');
+const noteGone = ref(false);
+const noteBusy = ref(false);
+/** "The place uploads go to changed": read. It stays if the server couldn't be told. */
+async function noteOk() {
+  if (noteBusy.value) return;
+  noteBusy.value = true;
+  try {
+    await api.noteSeen();
+    noteGone.value = true;
+  } catch (e) {
+    problem.value = explainError(e);
+  } finally {
+    noteBusy.value = false;
+  }
+}
 let open = false;
 
 function show(f: Folders) {
@@ -78,6 +93,12 @@ async function save() {
     <p v-if="error" class="err" role="alert" data-test="folders-error">{{ error }}</p>
     <template v-if="data">
       <p class="lead">Each folder at the top of a place is one camera. Pick a camera that’s here already to keep its settings and results.</p>
+      <div v-if="data.note && !noteGone" class="card" data-test="folders-default-note">
+        <p>{{ data.note }}</p>
+        <div class="btns"><UiButton title="OK" kind="secondary" :loading="noteBusy" data-test="folders-default-ok" @click="noteOk" /></div>
+      </div>
+      <p v-if="data.waiting" class="lead bad" role="alert" data-test="folders-waiting">{{ data.waiting }}</p>
+      <p v-if="data.fingerprints" class="lead" data-test="folders-fingerprints">Fingerprinting older photos so moved ones are recognized: {{ data.fingerprints.done.toLocaleString('en-US') }} of {{ data.fingerprints.total.toLocaleString('en-US') }}.</p>
       <UiSection v-for="s in data.storages" :key="s.id" :title="s.name">
         <p v-if="s.error" class="pad bad">{{ s.error }}</p>
         <div v-for="f in s.folders" :key="f.folder" class="frow" :class="{ off: !picks[folderKey(f)]?.read }" :data-test="`folder-row-${f.folder}`">
@@ -120,6 +141,17 @@ async function save() {
   margin: 14px 20px 0;
   font-size: 14px;
   color: var(--ch-sub);
+}
+.card {
+  margin: 14px 20px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ch-line);
+  border-radius: 12px;
+  background: var(--ch-card);
+  font-size: 14px;
+}
+.card p {
+  margin: 0 0 10px;
 }
 .frow {
   padding: 10px 14px;

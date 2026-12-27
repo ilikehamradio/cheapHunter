@@ -1,4 +1,4 @@
-<script setup lang="ts">
+await api.start(places.value.length > 1 ? Number(place.value) || 0 : 0, thumbs.value);<script setup lang="ts">
 /**
  * Settings › Sync photos with storage, in the new pages. One button checks the storage (it is only listed, never
  * changed); then the numbers on the right, which camera each folder is, exactly what Sync now will do, and Sync now.
@@ -27,6 +27,10 @@ const yesAll = ref(false);
 /** With more than one place for photos: which one to check (the default one unless picked). */
 const places = ref<SyncPlace[]>([]);
 const place = ref('');
+/** Also make the newest photos' small pictures right after the check (the server does unless told not to). */
+const thumbs = ref(true);
+/** Which list of file names is open under "What the check found". */
+const listOpen = ref<'' | 'missing' | 'changed'>('');
 const checkedName = computed(() => (places.value.length > 1 ? (places.value.find((p) => p.id === c.value?.storage)?.name ?? '') : ''));
 let open = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -77,7 +81,7 @@ async function run(what: 'start' | 'stop' | 'sync') {
   note.value = '';
   try {
     if (what === 'sync') await api.sync(picks.value, all.value && yesAll.value);
-    else if (what === 'start') await api.start(places.value.length > 1 ? Number(place.value) || 0 : 0);
+    else if (what === 'start') await api.start(places.value.length > 1 ? Number(place.value) || 0 : 0, thumbs.value);
     else await api.stop();
     asking.value = false;
     yesAll.value = false;
@@ -120,6 +124,7 @@ function syncNow() {
                 <option v-for="p in places" :key="p.id" :value="String(p.id)">{{ p.name }}{{ p.isDefault ? ' (uploads go here)' : '' }}</option>
               </select>
             </label>
+            <label class="tick"><input v-model="thumbs" type="checkbox" data-test="sync-thumbs" /><span>Also make small pictures of the newest photos now</span></label>
             <div class="btns">
               <UiButton :title="c.state === 'idle' ? 'Check my storage' : 'Check again'" :kind="c.canSync ? 'secondary' : 'primary'" icon="refresh" :loading="busy === 'start'" data-test="sync-check" @click="run('start')" />
             </div>
@@ -133,6 +138,18 @@ function syncNow() {
           <div v-for="r in found(c)" :key="r.label" class="fact" data-test="sync-fact">
             <span>{{ r.label }}</span>
             <b>{{ r.value }}</b>
+          </div>
+          <div v-if="c.missingPaths.length || c.changedPaths.length" class="lists">
+            <div class="btns">
+              <UiButton v-if="c.missingPaths.length" :title="listOpen === 'missing' ? 'Hide the list' : 'Which are no longer in storage?'" kind="ghost" data-test="sync-list-missing" @click="listOpen = listOpen === 'missing' ? '' : 'missing'" />
+              <UiButton v-if="c.changedPaths.length" :title="listOpen === 'changed' ? 'Hide the list' : 'Which changed size?'" kind="ghost" data-test="sync-list-changed" @click="listOpen = listOpen === 'changed' ? '' : 'changed'" />
+            </div>
+            <template v-if="listOpen">
+              <ul class="paths" data-test="sync-paths">
+                <li v-for="p in listOpen === 'missing' ? c.missingPaths : c.changedPaths" :key="p">{{ p }}</li>
+              </ul>
+              <p v-if="(listOpen === 'missing' ? c.missing : c.changed) > (listOpen === 'missing' ? c.missingPaths : c.changedPaths).length" class="hint">The first {{ (listOpen === 'missing' ? c.missingPaths : c.changedPaths).length.toLocaleString('en-US') }} are listed.</p>
+            </template>
           </div>
           <p v-if="c.error" class="pad bad">Couldn’t sync: {{ c.error }}</p>
           <p v-if="!c.canSync" class="pad hint" data-test="sync-old">This check is too old to sync from, or the photo source changed since. Check again.</p>
@@ -178,6 +195,28 @@ function syncNow() {
 </template>
 
 <style scoped>
+.tick {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.tick input {
+  margin-top: 3px;
+}
+.lists {
+  padding: 4px 14px 10px;
+}
+.paths {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--ch-sub);
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow-y: auto;
+}
 .which {
   margin: 0 0 10px;
   font-size: 13px;

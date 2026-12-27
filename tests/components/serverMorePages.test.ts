@@ -229,6 +229,27 @@ describe('Sync photos with storage', () => {
     expect(none.get('[data-test=sync-check]').text()).toBe('Check my storage');
     none.unmount();
   });
+  test('the lists of files open in place; unchecking small pictures tells the server not to make them', async () => {
+    answer = () => ({ body: check({ missing_paths: ['ridge/IMG_1.JPG', 7, '', 'ridge/IMG_2.JPG'], changed_paths: 'junk' }) });
+    const w = mount(SyncPage);
+    await flushPromises();
+    expect(w.find('[data-test=sync-list-changed]').exists()).toBe(false);
+    expect(w.find('[data-test=sync-paths]').exists()).toBe(false);
+    await w.get('[data-test=sync-list-missing]').trigger('click');
+    expect(w.get('[data-test=sync-paths]').findAll('li').map((x) => x.text())).toEqual(['ridge/IMG_1.JPG', 'ridge/IMG_2.JPG']);
+    expect(w.text()).toContain('The first 2 are listed.');
+    await w.get('[data-test=sync-list-missing]').trigger('click');
+    expect(w.find('[data-test=sync-paths]').exists()).toBe(false);
+    await w.get('[data-test=sync-check]').trigger('click');
+    await flushPromises();
+    expect((w.get('[data-test=sync-thumbs]').element as HTMLInputElement).checked).toBe(true);
+    await w.get('[data-test=sync-thumbs]').setValue(false);
+    expect((w.get('[data-test=sync-thumbs]').element as HTMLInputElement).checked).toBe(false);
+    await w.get('[data-test=sync-check]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/photos/check').map((c) => c.body)).toEqual([{}, { prebuild: false }]);
+    w.unmount();
+  });
 });
 
 const teach = (o: object = {}) => ({ counts: { buck: 12, doe: 31, fawn: 0, skip: 4, turkey: 2 }, recommend_per_class: 30, good_per_class: 100, min_per_class: 5, ready: false, good: false, can_train: true, head: 'starter', classes: ['buck', 'doe', 'fawn', 'deer', 'none', 'turkey', 'coyote', 'Bad Key!'], species_off: ['coyote'], embedded: 500, to_embed: 0, model: 'BioCLIP 2', trained: null, ...o });

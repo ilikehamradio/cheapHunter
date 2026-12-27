@@ -116,7 +116,7 @@ describe('the pure parts', () => {
     expect(normalizeTest(raw).ok).toBe(false);
     expect(lookedLine(normalizeTest(raw))).toBe('No photos found in this folder or the folders inside it.');
     expect(normalizeLink(raw).ok).toBe(false);
-    expect(normalizeFolders(raw)).toEqual({ storages: [], cameras: [] });
+    expect(normalizeFolders(raw)).toEqual({ storages: [], cameras: [], note: '', waiting: '', fingerprints: null });
     const k = normalizeKeeping(raw);
     expect([k.free, k.sftp.enabled, k.sftp.port, k.sftp.keys, k.sd.supported, k.sd.cards]).toEqual([0, false, 0, [], false, []]);
   });
@@ -582,5 +582,40 @@ describe('The drive photos are kept on', () => {
     await w.get('[data-test="drive-keep-howto"]').trigger('click');
     expect(nav.push).toHaveBeenCalledWith('/howto/keep-your-photos');
     expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
+  });
+});
+
+describe('Notes the older pages had', () => {
+  test('a paused share link is read, accepted with its version and read again; a connection’s problem is said in words', async () => {
+    const remotes = [{ name: 'link1', label: 'Shared folder', edit: 'link', share_link: true, accepted_ok: false, connected: true, problem: { message: 'This link is paused.' } }];
+    answer = (c) => (c.path === '/sources' ? { body: { ...SOURCES, remotes } } : undefined);
+    expect(normalizeSources({ remotes }).remotes[0]).toMatchObject({ needsAccept: true, problem: 'This link is paused.' });
+    expect(normalizeSources({ remotes: [{ name: 'a', share_link: true }, { name: 'b', accepted_ok: false }] }).remotes.map((r) => r.needsAccept)).toEqual([false, false]);
+    const w = mount(PhotoSettingsPage);
+    await flushPromises();
+    expect(w.get('[data-test="remote-link1"]').text()).toContain('This link is paused.');
+    await w.get('[data-test="remote-link1"]').trigger('click');
+    expect(w.get('[data-test="remote-accept"]').text()).toContain('Only use a link to your own photos.');
+    expect(w.get('[data-test="remote-accept-go"]').attributes('disabled')).toBeDefined();
+    await w.get('[data-test="remote-accept-box"]').setValue(true);
+    await w.get('[data-test="remote-accept-go"]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/sources/sharelink/accept')[0].body).toEqual({ name: 'link1', accept: true, disclaimer_version: 3 });
+  });
+  test('Folders: the note that uploads go somewhere else now (OK tells the server), photos waiting, and fingerprinting', async () => {
+    const more = { default_note: { message: 'Uploads now go to Home NAS.' }, imports_waiting: { waiting: 3 }, fingerprints: { done: 40, total: 9000, finished: false } };
+    answer = (c) => (c.path === '/folders' ? { body: { ...FOLDERS, ...more } } : undefined);
+    const w = mount(FoldersPage);
+    await flushPromises();
+    expect(w.get('[data-test="folders-waiting"]').text()).toBe('3 imported photos wait on this server to be sent to your storage.');
+    expect(w.get('[data-test="folders-fingerprints"]').text()).toContain('40 of 9,000');
+    expect(w.get('[data-test="folders-default-note"]').text()).toContain('Uploads now go to Home NAS.');
+    await w.get('[data-test="folders-default-ok"]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/storages/note/seen')).toHaveLength(1);
+    expect(w.find('[data-test="folders-default-note"]').exists()).toBe(false);
+    for (const junk of [{ default_note: 'x', imports_waiting: 7, fingerprints: 'x' }, { default_note: { message: 5 }, imports_waiting: { waiting: -2 }, fingerprints: { done: 5, total: 0 } }, { fingerprints: { done: 9, total: 4, finished: true } }])
+      expect(normalizeFolders(junk)).toMatchObject({ note: '', waiting: '', fingerprints: null });
+    expect(normalizeFolders({ imports_waiting: { problem: 'The storage is offline.' }, fingerprints: { done: 99, total: 4 } })).toMatchObject({ waiting: 'The storage is offline.', fingerprints: { done: 4, total: 4 } });
   });
 });
