@@ -164,6 +164,8 @@ export type ForecastFacts = {
   /** Newest first; [] for a share key that may not see when animals came (and last_daylight null). */
   recent?: RecentDay[] | null;
   last_daylight?: { ts: string; property_id?: number } | null;
+  /** By clock hour, over the same 3 weeks as `odds`: a visit on `hits` of the `days` days a camera ran through that hour. */
+  by_hour?: { hour: number; hits: number; days: number }[] | null;
 };
 
 export type Heat = 'cold' | 'usual' | 'warm' | 'hot';
@@ -203,6 +205,8 @@ export type ForecastHour = {
   shooting_light?: boolean;
   temp_f?: number | null;
   wind_mph?: number | null;
+  /** Where the wind blows from (newer servers): "NW". */
+  wind_dir?: string | number | null;
   precip_in?: number | null;
   cloud_pct?: number | null;
   pressure_inhg?: number | null;
@@ -1034,8 +1038,8 @@ export function normalizeForecast(raw: any): ForecastResponse {
   // an animal seen too few times for hourly odds still has its counts (newer servers)
   for (const [k, a] of Object.entries<any>(raw.skipped && typeof raw.skipped === 'object' ? raw.skipped : {})) {
     if (animals[k] || !a || typeof a !== 'object' || !a.odds || typeof a.odds !== 'object' || !Object.values(a.odds).some(Boolean)) continue;
-    const { odds, odds_note, odds_reason, odds_through, days, recent, last_daylight } = a;
-    animals[k] = { name: String(a.name ?? k), windows: [], hours: [], odds, odds_note, odds_reason, odds_through, days, recent, last_daylight };
+    const { odds, odds_note, odds_reason, odds_through, days, recent, last_daylight, by_hour } = a;
+    animals[k] = { name: String(a.name ?? k), windows: [], hours: [], odds, odds_note, odds_reason, odds_through, days, recent, last_daylight, by_hour };
   }
   const out: ForecastResponse = { ...raw, animals, hours: Array.isArray(raw.hours) ? raw.hours : [] };
   if (raw.properties !== undefined) out.properties = Array.isArray(raw.properties) ? raw.properties.filter((p: any) => p && typeof p === 'object') : undefined;

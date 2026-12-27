@@ -4,7 +4,8 @@
  * same rules as the web app's deertimes.js. Whatever a server sends, only a count, a time or a day that makes sense is
  * shown, and a percentage is always the plain share of the count under it, never a forecast.
  */
-import { fmtWindow, localIso, parseLocal, type AnimalForecast, type FactDay, type OddsPart, type RecentDay } from './forecastServer';
+import { weatherWords } from './plainWords';
+import { fmtWindow, localIso, parseLocal, type AnimalForecast, type FactDay, type ForecastHour, type OddsPart, type RecentDay } from './forecastServer';
 
 export type PartId = 'morning' | 'evening';
 export type PartLine = {
@@ -36,7 +37,7 @@ export type ChartDay = {
   /** The row in words: "Wed, Dec 23: 3 deer visits, 1 in daylight (6:38 AM)" */
   said: string;
 };
-export type WeekLine = { date: string; day: string; light: string | null; weather: string | null; flag: string | null };
+export type WeekLine = { date: string; day: string; light: string | null; weather: string | null; flag: string | null; /** Shooting light in clock hours (6.42 to 17.08), or null */ span: [number, number] | null };
 
 const whole = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && v >= lo && v <= hi ? v : null);
@@ -192,7 +193,7 @@ export function lastDaylight(v: unknown): string | null {
 }
 
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-function windWords(d: FactDay): string {
+function windWords(d: Pick<FactDay, 'wind' | 'wind_mph' | 'wind_dir'>): string {
   const mph = num(d.wind_mph ?? d.wind, 0, 250);
   if (mph === null) return '';
   if (Math.round(mph) === 0) return 'calm';
@@ -219,9 +220,73 @@ export function weekLines(raw: unknown, now = new Date()): WeekLine[] {
     if (date < isoDay(now) || by.has(date)) continue;
     const a = time(d.light_start), b = time(d.light_end);
     const weather = [tempWords(d), sentence(d.sky, 24)?.toLowerCase() ?? '', windWords(d)].filter(Boolean).join(' · ');
-    by.set(date, { date, day: longDay(day), light: a && b && b > a && isoDay(a) === date && isoDay(b) === date ? `${clock(a)} – ${clock(b)}` : null, weather: weather || null, flag: sentence(d.flag, 80) });
+    const lit = !!a && !!b && b > a && isoDay(a) === date && isoDay(b) === date;
+    by.set(date, { date, day: longDay(day), light: lit ? `${clock(a)} – ${clock(b)}` : null, span: lit ? [hourOf(a), hourOf(b)] : null, weather: weather || null, flag: sentence(d.flag, 80) });
   }
   return [...by.values()].sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 7);
+}
+
+/** The clock hours with shooting light in them; 6 AM to 6 PM when the light isn't known. */
+const litHours = (span: WeekLine['span']): number[] => {
+  const [a, b] = span ?? [6, 18];
+  return Array.from({ length: 24 }, (_, h) => h).filter((h) => h + 1 > a && h < b);
+};
+const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+
+export type HourLine = {
+  hour: number;
+  label: string;
+  /** "5 of 20 days", or "no camera" */
+  count: string;
+  /** The bar, in % of the busiest hour's */
+  bar: number;
+  /** Among the busiest: at least three quarters of the top hour's share (small counts can't tell those apart) */
+  top: boolean;
+};
+/** Deer by hour over the last 3 weeks, for a day's daylight hours; null when the server doesn't send them. */
+export function hourLines(raw: unknown, span: WeekLine['span']): HourLine[] | null {
+  if (!Array.isArray(raw)) return null;
+  const by = new Map<number, { hits: number; days: number }>();
+  for (const x of raw as ({ hour?: unknown; hits?: unknown; days?: unknown } | null)[]) {
+    const hour = whole(x?.hour, 0, 23), days = whole(x?.days, 1, 999), hits = whole(x?.hits, 0, days ?? 0);
+    if (hour !== null && days !== null && hits !== null && !by.has(hour)) by.set(hour, { hits, days });
+  }
+  const hours = litHours(span);
+  if (!hours.some((h) => by.has(h))) return null;
+  const share = (h: number) => (by.has(h) ? by.get(h)!.hits / by.get(h)!.days : 0);
+  const most = Math.max(...hours.map(share));
+  return hours.map((h) => {
+    const c = by.get(h);
+    return { hour: h, label: hourName(h), count: c ? `${c.hits} of ${c.days} ${c.days === 1 ? 'day' : 'days'}` : 'no camera', bar: most ? (100 * share(h)) / most : 0, top: most > 0 && share(h) >= 0.75 * most };
+  });
+}
+
+export type WeatherLine = { hour: number; label: string; temp: string; sky: string; wind: string };
+/** A day's weather hour by hour through its shooting light, from the forecast's own hours; [] without any. */
+export function weatherLines(raw: unknown, date: string, span: WeekLine['span']): WeatherLine[] {
+  const by = new Map<number, ForecastHour>();
+  for (const h of (Array.isArray(raw) ? raw : []) as (ForecastHour | null)[]) {
+    const t = time(h?.ts);
+    if (h && t && isoDay(t) === date && !by.has(t.getHours())) by.set(t.getHours(), h);
+  }
+  return litHours(span).flatMap((h) => {
+    const x = by.get(h);
+    if (!x) return [];
+    const w = weatherWords({ temp_f: num(x.temp_f, -100, 150), precip_in: num(x.precip_in, 0, 50), cloud_pct: num(x.cloud_pct, 0, 100), wind_mph: null });
+    const line = { hour: h, label: hourName(h), temp: w[0] ?? '', sky: w[1] ?? '', wind: windWords(x).replace(/^wind /, '') };
+    return line.temp || line.wind ? [line] : [];
+  });
+}
+
+/** The day's moon ("waning gibbous"), from its hours; null when not sent. */
+export function moonOf(raw: unknown, date: string): string | null {
+  for (const h of (Array.isArray(raw) ? raw : []) as (ForecastHour | null)[]) {
+    if (typeof h?.ts === 'string' && h.ts.startsWith(date)) {
+      const m = sentence(h.moon, 40);
+      if (m) return m.toLowerCase();
+    }
+  }
+  return null;
 }
 
 /** Why there are no counts, to show in place of the rows. */

@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import BestSitCard from '../components/BestSitCard.vue';
+import DayFacts from '../components/DayFacts.vue';
 import DeerTimes from '../components/DeerTimes.vue';
 import MovingTimes from '../components/MovingTimes.vue';
 import WeekAhead from '../components/WeekAhead.vue';
@@ -30,7 +31,7 @@ import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
-import { chartDays, hasFacts, lastDaylight, middayLine, movingTitle, noCounts, partLines, sentence, throughLine, timesTitle, weekLines } from '../lib/deerTimes';
+import { chartDays, hasFacts, hourLines, lastDaylight, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
@@ -92,6 +93,20 @@ const week = computed(() => {
   const own = gridTabs.value ? fc.value?.properties?.find((p) => p.property_id === gridPropertyId.value)?.animals?.[animal.value]?.days : undefined;
   return weekLines(Array.isArray(own) ? own : current.value?.days, now.value);
 });
+/** One of those days opened: its facts, in the list's place. */
+const factDay = computed(() => (facts.value ? (week.value.find((d) => d.date === openDate.value) ?? null) : null));
+const factDetails = computed(() => {
+  const d = factDay.value;
+  if (!d) return null;
+  const block = fc.value?.properties?.find((p) => p.property_id === gridPropertyId.value);
+  const own = gridTabs.value ? block?.animals?.[animal.value]?.by_hour : undefined;
+  const hours = block?.hours?.length ? block.hours : fc.value?.hours;
+  const i = week.value.indexOf(d);
+  return {
+    prev: week.value[i - 1] ?? null, next: week.value[i + 1] ?? null, moon: moonOf(hours, d.date),
+    weather: weatherLines(hours, d.date, d.span), hours: hourLines(Array.isArray(own) ? own : current.value?.by_hour, d.span),
+  };
+});
 /**
  * The week grid shows one property at a time. The Cameras picker rules it (as on the web app): on "All properties"
  * (a forecast with several properties) the grid has a tab for each; on one property or camera it has a plain
@@ -139,7 +154,7 @@ const gridPick = ref<string | null>(null);
  * too small to tap one by one); the day opens as finger-sized hour blocks (WeekDayHours) in the grid's place.
  */
 const openDate = ref<string | null>(null);
-const openDay = computed(() => (openDate.value ? (grid.value.find((d) => d.date === openDate.value) ?? null) : null));
+const openDay = computed(() => (openDate.value && !facts.value ? (grid.value.find((d) => d.date === openDate.value) ?? null) : null));
 const openIndex = computed(() => (openDay.value ? grid.value.indexOf(openDay.value) : -1));
 const openPicked = computed(() => {
   if (!gridPick.value || !openDate.value) return null;
@@ -185,10 +200,6 @@ const pickHour = (hour: number | null) => {
 const openSays = (h: DayRow['hours'][number]) => hourSays(openDate.value ?? '', h, multiProps.value ? gridPropertyName.value : undefined);
 /** An hour is in shooting light unless the server's weather says it isn't. */
 const hourLive = (h: DayRow['hours'][number]) => (h.ts ? gridWeather.value.get(h.ts.slice(0, 13))?.shooting_light !== false : true);
-// a day that's no longer in the grid (another place picked, a new day): back to the 7 days
-watch(grid, (g) => {
-  if (openDate.value && !g.some((d) => d.date === openDate.value)) openDate.value = null;
-});
 // Android Back closes the opened day first, only while this screen is showing (it stays open on another tab)
 const pageShown = ref(false);
 let dayBack: { unregister: () => void } | null = null;
@@ -261,6 +272,10 @@ async function goSit(w: ForecastWindow) {
   cell.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' });
 }
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
+// a day that's no longer in the grid (another place picked, a new day): back to the 7 days
+watch([grid, week], ([g, w]) => {
+  if (openDate.value && !(facts.value ? w : g).some((d) => d.date === openDate.value)) openDate.value = null;
+});
 const statusNote = computed(() => statusMessage(fc.value?.status));
 /** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
 const openingLoc = ref(false);
@@ -719,7 +734,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             </div>
           </UiSection>
 
-          <UiSection v-if="facts ? week.length || openDay : grid.length" :title="facts ? 'Next 7 days' : `Next ${grid.length} days`">
+          <UiSection v-if="facts ? week.length : grid.length" :title="facts ? 'Next 7 days' : `Next ${grid.length} days`">
             <!-- one property at a time: on "All properties" a tab for each (only the grid follows them); on one property
                  or camera a plain heading naming it, as on the web app. The Cameras picker at the top rules the rest -->
             <div v-if="gridTabs" class="pad grid-tabs" role="group" aria-label="Property the grid shows" data-test="grid-tabs">
@@ -762,8 +777,21 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               />
             </div>
             <!-- the 7 days at a glance: each day's row is one big target (its squares are too small to tap one by one) -->
-            <div v-if="facts" v-show="!openDay" ref="gridEl">
-              <WeekAhead :rows="week" :opens="grid.map((d) => d.date)" @select="openDayAt" />
+            <DayFacts
+              v-if="factDay && factDetails"
+              :day="factDay"
+              :prev-label="factDetails.prev?.day"
+              :next-label="factDetails.next?.day"
+              :moon="factDetails.moon"
+              :weather="factDetails.weather"
+              :hours="factDetails.hours"
+              :name="current?.name"
+              @close="closeDay"
+              @prev="factDetails.prev && openDayAt(factDetails.prev.date)"
+              @next="factDetails.next && openDayAt(factDetails.next.date)"
+            />
+            <div v-if="facts" v-show="!factDay" ref="gridEl">
+              <WeekAhead :rows="week" @select="openDayAt" />
             </div>
             <div v-else v-show="!openDay" ref="gridEl" class="grid" data-test="week-grid">
               <button
@@ -802,13 +830,6 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 <span><i :style="{ background: HEAT.warm }" /> busy</span>
                 <span><i :style="{ background: HEAT.hot }" /> best</span>
               </div>
-            </div>
-            <!-- with the counts: under the days, whose hours it's about. Which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
-            <div v-if="facts && fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
-            <!-- for the owner, what to do when that card will never come: the server's words, and the way to the visit form -->
-            <div v-if="facts && fitHintLine" class="pad muted small fit-hint" data-test="fit-hint">
-              <span data-test="fit-hint-words">{{ fitHintLine }}</span>
-              <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
             </div>
           </UiSection>
           <p v-if="facts && throughLine(current?.odds_through)" class="muted through" data-test="facts-through">{{ throughLine(current?.odds_through) }}</p>
@@ -857,8 +878,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
       </UiSection>
 
       <p class="muted foot">
-        Forecast from your CheapHunter Forecast server ({{ pairing.url }}), based on your own camera history and the weather. It's a guess,
-        not a promise. Shooting hours are approximate: check your state's regulations.
+        <template v-if="facts">Counted by your CheapHunter Forecast server ({{ pairing.url }}) from your own camera photos, with the weather forecast. A guide, not a promise.</template>
+        <template v-else>Forecast from your CheapHunter Forecast server ({{ pairing.url }}), based on your own camera history and the weather. It's a guess, not a promise.</template>
+        Shooting hours are approximate: check your state's regulations.
         <template v-if="!admin"> Read-only share key.</template>
         <br /><WeatherCredit source="open-meteo" />, via your server.
       </p>

@@ -10,8 +10,8 @@ disclaimers: forecast-limits, photos-sharing, regs
 ---
 1. Open a Trail Camera spot that's [linked](link-a-spot-to-a-forecast-camera.md) to a camera.
 2. Scroll to **Forecast camera**:
-   - **Forecast at this camera**: the next best sit for each animal, with its chance and its odds in plain words
-     (such as "4 times better than usual").
+   - **Forecast at this camera**: how often each animal came lately, morning and evening (*7 of 18
+     mornings*). An older server shows its next best sit instead.
    - **Visits, last 14 days**: a bar for each day and counts by animal (keys allowed activity), in visits, the same
      way the Season log counts them.
    - **Recent photos**: in the Android app only, for keys allowed photos.

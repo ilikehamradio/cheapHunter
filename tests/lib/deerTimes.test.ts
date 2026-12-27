@@ -1,5 +1,5 @@
 /** What the cameras saw, as plain counts: junk never becomes a number, a time or "no camera". */
-import { chartDays, chartSummary, hasFacts, lastDaylight, middayLine, movingTitle, noCounts, nothingSeen, partLines, throughLine, timesTitle, weekLines } from '../../src/lib/deerTimes';
+import { chartDays, chartSummary, hasFacts, hourLines, lastDaylight, middayLine, moonOf, movingTitle, noCounts, nothingSeen, partLines, throughLine, timesTitle, weatherLines, weekLines } from '../../src/lib/deerTimes';
 import { normalizeForecast } from '../../src/lib/forecastServer';
 
 const plain = (s: string | null | undefined) => s?.replace(/\s/g, ' ');
@@ -76,4 +76,23 @@ test('titles, and an animal seen too few times for hourly odds still has its cou
   expect([movingTitle('Any deer'), movingTitle('Turkey'), timesTitle('Buck'), timesTitle('Any animal')]).toEqual(['When deer are moving · Any deer', 'When animals are moving · Turkey', 'Buck times, last 14 days', 'Animal times, last 14 days']);
   const fc = normalizeForecast({ animals: {}, skipped: { doe: { name: 'Doe', odds: { morning: part() } }, elk: { name: 'Elk', odds: { morning: null } }, fox: { name: 'Fox' }, cat: null } });
   expect(Object.keys(fc.animals)).toEqual(['doe']);
+});
+
+test('deer by hour: daylight hours only, counts as sent, the busiest stand out; nothing sent or all junk: null', () => {
+  const h = (hour: unknown, hits: unknown, days: unknown = 20) => ({ hour, hits, days });
+  const rows = hourLines([h(5, 9), h(6, 4), h(7, 5), h(8, 1, 1), h(8, 9), h(9, 21), h(10, '3'), h(11, 0), null, 'x'], [6.4, 12])!;
+  expect(rows.map((r) => [r.label, r.count, r.top])).toEqual([['6 AM', '4 of 20 days', false], ['7 AM', '5 of 20 days', false], ['8 AM', '1 of 1 day', true], ['9 AM', 'no camera', false], ['10 AM', 'no camera', false], ['11 AM', '0 of 20 days', false]]);
+  // close counts can't be told apart: both stand out
+  expect(hourLines([h(6, 5), h(7, 6), h(8, 2)], [6, 9])!.map((r) => [Math.round(r.bar), r.top])).toEqual([[83, true], [100, true], [33, false]]);
+  expect(hourLines([h(7, 0)], [6, 9])!.some((r) => r.top)).toBe(false);
+  expect(hourLines([h(7, 1)], null)).toHaveLength(12);
+  for (const v of [undefined, null, [], 'x', [h(24, 1), h(7, 1, 0)], [h(3, 1)]]) expect(hourLines(v, [6, 9])).toBeNull();
+});
+
+test('an opened day’s weather by hour and moon, from the hours the server sends; junk left out', () => {
+  const at = (t: string, o = {}) => ({ ts: `2026-12-27T${t}:00:00`, temp_f: 30.4, cloud_pct: 90, precip_in: 0, wind_mph: 5.2, wind_dir: 'NW', moon: 'Waning gibbous', ...o });
+  const hours = [at('05'), at('06'), at('07', { wind_dir: null }), at('08', { temp_f: 'x', wind_mph: null }), { ts: 'x' }, null, { ...at('07'), ts: '2026-12-28T07:00:00' }];
+  expect(weatherLines(hours, '2026-12-27', [6.4, 9]).map((w) => [w.label, w.temp, w.sky, w.wind])).toEqual([['6 AM', '30°F', 'cloudy', 'NW 5 mph'], ['7 AM', '30°F', 'cloudy', '5 mph']]);
+  expect([moonOf(hours, '2026-12-27'), moonOf(hours, '2026-12-30'), moonOf([at('06', { moon: 0.5 })], '2026-12-27'), moonOf('x', 'y')]).toEqual(['waning gibbous', null, null, null]);
+  expect(weatherLines(undefined, '2026-12-27', null)).toEqual([]);
 });

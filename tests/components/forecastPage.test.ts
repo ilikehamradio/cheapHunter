@@ -1481,6 +1481,7 @@ describe('what the cameras saw, as plain counts (a server that sends odds)', () 
     odds_note: 'Mornings are clearly better right now.', odds_reason: null, odds_through: '2026-12-26',
     recent: [0, 1].map((k) => ({ date: on(-k), light_start: `${on(-k)}T06:25:00`, light_end: `${on(-k)}T17:05:00`, running: k ? [[0, 24]] : [], visits: k ? [{ ts: `${on(-k)}T07:00:00`, daylight: true }] : [] })),
     last_daylight: { ts: `${on(-1)}T07:00:00` },
+    by_hour: [{ hour: 6, hits: 5, days: 20 }, { hour: 16, hits: 1, days: 20 }],
     days: [1, 2].map((k) => ({ date: on(k), light_start: `${on(k)}T06:25:00`, light_end: `${on(k)}T17:05:00`, temp_low: 31, temp_high: 40, sky: 'Cloudy', wind_mph: 5, wind_dir: 'NW', flag: null })),
     ...o,
   });
@@ -1512,15 +1513,21 @@ describe('what the cameras saw, as plain counts (a server that sends odds)', () 
       pushed.length = 0;
       await w.findAll('[data-test="times-day"]')[1].trigger('click');
       expect(pushed).toEqual([`/forecast/season?day=${on(-1)}`]);
-      // tomorrow has hours: a button; the day after has none yet: it isn't one
+      // every day opens, to facts only: nothing predicted about the deer
       const rows = w.findAll('[data-test="week-row"]');
-      expect(rows.map((x) => x.element.tagName)).toEqual(['BUTTON', 'DIV']);
+      expect(rows.map((x) => x.element.tagName)).toEqual(['BUTTON', 'BUTTON']);
       expect(rows[0].text()).toContain('31–40°F · cloudy · wind NW 5 mph');
       await rows[0].trigger('click');
-      expect(w.find('[data-test="day-panel"]').exists()).toBe(true);
+      expect(w.find('[data-test="day-panel"]').exists()).toBe(false);
+      expect(w.get('[data-test="day-facts"]').text()).not.toMatch(/%|chance|usual|best/i);
+      expect(w.findAll('[data-test="day-hour"]').map((x) => x.text()).slice(0, 2)).toEqual(['6 AM5 of 20 days', '7 AMno camera']);
+      await w.get('[data-test="day-next"]').trigger('click');
+      expect(w.get('[data-test="day-next"]').attributes('disabled')).toBeDefined();
+      expect(backs.length).toBe(1); // Android Back closes the day first
       await w.get('[data-test="day-close"]').trigger('click');
       await flushPromises();
-      expect(w.find('[data-test="day-panel"]').exists()).toBe(false);
+      expect(w.find('[data-test="day-facts"]').exists()).toBe(false);
+      expect(w.find('[data-test="week-ahead"]').exists()).toBe(true);
     });
   });
 

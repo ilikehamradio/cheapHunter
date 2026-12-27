@@ -1433,8 +1433,8 @@ A camera with a Trail Camera spot within about 50 m isn't listed: that spot is o
 
 1. Open a Trail Camera spot that's [linked](#link-a-camera-spot-to-your-forecast-server) to a camera.
 2. Scroll to **Forecast camera**:
-   - **Forecast at this camera**: the next best sit for each animal, with its chance and its odds in plain words
-     (such as "4 times better than usual").
+   - **Forecast at this camera**: how often each animal came lately, morning and evening (*7 of 18
+     mornings*). An older server shows its next best sit instead.
    - **Visits, last 14 days**: a bar for each day and counts by animal (keys allowed activity), in visits, the same
      way the Season log counts them.
    - **Recent photos**: in the Android app only, for keys allowed photos.
@@ -2226,27 +2226,20 @@ http. See the server's
    - With a share key you see this only if the owner lets the key see the season log.
 6. **Next 7 days**: each day's weather, wind (*wind NW 5 mph* blows from the northwest) and shooting light, so you can
    pick your day and your stand. There's no percent on a day: your photos can tell morning from evening, not one day
-   from the next. **Tap a day** for its hours as big blocks, three to a row. A day without a **›** has no hours yet.
+   from the next. **Tap a day** (the whole row) to open it.
 
-   Each block shows the hour, its word (**quiet**, **usual**, **busy** or **best**) and the server's rough chance for
-   that hour, such as **32%**. No %? The server shows one only once it has checked its forecast against a few weeks of
-   your photos; until then each block says how the hour compares with usual, such as **3 times usual**. The
-   shooting-light hours come first; **Show … hours outside shooting light** shows the rest.
-   - **Tap an hour** to see it in words under its row: the day and hour, how good it is, the chance, the weather and
-     the property ("Fri, Dec 25, 6–7 PM. Best time: 6 times better than usual, about 32%. 27°F, clear, calm. West
-     Fork."). Tap it again, or **✕**, to close them.
-   - **‹** and **›** go to the day before and after. **✕ Close**, or the phone's Back button, goes back to the 7 days.
+   An opened day shows:
+   - its shooting light, weather and moon;
+   - **Deer by hour, last 3 weeks**: for each daylight hour, on how many days deer came of the days a camera ran (*6 of 21
+     days*). The busiest hours are bold with a bright bar. It's a count of your photos, so it's the same for every day;
+   - **Weather by hour**: the temperature, the sky, and the wind with where it blows from.
+
+   **‹** and **›** go to the day before and after. **✕ Close**, or the phone's Back button, goes back to the 7 days.
 
    The days show one property at a time: on **All properties** there's a button for each (only the days change); on
    one property or camera it's named, such as **West Fork · to see another place, change Cameras at the top**.
 
    Other notes you may see:
-   - **Checked through …** (a small line under the days): when one camera's newer photos aren't on the server yet
-     (often a card that hasn't been pulled), the server says which day its forecast is checked through, in its own
-     words, such as *Checked through Dec 12, when one camera's photos stop. Newer photos from 1 camera count after
-     its next card pull.* It only shows when something is waiting, and only with a server new enough to send it.
-     With the admin access key the server may add what to do if you took that camera down, with a **Log it**
-     button that opens **I was at a camera** with **Took the camera down** picked.
    - **No location set** (a red banner at the top): the server doesn't know where your cameras are, so it has
      no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
      settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
@@ -2581,7 +2574,7 @@ only.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](images/forecast-visit-form.webp)
 
-When the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *Took
+On an older server, when the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *Took
 that camera down? Log it and the check catches up.*, with a **Log it** button that opens this form with **Took
 the camera down** picked.
 

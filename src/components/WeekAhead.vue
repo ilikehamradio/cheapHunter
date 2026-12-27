@@ -1,34 +1,25 @@
 <script setup lang="ts">
 /**
  * The coming days in order (Forecast, and the server's own pages): weather, wind and shooting light, no percentages
- * and no ranking. A row opens that day's hours; a day without hours to open yet isn't a button.
+ * and no ranking. A row is one button that opens that day.
  */
 import type { WeekLine } from '../lib/deerTimes';
 
-withDefaults(defineProps<{ rows: WeekLine[]; /** The dates whose hours can be opened */ opens?: string[] }>(), { opens: () => [] });
+defineProps<{ rows: WeekLine[] }>();
 const emit = defineEmits<{ select: [date: string] }>();
 </script>
 
 <template>
   <div class="wa" data-test="week-ahead">
     <p v-if="rows.some((r) => r.light)" class="wa-head" aria-hidden="true">Shooting light</p>
-    <component
-      :is="opens.includes(r.date) ? 'button' : 'div'"
-      v-for="r in rows"
-      :key="r.date"
-      :type="opens.includes(r.date) ? 'button' : undefined"
-      class="wa-row"
-      :data-date="r.date"
-      data-test="week-row"
-      @click="opens.includes(r.date) && emit('select', r.date)"
-    >
+    <button v-for="r in rows" :key="r.date" type="button" class="wa-row" :data-date="r.date" data-test="week-row" @click="emit('select', r.date)">
       <span class="wa-body">
         <span class="wa-top"><b>{{ r.day }}</b> <span v-if="r.light" class="wa-light"><span class="wa-sr">Shooting light </span>{{ r.light }}</span></span>
         <span v-if="r.weather" class="wa-sub">{{ r.weather }}</span>
         <span v-if="r.flag" class="wa-sub wa-flag" data-test="week-flag">{{ r.flag }}</span>
       </span>
-      <span class="wa-go" aria-hidden="true">{{ opens.includes(r.date) ? '›' : '' }}</span>
-    </component>
+      <span class="wa-go" aria-hidden="true">›</span>
+    </button>
   </div>
 </template>
 
@@ -56,17 +47,15 @@ const emit = defineEmits<{ select: [date: string] }>();
   font: inherit;
   font-size: 15px;
   text-align: left;
+  cursor: pointer;
 }
 .wa-row:first-child {
   border-top: 0;
 }
-button.wa-row {
-  cursor: pointer;
-}
-button.wa-row:active {
+.wa-row:active {
   background: var(--ch-soft);
 }
-button.wa-row:focus-visible {
+.wa-row:focus-visible {
   outline: 3px solid var(--ch-brand-ink);
   outline-offset: -3px;
 }
