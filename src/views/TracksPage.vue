@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core';
 import { onIonViewWillEnter } from '@ionic/vue';
 import { ref, watch } from 'vue';
 import GpsMeter from '../components/GpsMeter.vue';
@@ -18,6 +19,7 @@ import { settings } from '../lib/settings';
 import { listTracks, trackCoords, tracking, type TrackRow } from '../lib/tracking';
 
 const { toMap } = useNav();
+const native = Capacitor.isNativePlatform();
 const items = ref<TrackRow[]>([]);
 const now = ref(Date.now());
 async function load() {
@@ -103,7 +105,7 @@ async function toggleRecord() {
         @click="toggleRecord"
       />
       <GpsMeter v-if="tracking.activeId" class="track-gps" />
-      <div class="muted" style="margin-top: 8px">Tracks record in the background with the screen off and need no signal.</div>
+      <div class="muted" style="margin-top: 8px">{{ native ? 'Tracks record in the background with the screen off and need no signal.' : 'Keep the screen on and this page open while you record: a browser stops when the screen goes off. No signal needed.' }}</div>
     </div>
     <UiEmpty
       v-if="!items.length"

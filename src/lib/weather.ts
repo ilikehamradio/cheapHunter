@@ -125,18 +125,19 @@ export const hourPassed = (h: HourlyPeriod, now = Date.now()) => Date.parse(h.st
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 /**
- * The daily forecast for a date, matched by weekday name ("Tuesday", "Tuesday Night") and, so an old saved copy's
- * Tuesday never stands in for next week's, by the period's own date (or, in copies without one, by being within
- * the week after it was fetched).
+ * The daily forecast for a date: by the period's own date, whatever it is called (today's are "Today", "This Afternoon"
+ * or "Tonight", a holiday's "Christmas Day"), the day's before the night's. So an old saved copy's Tuesday never stands
+ * in for next week's. Copies without dates: by weekday name, within the week after they were fetched.
  */
 export function dailyFor(f: Forecast, date: Date): Forecast['daily'][number] | undefined {
-  const weekday = date.toLocaleDateString(undefined, { weekday: 'long' });
+  const weekday = date.toLocaleDateString('en-US', { weekday: 'long' });
   const fetchedDay = new Date(f.fetched);
   fetchedDay.setHours(0, 0, 0, 0);
   const daysAfter = (date.getTime() - fetchedDay.getTime()) / 86400e3;
-  return f.daily.find((x) => {
-    if (!x.name || x.name.replace(/ Night$/, '') !== weekday) return false;
+  const those = f.daily.filter((x) => {
     if (x.start) return dayKey(new Date(x.start)) === dayKey(date);
-    return daysAfter >= 0 && daysAfter < 7;
+    if (!x.name || daysAfter < 0 || daysAfter >= 7) return false;
+    return x.name.replace(/ Night$/, '') === weekday || (daysAfter < 1 && /^(today|tonight|overnight|this )/i.test(x.name));
   });
+  return those.find((x) => !/night/i.test(x.name ?? '')) ?? those[0];
 }

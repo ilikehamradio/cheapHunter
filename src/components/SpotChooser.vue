@@ -125,6 +125,7 @@ useDialogFocus(card, { onEscape: () => emit('cancel'), first: () => card.value?.
   min-width: 0;
 }
 .nm {
+  line-height: 1.35; /* room for g, y, p: the two-line cut hides anything below the line */
   font-size: 15px;
   font-weight: 600;
   overflow: hidden;

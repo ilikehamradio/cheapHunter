@@ -61,6 +61,7 @@ function seasonFor(who: any) {
     tz: 'UTC',
     first: data.first,
     last: data.last,
+    season_start: data.seasonStart,
     days: data.days,
     people: who.role === 'admin' ? data.people : [],
     properties: [{ property_id: 1, name: 'North lot' }],
@@ -77,7 +78,7 @@ const DAYS: Record<string, number[]> = Object.fromEntries(
     return [d, [i + 1 >= 10 && i + 1 <= 16 ? 24 : 0, 50, 30]];
   }),
 );
-const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]>, deerAll: null as any[] | null, people: [] as string[], more: [] as any[] };
+const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, seasonStart: null as string | null, days: DAYS as Record<string, number[]>, deerAll: null as any[] | null, people: [] as string[], more: [] as any[] };
 let calls: { url: string; init: any }[] = [];
 let offline = false;
 const made: string[] = [];
@@ -1088,6 +1089,26 @@ describe('ranges', () => {
     expect(recentChips(w).map((b: any) => b.text())).toEqual(['All 3', 'Doe 1', 'Buck 1', 'Turkey 1']);
     expect(shots(w)).toHaveLength(3);
     expect(w.findAll('[data-test="recent-day"]').map((d: any) => d.find('h4').text())).toEqual(['Sat, Nov 14']);
+  });
+
+  test('Custom goes back past the season start, to the first photo; The season still begins at its start', async () => {
+    data.seasonStart = '2026-11-15';
+    try {
+      await pair(manualPairing(URL_, 'test-token'));
+      route.query = { range: 'season' };
+      const w = await show(ForecastSeasonPage);
+      expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 15 – Nov 16 · All cameras');
+      await rangeTo(w, 'custom');
+      const from = w.get('[data-test="custom-from"]');
+      expect(from.attributes('min')).toBe('2026-11-10');
+      (from.element as HTMLInputElement).value = '2026-11-14';
+      await from.trigger('change');
+      await flushPromises();
+      expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 14 – Nov 16 · All cameras');
+      expect(w.find('[data-test="recent-empty"]').exists()).toBe(false);
+    } finally {
+      data.seasonStart = null;
+    }
   });
 
   test('a long range: a page of cards, the next as the list nears its end (no tap), photos only as cards come near', async () => {

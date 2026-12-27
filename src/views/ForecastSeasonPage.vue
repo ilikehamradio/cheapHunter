@@ -253,6 +253,8 @@ const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id]
 // ---- the range view (Last 14 days to start)
 const span = computed(() => rangeSpan(rangeId.value, today.value, season.value?.first ?? null, season.value?.last ?? null, custom.value, season.value?.seasonStart));
 const seasonSpan = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null, undefined, season.value?.seasonStart));
+/** The log's first day: Custom goes back past the season start, to the oldest photo. */
+const logStart = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null).from);
 const recentDays = computed(() => daysBetween(span.value.from, span.value.to));
 const recentSpotted = computed(() => (season.value ? withPicked(spottedIn(season.value, recentDays.value), group.value, groupName.value) : []));
 const recentSum = computed(() => (season.value ? recentTotals(season.value, recentDays.value) : { all: 0, deer: null, others: 0 }));
@@ -760,7 +762,7 @@ async function refresh(ev: CustomEvent) {
           <div v-if="rangeId === 'custom'" class="customrange" data-test="custom-range">
             <label class="pick">
               <span class="cap">From</span>
-              <input type="date" :value="span.from" :min="seasonSpan.from" :max="span.to" aria-label="From" data-test="custom-from" @change="setCustom('from', ($event.target as HTMLInputElement).value)" />
+              <input type="date" :value="span.from" :min="logStart" :max="span.to" aria-label="From" data-test="custom-from" @change="setCustom('from', ($event.target as HTMLInputElement).value)" />
             </label>
             <label class="pick">
               <span class="cap">To</span>

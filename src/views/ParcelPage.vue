@@ -185,7 +185,7 @@ async function share() {
         <UiRow v-if="f.legal" label="Type of land" :value="designationName(f.legal)" data-test="designation" />
         <UiRow v-if="attrs.Loc_Mang" label="Local manager" :value="attrs.Loc_Mang" />
         <p class="muted pad" style="margin: 0">
-          Public land data (PAD-US, from the USGS) shows ownership, not hunting rules. Check the managing agency’s regulations, seasons and any closures before you hunt.
+          Public land data shows ownership, not hunting rules. Check the managing agency’s regulations, seasons and any closures before you hunt.
         </p>
       </UiSection>
       <template v-else>

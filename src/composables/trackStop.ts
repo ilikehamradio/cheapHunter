@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { formatDistance } from '../lib/geo';
 import { setSettings, settings } from '../lib/settings';
 import { tracking } from '../lib/tracking';
@@ -30,13 +31,17 @@ export async function stopTrackAsked(openTracks?: () => void): Promise<boolean> 
 export const START_RECORDING_TITLE = 'Start recording your walk?';
 export const START_RECORDING_TEXT = 'It keeps going with the screen off. Your saved tracks are under More → Tracks.';
 
+/** In a browser the recording stops when the screen goes off, so the web app says that instead. */
+export const START_RECORDING_WEB_TEXT = 'Keep the screen on and this page open: a browser stops recording when the screen goes off. Your saved tracks are under More → Tracks.';
+export const startRecordingText = () => (Capacitor.isNativePlatform() ? START_RECORDING_TEXT : START_RECORDING_WEB_TEXT);
+
 /**
  * Start recording from the map's Record button. The first time (until "Don't ask again" is checked) it asks
  * first, so a tap meant to open tracks doesn't start a surprise recording. False when not started.
  */
 export async function startTrackAsked(): Promise<boolean> {
   if (settings.askBeforeRecording) {
-    const answer = await confirmWithBox(START_RECORDING_TITLE, START_RECORDING_TEXT, 'Start', "Don't ask again");
+    const answer = await confirmWithBox(START_RECORDING_TITLE, startRecordingText(), 'Start', "Don't ask again");
     if (!answer) return false;
     if (answer.checked) setSettings({ askBeforeRecording: false });
   }

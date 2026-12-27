@@ -10,7 +10,8 @@ vi.mock('../../src/composables/dialogs', () => ({ confirmDialog: confirm, confir
 vi.mock('../../src/lib/tracking', () => ({ tracking: { stop, start } }));
 vi.mock('../../src/lib/settings', () => ({ settings: settingsMock, setSettings: (p: object) => Object.assign(settingsMock, p) }));
 
-import { NOTHING_RECORDED, START_RECORDING_TEXT, START_RECORDING_TITLE, savedTrackText, startTrackAsked, stopTrackAsked } from '../../src/composables/trackStop';
+import { Capacitor } from '@capacitor/core';
+import { NOTHING_RECORDED, START_RECORDING_TEXT, START_RECORDING_TITLE, START_RECORDING_WEB_TEXT, savedTrackText, startTrackAsked, stopTrackAsked } from '../../src/composables/trackStop';
 
 beforeEach(() => {
   confirm.mockClear();
@@ -58,7 +59,15 @@ describe('Record asks first', () => {
 
   test('asks "Start recording your walk?" with Start, Cancel and Don\'t ask again', async () => {
     expect(await startTrackAsked()).toBe(true);
-    expect(box).toHaveBeenCalledWith(START_RECORDING_TITLE, START_RECORDING_TEXT, 'Start', "Don't ask again");
+    // a browser: no promise about the screen off
+    expect(box).toHaveBeenCalledWith(START_RECORDING_TITLE, START_RECORDING_WEB_TEXT, 'Start', "Don't ask again");
+    expect(START_RECORDING_WEB_TEXT).toMatch(/^Keep the screen on/);
+    const native = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    await startTrackAsked();
+    expect(box).toHaveBeenLastCalledWith(START_RECORDING_TITLE, START_RECORDING_TEXT, 'Start', "Don't ask again");
+    native.mockRestore();
+    start.mockClear();
+    await startTrackAsked();
     expect(START_RECORDING_TITLE).toBe('Start recording your walk?');
     expect(START_RECORDING_TEXT).toMatch(/^It keeps going with the screen off\./);
     expect(start).toHaveBeenCalledTimes(1);

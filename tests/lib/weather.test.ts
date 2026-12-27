@@ -180,6 +180,20 @@ describe('dailyFor', () => {
     expect(dailyFor(fc, new Date(2026, 11, 29, 0))).toBeUndefined(); // the same weekday, a week on
   });
 
+  test('today and holidays, whatever the weather service calls them; the day before the night', () => {
+    const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString();
+    const fc = f(new Date(2026, 11, 24, 2).getTime(), [day('Overnight', at(24, 2)), day('Today', at(24, 6)), day('Tonight', at(24, 18)), day('Christmas Day', at(25, 6)), day('Friday Night', at(25, 18))]);
+    expect(dailyFor(fc, new Date(2026, 11, 24, 0))?.name).toBe('Today');
+    expect(dailyFor(fc, new Date(2026, 11, 25, 9))?.name).toBe('Christmas Day');
+    const eve = f(new Date(2026, 11, 24, 19).getTime(), [day('Tonight', at(24, 19))]);
+    expect(dailyFor(eve, new Date(2026, 11, 24, 19))?.name).toBe('Tonight');
+    expect(dailyFor(eve, new Date(2026, 11, 25, 9))).toBeUndefined();
+    // a copy without dates: "This Afternoon" is the day it was fetched, and no other
+    const old = f(new Date(2026, 11, 24, 13).getTime(), [day('This Afternoon')]);
+    expect(dailyFor(old, new Date(2026, 11, 24, 13))?.name).toBe('This Afternoon');
+    expect(dailyFor(old, new Date(2026, 11, 25, 13))).toBeUndefined();
+  });
+
   test('copies without dates: only within the week after they were fetched', () => {
     const tue = new Date(2026, 11, 22, 12);
     const fc = f(tue.getTime(), [day(wd(tue))]);
