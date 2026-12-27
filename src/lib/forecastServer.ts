@@ -1030,8 +1030,7 @@ export function upgradeToHttpsInBackground(): Promise<boolean> {
 /** Tests: act as a fresh app launch. */
 export function resetLaunchStateForTests() {
   upgradeRun = null;
-  forecastPick.propertyId = undefined;
-  forecastPick.cameraId = undefined;
+  clearPick();
   legacyAdopted = false;
 }
 
@@ -2128,9 +2127,14 @@ export function camerasIn(props: ServerProperty[] | null | undefined, propertyId
  * the Season log is the same choice in two places (cameraPick.ts; the server's web page has one "Cameras:" picker for
  * its whole page). Kept in memory only, for this launch; undefined: everything this key can see.
  */
-export const forecastPick = reactive<{ propertyId?: number; cameraId?: string }>({});
+export const forecastPick = reactive<{ propertyId?: number; cameraId?: string; /** Several cameras checked one by one ("Pick cameras…") */ mix?: Selection }>({});
+/** Back to every camera. */
+export const clearPick = () => Object.assign(forecastPick, { propertyId: undefined, cameraId: undefined, mix: undefined });
+/** The choice as the server takes it; undefined: every camera. */
+export const pickedSelection = () => selectionFor(forecastPick.propertyId, forecastPick.cameraId, forecastPick.mix);
 
-export function selectionFor(propertyId?: number, camera?: string): Selection | undefined {
+export function selectionFor(propertyId?: number, camera?: string, mix?: Selection): Selection | undefined {
+  if (mix) return mix;
   if (camera) return { cameras: [camera] };
   if (propertyId !== undefined) return { properties: [propertyId] };
   return undefined;

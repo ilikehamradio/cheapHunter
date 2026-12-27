@@ -25,7 +25,7 @@ import SameSpot from '../parts/SameSpot.vue';
 import ThingsList from '../parts/ThingsList.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import {
-  addFeedTime, cameraPatch, CLOCKS, clockText, createPlacesClient, daysIn, DIRECTIONS, facingWords, feederLine, mdText, MONTHS, parseMd, parseSpot, propertyPatch, propertyValue, spinChoices, SPOT_HINT, spotText, toMd, WIDTHS, withOwn,
+  addFeedTime, cameraPatch, CLOCKS, clockText, createPlacesClient, daysIn, DIRECTIONS, facingWords, feederLine, mdText, MONTHS, offsetChoices, parseMd, parseSpot, propertyPatch, propertyValue, RANGES, spinChoices, SPOT_HINT, spotText, toMd, USUAL_RANGE, WIDTHS, withOwn,
   type Camera, type Feeder, type Property, type Trip,
 } from '../places';
 
@@ -33,6 +33,13 @@ const api = createPlacesClient(origin());
 const tools = createCamToolsClient(origin());
 const views = ref<Views | null>(null);
 const copies = ref<Record<string, { copies: number; deletable: boolean }>>({});
+/** How many photos each camera has sent, and its newest: a camera that stopped shows at a glance. */
+const seen = ref<Record<string, { photos: number; last: string }>>({});
+function camSub(c: Camera): string {
+  const s = seen.value[c.id];
+  if (!s) return c.note || clockLabel(c.clock);
+  return [s.photos ? `${plural(s.photos, 'photo')}, newest ${s.last ? day(s.last) : 'unknown'}` : 'No photos checked yet', c.note].filter(Boolean).join(' · ');
+}
 /** The camera whose Delete copies panel is open. */
 const copying = ref('');
 const things = ref<InstanceType<typeof ThingsList> | null>(null);
@@ -50,7 +57,7 @@ const saving = ref(false);
 const busyRow = reactive(new Set<string>());
 const problem = ref('');
 const pf = reactive({ name: '', note: '', spot: '', month: 0, day: 0 });
-const cf = reactive({ name: '', note: '', clock: 'local', propertyId: null as number | null, spot: '', facing: null as number | null, fov: null as number | null, isDefault: false, view: 'auto' as ViewChoice, mates: [] as string[] });
+const cf = reactive({ name: '', note: '', clock: 'local', propertyId: null as number | null, spot: '', facing: null as number | null, fov: null as number | null, range: null as number | null, offset: 0, isDefault: false, view: 'auto' as ViewChoice, mates: [] as string[] });
 const feeders = reactive(new Map<number, Feeder>());
 const ff = reactive<Feeder & { adding: string }>({ enabled: false, since: '', times: [], seconds: null, adding: '' });
 const locating = ref(false);
@@ -65,7 +72,7 @@ async function load(quiet = false) {
     trips.value = t;
     // which cameras watch the same spot, and how many copies each has: quietly, the forms work without them
     void tools.views().then((v) => open && (views.value = v)).catch(() => {});
-    void tools.status().then((s) => open && (copies.value = s.copies)).catch(() => {});
+    void tools.status().then((s) => open && ((copies.value = s.copies), (seen.value = s.seen))).catch(() => {});
     // each property's feeder, quietly: a row shows "…" until it's here, and one that can't be read just stays so
     for (const x of p)
       void api
@@ -213,7 +220,7 @@ async function deleteProperty(p: Property) {
 const propName = (id: number | null) => props.value?.find((p) => p.id === id)?.name ?? '';
 const clockLabel = (c: string) => CLOCKS.find((k) => k.value === c)?.label ?? '';
 function editCamera(c: Camera) {
-  Object.assign(cf, { name: c.name, note: c.note, clock: c.clock, propertyId: c.propertyId, spot: spotText(c.spot), facing: c.facing, fov: c.fov, isDefault: c.isDefault, ...viewOf(views.value, c.id) });
+  Object.assign(cf, { name: c.name, note: c.note, clock: c.clock, propertyId: c.propertyId, spot: spotText(c.spot), facing: c.facing, fov: c.fov, range: c.range, offset: c.offset, isDefault: c.isDefault, ...viewOf(views.value, c.id) });
   start(`c:${c.id}`);
 }
 async function saveCamera(c: Camera) {
@@ -232,7 +239,7 @@ async function saveCamera(c: Camera) {
     if (now) cams.value = cams.value.map((x) => (x.id === c.id ? now : now.isDefault && x.isDefault ? { ...x, isDefault: false } : x));
     if (v.body) views.value = await tools.saveView(c.id, v.body);
     close();
-    note.value = `Saved: ${now?.name ?? cf.name}.${'clock' in r.body ? ' Its photo times are being worked out again.' : ''}`;
+    note.value = `Saved: ${now?.name ?? cf.name}.${'clock' in r.body || 'offset_hours' in r.body ? ' Its photo times are being worked out again.' : ''}`;
     if ('property_id' in r.body) void load(true);
   } catch (e) {
     problem.value = `Not saved. ${explainError(e)}`;
@@ -338,7 +345,7 @@ async function deleteTrip(t: Trip) {
           </UiRow>
           <form v-if="editing === `p:${p.id}`" class="form" :data-test="`prop-form-${p.id}`" @submit.prevent="saveProperty(p)">
             <label class="q"><span class="lab">Name</span><input v-model="pf.name" class="ch-input" maxlength="80" data-test="prop-name" /></label>
-            <label class="q"><span class="lab">Note <span class="dim">(optional)</span></span><input v-model="pf.note" class="ch-input" maxlength="500" data-test="prop-note" /></label>
+            <label class="q"><span class="lab">Note <span class="dim">(optional)</span></span><input v-model="pf.note" class="ch-input" maxlength="500" data-test="prop-note" /><span class="hint tight block">Your own notes only: don’t enter landowners’ names, addresses or other details about people.</span></label>
             <div class="q">
               <label class="lab" :for="`spot-${p.id}`">Location</label>
               <div class="line">
@@ -388,6 +395,7 @@ async function deleteTrip(t: Trip) {
             </div>
             <p class="hint">{{ SPOT_HINT }} Sunrise, sunset, the weather and the typical rut date come from it.</p>
           </div>
+          <p class="hint">A property is only your own label, note and location. Don’t enter landowners’ names, addresses or other details about people.</p>
           <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
           <div class="btns">
             <UiButton title="Add" :loading="saving" data-test="prop-add-save" />
@@ -399,7 +407,7 @@ async function deleteTrip(t: Trip) {
 
       <UiSection title="Cameras">
         <template v-for="c in cams" :key="c.id">
-          <UiRow :label="c.name" :sub="c.note || clockLabel(c.clock)" icon="cctv" :data-test="`cam-${c.id}`" @click="editCamera(c)">
+          <UiRow :label="c.name" :sub="camSub(c)" icon="cctv" :data-test="`cam-${c.id}`" @click="editCamera(c)">
             <template #right>
               <span v-if="busyRow.has(`c:${c.id}`)" class="spin small" role="status" aria-label="Saving" />
               <span class="val">{{ c.isDefault ? 'Default' : '' }}{{ c.isDefault && propName(c.propertyId) ? ' · ' : '' }}{{ propName(c.propertyId) }}</span>
@@ -424,6 +432,12 @@ async function deleteTrip(t: Trip) {
               <span class="pair-text"><span class="lab">Its clock</span><span class="hint tight block">Most cameras follow daylight saving.</span></span>
               <select v-model="cf.clock" data-test="cam-clock">
                 <option v-for="k in CLOCKS" :key="k.value" :value="k.value">{{ k.label }}</option>
+              </select>
+            </label>
+            <label class="q pair">
+              <span class="pair-text"><span class="lab">Photo times wrong?</span><span class="hint tight block">If its clock was set wrong: a photo says 6:00 but it was 7:00, add 1 hour.</span></span>
+              <select v-model="cf.offset" data-test="cam-offset">
+                <option v-for="o in offsetChoices(c.offset)" :key="o.value" :value="o.value">{{ o.label }}</option>
               </select>
             </label>
             <label class="ck" data-test="cam-default-row"><input v-model="cf.isDefault" type="checkbox" data-test="cam-default" /> <span><b>Default camera</b><br /><span class="hint tight">Use this camera for new uploads.</span></span></label>
@@ -452,10 +466,17 @@ async function deleteTrip(t: Trip) {
                     <option v-for="w in withOwn(WIDTHS, c.fov)" :key="w.value" :value="w.value">{{ w.label }}</option>
                   </select>
                 </label>
+                <label class="q stack">
+                  <span class="lab">How far it sees</span>
+                  <select v-model="cf.range" data-test="cam-range">
+                    <option :value="null">Usual ({{ USUAL_RANGE }} m)</option>
+                    <option v-for="r in withOwn(RANGES, c.range, (m) => `${m} m`)" :key="r.value" :value="r.value">{{ r.label }}</option>
+                  </select>
+                </label>
               </div>
             </div>
             <SameSpot v-if="cams.length > 1" v-model:view="cf.view" v-model:mates="cf.mates" :name="c.id" :others="cams.filter((x) => x.id !== c.id).map((x) => ({ id: x.id, name: x.name, sub: (props?.length ?? 0) > 1 && x.propertyId !== c.propertyId ? propName(x.propertyId) : '' }))" />
-            <p class="hint" data-test="cam-facing-words">{{ facingWords(cf.facing, cf.fov) }}. Both are optional. Most trail cameras see about 40 to 60 degrees wide.</p>
+            <p class="hint" data-test="cam-facing-words">{{ facingWords(cf.facing, cf.fov) }}. All three are optional. Most trail cameras see about 40 to 60 degrees wide.</p>
             <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
             <div class="btns">
               <UiButton title="Save" :loading="saving" data-test="cam-save" />
@@ -492,7 +513,7 @@ async function deleteTrip(t: Trip) {
             </template>
           </UiRow>
           <form v-if="editing === `f:${p.id}`" class="form" :data-test="`feeder-form-${p.id}`" @submit.prevent="saveFeeder(p)">
-            <SettingRow label="Automatic feeder in use" sub="Its drop times are shown on the forecast." tappable class="flush" data-test="feeder-on" @tap="ff.enabled = !ff.enabled">
+            <SettingRow label="Automatic feeder in use" sub="Its drop times show in the Season log, on each day of the calendar." tappable class="flush" data-test="feeder-on" @tap="ff.enabled = !ff.enabled">
               <UiSwitch :model-value="ff.enabled" label="Automatic feeder in use" @update:model-value="(on) => (ff.enabled = on)" />
             </SettingRow>
             <template v-if="ff.enabled">

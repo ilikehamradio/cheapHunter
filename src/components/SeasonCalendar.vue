@@ -6,6 +6,7 @@
 // days, Enter or Space opens one, Page Up or Page Down change the month.
 import { computed, nextTick, ref } from 'vue';
 import { fmtDay, monthName, monthWeeks } from '../lib/serverPhotos';
+import MdiIcon from './ui/MdiIcon.vue';
 
 const props = defineProps<{
   month: number;
@@ -18,6 +19,8 @@ const props = defineProps<{
   most: number;
   /** "photos" for keys that see them, else "visits". */
   what: 'photos' | 'visits';
+  /** Days someone was at a camera (the owner's own log). */
+  people?: Record<string, boolean>;
 }>();
 const emit = defineEmits<{ pick: [day: string]; month: [step: number] }>();
 
@@ -44,7 +47,7 @@ function said(d: string): string {
     cov = props.covered[d];
   const head = `${fmtDay(d)}${d === props.today ? ' (today)' : ''}`;
   if (future(d)) return `${head}: still to come`;
-  return `${head}: ${n} animal visit${n === 1 ? '' : 's'}${ph ? ` · ${ph} photo${ph === 1 ? '' : 's'}` : ''}${gap(d) ? ' · no photos for 3 days or more around it' : cov && cov < 24 ? ` (camera likely on ${cov} h)` : ''}${d === props.selected ? ' · shown below' : ''}`;
+  return `${head}: ${n} animal visit${n === 1 ? '' : 's'}${ph ? ` · ${ph} photo${ph === 1 ? '' : 's'}` : ''}${gap(d) ? ' · no photos for 3 days or more around it' : cov && cov < 24 ? ` (camera likely on ${cov} h)` : ''}${props.people?.[d] ? ' · someone was at a camera' : ''}${d === props.selected ? ' · shown below' : ''}`;
 }
 
 const grid = ref<HTMLElement | null>(null);
@@ -102,6 +105,7 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
           @keydown="key($event, d)"
         >
           <span class="dn">{{ Number(d.slice(8)) }}</span>
+          <MdiIcon v-if="people?.[d]" class="pp" name="walk" :size="15" data-test="cal-people" />
           <span v-if="visits[d]" class="cn">{{ visits[d] }}</span>
         </button>
       </template>
@@ -199,6 +203,11 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
   color: var(--ch-card);
   font-weight: 700;
   padding: 0 3px;
+}
+.pp {
+  position: absolute;
+  top: 4px;
+  right: 3px;
 }
 .cn {
   position: absolute;

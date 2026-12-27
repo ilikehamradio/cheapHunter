@@ -18,6 +18,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import { useRoute } from 'vue-router';
 import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
+import SeasonDayFacts from '../components/SeasonDayFacts.vue';
 import SeasonShot from '../components/SeasonShot.vue';
 import FixAnimalSheet from '../components/FixAnimalSheet.vue';
 import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick } from '../lib/fixAnimal';
@@ -31,14 +32,15 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import { useNav } from '../composables/nav';
-import { ACTIVITY_NOTICE, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, refreshRole, selectionFor } from '../lib/forecastServer';
+import { ACTIVITY_NOTICE, clearPick, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, pickedSelection, refreshRole } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
   badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtClock, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
   dayTotals, daysBetween, fmtSpan, parseSeasonView, photosNeedApp, RANGES, rangeSpan, rangeWords, recentCards, recentTotals, seasonViewQuery, serverToday, spottedIn, spottedOn,
   startDay, WEB_PHOTOS_NOTE, type DayCard, type Season, type SeasonRange,
 } from '../lib/serverPhotos';
-import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
+import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick } from '../lib/cameraPick';
+import CameraMix from '../components/CameraMix.vue';
 
 const { push } = useNav();
 const route = useRoute();
@@ -178,16 +180,30 @@ const cams = computed(() =>
 );
 const camGroups = computed(() => (season.value ? cameraPickGroups(season.value.properties, cams.value, forecastPick.propertyId) : []));
 const camAll = computed(() => allLabel(camGroups.value));
-const camValue = computed(() => cameraPickValue(forecastPick.propertyId, forecastPick.cameraId));
-const camTitle = computed(() => camGroups.value.flatMap((g) => g.opts).find((o) => o.value === camValue.value)?.title ?? camAll.value);
+const camValue = computed(() => cameraPickValue(forecastPick.propertyId, forecastPick.cameraId, forecastPick.mix));
+const camTitle = computed(() => (forecastPick.mix ? mixLabel(cams.value, forecastPick.mix) : null) ?? camGroups.value.flatMap((g) => g.opts).find((o) => o.value === camValue.value)?.title ?? camAll.value);
 const camPicked = computed(() => camValue.value !== 'all');
 
+/** The checklist of cameras ("Pick cameras…") is open under the picker. */
+const mixing = ref(false);
 function pickCameras(v: string) {
+  if (v === 'mix') return void (mixing.value = true);
+  mixing.value = false;
   if (v === camValue.value) return;
   Object.assign(forecastPick, parseCameraPick(v, (c) => season.value?.cameraProperty[c]));
   fixes.reset();
   void load();
 }
+function pickMix(p: Partial<typeof forecastPick>) {
+  mixing.value = false;
+  Object.assign(forecastPick, p);
+  fixes.reset();
+  void load();
+}
+
+/** Days someone was at a camera: a card pull, a refill, a check, or a person on a photo (the owner's own log only). */
+const peopleDays = computed<Record<string, boolean>>(() => Object.fromEntries((season.value?.people ?? []).map((t) => [t.slice(0, 10), true])));
+const peopleShown = computed(() => calMonth.value !== null && Object.keys(peopleDays.value).some((d) => monthOf(d) === calMonth.value));
 
 // ---- the day panel
 const spotted = computed(() => (season.value && day.value ? spottedOn(season.value, day.value) : []));
@@ -402,7 +418,7 @@ function toggleFix(c: DayCard) {
 /** The season log again, quietly, for the fixes (no loading state, the cards and their photos stay); null on failure. */
 async function quietSeason() {
   if (!pairing.value || !allowed.value) return null;
-  return getSeason(selectionFor(forecastPick.propertyId, forecastPick.cameraId));
+  return getSeason(pickedSelection());
 }
 const fixes = useSeasonFixes(
   season,
@@ -531,8 +547,7 @@ function applyRoute() {
   if (key === applied) return;
   applied = key;
   if (camera === undefined && propertyId === undefined) return;
-  forecastPick.propertyId = propertyId;
-  forecastPick.cameraId = camera;
+  Object.assign(forecastPick, { propertyId, cameraId: camera, mix: undefined });
 }
 
 async function load() {
@@ -542,12 +557,11 @@ async function load() {
   try {
     let s: Season;
     try {
-      s = await getSeason(selectionFor(forecastPick.propertyId, forecastPick.cameraId));
+      s = await getSeason(pickedSelection());
     } catch (e) {
       // a camera or property this key may no longer see (or that was removed): back to all cameras
-      if (!(e instanceof HttpError && (e.status === 403 || e.status === 404) && (forecastPick.cameraId || forecastPick.propertyId !== undefined))) throw e;
-      forecastPick.propertyId = undefined;
-      forecastPick.cameraId = undefined;
+      if (!(e instanceof HttpError && (e.status === 403 || e.status === 404) && pickedSelection())) throw e;
+      clearPick();
       s = await getSeason(undefined);
     }
     season.value = s;
@@ -559,7 +573,7 @@ async function load() {
     settleDay();
     if (recentGroup.value !== 'all' && !recentSpotted.value.some((x) => x.group === recentGroup.value)) recentGroup.value = 'all';
     // the same server, key and cameras again (after a fix, or pull to refresh): the cards update in place
-    const from = `${pairing.value?.url}|${pairing.value?.token}|${forecastPick.propertyId ?? ''}|${forecastPick.cameraId ?? ''}`;
+    const from = `${pairing.value?.url}|${pairing.value?.token}|${JSON.stringify(pickedSelection() ?? null)}`;
     if (from !== shownFor) restart();
     shownFor = from;
   } catch (e) {
@@ -586,6 +600,7 @@ useRetryWhenBack(
 
 /** Forget what was shown: each visit starts afresh on this month (another key may be paired by now), nothing kept in memory. */
 function forget() {
+  mixing.value = false;
   viewer.value = null;
   closeSheets();
   fixes.reset();
@@ -663,7 +678,7 @@ async function refresh(ev: CustomEvent) {
         <!-- the forecast's one Cameras picker (the Forecast screen shows the same choice), at the top as on the web app -->
         <label v-if="cams.length >= 2" class="pick cams" data-test="cams">
           <span class="cam-word">Cameras:</span>
-          <select :value="camValue" aria-label="Cameras (the whole forecast follows this)" :title="camTitle" :class="{ picked: camPicked }" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
+          <select :value="mixing ? 'mix' : camValue" aria-label="Cameras (the whole forecast follows this)" :title="camTitle" :class="{ picked: camPicked }" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
             <option value="all">{{ camAll }}</option>
             <template v-for="g in camGroups" :key="g.label ?? '-'">
               <optgroup v-if="g.label" :label="g.label">
@@ -673,10 +688,13 @@ async function refresh(ev: CustomEvent) {
                 <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
               </template>
             </template>
+            <option v-if="cams.length > 2" value="mix">{{ forecastPick.mix ? camTitle : 'Pick cameras…' }}</option>
           </select>
         </label>
-        <div v-if="camPicked" class="camsnote" data-test="cams-note">
+        <CameraMix v-if="mixing" class="mixbox" :cameras="cams" :properties="season.properties" :selection="pickedSelection()" @pick="pickMix" @cancel="mixing = false" />
+        <div v-if="camPicked && !mixing" class="camsnote" data-test="cams-note">
           <span>Showing {{ camTitle }} only.</span>
+          <button v-if="forecastPick.mix" type="button" class="link" data-test="mix-change" @click="mixing = true">Change</button>
           <button type="button" class="link" data-test="all-cameras" @click="pickCameras('all')">Show all cameras</button>
         </div>
         <!-- the ways to look, each one tap: a range of days as one list (Last 14 days to start), or a month's calendar -->
@@ -829,6 +847,7 @@ async function refresh(ev: CustomEvent) {
             :covered="season.covered"
             :most="most"
             :what="what"
+            :people="peopleDays"
             @pick="pickDay"
             @month="(k) => goMonth(calMonth! + k)"
           />
@@ -836,12 +855,16 @@ async function refresh(ev: CustomEvent) {
                says there are photos, and the card below names the day it shows), like the server's web page (F8) -->
           <div class="legend" aria-label="Color key" data-test="legend">
             <span class="lrow"><span>Visits that day (red = busiest):</span><i v-for="l in legend" :key="l.q" :class="`q${l.q}`">{{ l.label }}</i></span>
-            <span class="lrow"><span><i class="gapkey" /> Gray = no photos those days</span></span>
+            <span class="lrow">
+              <span><i class="gapkey" /> Gray = no photos those days</span>
+              <span v-if="peopleShown" data-test="legend-people"><MdiIcon name="walk" :size="15" /> = someone was at a camera</span>
+            </span>
           </div>
 
           <div ref="panel" class="panel" data-test="day-panel">
             <template v-if="day && caption">
               <h3 class="paneltitle" data-test="day-title">{{ caption.title }}</h3>
+              <SeasonDayFacts class="dayfacts" :day="day" :season="season" :starts="cards.map((c) => c.start)" />
               <div v-if="spotted.length" class="daychips" role="group" aria-label="Animals spotted that day" data-test="pills">
                 <span class="lbl">Animals spotted:</span>
                 <UiChip :label="`All ${total}`" :active="group === 'all'" data-test="pill-all" @click="pickGroup('all')" />
@@ -1080,6 +1103,9 @@ async function refresh(ev: CustomEvent) {
 .pad-x {
   margin: 4px 16px 0;
 }
+.mixbox {
+  margin: 8px 16px 0;
+}
 .camsnote {
   display: flex;
   flex-wrap: wrap;
@@ -1175,6 +1201,9 @@ async function refresh(ev: CustomEvent) {
   color: var(--ch-ink);
 }
 .panel > .note {
+  margin: 6px 16px 0;
+}
+.dayfacts {
   margin: 6px 16px 0;
 }
 .near {

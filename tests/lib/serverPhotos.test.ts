@@ -101,10 +101,14 @@ describe('who sees what', () => {
 });
 
 describe('the season log', () => {
-  test('keeps only what the screen shows: no notes, locations, people, weather or feeder times', () => {
+  test('keeps only what the screen shows: no notes or locations; people at a camera as times only, and none for a share key', () => {
     const s = normalizeSeason(RAW);
     expect(s.cameras).toEqual({ 'cam-a': 'Water hole' });
-    expect(JSON.stringify(s)).not.toMatch(/secret note|people|feeder|lat|lon|12:00:00/);
+    expect(JSON.stringify(s)).not.toMatch(/secret note|"lat"|"lon"/);
+    expect(s.people).toEqual(['2026-11-14T12:00:00']);
+    expect(s.drops).toBeNull(); // no feeder in use
+    const guest = { ...RAW, people: [], feeder: null }; // the server sends a share key no people
+    expect([normalizeSeason(guest).people, normalizeSeason(guest).drops]).toEqual([[], null]);
     expect(s.log.turkey[0]).toEqual({ start: '2026-11-14T09:00:00', end: '2026-11-14T09:30:00', most: 4, cameras: ['cam-a'], photo: 13, confidence: 0.35, checked: false });
     expect(s.log.doe[0].checked).toBe(true);
     expect(s.log.doe[1].photo).toBeNull();
@@ -230,13 +234,14 @@ describe('the season log', () => {
     expect(cardTime(doe)).toBe('5:10 PM · 3 does at once');
   });
 
-  test('keeps the days, first and last photo, camera hours (no weather), properties and the server zone', () => {
+  test('keeps the days, first and last photo, camera hours, the weather and sun of each day, properties and the server zone', () => {
     const s = normalizeSeason({ ...RAW, first: '2026-11-14', last: '2026-11-15', properties: [{ property_id: 1, name: 'North lot', lat: 9 }], days: { '2026-11-14': [24, 50, 30, 5, 0.1, 40, '06:40', '17:10', 'Full'], bad: [1], '2026-11-15': 'x' } });
     expect(s.covered).toEqual({ '2026-11-14': 24 });
     expect([s.first, s.last, s.tz]).toEqual(['2026-11-14', '2026-11-15', 'America/Chicago']);
     expect(s.properties).toEqual([{ property_id: 1, name: 'North lot' }]);
     expect(s.cameraProperty).toEqual({ 'cam-a': 1 });
-    expect(JSON.stringify(s)).not.toMatch(/Full|"06:40"|"17:10"|lat/);
+    expect(JSON.stringify(s)).not.toMatch(/"lat"/);
+    expect(s.facts).toEqual({ '2026-11-14': { high: 50, low: 30, wind: 5, rain: 0.1, cloud: 40, sunrise: '06:40', sunset: '17:10', moon: 'full' } });
     expect(dayCounts(s)).toEqual({ visits: { '2026-11-14': 3, '2026-11-15': 1 }, photos: { '2026-11-14': 3 } });
     // no photos yet
     const none = normalizeSeason({ groups: [], log: {}, first: null, last: null });

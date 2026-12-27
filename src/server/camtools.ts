@@ -77,6 +77,14 @@ export function normalizeCopyCounts(raw: unknown): Record<string, { copies: numb
   return out;
 }
 
+/** Camera id -> how many photos the server has from it, and the newest one's time ('' when none). */
+export function normalizeSeen(raw: unknown): Record<string, { photos: number; last: string }> {
+  const out: Record<string, { photos: number; last: string }> = {};
+  for (const x of arr(obj(raw).cameras).map(obj))
+    if (camId(x.camera)) out[x.camera] = { photos: count(x.photos), last: typeof x.last_photo === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(x.last_photo) ? x.last_photo : '' };
+  return out;
+}
+
 export type Warning = { version: number; title: string; points: string[]; accept: string };
 export type Copy = { id: number; name: string; when: string; keptId: number; keptName: string };
 export type Copies = {
@@ -166,7 +174,7 @@ export function createCamToolsClient(base: string, http = { getJson, postJson, p
     saveView: async (camera: string, body: Record<string, unknown>) => normalizeViews(await http.putJson(at(`/api/v1/cameras/${enc(camera)}/view`), body, opts(60000))),
     status: async () => {
       const s = await http.getJson(at('/api/v1/status'), opts());
-      return { copies: normalizeCopyCounts(s), notices: normalizeNotices(s) };
+      return { copies: normalizeCopyCounts(s), seen: normalizeSeen(s), notices: normalizeNotices(s) };
     },
     copies: async (camera: string) => normalizeCopies(await http.getJson(at(`/web/api/admin/copies?camera=${enc(camera)}`), opts(120000))),
     deleteCopies: async (ids: number[], warning: Warning | null) => normalizeDeleted(await http.postJson(at('/web/api/admin/copies/delete'), { ids, warning: warning ? { accept: true, version: warning.version } : null }, opts(900000))),

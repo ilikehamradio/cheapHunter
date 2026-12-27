@@ -175,7 +175,7 @@ export const CLOCKS = [
 ] as const;
 export type Clock = (typeof CLOCKS)[number]['value'];
 
-export type Camera = { id: string; name: string; note: string; clock: Clock; propertyId: number | null; placed: boolean; spot: Spot | null; facing: number | null; fov: number | null; isDefault: boolean };
+export type Camera = { id: string; name: string; note: string; clock: Clock; propertyId: number | null; placed: boolean; spot: Spot | null; facing: number | null; fov: number | null; /** How far it notices animals, in meters; null: the server's usual */ range: number | null; /** Hours added to its photo times */ offset: number; isDefault: boolean };
 
 /** Which way a camera faces, picked from a list (degrees clockwise from north). */
 export const DIRECTIONS = [
@@ -199,9 +199,29 @@ export const WIDTHS = [
 ] as const;
 export const TYPICAL_FOV = 50;
 const degrees = (v: unknown, min: number, max: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null);
+/** How far it notices animals, picked from a list (meters; the server takes 3 to 150). */
+export const RANGES = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150].map((m) => ({ value: m, label: rangeLabel(m) }));
+function rangeLabel(m: number): string {
+  const ft = m * 3.28084;
+  return `${m} m (about ${ft < 20 ? Math.round(ft) : Math.round(ft / 5) * 5} ft)`;
+}
+/** What the server uses for a camera without its own distance (views.DEFAULT_RANGE_M). */
+export const USUAL_RANGE = 30;
+/** A camera clock that is off, as hours to add to its photo times ("Add 1 hour"); a value set elsewhere is kept. */
+export function offsetChoices(own: number): { value: number; label: string }[] {
+  const some = [0.25, 0.5, 0.75, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 24];
+  const all = [...some.map((h) => -h), 0, ...some];
+  if (!all.includes(own)) all.push(own);
+  return all.sort((a, b) => a - b).map((h) => ({ value: h, label: offsetLabel(h) }));
+}
+export function offsetLabel(h: number): string {
+  if (!h) return 'As on the photo';
+  const min = Math.round(Math.abs(h) * 60), hours = Math.floor(min / 60), rest = min % 60;
+  return `${h > 0 ? 'Add' : 'Take off'} ${[hours ? `${hours} hour${hours === 1 ? '' : 's'}` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ')}`;
+}
 /** The list for a picker, with the camera's own value added when it isn't one of the usual ones (set elsewhere). */
-export function withOwn<T extends { value: number; label: string }>(list: readonly T[], own: number | null): { value: number; label: string }[] {
-  return own === null || list.some((x) => x.value === own) ? [...list] : [...list, { value: own, label: `As set (${own}°)` }].sort((a, b) => a.value - b.value);
+export function withOwn<T extends { value: number; label: string }>(list: readonly T[], own: number | null, say = (v: number) => `As set (${v}°)`): { value: number; label: string }[] {
+  return own === null || list.some((x) => x.value === own) ? [...list] : [...list, { value: own, label: say(own) }].sort((a, b) => a.value - b.value);
 }
 /** The outline of what a camera sees, pointing up (north) before it is turned: as wide as fov, radius r. */
 export function cone(fov: number, r: number): string {
@@ -231,13 +251,15 @@ export function normalizeCameras(raw: unknown): Camera[] {
       spot: coord(c.lat, 90) !== null && coord(c.lon, 180) !== null && !(c.lat === 0 && c.lon === 0) ? { lat: c.lat, lon: c.lon } : null,
       facing: degrees(c.facing, 0, 359),
       fov: degrees(c.fov, 1, 360),
+      range: degrees(c.range_m, 3, 150),
+      offset: typeof c.offset_hours === 'number' && Math.abs(c.offset_hours) <= 24 ? c.offset_hours : 0,
       isDefault: c.default === true,
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
 
-export type CameraForm = { name: string; note: string; clock: string; propertyId: number | null; spot?: string; facing?: number | null; fov?: number | null; isDefault?: boolean };
+export type CameraForm = { name: string; note: string; clock: string; propertyId: number | null; spot?: string; facing?: number | null; fov?: number | null; range?: number | null; offset?: number; isDefault?: boolean };
 export function cameraPatch(c: Camera, f: CameraForm): { body: Record<string, unknown> } | { problem: string } {
   const body: Record<string, unknown> = {};
   const name = f.name.trim();
@@ -263,6 +285,15 @@ export function cameraPatch(c: Camera, f: CameraForm): { body: Record<string, un
     const v = f.fov === null ? null : degrees(f.fov, 1, 360);
     if (f.fov !== null && v === null) return { problem: 'Pick how wide it sees from the list.' };
     if (v !== c.fov) body.fov = v;
+  }
+  if (f.range !== undefined) {
+    const v = f.range === null ? null : degrees(f.range, 3, 150);
+    if (f.range !== null && v === null) return { problem: 'Pick how far it sees from the list.' };
+    if (v !== c.range) body.range_m = v;
+  }
+  if (f.offset !== undefined && f.offset !== c.offset) {
+    if (typeof f.offset !== 'number' || !(Math.abs(f.offset) <= 24)) return { problem: 'Pick how far off its clock is from the list.' };
+    body.offset_hours = f.offset;
   }
   return { body };
 }

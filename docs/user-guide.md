@@ -2201,8 +2201,8 @@ http. See the server's
 
 1. Tap **Forecast** on the toolbar.
 2. At the top, **Cameras:** picks what the whole forecast is for: everything (**All properties**, or **All
-   cameras** with one property), one property (**All cameras at West Fork**) or one camera. The Season log shows the
-   same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
+   cameras** with one property), one property (**All cameras at West Fork**), one camera, or, with more than 2 cameras, a mix: pick **Pick cameras…**,
+   check the ones you want and tap **Show**. The Season log shows the same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
    there's more than one to choose from.
 3. Tap a drop-down to change it.
 4. **When deer are moving** says how often deer (or the animal you picked) came lately, morning and evening, with the
@@ -2327,13 +2327,17 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
    after, or pick a month and a year from the two lists. **Back to this month** brings you back. A month marked
    **(none)** has no photos. Months after this one can't be picked.
 3. To see one camera or one property only, pick it in **Cameras:** at the top (the default is **All cameras**, or
-   **All properties** with more than one). It's the same choice as **Cameras:** on the forecast. **Show all cameras**
+   **All properties** with more than one). With more than 2 cameras, **Pick cameras…** lets you check several. It's the same choice as **Cameras:** on the forecast. **Show all cameras**
    goes back to all of them.
 4. Read the calendar: each square is a day, colored by its animal visits (the number at the bottom right; red =
    busiest). Today's date is in a dark circle. Striped gray means no photos for 3 days or more around that day (none
-   came in, or they haven't been added to the server yet). The line above sums up the month, for example "150 animal
+   came in, or they haven't been added to the server yet). A small walking figure marks a day when someone was at a
+   camera (a card pull, a refill). The line above sums up the month, for example "150 animal
    visits on 24 of 24 days the cameras were on in December 2026".
 5. Tap a day. Below the calendar, **Photos from** that day shows its visits. The day you picked has a thick outline.
+   Under the date: how long the cameras likely ran, the weather, sunrise and sunset, the moon, when someone was at a
+   camera, and the visits by hour, with shooting light and your feeder's drops marked below. Anything the server
+   doesn't know is left out.
 6. Under **Animals spotted:**, **All** is picked at first; tap an animal to see only its visits. **All** counts the
    visits the way the calendar does, and the heading over the cards adds them up, for example "3 deer visits · 1 other
    animal visit". A buck and a doe that came to the same camera together are one visit and one card, **Buck + Doe**;
@@ -2350,7 +2354,7 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
-![The visits from one day: Animals spotted with All picked, the heading in deer visits and other animal visits, and visit cards with times and cameras, one of them Buck + Doe](images/forecast-season-day.webp)
+![The visits from one day: how long the cameras ran, the weather, sun and moon, the visits by hour, Animals spotted with All picked, the heading in deer visits and other animal visits, and visit cards with times and cameras](images/forecast-season-day.webp)
 
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").

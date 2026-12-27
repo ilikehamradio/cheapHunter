@@ -22,7 +22,7 @@ import { confirmInsecure } from '../composables/insecurePrompt';
 import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
-  animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
+  animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, clearPick, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
   DowngradeBlocked, accuracyNote, fitHint, fitNote, takenDownSupported, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recentNote, recordNote, recordPeriod, windowPct, windowReason, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
@@ -30,7 +30,8 @@ import {
 import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
-import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
+import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick } from '../lib/cameraPick';
+import CameraMix from '../components/CameraMix.vue';
 import { chartDays, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
@@ -56,6 +57,8 @@ const properties = ref<ServerProperty[] | null>(null);
 const propertyId = toRef(forecastPick, 'propertyId');
 /** One camera picked within the property (or all properties); undefined: all of them. */
 const cameraId = toRef(forecastPick, 'cameraId');
+/** Several cameras checked one by one ("Pick cameras…"); undefined otherwise. */
+const mix = toRef(forecastPick, 'mix');
 const animal = ref<string>('');
 const status = ref<ServerStatus | null>(null);
 const logging = ref(false);
@@ -63,7 +66,7 @@ const logging = ref(false);
 const cause = ref<unknown>(null);
 const rechecking = ref(false);
 
-const selection = computed<Selection | undefined>(() => selectionFor(propertyId.value, cameraId.value));
+const selection = computed<Selection | undefined>(() => selectionFor(propertyId.value, cameraId.value, mix.value));
 /** Every camera this key can see, at every property: the Cameras picker shows when there's a choice to make. */
 const allCameras = computed(() => camerasIn(properties.value));
 /**
@@ -72,7 +75,7 @@ const allCameras = computed(() => camerasIn(properties.value));
  */
 const camGroups = computed(() => cameraPickGroups(properties.value ?? [], allCameras.value, propertyId.value));
 const camAll = computed(() => allLabel(camGroups.value));
-const camValue = computed(() => cameraPickValue(propertyId.value, cameraId.value));
+const camValue = computed(() => cameraPickValue(propertyId.value, cameraId.value, mix.value));
 const camPickShown = computed(() => allCameras.value.length > 1);
 const showActivity = computed(() => canSeeActivity(pairing.value));
 const fc = computed(() => result.value?.forecast ?? null);
@@ -240,7 +243,7 @@ const closeBubble = () => {
   gridGo.value = [];
 };
 /** A tap on a square picks it; a tap on the picked one again closes its bubble (✕ does too). */
-watch([animal, propertyId, cameraId], closeBubble);
+watch([animal, propertyId, cameraId, mix], closeBubble);
 const gridEl = ref<HTMLElement | null>(null);
 const dayEl = ref<HTMLElement | null>(null);
 /** A sit's card link by its hour and day ("See this morning ›", "See tomorrow morning ›", "See Saturday evening ›"). */
@@ -340,9 +343,8 @@ async function load() {
     keyRefused.value = false;
   } catch (e) {
     // a property that was deleted, or that this key may no longer see: back to everything
-    if (e instanceof HttpError && (e.status === 403 || e.status === 404) && (propertyId.value !== undefined || cameraId.value !== undefined)) {
-      propertyId.value = undefined;
-      cameraId.value = undefined;
+    if (e instanceof HttpError && (e.status === 403 || e.status === 404) && selection.value) {
+      clearPick();
       loading.value = false;
       return load();
     }
@@ -458,8 +460,7 @@ onIonViewWillEnter(async () => {
     shownFor = who;
     result.value = null;
     properties.value = null;
-    propertyId.value = undefined;
-    cameraId.value = undefined;
+    clearPick();
     status.value = null;
     err.value = null;
   }
@@ -470,6 +471,7 @@ onIonViewWillEnter(async () => {
     const pid = Number(q.property);
     propertyId.value = q.property !== undefined && Number.isInteger(pid) ? pid : undefined;
     cameraId.value = q.camera as string;
+    mix.value = undefined;
     result.value = null;
   }
   askedFor = asked;
@@ -495,10 +497,16 @@ async function refresh(ev: CustomEvent) {
 const multiProps = computed(() => !!properties.value && properties.value.length > 1);
 /** The Cameras picker changed: show that choice's saved copy at once, then load it. */
 async function pickCameras(v: string) {
+  if (v === 'mix') return void (mixing.value = true);
+  mixing.value = false;
   if (v === camValue.value) return;
-  const next = parseCameraPick(v, (c) => allCameras.value.find((x) => x.camera === c)?.property_id);
-  propertyId.value = next.propertyId;
-  cameraId.value = next.cameraId;
+  await pickMix(parseCameraPick(v, (c) => allCameras.value.find((x) => x.camera === c)?.property_id));
+}
+/** The checklist of cameras ("Pick cameras…") is open under the picker. */
+const mixing = ref(false);
+async function pickMix(next: Partial<typeof forecastPick>) {
+  mixing.value = false;
+  Object.assign(forecastPick, next);
   result.value = await cachedForecast(selection.value);
   pickAnimal();
   await load();
@@ -637,7 +645,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
       <div v-if="!keyRefused && (camPickShown || (fc && animals.length > 1))" class="pad filters" data-test="filters">
         <label v-if="camPickShown" class="filter cams" data-test="cams">
           <span class="cam-word">Cameras:</span>
-          <select :value="camValue" aria-label="Cameras (the whole forecast follows this)" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
+          <select :value="mixing ? 'mix' : camValue" aria-label="Cameras (the whole forecast follows this)" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
             <option value="all">{{ camAll }}</option>
             <template v-for="g in camGroups" :key="g.label ?? '-'">
               <optgroup v-if="g.label" :label="g.label">
@@ -647,8 +655,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
               </template>
             </template>
+            <option v-if="allCameras.length > 2" value="mix">{{ mix ? mixLabel(allCameras, mix) : 'Pick cameras…' }}</option>
           </select>
         </label>
+        <CameraMix v-if="mixing" class="mixbox" :cameras="allCameras" :properties="properties ?? []" :selection="selection" @pick="pickMix" @cancel="mixing = false" />
+        <button v-else-if="mix" type="button" class="mixchange" data-test="mix-change" @click="mixing = true">Change these cameras</button>
         <label v-if="fc && animals.length > 1" class="filter">
           <span class="filter-cap">Animal</span>
           <select v-model="animal" aria-label="Animal" data-test="pick-animal">
@@ -972,6 +983,20 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   flex-direction: row;
   align-items: center;
   gap: 8px;
+}
+.mixbox,
+.mixchange {
+  grid-column: 1 / -1;
+}
+.mixchange {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ch-brand-ink);
+  text-decoration: underline;
 }
 .cam-word {
   flex: none;

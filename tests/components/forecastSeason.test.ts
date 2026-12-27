@@ -62,8 +62,9 @@ function seasonFor(who: any) {
     first: data.first,
     last: data.last,
     days: data.days,
+    people: who.role === 'admin' ? data.people : [],
     properties: [{ property_id: 1, name: 'North lot' }],
-    cameras: [{ camera: 'cam-a', name: 'Water hole', property_id: 1 }, { camera: 'cam-b', name: 'Ridge', property_id: 1 }],
+    cameras: [{ camera: 'cam-a', name: 'Water hole', property_id: 1 }, { camera: 'cam-b', name: 'Ridge', property_id: 1 }, ...data.more],
     groups: ['deer_all', 'doe', 'buck', 'turkey'],
     names: { deer_all: 'All deer', buck: 'Buck', doe: 'Doe', turkey: 'Turkey' },
     log: { deer_all: data.deerAll ?? [...log.buck, ...log.doe], ...log },
@@ -76,7 +77,7 @@ const DAYS: Record<string, number[]> = Object.fromEntries(
     return [d, [i + 1 >= 10 && i + 1 <= 16 ? 24 : 0, 50, 30]];
   }),
 );
-const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]>, deerAll: null as any[] | null };
+const data = { first: '2026-11-10' as string | null, last: '2026-11-16' as string | null, days: DAYS as Record<string, number[]>, deerAll: null as any[] | null, people: [] as string[], more: [] as any[] };
 let calls: { url: string; init: any }[] = [];
 let offline = false;
 const made: string[] = [];
@@ -90,6 +91,8 @@ beforeEach(async () => {
   data.last = '2026-11-16';
   data.days = DAYS;
   data.deerAll = null;
+  data.people = [];
+  data.more = [];
   await Preferences.clear();
   forecastServer.loaded = false;
   forecastServer.pairing = null;
@@ -269,6 +272,43 @@ describe('admin', () => {
     await s.trigger('change');
     for (let i = 0; i < 4; i++) await flushPromises();
     for (const u of first) expect(revoked).toContain(u);
+  });
+
+  test('Pick cameras…: a mix asks the server for exactly those, names them, and one tap goes back to all', async () => {
+    data.more = [{ camera: 'cam-c', name: 'Creek', property_id: 1 }];
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    const s = w.find('[data-test="pick-cameras"]');
+    await s.setValue('mix');
+    expect(w.find('[data-test="camera-mix"]').exists()).toBe(true);
+    await w.find('[data-test="mix-cancel"]').trigger('click');
+    expect((s.element as HTMLSelectElement).value).toBe('all');
+    await s.setValue('mix');
+    expect(w.findAll('[data-test="camera-mix"] input').every((i) => !(i.element as HTMLInputElement).checked)).toBe(true); // from everything: none checked yet
+    await w.find('[data-test="mix-c-cam-a"]').setValue(true);
+    await w.find('[data-test="mix-c-cam-c"]').setValue(true);
+    calls = [];
+    await w.find('[data-test="camera-mix"]').trigger('submit');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(calls.some((c) => /\/season\?cameras=cam-a%2Ccam-c$/.test(c.url))).toBe(true);
+    expect(w.find('[data-test="cams-note"]').text()).toContain('Showing 2 cameras only.');
+    expect(forecastPick.mix).toEqual({ cameras: ['cam-a', 'cam-c'] });
+    await w.find('[data-test="all-cameras"]').trigger('click');
+    for (let i = 0; i < 4; i++) await flushPromises();
+    expect(forecastPick.mix).toBeUndefined();
+  });
+
+  test('days someone was at a camera are marked on the calendar and said on the day; without any, no key for it', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    let w = await show(ForecastSeasonPage);
+    expect(w.find('[data-test="legend-people"]').exists()).toBe(false);
+    data.people = ['2026-11-15T10:05:00'];
+    w = await show(ForecastSeasonPage);
+    expect(w.findAll('[data-test="cal-people"]')).toHaveLength(1);
+    expect(w.find('[data-d="2026-11-15"]').attributes('aria-label')).toContain('someone was at a camera');
+    expect(w.find('[data-test="legend-people"]').exists()).toBe(true);
+    expect(w.find('[data-test="day-people"]').text()).toBe('Someone was at a camera: 10:05 AM');
+    expect(w.find('[data-test="day-ran"]').text()).toContain('Camera likely on all day');
   });
 
   test('tap a photo: the viewer shows the full photo, swipes between that day\'s photos, closes with Back', async () => {

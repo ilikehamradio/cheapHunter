@@ -161,3 +161,28 @@ test.each([[{ status: 500, body: {} }, /The server had a problem/], [{ status: 2
   else expect(w.find('[data-test=cams-none]').exists()).toBe(true);
   expect(w.text()).not.toMatch(/NaN|undefined/);
 });
+
+test('a camera with a wrong clock and its own reach: both from lists, only the change is sent; a value set elsewhere is kept', async () => {
+  const cam = { ...cams()[0], offset_hours: 1.25, range_m: 33 };
+  answer = (c) => (c.path.endsWith('/cameras') ? { body: [cam] } : c.path.endsWith('/status') ? { body: { cameras: [{ camera: 'A', photos: 1200, last_photo: '2026-12-26T18:05:00' }, { camera: 7 }] } } : c.method === 'PATCH' ? { body: { ...cam, offset_hours: -1, range_m: 20 } } : undefined);
+  const w = mount(PlacesPage);
+  await flushPromises();
+  expect(w.find('[data-test=cam-A]').text()).toContain('1,200 photos, newest Dec 26, 6:05 PM');
+  await w.find('[data-test=cam-A]').trigger('click');
+  const chosen = (t: string) => { const el = w.find(`[data-test=${t}]`).element as HTMLSelectElement; return el.options[el.selectedIndex].text; };
+  expect(chosen('cam-offset')).toBe('Add 1 hour 15 min');
+  expect(chosen('cam-range')).toBe('33 m');
+  await w.find('[data-test=cam-offset]').setValue('-1');
+  await w.find('[data-test=cam-range]').setValue('20');
+  await w.find('[data-test=cam-form-A]').trigger('submit');
+  await flushPromises();
+  expect(writes()).toEqual([{ method: 'PATCH', path: '/api/v1/cameras/A', body: { offset_hours: -1, range_m: 20 } }]);
+  expect(w.find('[data-test=places-note]').text()).toContain('Its photo times are being worked out again');
+});
+
+test('adding a property says it is no place for details about people', async () => {
+  const w = mount(PlacesPage);
+  await flushPromises();
+  await w.find('[data-test=prop-add]').trigger('click');
+  expect(w.find('[data-test=prop-new-form]').text()).toContain('Don’t enter landowners’ names');
+});

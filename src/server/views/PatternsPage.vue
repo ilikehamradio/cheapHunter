@@ -10,9 +10,10 @@ import { computed, ref, shallowRef } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import { bestHours, createChfClient, normalizePatterns, oddsCards, oddsPct, oddsWhen, spanHours, type OddsCard, type Patterns } from '../../lib/chf/client';
-import { explainError, forecastPick, forecastServer, getForecast, selectionFor, selectionQuery } from '../../lib/forecastServer';
+import { clearPick, explainError, forecastPick, forecastServer, getForecast, pickedSelection, selectionQuery } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
-import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../../lib/cameraPick';
+import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick } from '../../lib/cameraPick';
+import CameraMix from '../../components/CameraMix.vue';
 import { cap, hourSpan, oddsWords, perDay } from '../../lib/plainWords';
 import { canSeeSeason, fmtClock, fmtDay, normalizeSeason, type Season } from '../../lib/serverPhotos';
 
@@ -31,7 +32,7 @@ async function load() {
   const mine = ++run;
   loading.value = true;
   error.value = '';
-  const sel = selectionFor(forecastPick.propertyId, forecastPick.cameraId);
+  const sel = pickedSelection();
   try {
     const client = createChfClient({ base: p.url, token: p.token });
     const [raw, fc] = await Promise.all([client.seasonRaw(selectionQuery(sel)), getForecast(sel).catch(() => null)]);
@@ -42,9 +43,8 @@ async function load() {
   } catch (e) {
     if (mine !== run) return;
     // a camera picked on another screen that this key can't see any more: back to all of them, once
-    if (e instanceof HttpError && (e.status === 403 || e.status === 404) && (forecastPick.cameraId || forecastPick.propertyId !== undefined)) {
-      forecastPick.propertyId = undefined;
-      forecastPick.cameraId = undefined;
+    if (e instanceof HttpError && (e.status === 403 || e.status === 404) && pickedSelection()) {
+      clearPick();
       return load();
     }
     error.value = explainError(e);
@@ -60,9 +60,18 @@ const cams = computed(() =>
 );
 const camGroups = computed(() => (season.value ? cameraPickGroups(season.value.properties, cams.value, forecastPick.propertyId) : []));
 const camAll = computed(() => allLabel(camGroups.value));
-const camValue = computed(() => cameraPickValue(forecastPick.propertyId, forecastPick.cameraId));
-const camTitle = computed(() => camGroups.value.flatMap((g) => g.opts).find((o) => o.value === camValue.value)?.title ?? camAll.value);
+const camValue = computed(() => cameraPickValue(forecastPick.propertyId, forecastPick.cameraId, forecastPick.mix));
+const camTitle = computed(() => (forecastPick.mix ? mixLabel(cams.value, forecastPick.mix) : null) ?? camGroups.value.flatMap((g) => g.opts).find((o) => o.value === camValue.value)?.title ?? camAll.value);
+/** The checklist of cameras ("Pick cameras…") is open under the picker. */
+const mixing = ref(false);
+function pickMix(p: Partial<typeof forecastPick>) {
+  mixing.value = false;
+  Object.assign(forecastPick, p);
+  void load();
+}
 function pickCameras(v: string) {
+  if (v === 'mix') return void (mixing.value = true);
+  mixing.value = false;
   if (v === camValue.value) return;
   Object.assign(forecastPick, parseCameraPick(v, (c) => season.value?.cameraProperty[c]));
   void load();
@@ -126,7 +135,7 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
         <p class="note">The whole season at a glance: when each animal shows up and what brings it in. From your own photos, not a promise.</p>
         <label v-if="cams.length >= 2" class="pick" data-test="cams">
           <span class="cam-word">Cameras:</span>
-          <select :value="camValue" :title="camTitle" aria-label="Cameras (the whole forecast follows this)" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
+          <select :value="mixing ? 'mix' : camValue" :title="camTitle" aria-label="Cameras (the whole forecast follows this)" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">
             <option value="all">{{ camAll }}</option>
             <template v-for="g in camGroups" :key="g.label ?? '-'">
               <optgroup v-if="g.label" :label="g.label">
@@ -136,8 +145,11 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
                 <option v-for="o in g.opts" :key="o.value" :value="o.value" :title="o.title">{{ o.label }}</option>
               </template>
             </template>
+            <option v-if="cams.length > 2" value="mix">{{ forecastPick.mix ? camTitle : 'Pick cameras…' }}</option>
           </select>
         </label>
+        <CameraMix v-if="mixing && season" class="mixbox" :cameras="cams" :properties="season.properties" :selection="pickedSelection()" @pick="pickMix" @cancel="mixing = false" />
+        <button v-else-if="forecastPick.mix" type="button" class="mixchange" data-test="mix-change" @click="mixing = true">Change these cameras</button>
 
         <div v-if="error" class="err" role="alert" data-test="patterns-error">
           <p>{{ error }}</p>
@@ -177,7 +189,7 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
 
             <template v-if="pat.groups.length">
               <h2 class="h">Time of day</h2>
-              <p class="note">When each animal shows up most, by hour. Darker = more visits.</p>
+              <p class="note">When each animal shows up most, by hour. The more visits, the darker; orange = its busiest.</p>
               <div class="grid">
                 <article v-for="g in pat.groups" :key="g" class="card" data-test="tod-row">
                   <div class="two">
@@ -232,6 +244,19 @@ const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
+}
+.mixbox,
+.mixchange {
+  margin: 0 0 12px;
+}
+.mixchange {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ch-brand-ink);
+  text-decoration: underline;
 }
 .cam-word {
   font-weight: 600;

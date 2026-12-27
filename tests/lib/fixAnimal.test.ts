@@ -20,6 +20,9 @@ const season = (): Season => ({
   first: '2026-11-14',
   last: '2026-11-14',
   covered: {},
+  facts: {},
+  people: [],
+  drops: null,
   tz: 'UTC',
 });
 const pick = (label: string, group: FixPick['group'] = 'animal', count?: number): FixPick => ({ target: { photo_id: 1 }, label, group, name: label[0].toUpperCase() + label.slice(1), ...(count ? { count } : {}) });

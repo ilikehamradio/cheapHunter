@@ -10,8 +10,8 @@ disclaimers: forecast-limits, regs, weather-credit
 ---
 1. Tap **Forecast** on the toolbar.
 2. At the top, **Cameras:** picks what the whole forecast is for: everything (**All properties**, or **All
-   cameras** with one property), one property (**All cameras at West Fork**) or one camera. The Season log shows the
-   same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
+   cameras** with one property), one property (**All cameras at West Fork**), one camera, or, with more than 2 cameras, a mix: pick **Pick cameras…**,
+   check the ones you want and tap **Show**. The Season log shows the same choice. Under it, **Animal** picks, e.g., **Any deer**, **Buck** or **Turkey**. Each shows only when
    there's more than one to choose from.
 3. Tap a drop-down to change it.
 4. **When deer are moving** says how often deer (or the animal you picked) came lately, morning and evening, with the

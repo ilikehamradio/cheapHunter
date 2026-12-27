@@ -47,6 +47,22 @@ export type SeasonVisit = {
   cardKey?: string;
 };
 
+/** A day's own facts, each null when not known. */
+export type DayFacts = {
+  high: number | null;
+  low: number | null;
+  /** Strongest wind, mph. */
+  wind: number | null;
+  /** Inches. */
+  rain: number | null;
+  /** Percent. */
+  cloud: number | null;
+  /** "07:15", the server's wall clock */
+  sunrise: string | null;
+  sunset: string | null;
+  moon: string | null;
+};
+
 export type Season = {
   /** Animal groups, most important first (deer kinds, then the rest). "deer_all" adds the deer kinds up. */
   groups: string[];
@@ -62,9 +78,15 @@ export type Season = {
   last: string | null;
   /**
    * Per day, the hours the server counts as "camera likely on" (inside stretches with a photo at least every 3 days).
-   * 0 marks a day with no photos for 3 days or more around it. The server's weather for the day is left out.
+   * 0 marks a day with no photos for 3 days or more around it.
    */
   covered: Record<string, number>;
+  /** Per day: that day's weather, sun and moon at the first property picked, as far as the server knows them. */
+  facts: Record<string, DayFacts>;
+  /** When someone was at a camera (the owner's own log only; a share key never gets these). Local times. */
+  people: string[];
+  /** The feeder's drops on the owner's record, or null: clock hours (0–23), from this day on ('' = always). */
+  drops: { hours: number[]; since: string } | null;
   /** The server's time zone, for "today" on its wall clock (the log's days are its days). */
   tz: string | null;
 };
@@ -77,7 +99,7 @@ const GUESS_SOURCES = ['model', 'zero-shot'];
 
 /**
  * Only what the screen shows is kept: times, counts, camera ids and names, the photo id and how sure the label is.
- * Everything else (weather, feeder times, notes, people at the camera, locations) is dropped here.
+ * Everything else (notes, clocks, locations) is dropped here.
  */
 export function normalizeSeason(raw: any): Season {
   if (!raw || typeof raw !== 'object') throw new Error("The server sent something that isn't a season log.");
@@ -112,10 +134,23 @@ export function normalizeSeason(raw: any): Season {
     .map((p: any) => ({ property_id: p.property_id as number, name: typeof p.name === 'string' && p.name ? p.name : `Property ${p.property_id}` }));
   const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
   const covered: Record<string, number> = {};
+  const facts: Record<string, DayFacts> = {};
+  const within = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && v >= lo && v <= hi ? v : null);
+  const hhmm = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
   for (const [d, v] of Object.entries(raw.days && typeof raw.days === 'object' ? raw.days : {}))
-    if (isDay(d) && Array.isArray(v)) covered[d] = num(v[0]) ?? 0;
+    if (isDay(d) && Array.isArray(v)) {
+      covered[d] = num(v[0]) ?? 0;
+      facts[d] = {
+        high: within(v[1], -100, 150), low: within(v[2], -100, 150), wind: within(v[3], 0, 250), rain: within(v[4], 0, 100), cloud: within(v[5], 0, 100),
+        sunrise: hhmm(v[6]), sunset: hhmm(v[7]), moon: typeof v[8] === 'string' && /^[A-Za-z ]{3,30}$/.test(v[8]) ? v[8].toLowerCase() : null,
+      };
+    }
+  const people = [...new Set((Array.isArray(raw.people) ? raw.people : []).filter(isTs) as string[])].sort();
+  const f = raw.feeder && typeof raw.feeder === 'object' && raw.feeder.enabled === true ? raw.feeder : null;
+  const dropHours = [...new Set((Array.isArray(f?.times) ? f.times : []).map(hhmm).filter(Boolean).map((t: any) => Number(t.slice(0, 2))) as number[])].sort((a, b) => a - b);
+  const drops = dropHours.length ? { hours: dropHours, since: isDay(f.since) ? f.since : '' } : null;
   const first = isDay(raw.first) ? raw.first : null;
-  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, covered, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null };
+  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, covered, facts, people, drops, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null };
 }
 
 /** The season log for a selection, fetched only when asked. Not saved on the phone. */
