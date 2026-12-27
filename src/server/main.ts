@@ -10,6 +10,7 @@ import ServerApp from './ServerApp.vue';
 import { startHost } from './host';
 import { router, setupGate } from './router';
 import { bootFailedHtml } from './bootFailed';
+import { fetchMainScreens, watchLoading } from './loading';
 import { loadLook } from './look';
 
 import '@ionic/vue/css/core.css';
@@ -33,8 +34,10 @@ async function boot() {
   if (state.kind === 'setup') setupGate.needed = true; // no owner yet: every address opens first-run setup
   const app = createApp(ServerApp).use(IonicVue, { mode: 'md' }).use(router);
   if (state.kind === 'signin' && state.message) sessionStorage.setItem('chf-next-msg', state.message);
+  watchLoading(router);
   await router.isReady();
   app.mount('#app');
+  setTimeout(() => fetchMainScreens(router), 1500);
 }
 
 boot().catch((e) => {
