@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import license from 'rollup-plugin-license';
 import { defineConfig } from 'vitest/config';
+import { safeStore } from './scripts/build/safeStore';
 import { serviceWorker, THIRD_PARTY_FILE } from './scripts/build/serviceWorker';
 
 /** Ionic's custom-element modules (they only define components when the code that uses one asks). */
@@ -13,6 +14,7 @@ export default defineConfig({
   base: process.env.WEB_BASE || '/',
   plugins: [
     vue(),
+    safeStore(),
     serviceWorker(),
     license({
       thirdParty: {

@@ -261,6 +261,7 @@ const featureSub = (f: LandHit) =>
   min-width: 0;
 }
 .rt {
+  line-height: 1.35; /* room for g, y, p: the cut hides anything below the line */
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
