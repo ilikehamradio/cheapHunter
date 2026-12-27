@@ -80,6 +80,18 @@ export function outline(box: Area, area: Area): Record<'left' | 'top' | 'right' 
   };
 }
 
+/**
+ * An animal that's small in the picture gets a close-up beside it, on the side with more room, never over the animal.
+ * wide: its share of the picture's width. null: large enough to judge as it is.
+ */
+export function closeUp(box: Area, area: Area): { side: 'left' | 'right'; wide: number } | null {
+  const w = box.w / area.w,
+    left = (box.x - area.x) / area.w,
+    right = 1 - left - w;
+  if (w >= 0.22 || box.h / area.h >= 0.5) return null;
+  return { side: left >= right ? 'left' : 'right', wide: Math.min(0.46, Math.max(left, right) - 0.03) };
+}
+
 /** Do two boxes overlap? An answer written in full on one that overlaps the asked one would cover that animal. */
 export const touching = (a: Area, b: Area): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 

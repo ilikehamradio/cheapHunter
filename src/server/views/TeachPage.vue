@@ -20,7 +20,7 @@ import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
 import { plural } from '../camtools';
 import { advice, barWidth, BUTTONS, createTeachClient, headLine, nameOf, otherCounts, type Crop, type Teach } from '../teach';
-import { arrange, drawn, hit, nextOf, outline, touching, whenOf, type Area, type Item } from '../teachPhoto';
+import { arrange, closeUp, drawn, hit, nextOf, outline, touching, whenOf, type Area, type Item } from '../teachPhoto';
 
 /** Photos asked for at once; as many in a row that can't be opened, and it stops and says so. */
 const BATCH = 6;
@@ -70,6 +70,14 @@ const others = computed(() => (t.value ? otherCounts(t.value) : ''));
 const cur = computed(() => p.value?.cur ?? null);
 const canAnswer = computed(() => !!cur.value && seen.value);
 const boxes = computed(() => (p.value?.area && seen.value ? drawn(p.value.items, p.value.cur) : []));
+/** The asked animal close up, when it's small in the photo; nearOk: its picture is in (no picture, no close-up). */
+const near = computed(() => {
+  const c = cur.value,
+    a = p.value?.area;
+  const at = c?.box && a && seen.value ? closeUp(c.box, a) : null;
+  return at && { id: c!.id, url: api.nearUrl(c!.id), style: { [at.side]: '4px', width: `${(100 * at.wide).toFixed(2)}%` } };
+});
+const nearOk = ref(0);
 const which = computed(() => (cur.value && p.value!.n > 1 ? `Animal ${cur.value.k} of ${p.value!.n} in this photo` : ''));
 const said = (label: string) => (label === 'skip' ? 'Skipped' : nameOf(label));
 
@@ -391,14 +399,15 @@ function pick(c: Item) {
 }
 let viewer: ImageZoom | null = null;
 /** The whole photo, large, to zoom in: it opens on the picture that's here, and the whole one takes its place. */
-function whole(photo: Photo) {
+function whole(photo: Photo, close = false) {
   viewer?.close();
-  const v = openImageZoom(photo.url, 'The whole photo', { history: true, onClose: () => (viewer = null) });
+  const id = photo.cur?.id ?? photo.crop.id;
+  const v = openImageZoom(close ? api.nearUrl(id) : photo.url, close ? 'The outlined animal, close up' : 'The whole photo', { history: true, onClose: () => (viewer = null) });
   viewer = v;
   const im = new Image();
   im.onload = () => v.isOpen() && v.show(im.src);
-  im.onerror = () => v.isOpen() && (note.value = 'The whole photo can’t be opened right now.');
-  im.src = api.wholeUrl(photo.cur?.id ?? photo.crop.id);
+  im.onerror = () => v.isOpen() && (note.value = `${close ? 'The close-up' : 'The whole photo'} can’t be opened right now.`);
+  im.src = close ? api.nearUrl(id, true) : api.wholeUrl(id);
 }
 
 const trainNote = ref('');
@@ -465,6 +474,9 @@ async function revert() {
                   <span v-if="b.done" class="ans">✓{{ cur?.box && touching(b.box!, cur.box) ? '' : ` ${said(b.label)}` }}</span>
                 </button>
               </template>
+              <button v-if="near" v-show="nearOk === near.id" :key="near.id" type="button" class="near" :style="near.style" aria-label="Close-up of the outlined animal. See it large" data-test="teach-near" @click.stop="whole(p, true)">
+                <img :src="near.url" alt="" draggable="false" @load="nearOk = near.id" @error="nearOk = 0" />
+              </button>
             </div>
             <span v-if="!seen" class="wait" role="status" data-test="teach-loading"><span class="spin" aria-hidden="true" /> Loading the photo…</span>
           </div>
@@ -653,6 +665,31 @@ async function revert() {
   border: 3px solid #ffd24a;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
   pointer-events: none;
+}
+/* the outlined animal close up, when it's small in the photo: the same yellow, on the side away from it */
+.near {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  padding: 0;
+  aspect-ratio: 1;
+  max-height: calc(100% - 8px);
+  overflow: hidden;
+  border: 3px solid #ffd24a;
+  border-radius: 6px;
+  background: #111;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7);
+  cursor: zoom-in;
+}
+.near img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.near:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
 }
 .ans {
   position: absolute;

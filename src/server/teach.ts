@@ -146,6 +146,8 @@ export function createTeachClient(base: string, http: TeachHttp = { getJson, pos
   return {
     /** The whole photo, large, with the animal outlined by the server (an older one sends its close-up). */
     wholeUrl: (id: number) => `${root}/crop/${id}?view=photo`,
+    /** One animal close up, not outlined: a small square, or large. */
+    nearUrl: (id: number, large = false) => `${root}/crop/${id}?${large ? 'outline=0' : 'view=small'}`,
     /**
      * An animal's picture in memory. `clean`: every animal of its photo in view and no outline drawn (the page draws
      * them); else the close-up, outlined by the server. An answer that isn't a picture is an error.

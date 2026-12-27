@@ -178,6 +178,27 @@ describe('Teach: answers and the picture', () => {
 
 describe('Teach: several animals in a photo', () => {
   const five = (): Box[] => [{ id: 1, photo: 7, x: 0.5 }, { id: 2, photo: 7, x: 0.1 }, { id: 3, photo: 7, x: 0.3 }, { id: 4, photo: 7, x: 0.7 }, { id: 5, photo: 7, x: 0.85 }, { id: 9, photo: 8 }];
+  test('a small animal gets a close-up once its picture is in; it follows the outline, opens large and saves nothing', async () => {
+    boxes = [{ id: 1, photo: 1, x: 0.1 }, { id: 2, photo: 1, x: 0.8 }];
+    await start();
+    const img = () => $('near').find('img');
+    expect(img().attributes('src')).toMatch(/\/crop\/1\?view=small$/);
+    expect(($('near').element as HTMLElement).style.display).toBe('none');
+    await img().trigger('load');
+    expect(($('near').element as HTMLElement).style.display).toBe('');
+    expect(($('near').element as HTMLElement).style.right).toBe('4px'); // the animal is on the left
+    await $('near').trigger('click', { detail: 1 });
+    expect(document.querySelector('[alt="The outlined animal, close up"]')).not.toBeNull();
+    expect(labels()).toEqual([]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    await tap('doe');
+    expect(img().attributes('src')).toMatch(/\/crop\/2\?view=small$/);
+    expect(($('near').element as HTMLElement).style.left).toBe('4px');
+    await img().trigger('error');
+    expect(($('near').element as HTMLElement).style.display).toBe('none');
+    expect(off('buck')).toBe(false);
+  });
   test('the same photo stays until all are answered: the picked one, then left to right; then the next photo', async () => {
     boxes = five();
     await start();
