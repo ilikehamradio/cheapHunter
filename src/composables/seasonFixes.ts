@@ -9,6 +9,7 @@
 import { reactive, type Ref } from 'vue';
 import { applyFixLocally, canRetryFix, queueFix, whyNotSaved, type Correction, type FixPick, type FixPlace } from '../lib/fixAnimal';
 import type { Season } from '../lib/serverPhotos';
+import { cancelSame } from '../lib/sameThing';
 import { toast } from './dialogs';
 
 type Waiting = { key: string; at: FixPlace; pick: FixPick };
@@ -39,6 +40,7 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
 
   function fix(key: string, at: FixPlace, pick: FixPick, hooks?: FixHooks) {
     if (!season.value) return;
+    cancelSame();
     if (!waiting.length) base = season.value;
     const w: Waiting = { key, at, pick };
     waiting.push(w);
@@ -78,6 +80,7 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
   /** The screen starts over (another day's log, the screen left): forget the fixes' bookkeeping. */
   function reset() {
     era++;
+    cancelSame();
     waiting = [];
     base = null;
     saving.clear();

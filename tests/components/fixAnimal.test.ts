@@ -85,7 +85,7 @@ let calls: { url: string; init: any }[] = [];
 let offline = false;
 /** hold: POSTs wait until released (to look at the screen while a fix is being saved); fail: they answer 500. */
 /** look: what the server says a fix would change (null: a server without it); choices: its picker; status, detail: how a POST fails. */
-const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], same: null as any, cleared: [] as any[], fail: false, hold: null as null | Promise<void> };
+const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], same: null as any, offers: null as null | any[], cleared: [] as any[], fail: false, hold: null as null | Promise<void> };
 let release = () => {};
 const holdPosts = () => (fix.hold = new Promise<void>((r) => (release = r)));
 const CHOICES = ['buck', 'doe', 'deer', 'fawn', 'raccoon', 'turkey', 'coyote', 'none', 'other', 'person', 'vehicle'].map((l) => ({ label: l, name: l === 'none' ? 'No animal' : l === 'other' ? 'Something else' : l === 'deer' ? 'Deer (not sure if buck or doe)' : l[0].toUpperCase() + l.slice(1), group: ['buck', 'doe', 'deer', 'fawn'].includes(l) ? 'deer' : 'animal' }));
@@ -129,7 +129,7 @@ beforeEach(async () => {
   fix.old = false;
   LOG = startLog();
   fix.saved.length = 0;
-  fix.look = fix.choices = fix.same = null;
+  fix.look = fix.choices = fix.same = fix.offers = null;
   fix.cleared.length = 0;
   fix.status = 500;
   fix.detail = 'disk full';
@@ -187,8 +187,12 @@ beforeEach(async () => {
           if (!LOG[t.group].length) delete LOG[t.group];
           if (!['none', 'person', 'vehicle'].includes(body.label)) (LOG[body.label] ??= []).push([...v.slice(0, 6), 'checked', v[7]]);
         }
-        return res(201, { correction_id: fix.saved.length, label: body.label, name: 'Doe', photos: 1, boxes: 1, undone: false, ...(fix.same ? { same: fix.same } : {}), message: 'Saved: this photo now counts as doe. The server learns from it: photos that look like this one get checked again in the background.' });
+        return res(201, { correction_id: fix.saved.length, label: body.label, name: 'Doe', photos: 1, boxes: 1, undone: false, ...(fix.same ? { same: fix.same } : {}), ...(fix.offers ? { same_id: fix.saved.length } : {}), message: 'Saved: this photo now counts as doe. The server learns from it: photos that look like this one get checked again in the background.' });
       }
+    }
+    if (u.pathname.startsWith('/api/v1/objects/offers/')) {
+      const a = fix.offers!.length > 1 ? fix.offers!.shift() : fix.offers![0];
+      return a === 'fail' ? res(500, {}) : res(200, a);
     }
     if (u.pathname.startsWith('/api/v1/objects/')) {
       fix.cleared.push([init.method, u.pathname, init.body ? JSON.parse(init.body).det_ids : undefined]);
@@ -678,6 +682,73 @@ describe('after Not an animal: more photos of the same thing', () => {
     const w = await none(same);
     expect(fix.saved).toHaveLength(1);
     expect(w.find('[data-test="same"]').exists()).toBe(false);
+  });
+
+  describe('looked for behind the save (same_id)', () => {
+    const asks = () => calls.filter((c) => c.url.includes('/objects/offers/')).length;
+    const W = { state: 'working' };
+    const R = { state: 'ready', same: { total: 1, photos: [ph(1)] } };
+    const wait = async (s: number) => {
+      for (let i = 0; i < s; i++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        await flushPromises();
+      }
+    };
+    const start = async (offers: any[]) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      fix.offers = offers;
+      const w = await none(null);
+      expect(fix.saved).toHaveLength(1);
+      expect(w.find('[data-test="same"]').exists()).toBe(false);
+      return w;
+    };
+
+    test('asked every second; shown when it is ready, then not asked again', async () => {
+      const w = await start([W, W, R]);
+      await wait(2);
+      expect(w.find('[data-test="same"]').exists()).toBe(false);
+      await wait(1);
+      expect(w.get('[data-test="same"]').text()).toContain('1 more photo may show the same thing');
+      await wait(5);
+      expect(asks()).toBe(3);
+    });
+
+    test.each([
+      ['never ready', [W], 20],
+      ['nothing found', [{ state: 'none' }], 1],
+      ['a server that fails', ['fail'], 1],
+      ['junk', [{ state: 'ready', same: 'x' }], 1],
+    ])('%s: nothing is shown and nothing is said', async (_n, offers, n) => {
+      const w = await start(offers as any[]);
+      await wait(25);
+      expect(asks()).toBe(n);
+      expect(w.find('[data-test="same"]').exists()).toBe(false);
+      expect(nav.toasts).toEqual([]);
+    });
+
+    test('another day, or leaving the screen: not shown there, and not asked for any more', async () => {
+      const w = await start([W, R]);
+      await wait(1);
+      await tapDay(w, '2026-11-15');
+      await wait(5);
+      expect(asks()).toBe(1);
+      expect(w.find('[data-test="same"]').exists()).toBe(false);
+    });
+
+    test('another fix ends the wait for the one before', async () => {
+      const w = await start([W]);
+      await wait(1);
+      await w.findAll('[data-test="fix-open"]')[0].trigger('click');
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(0);
+      let go = () => {};
+      fix.hold = new Promise<void>((r) => (go = r));
+      await w.get('[data-test="fix-sheet"] [data-label="doe"]').trigger('click');
+      const n = asks();
+      await wait(5);
+      expect(asks()).toBe(n);
+      go();
+    });
   });
 
   test('in the viewer: under the photo; Back closes the offer first', async () => {

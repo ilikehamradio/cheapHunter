@@ -41,8 +41,10 @@ export type Correction = {
   boxes: number;
   undone: boolean;
   message: string;
-  /** After "Not an animal": older photos that may show the same thing. */
+  /** After "Not an animal": older photos that may show the same thing (only when the server knew them at once). */
   same?: SameOffer;
+  /** Or what to ask for them with, while the server looks for them (lib/sameThing.ts waitForSame). */
+  sameId?: number;
 };
 
 /** The server is older than "Wrong animal?" (it answered 404 on the choices). */
@@ -83,6 +85,7 @@ export function normalizeCorrection(raw: any): Correction {
     undone: !!raw.undone,
     message: str(raw.message) ? raw.message : raw.undone ? 'Back to the computer’s guess.' : 'Saved.',
     ...(same ? { same } : {}),
+    ...(Number.isInteger(raw.same_id) && raw.same_id > 0 ? { sameId: raw.same_id } : {}),
   };
 }
 

@@ -1,10 +1,10 @@
 /**
- * Things that aren't animals: after a fix to "Not an animal", the server's answer lists older photos of that camera that
- * may show the same stump or salt block (`same`). The owner looks at them and picks which to clear; an Undo puts them
+ * Things that aren't animals: after a fix to "Not an animal", the server looks for older photos of that camera that may
+ * show the same stump or salt block, behind the saved fix; the app asks for them (`same_id`) for a while. The owner looks at them and picks which to clear; an Undo puts them
  * back. Admin key only, the owner's own server only; servers without it send nothing and nothing is shown.
  */
 import { adminRequest } from './forecastServer';
-import { deleteJson, postJson } from './platform/http';
+import { deleteJson, getJson, postJson } from './platform/http';
 
 const TIMEOUT = 20000;
 
@@ -19,6 +19,39 @@ export function normalizeSame(raw: any): SameOffer | null {
     .filter((x: any) => x && id(x.det_id) && id(x.photo_id) && id(x.object_id) && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(String(x.ts)) && !seen.has(x.det_id) && seen.add(x.det_id))
     .map((x: any) => ({ det_id: x.det_id, photo_id: x.photo_id, object_id: x.object_id, ts: x.ts, sure: x.sure === true }));
   return photos.length ? { total: Math.max(photos.length, Number.isInteger(raw.total) ? raw.total : 0), photos } : null;
+}
+
+const EVERY = 1000;
+const TRIES = 20;
+/** The newest fix's: the wait for the one before ends. */
+let asked = 0;
+/** Another fix is on its way: no offer any more for the one before. */
+export const cancelSame = () => void asked++;
+
+/**
+ * What the server offers after a fix to "Not an animal": in its answer already, or asked for every second, for 20 at
+ * most. Null, quietly, when there's nothing, it takes too long, the server can't say, another fix came, or the owner
+ * left the screen (still).
+ */
+export async function waitForSame(r: { same?: SameOffer; sameId?: number }, still: () => boolean): Promise<SameOffer | null> {
+  const mine = ++asked;
+  const on = () => mine === asked && still();
+  if (r.same) return on() ? r.same : null;
+  if (!r.sameId) return null;
+  const end = Date.now() + EVERY * TRIES;
+  try {
+    while (Date.now() < end) {
+      await new Promise((done) => setTimeout(done, EVERY));
+      if (!on()) return null;
+      const q = await adminRequest(`/objects/offers/${r.sameId}`);
+      const a = await getJson(q.url, { headers: q.headers, timeoutMs: 5000 });
+      if (!on()) return null;
+      if (a?.state !== 'working') return a?.state === 'ready' ? normalizeSame(a.same) : null;
+    }
+  } catch {
+    /* only an offer: the fix is saved */
+  }
+  return null;
 }
 
 /**
