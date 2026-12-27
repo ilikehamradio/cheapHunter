@@ -2285,7 +2285,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
    on the days you were looking at, and dates before the first photo or after today can't be picked.
 4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the
-   same way as the calendar, so the numbers match. Tap an animal to see only its visits.
+   same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
+   calendar; **All** brings every animal back.
 5. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
    camera and how sure the computer is. In the Android app, tap a photo to see it full size. A long range shows more
    cards as you scroll.
@@ -2318,7 +2319,7 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ### Look back through the season log
 
-*On the forecast, tap Season log, then Calendar. Pick a month (this month to start), then tap a day to see its photos. It opens on Last 14 days; photos show in the Android app only.*
+*On the forecast, tap Season log, then Calendar. Pick a month (this month to start), then tap an animal or a day. It opens on Last 14 days; photos show in the Android app only.*
 
 1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
    opens on **Last 14 days** ([see the last 14 days, or any range](#see-the-last-14-days-or-any-range-of-days)). Tap **Calendar** at the
@@ -2329,15 +2330,18 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 3. To see one camera or one property only, pick it in **Cameras:** at the top (the default is **All cameras**, or
    **All properties** with more than one). It's the same choice as **Cameras:** on the forecast. **Show all cameras**
    goes back to all of them.
-4. Read the calendar: each square is a day, colored by its animal visits (the number at the bottom right; red =
-   busiest). Today's date is in a dark circle. Striped gray means no photos for 3 days or more around that day (none
-   came in, or they haven't been added to the server yet). The line above sums up the month, for example "150 animal
-   visits on 24 of 24 days the cameras were on in December 2026".
-5. Tap a day. Below the calendar, **Photos from** that day shows its visits. The day you picked has a thick outline.
-6. Under **Animals spotted:**, **All** is picked at first; tap an animal to see only its visits. **All** counts the
-   visits the way the calendar does, and the heading over the cards adds them up, for example "3 deer visits · 1 other
-   animal visit". A buck and a doe that came to the same camera together are one visit and one card, **Buck + Doe**;
-   the **Buck** and **Doe** pills still count it under each.
+4. **Animals spotted:** lists what came that month, most visits first (**More** shows the rest). **All** is picked at
+   first. Tap an animal, and everything below it counts that animal only: the calendar's numbers and colors, the line
+   above it and the photos of the day you pick. Your pick stays as you change days, months and ranges. Tap **All** to see
+   every animal again.
+5. Read the calendar: each square is a day, colored by its visits (the number at the bottom right; red = busiest). A
+   plain **0** means a camera was on but the animal didn't come. Striped gray means no photos for 3 days or more around
+   that day (none came in, or they haven't been added to the server yet). Today's date is in a dark circle. The line
+   above sums up the month, for example "23 doe visits on 11 of the 24 days a camera was on in December 2026".
+6. Tap a day. Below the calendar, **Photos from** that day shows its visits. The day you picked has a thick outline.
+   With **All**, the heading over the cards adds them up, for example "3 deer visits · 1 other animal visit". A buck and
+   a doe that came to the same camera together are one visit and one card, **Buck + Doe**; **Buck** and **Doe** still
+   each count it.
 7. Each visit is a card with its time and camera, and "7 raccoons at once" when several came together. Its badge
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
    **Checked by you** when you checked or [fixed](#fix-a-wrong-animal) it. A screen reader also reads the percent. Android app: tap a photo to see
@@ -2348,12 +2352,15 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 9. For visits across days, newest first, tap **Last 7 days**, **Last 14 days**, **Last 30 days**, **Whole season**
    or **Custom** next to **Calendar** at the top ([see the last 14 days, or any range](#see-the-last-14-days-or-any-range-of-days)).
 
-![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, and a calendar of the month with one colored square per day](images/forecast-season.webp)
+![Season log: the Cameras picker on All properties at the top, the month and year pickers, This month, Animals spotted with All picked, and a calendar of the month with one colored square per day](images/forecast-season.webp)
 
-![The visits from one day: Animals spotted with All picked, the heading in deer visits and other animal visits, and visit cards with times and cameras, one of them Buck + Doe](images/forecast-season-day.webp)
+![Doe picked under Animals spotted: each day's number counts does only, with a 0 on days without one, and the line above the calendar says how many days they came](images/forecast-season-animal.webp)
+
+![The visits from one day: the heading in deer visits and other animal visits, and visit cards with times and cameras, one of them Buck + Doe](images/forecast-season-day.webp)
 
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").
+- The animal you picked didn't come that day? It says so (for example "No doe on this day"), with **All animals** right there.
 - "No animal photos found" means none came in for that day. The cameras may still have been running.
 - A month with no photos says so ("No photos came in this month, or they haven't been added to the server yet") and
   offers buttons to the nearest months that have some.
