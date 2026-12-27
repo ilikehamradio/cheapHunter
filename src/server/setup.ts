@@ -61,6 +61,8 @@ export type SetupInfo = {
   /** The server reads a folder of its own (nothing connected yet). */
   local: boolean;
   spotsAnimals: boolean;
+  /** Ask about a drive for the photos: only on a Raspberry Pi, or with a drive plugged in. */
+  askDrive: boolean;
   finished: boolean;
 };
 export function normalizeSetupInfo(raw: unknown): SetupInfo {
@@ -80,6 +82,7 @@ export function normalizeSetupInfo(raw: unknown): SetupInfo {
     source,
     local: source.startsWith('local:'),
     spotsAnimals: r.detector_installed === true,
+    askDrive: obj(r.hardware).is_pi === true || r.drive_present === true,
     finished: r.finished === true,
   };
 }
@@ -99,6 +102,8 @@ const hostOf = (u: string) => {
     return '';
   }
 };
+/** A name only the computer itself can open (localhost). */
+export const isLoopHost = (h: string) => LOOP.test(h);
 export const isHomeHost = (h: string) => !!h && !LOOP.test(h) && HOME.test(h);
 export const isAwayHost = (h: string) => !!h && !LOOP.test(h) && !HOME.test(h);
 
@@ -136,9 +141,42 @@ export function rutWords(raw: unknown): { label: string; date: string } | null {
   return label ? { label: label[0].toUpperCase() + label.slice(1), date: text(r.peak_text, 40) } : null;
 }
 
+const KEY_TIP = 'Keep this somewhere safe, like a password manager, and share it with no one. It signs in a browser or the app as the owner.';
+
 /** The text of the key file the owner saves: the key, the server it opens and what to do with it. No other data. */
 export const keyFileText = (key: string, where: string) =>
-  `CheapHunter Forecast\nAdmin access key: ${key}\nServer: ${where}\n\nKeep this somewhere safe, like a password manager, and share it with no one. It signs in a browser or the app as the owner.\n`;
+  `CheapHunter Forecast\nAdmin access key: ${key}\nServer: ${where}\n\n${KEY_TIP}\n`;
+
+/**
+ * Print the key on a page of its own (SetupPage's print styles leave everything else out). The sheet is taken out of
+ * the page once printing is over, or by the caller (the function it answers).
+ */
+export function printKey(key: string, where: string): () => void {
+  document.getElementById('keyprint')?.remove();
+  const sheet = document.createElement('div');
+  sheet.id = 'keyprint';
+  const add = (tag: string, text: string, cls = '') => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    if (cls) el.className = cls;
+    sheet.appendChild(el);
+  };
+  add('h1', 'CheapHunter Forecast');
+  add('h2', 'Admin access key');
+  add('p', key, 'k');
+  add('p', `Server: ${where}`);
+  add('p', KEY_TIP);
+  document.body.appendChild(sheet);
+  document.body.classList.add('printkey');
+  const done = () => {
+    document.body.classList.remove('printkey');
+    sheet.remove();
+    window.removeEventListener('afterprint', done);
+  };
+  window.addEventListener('afterprint', done);
+  window.print();
+  return done;
+}
 
 export type SetupHttp = { getJson: typeof getJson; postJson: typeof postJson; putJson: typeof putJson; patchJson: typeof patchJson };
 

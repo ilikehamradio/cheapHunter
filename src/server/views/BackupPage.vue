@@ -7,6 +7,7 @@
  */
 import { useIonRouter } from '@ionic/vue';
 import { ref, shallowRef } from 'vue';
+import { useRoute } from 'vue-router';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
@@ -14,7 +15,7 @@ import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
-import { createAccessClient, fileProblem, passwordProblem } from '../access';
+import { createAccessClient, fileProblem, passwordProblem, reopen, RESTORE_KEY, serverBack } from '../access';
 import { origin } from '../host';
 import SettingRow from '../parts/SettingRow.vue';
 
@@ -60,6 +61,16 @@ const sure = ref(false);
 const restoring = ref(false);
 const restoreProblem = ref('');
 const restored = ref('');
+/** The server is restarting with the backup: '' (not), 'wait', or 'late' (it hasn't come back in time). */
+const coming = ref<'' | 'wait' | 'late'>('');
+let sayKey = '';
+async function waitForServer() {
+  coming.value = 'wait';
+  if (await serverBack()) reopen.go(sayKey);
+  else coming.value = 'late';
+}
+/** Opened from first-run setup: only the restore, and the way back to setup. */
+const fromSetup = useRoute()?.query?.from === 'setup';
 
 function picked(e: Event) {
   file.value = (e.target as HTMLInputElement).files?.[0] ?? null;
@@ -78,9 +89,14 @@ async function restore() {
     const r = await api.restore(file.value, rpass.value);
     rpass.value = '';
     sure.value = false;
+    // the key: another one in the backup (said on this screen and at sign-in), the same one (still signed in after), or
+    // an older server that doesn't say (said in case)
+    const key = r.keyChanges === false ? '' : r.keyChanges ? ` ${RESTORE_KEY}` : ` If it asks you to sign in: ${RESTORE_KEY[0].toLowerCase()}${RESTORE_KEY.slice(1)}`;
+    sayKey = r.keyChanges === false ? '' : `The server is running with the backup. ${RESTORE_KEY}`;
     restored.value = r.restarting
-      ? 'The backup checks out. The server is restarting with it: wait a minute, then reload this page and sign in with the access key of the server the backup came from.'
-      : 'The backup checks out. Restart the server to finish, then sign in with the access key of the server the backup came from.';
+      ? `The backup checks out. The server is restarting with it, and this page opens again by itself in a moment.${key}`
+      : `The backup checks out. Restart the server to finish (in Portainer: Containers, cheaphunter-forecast, Restart).${key}`;
+    if (r.restarting) void waitForServer();
   } catch (e) {
     sure.value = false;
     restoreProblem.value = e instanceof Error ? e.message : explainError(e);
@@ -93,7 +109,7 @@ const router = useIonRouter();
 
 <template>
   <AppPage title="Backup & restore">
-    <UiSection title="Make a backup">
+    <UiSection v-if="!fromSetup" title="Make a backup">
       <p class="say">One file with everything on this server except your photos and the animal models: settings, cameras, visits, what you taught it.</p>
       <SettingRow label="Protect with a password" :sub="protect ? 'It holds your access key and storage sign-ins, locked with your password.' : 'Without one, anyone who gets this file can sign in to your server and your photo storage.'" tappable data-test="backup-protect" @tap="protect = !protect">
         <UiSwitch :model-value="protect" label="Protect with a password" @update:model-value="(on) => (protect = on)" />
@@ -130,11 +146,19 @@ const router = useIonRouter();
             <UiButton title="Restore" kind="secondary" icon="upload" data-test="restore-go" @click="ask" />
           </div>
         </template>
-        <p v-else class="ok" role="status" data-test="restore-done">{{ restored }}</p>
+        <div v-else data-test="restore-done">
+          <p class="ok" role="status">{{ restored }}</p>
+          <p v-if="coming === 'wait'" class="hint waits" data-test="restore-waiting"><span class="spin" aria-hidden="true" /> Waiting for the server…</p>
+          <template v-if="coming === 'late'">
+            <p class="err late" role="alert" data-test="restore-late">The server hasn’t come back yet. Give it another minute. If it still doesn’t answer, restart it (in Portainer: Containers, cheaphunter-forecast, Restart).</p>
+            <UiButton title="Check again" kind="secondary" icon="refresh" data-test="restore-check" @click="waitForServer" />
+          </template>
+        </div>
       </div>
     </UiSection>
 
-    <UiSection title="More">
+    <div v-if="fromSetup && !restored" class="back"><UiButton title="Back to setup" kind="ghost" data-test="restore-back" @click="router.back()" /></div>
+    <UiSection v-if="!fromSetup" title="More">
       <UiRow label="Bring in results from another server" sub="So this server doesn’t check the same photos again" icon="cloud-sync-outline" data-test="backup-merge" @click="router.push('/settings/merge')" />
     </UiSection>
   </AppPage>
@@ -186,6 +210,33 @@ const router = useIonRouter();
 .ok {
   margin: 12px 0 0;
   font-size: 14px;
+}
+.back {
+  margin: 12px 16px 0;
+}
+.late {
+  margin-top: 12px;
+}
+.waits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--ch-sub);
+}
+.spin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--ch-line);
+  border-top-color: var(--ch-brand);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .hint.tight {
   font-size: 12px;

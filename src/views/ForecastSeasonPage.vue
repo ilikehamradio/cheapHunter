@@ -35,7 +35,7 @@ import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import { useNav } from '../composables/nav';
-import { ACTIVITY_NOTICE, clearPick, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, pickedSelection, refreshRole } from '../lib/forecastServer';
+import { ACTIVITY_NOTICE, clearPick, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, pickedSelection, refreshRole, thisDevice } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
   animalWord, badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtClock, fmtDay, getSeason, MONTHS, monthName, monthOf, monthWeeks, PHOTOS_NOTICE, PhotoUrls,
@@ -984,7 +984,7 @@ async function refresh(ev: CustomEvent) {
           </div>
         </template>
         <p class="muted foot">
-          From your CheapHunter Forecast server, loaded when you open this screen. Nothing here is saved on the phone<template v-if="photos">: photos are shown, never stored</template>.
+          From your CheapHunter Forecast server, loaded when you open this screen. Nothing here is saved on {{ thisDevice() }}<template v-if="photos">: photos are shown, never stored</template>.
           <template v-if="photos && guest"> Photos where the server spotted a person or a vehicle are never shared.</template>
         </p>
       </template>

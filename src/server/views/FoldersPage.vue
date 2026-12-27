@@ -92,7 +92,7 @@ async function save() {
     </template>
     <p v-if="error" class="err" role="alert" data-test="folders-error">{{ error }}</p>
     <template v-if="data">
-      <p class="lead">Each folder at the top of a place is one camera. Pick a camera that’s here already to keep its settings and results.</p>
+      <p class="lead">Each folder at the top of your storage is one camera. Pick a camera that’s here already to keep its settings and results.</p>
       <div v-if="data.note && !noteGone" class="card" data-test="folders-default-note">
         <p>{{ data.note }}</p>
         <div class="btns"><UiButton title="OK" kind="secondary" :loading="noteBusy" data-test="folders-default-ok" @click="noteOk" /></div>
@@ -119,7 +119,7 @@ async function save() {
         <p v-if="s.more" class="pad">{{ s.more.toLocaleString('en-US') }} more folders aren’t listed; they keep the camera named like the folder.</p>
         <TidyBox :storage="s" :cameras="data.cameras" @overview="(o) => show(normalizeFolders(o))" @reload="load(true)" />
       </UiSection>
-      <p v-if="!data.storages.length" class="lead">No place for photos yet. Add one on the Photos screen.</p>
+      <p v-if="!data.storages.length" class="lead">No photo storage yet. Add it in Settings › Photos.</p>
       <div class="foot">
         <p v-if="problem" class="bad" role="alert" data-test="folders-problem">{{ problem }}</p>
         <p v-if="note" class="said" role="status" data-test="folders-note">{{ note }}</p>

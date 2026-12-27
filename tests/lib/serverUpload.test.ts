@@ -5,7 +5,7 @@ import { HttpError } from '../../src/lib/platform/http';
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
 import { Preferences } from '@capacitor/preferences';
 import {
-  AT_ONCE, cameraLabels, HAVE_CHUNK, photosThere, cameraProblem, existingCamera, normalizeChoices, normalizeInfo, normalizeWarning, PICK_TYPES, retryList, runUpload, showSaveTo,
+  AT_ONCE, cameraLabels, HAVE_CHUNK, photosThere, cameraProblem, existingCamera, normalizeChoices, normalizeFix, normalizeInfo, problemWords, normalizeWarning, PICK_TYPES, retryList, runUpload, showSaveTo,
   sortPicked, storageFor, storageLabels, summaryText, TRIES,
   type PickedPhoto, type UploadResult,
 } from '../../src/lib/serverUpload';
@@ -59,7 +59,7 @@ describe('plain words and checks', () => {
       limits: { max_file_bytes: 64_000_000, max_files: 5000 }, cameras: [{ camera: 'creek', name: 'Creek' }, { nope: 1 }, null],
     });
     expect(i).toEqual({
-      ok: true, where: "the photo library on this server's own disk", problem: null, becomesSource: true, accepted: false, acceptedAt: null,
+      ok: true, where: "the photo library on this server's own disk", problem: null, fix: null, becomesSource: true, accepted: false, acceptedAt: null,
       warning: WARNING, reminder: 'Uploads write to this storage.', limits: { maxFileBytes: 64_000_000, maxFiles: 5000 },
       cameras: [{ camera: 'creek', name: 'Creek' }], storages: [], defaultStorage: null, cameraStorage: {}, waitsForModels: false,
     });
@@ -70,6 +70,25 @@ describe('plain words and checks', () => {
     expect(normalizeInfo({ target: { ok: false, problem: 'Your photo storage is read-only.' } }).problem).toBe('Your photo storage is read-only.');
     expect(normalizeWarning({ version: 1, points: [], accept: 'x' })).toBeNull();
     expect(normalizeWarning(null)).toBeNull();
+  });
+});
+
+describe('a photo folder the server can only read', () => {
+  const FIX = { kind: 'use_library', message: 'Your photos live in a folder this server can only read.', button: 'Keep uploads on this server' };
+  test('the way out is kept only when it is one we know, with its words', () => {
+    expect(normalizeInfo({ target: { ok: false, problem: 'x', fix: FIX } }).fix).toEqual({ message: FIX.message, button: FIX.button });
+    expect(normalizeInfo({ target: { ok: true, fix: FIX } }).fix).toBeNull();
+    for (const junk of [undefined, null, 'x', 4, [], {}, { kind: 'format_disk', message: 'x' }, { kind: 'use_library' }, { kind: 'use_library', message: 7 }]) expect(normalizeFix(junk)).toBeNull();
+    expect(normalizeFix({ kind: 'use_library', message: 'm', button: 9 })!.button).toBe('Keep uploads on this server');
+  });
+  test('the place to fix it, for each kind of page', () => {
+    const own = "Copy the photos into that folder yourself. To upload, keep photos on this server instead: Settings → Photos → Keep photos on this server → Storage → Read photos from here.";
+    expect(problemWords(own, true)).toMatch(/instead: Settings › Photos › Keep uploads on this server\.$/);
+    expect(problemWords(own, false)).toMatch(/instead: Server settings → Photos → Keep photos on this server → Storage → Read photos from here\.$/);
+    const gone = 'Fix it under Settings → Photos → Photo source first.';
+    expect(problemWords(gone, true)).toBe('Fix it under Settings › Photos first.');
+    expect(problemWords(gone, false)).toBe('Fix it under Server settings → Photos → Photo source first.');
+    expect([problemWords('', true), problemWords('The disk is full.', true)]).toEqual(['', 'The disk is full.']);
   });
 });
 

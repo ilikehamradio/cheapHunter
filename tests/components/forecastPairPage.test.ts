@@ -172,7 +172,7 @@ test('a new key for the same server is asked as a new key, not a new server', as
   answer.role = 'cancel';
   await typeIn(w, 'forecast.example.com', 'chs_new-share-token');
   expect(alerts.at(-1)?.header).toBe('Use the new key?');
-  expect(alerts.at(-1)?.message).toBe(`Use this new key for ${URL_}? Cheap Hunter stops using the old one on this phone.`);
+  expect(alerts.at(-1)?.message).toBe(`Use this new key for ${URL_}? Cheap Hunter stops using the old one on this device.`);
   await typeIn(w, 'https://other.example.com', 'chs_new-share-token');
   expect(alerts.at(-1)?.header).toBe('Replace the paired server?');
 });

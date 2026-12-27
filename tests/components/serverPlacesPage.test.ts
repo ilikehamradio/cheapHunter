@@ -49,6 +49,26 @@ test('lists properties with what each needs on the right, cameras with their pro
   expect(w.find('[data-test=trip-5]').text()).toMatch(/Water hole.*new batteries.*Dec 20, 7:15 AM/);
 });
 
+test.each([
+  ['its own location', { values: { lat: 36, lon: -84.8 }, location_used: { source: 'default', lat: 36, lon: -84.8 } }, 'Uses the server’s location'],
+  ['an older server that has one', { values: { lat: 36, lon: -84.8 } }, 'Uses the server’s location'],
+  ['only camera spots', { values: { lat: null, lon: null }, location_used: { source: 'cameras', lat: 36, lon: -84.8 } }, 'Uses your cameras’ spots'],
+  ['nothing', { values: {}, location_used: { source: null } }, 'Needs a location'],
+  ['junk', { values: 'x', location_used: [7] }, 'Needs a location'],
+])('a property with no location of its own, and a server with %s', async (_n, body, said) => {
+  answer = (c) => (c.path.endsWith('/admin/settings') ? { body } : c.method === 'PATCH' ? { body: { ...props()[1], note: 'gate code' } } : undefined);
+  const w = mount(PlacesPage);
+  await flushPromises();
+  expect(w.find('[data-test=prop-2]').text()).toContain(said);
+  await w.find('[data-test=prop-2]').trigger('click');
+  expect(w.find('[data-test=prop-uses]').exists()).toBe(said.startsWith('Uses'));
+  // its other fields can be saved while the server's location does
+  await w.find('[data-test=prop-note]').setValue('gate code');
+  await w.find('[data-test=prop-form-2]').trigger('submit');
+  await flushPromises();
+  expect(writes().map((c) => c.body)).toEqual(said.startsWith('Uses') ? [{ note: 'gate code' }] : []);
+});
+
 test('the rut date is picked from lists and saved as the owner’s own; the typical date is one tap back', async () => {
   answer = (c) => (c.method === 'PATCH' ? { body: { ...props()[0], rut: { ...RUT, peak: '11-20', source: 'manual', label: 'your own date' } } } : undefined);
   const w = mount(PlacesPage);

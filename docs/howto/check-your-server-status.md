@@ -30,6 +30,10 @@ A newer server version? See [Find out when your forecast server has a new versio
 Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
 [See your server check photos again with a better animal model](see-photos-checked-again.md).
 
+**The animal models are missing** means new photos wait and nothing is counted yet: tap the row and
+[Server settings](open-server-settings.md) opens at **Advanced**, where **Detection models** downloads them. An older
+server may not say so here.
+
 **No location set: no sunrise, sunset, weather or week forecast** means the server needs its cameras' location: tap
 the row and [Server settings](open-server-settings.md) opens at **Location & time**. With several properties and a
 location on only some, the row names the ones without, such as **No location set for West Fork and North ridge**.

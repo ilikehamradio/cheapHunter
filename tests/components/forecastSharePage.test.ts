@@ -29,7 +29,7 @@ vi.mock('../../src/lib/platform/share', () => ({
   openExternal: vi.fn(async (u: string) => (shared.opened.push(u), true)),
 }));
 
-import { ACTIVITY_NOTICE, forecastServer } from '../../src/lib/forecastServer';
+import { ACTIVITY_NOTICE, endHostSessionForTests, forecastServer, useHostSession } from '../../src/lib/forecastServer';
 import ForecastSharePage from '../../src/views/ForecastSharePage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -261,6 +261,14 @@ test('a new key says plainly it was made, and for whom', async () => {
   await button(w, MAKE)!.trigger('click');
   await flushPromises();
   expect(w.find('h3.made').text()).toBe('Key made for Neighbor');
+});
+
+test('a share key on the server’s own pages: sign in on this browser, no words about pairing a phone', async () => {
+  useHostSession({ url: URL_, token: 'chs_guest', role: 'share', pairedAt: 1 } as any);
+  const w = await show();
+  expect(w.get('[data-test="share-not-owner"]').text()).toMatch(/Only the server's owner.*this browser/);
+  expect(w.text()).not.toMatch(/Pair this|this phone/);
+  endHostSessionForTests();
 });
 
 test('a share-key pairing sees no share tools and calls nothing', async () => {

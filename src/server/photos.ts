@@ -168,7 +168,7 @@ export function choiceGroups(s: Sources): { group: string; choices: Choice[] }[]
 export function storageLine(s: Storage): string {
   if (!s.reading) return 'Not read now';
   if (!s.ok) return s.error || 'Can’t be reached right now';
-  return `${s.photos.toLocaleString('en-US')} ${s.photos === 1 ? 'photo' : 'photos'}${s.isDefault ? ' · uploads go here' : ''}`;
+  return `${s.photos.toLocaleString('en-US')} ${s.photos === 1 ? 'photo' : 'photos'}${s.isDefault ? ' · default storage' : ''}`;
 }
 
 /** The values to send for a connection form, or the first thing that's missing. Check boxes go as true/false. */
@@ -304,9 +304,9 @@ export function folderPicks(o: Folders, picks: Record<string, { read: boolean; c
 /** The drive photos are kept on: an external one when it's set up, else the server's own disk. */
 export type Drive = { present: boolean; label: string; fs: string; free: number; total: number; low: boolean; ownLow: boolean; keepNote: string; keepHowto: string; model: string; pi: boolean };
 export const DRIVE_FORMATS = [
-  { value: 'exfat', label: 'exFAT (most USB sticks and drives)' },
+  { value: 'exfat', label: 'exFAT (most USB drives)' },
   { value: 'vfat', label: 'FAT32 (small or older sticks)' },
-  { value: 'ntfs3', label: 'NTFS (many Windows hard disks)' },
+  { value: 'ntfs3', label: 'NTFS (many Windows hard drives)' },
   { value: 'ext4', label: 'ext4 (formatted on Linux)' },
 ] as const;
 /** The lines for the server's .env file (or the stack's environment) that make it use a drive named CHFPHOTOS. */
@@ -358,7 +358,7 @@ export function normalizeKeeping(raw: unknown): Keeping {
     sd: { enabled: s.enabled === true, supported: s.supported === true, reason: text(s.reason, 400), cards: arr(s.cards).map(obj).filter((c) => text(c.card_key ?? c.key, 120)).slice(0, 30).map((c) => ({ key: text(c.card_key ?? c.key, 120), label: text(c.label ?? c.camera ?? c.name, 80) || 'A card' })) },
   };
 }
-export const gb = (bytes: number): string => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(bytes >= 1e10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
+export const gb = (bytes: number): string => (bytes >= 1e12 ? `${(bytes / 1e12).toFixed(1).replace(/\.0$/, '')} TB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(bytes >= 1e10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
 // ---------------------------------------------------------------- the calls
 

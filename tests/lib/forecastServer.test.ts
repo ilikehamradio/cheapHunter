@@ -423,7 +423,7 @@ describe('API client', () => {
       'javax.net.ssl.SSLPeerUnverifiedException: Hostname 127.0.0.1 not verified',
       'net::ERR_CERT_AUTHORITY_INVALID',
     ])
-      expect(explainError(new Error(m))).toMatch(/certificate isn't one this phone trusts/);
+      expect(explainError(new Error(m))).toMatch(/certificate isn't one this device trusts/);
     expect(explainError(new HttpError(500))).toMatch(/problem/);
     expect(explainError(new HttpError(404, "no forecast for 'elk'"))).toBe("no forecast for 'elk'");
     expect(explainError(new TypeError('Failed to fetch'))).toMatch(/Couldn't reach/);
@@ -1004,7 +1004,7 @@ describe('replacing a pairing', () => {
   test('the same server with a new key: worded as a new key, not a new server', () => {
     const q = replaceQuestion(cur, { url: URL_, token: SHARE_TOKEN });
     expect(q.header).toBe('Use the new key?');
-    expect(q.message).toBe(`Use this new key for ${URL_}? Cheap Hunter stops using the old one on this phone.`);
+    expect(q.message).toBe(`Use this new key for ${URL_}? Cheap Hunter stops using the old one on this device.`);
     expect(q.message).not.toMatch(/instead/);
     // the same server reached over http, or with a trailing slash
     expect(replaceQuestion({ url: 'http://forecast.example.com', token: ADMIN_TOKEN }, { url: URL_, token: SHARE_TOKEN }).header).toBe('Use the new key?');

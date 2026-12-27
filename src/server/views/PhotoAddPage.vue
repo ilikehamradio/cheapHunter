@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Photos › Add a place for photos, in the new pages. One question per step, with Back on every step:
+ * Settings › Photos › Add photo storage, in the new pages. One question per step, with Back on every step:
  * what kind of place, how to reach it (the fields the server asks for, a cloud service's own sign-in page, or a
  * pasted share link with its warning), which folder, and what the server found there before anything is used.
  * A cloud sign-in happens on the service's own page, opened by the person: this page only shows the link.
@@ -38,7 +38,7 @@ const change = ref('');
 const saved = ref<string[]>([]);
 const clear = reactive<Record<string, boolean>>({});
 const changing = computed(() => src.value?.remotes.find((r) => r.name === change.value) ?? null);
-const title = computed(() => (change.value ? 'Change a connection' : 'Add a place for photos'));
+const title = computed(() => (change.value ? 'Change a connection' : 'Add photo storage'));
 const done = () => router.navigate('/settings/photos', 'back', 'replace');
 // ---- your own sign-in app (Advanced)
 const advanced = ref(false);
@@ -532,7 +532,7 @@ async function finish(how: 'add' | 'use') {
               <UiButton title="Read this folder too" :loading="busy === 'add'" data-test="looked-add" @click="finish('add')" />
               <UiButton title="Use it instead of the main one" kind="secondary" :loading="busy === 'use'" data-test="looked-use" @click="finish('use')" />
             </div>
-            <p class="hint">“Too” keeps reading your other places. “Instead” moves the main place, where uploads go, to this folder.</p>
+            <p class="hint">“Too” keeps reading your other storage. “Instead” makes this folder the default storage, where uploads go.</p>
           </template>
           <div class="btns top"><UiButton title="Back" kind="ghost" @click="back" /></div>
         </div>

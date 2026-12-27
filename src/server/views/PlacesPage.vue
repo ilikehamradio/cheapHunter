@@ -17,6 +17,7 @@ import VisitForm from '../../components/VisitForm.vue';
 import { explainError, localIso, type VisitKind } from '../../lib/forecastServer';
 import { fmtClock, fmtDay } from '../../lib/serverPhotos';
 import { VISIT_KINDS } from '../../lib/visitLog';
+import { createLocationClient, type LocationUsed } from '../admin';
 import { origin } from '../host';
 import { createCamToolsClient, viewBody, viewOf, plural, type ViewChoice, type Views } from '../camtools';
 import CopiesPanel from '../parts/CopiesPanel.vue';
@@ -44,6 +45,8 @@ function camSub(c: Camera): string {
 const copying = ref('');
 const things = ref<InstanceType<typeof ThingsList> | null>(null);
 const props = ref<Property[] | null>(null);
+/** What a property with no location of its own uses (the server's, or the camera spots); '' none, or not known. */
+const used = ref<LocationUsed>('');
 const cams = ref<Camera[]>([]);
 const trips = ref<Trip[]>([]);
 const loading = ref(false);
@@ -65,9 +68,10 @@ const locating = ref(false);
 async function load(quiet = false) {
   if (!quiet) loading.value = true;
   try {
-    const [p, c, t] = await Promise.all([api.properties(), api.cameras(), api.trips()]);
+    const [p, c, t, u] = await Promise.all([api.properties(), api.cameras(), api.trips(), createLocationClient(origin()).used().catch((): LocationUsed => '')]);
     if (!open) return;
     props.value = p;
+    used.value = u;
     cams.value = c;
     trips.value = t;
     // which cameras watch the same spot, and how many copies each has: quietly, the forms work without them
@@ -160,7 +164,7 @@ const canLocate = typeof window !== 'undefined' && window.isSecureContext && !!n
 
 async function saveProperty(p: Property) {
   if (saving.value) return;
-  const r = propertyPatch(p, { name: pf.name, note: pf.note, spot: pf.spot, rut: pf.month && !pf.day ? '?' : rutPicked.value });
+  const r = propertyPatch(p, { name: pf.name, note: pf.note, spot: pf.spot, rut: pf.month && !pf.day ? '?' : rutPicked.value }, used.value);
   if ('problem' in r) return void (problem.value = r.problem);
   if (!Object.keys(r.body).length) return close();
   const key = `p:${p.id}`;
@@ -337,10 +341,10 @@ async function deleteTrip(t: Trip) {
     <template v-if="props">
       <UiSection title="Properties">
         <template v-for="p in props" :key="p.id">
-          <UiRow :label="p.name" :sub="p.note || (p.cameras === 1 ? '1 camera' : `${p.cameras} cameras`)" :icon="p.spot ? 'map-marker-outline' : 'alert-outline'" :icon-color="p.spot ? undefined : 'var(--ch-accent)'" :data-test="`prop-${p.id}`" @click="editProperty(p)">
+          <UiRow :label="p.name" :sub="p.note || (p.cameras === 1 ? '1 camera' : `${p.cameras} cameras`)" :icon="p.spot || used ? 'map-marker-outline' : 'alert-outline'" :icon-color="p.spot || used ? undefined : 'var(--ch-accent)'" :data-test="`prop-${p.id}`" @click="editProperty(p)">
             <template #right>
               <span v-if="busyRow.has(`p:${p.id}`)" class="spin small" role="status" aria-label="Saving" />
-              <span class="val" :class="{ warn: propertyValue(p).warn }">{{ propertyValue(p).text }}</span>
+              <span class="val" :class="{ warn: propertyValue(p, used).warn }">{{ propertyValue(p, used).text }}</span>
             </template>
           </UiRow>
           <form v-if="editing === `p:${p.id}`" class="form" :data-test="`prop-form-${p.id}`" @submit.prevent="saveProperty(p)">
@@ -352,6 +356,7 @@ async function deleteTrip(t: Trip) {
                 <input :id="`spot-${p.id}`" v-model="pf.spot" class="ch-input" inputmode="text" placeholder="33.30, -108.45" data-test="prop-spot" />
                 <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
               </div>
+              <p v-if="!p.spot && used" class="hint" data-test="prop-uses">It has no location of its own, so it uses {{ used === 'cameras' ? 'the middle of your cameras’ spots' : 'the server’s location (Settings › Location & time)' }}. Somewhere else? Add its own here.</p>
               <p class="hint">{{ SPOT_HINT }}</p>
             </div>
             <div class="q">

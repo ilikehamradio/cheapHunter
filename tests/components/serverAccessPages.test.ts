@@ -4,15 +4,18 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
 const push = vi.fn();
+const back = vi.fn();
+const where = vi.hoisted(() => ({ query: {} as Record<string, unknown> }));
+vi.mock('vue-router', () => ({ useRoute: () => where }));
 let leave: () => void = () => {};
-vi.mock('@ionic/vue', () => ({ onIonViewWillEnter: (f: () => void) => onMounted(f), onIonViewDidLeave: (f: () => void) => (leave = f), useIonRouter: () => ({ push }) }));
+vi.mock('@ionic/vue', () => ({ onIonViewWillEnter: (f: () => void) => onMounted(f), onIonViewDidLeave: (f: () => void) => (leave = f), useIonRouter: () => ({ push, back }) }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
   default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
 }));
 vi.mock('../../src/lib/platform/share', () => ({ copyText: vi.fn(async () => {}) }));
 
 import { copyText } from '../../src/lib/platform/share';
-import { ACCESS_ROUTES, b64, backupName, checkAddress, fileProblem, KEY_DEVICE, MAX_BACKUP_BYTES, normalizeAddress, normalizeKey, passwordProblem, restoreProblem } from '../../src/server/access';
+import { ACCESS_ROUTES, b64, backupName, checkAddress, fileProblem, reopen, serverBack, KEY_DEVICE, MAX_BACKUP_BYTES, normalizeAddress, normalizeKey, passwordProblem, restoreProblem } from '../../src/server/access';
 import { SERVER_SECTIONS, sectionRoute } from '../../src/server/nav';
 import BackupPage from '../../src/server/views/BackupPage.vue';
 import SharingPage from '../../src/server/views/SharingPage.vue';
@@ -291,6 +294,74 @@ describe('Backup & restore', () => {
     expect(sent[0].body).toBe(f);
     expect(w.get('[data-test=restore-done]').text()).toMatch(/restarting/);
     expect(w.find('[data-test=restore-file]').exists()).toBe(false);
+  });
+  describe('after a restore', () => {
+    const clock = () => {
+      let t = 0;
+      return { now: () => t, wait: async (ms: number) => void (t += ms), at: () => t };
+    };
+    test('back only after the server went away and answers again; too quick a restart to see: after 30 seconds', async () => {
+      const c = clock();
+      const up = [true, true, false, false, true];
+      expect(await serverBack(async () => up.shift()!, c.wait, c.now)).toBe(true);
+      expect(up).toHaveLength(0);
+      const d = clock();
+      expect(await serverBack(async () => true, d.wait, d.now)).toBe(true);
+      expect(d.at()).toBeGreaterThan(30000);
+      const e = clock();
+      expect(await serverBack(async () => false, e.wait, e.now)).toBe(false);
+    });
+    const restore = async (body: object, alive: boolean[]) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      const go = vi.spyOn(reopen, 'go').mockImplementation(() => {});
+      answer = (c) => (c.path.endsWith('/admin/restore') ? { body } : c.path.endsWith('/health') ? { status: (alive.length > 1 ? alive.shift() : alive[0]) ? 200 : 502 } : undefined);
+      const w = mount(BackupPage);
+      await pick(w, new File(['abc'], 'b.tar.gz'));
+      await w.get('[data-test=restore-go]').trigger('click');
+      await w.get('[data-test=restore-yes]').trigger('click');
+      await vi.waitFor(() => expect(w.find('[data-test=restore-done]').exists()).toBe(true));
+      return { w, go };
+    };
+    afterEach(() => vi.useRealTimers());
+    test.each([
+      ['another key in the backup', { ok: true, restarting: true, token_changes: true }, /by itself in a moment\. Sign in with the admin access key of the server the backup came from/, /running with the backup.*server the backup came from/],
+      ['the same key', { ok: true, restarting: true, token_changes: false }, /by itself in a moment\.$/, /^$/],
+      ['an older server that doesn’t say', { ok: true, restarting: true }, /If it asks you to sign in: sign in with the admin access key/, /server the backup came from/],
+    ])('%s: the page opens again by itself, with the right key named', async (_n, body, said, note) => {
+      const { w, go } = await restore(body, [false, true]);
+      expect(w.get('[data-test=restore-done] .ok').text()).toMatch(said);
+      expect(w.find('[data-test=restore-waiting]').exists()).toBe(true);
+      expect(go).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(go).toHaveBeenCalledTimes(1);
+      expect(go.mock.calls[0][0]).toMatch(note);
+    });
+    test('it never comes back: says what to do, and Check again goes on', async () => {
+      const alive = [false];
+      const { w, go } = await restore({ ok: true, restarting: true, token_changes: true }, alive);
+      await vi.advanceTimersByTimeAsync(190000);
+      expect(w.get('[data-test=restore-late]').text()).toMatch(/restart it/);
+      expect(go).not.toHaveBeenCalled();
+      alive.push(true);
+      await w.get('[data-test=restore-check]').trigger('click');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(go).toHaveBeenCalledTimes(1);
+    });
+    test('a server that can’t restart itself: says to restart it, and nothing waits', async () => {
+      const { w, go } = await restore({ ok: true, restarting: false, token_changes: true }, [true]);
+      expect(w.get('[data-test=restore-done]').text()).toMatch(/Restart the server to finish/);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(go).not.toHaveBeenCalled();
+    });
+  });
+  test('opened from setup: only the restore, and the way back', async () => {
+    where.query = { from: 'setup' };
+    const w = mount(BackupPage);
+    expect(w.find('[data-test=backup-form]').exists()).toBe(false);
+    expect(w.find('[data-test=backup-merge]').exists()).toBe(false);
+    await w.get('[data-test=restore-back]').trigger('click');
+    expect(back).toHaveBeenCalled();
+    where.query = {};
   });
   test.each([
     [{ status: 400, body: { password: 'needed' } }, /protected with a password/],

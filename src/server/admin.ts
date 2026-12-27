@@ -324,6 +324,14 @@ export function normalizeLocation(raw: unknown): LocationSettings {
   };
 }
 
+export type LocationUsed = 'server' | 'cameras' | '';
+/** The `location_used` part of GET /web/api/admin/settings; an older server without it: its saved location, if any. */
+export function normalizeUsed(raw: unknown): LocationUsed {
+  const u = obj(obj(raw).location_used);
+  if (u.source === 'cameras') return 'cameras';
+  return u.source === 'default' || normalizeLocation(raw).spot ? 'server' : '';
+}
+
 /** GET /web/api/admin/timezones, cleaned; the zone in use is always in the list. */
 export function normalizeZones(raw: unknown, current = ''): string[] {
   const z = (Array.isArray(raw) ? raw : []).filter((x): x is string => typeof x === 'string' && /^[A-Za-z_+\-0-9]+(\/[A-Za-z_+\-0-9]+){0,2}$/.test(x));
@@ -359,6 +367,10 @@ export function createLocationClient(base: string, http: Pick<AdminHttp, 'getJso
       const [s, z] = await Promise.all([http.getJson(at('/settings'), opts()), http.getJson(at('/timezones'), opts())]);
       const settings = normalizeLocation(s);
       return { settings, zones: normalizeZones(z, settings.tz) };
+    },
+    /** What a property with no location of its own uses now: the server's, the middle of the camera spots, or none (''). */
+    async used(): Promise<LocationUsed> {
+      return normalizeUsed(await http.getJson(at('/settings'), opts()));
     },
     async save(body: Record<string, unknown>): Promise<LocationSettings> {
       return normalizeLocation(await http.putJson(at('/settings'), body, opts(60000)));

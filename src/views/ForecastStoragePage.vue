@@ -11,13 +11,16 @@ import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useImportWatcher } from '../composables/importWatch';
 import { useNav } from '../composables/nav';
-import { explainError, forecastServer, loadPairing } from '../lib/forecastServer';
+import { explainError, forecastServer, isHosted, loadPairing, thisDevice } from '../lib/forecastServer';
 import { copyText } from '../lib/platform/share';
 import {
   autoImportText, cancelImport, canCancel, filesText, fmtBytes, recentFilesText, percent, progress, speedText, stateText, usedShare, type Import,
 } from '../lib/serverStorage';
 
 const { push } = useNav();
+const hosted = isHosted();
+/** Where the inbox and the SD card import are turned on: the app's Server settings, or this page's own Settings. */
+const panel = hosted ? 'in Settings › Photos' : "in the server's web control panel";
 const pairing = computed(() => forecastServer.pairing);
 const admin = computed(() => pairing.value?.role === 'admin');
 const { state } = useImportWatcher({ withStorage: true });
@@ -30,7 +33,7 @@ const storage = computed(() => state.storage);
 const drive = computed(() => storage.value?.drive ?? null);
 const used = computed(() => (drive.value ? usedShare(drive.value) : null));
 const sftp = computed(() => storage.value?.sftp ?? null);
-const auto = computed(() => (storage.value ? autoImportText(storage.value.auto_import) : null));
+const auto = computed(() => (storage.value ? autoImportText(storage.value.auto_import, panel) : null));
 /** The host to connect to by SFTP: the same name or address the app uses for the server. */
 const host = computed(() => {
   try {
@@ -104,7 +107,7 @@ async function cancel() {
         <div v-if="state.phase === 'loading' && !storage" class="loading"><span class="spinner" /> Asking your server…</div>
 
         <UiSection>
-          <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="push('/forecast/upload')" />
+          <UiRow icon="upload" label="Upload photos" :sub="`Send trail-camera photos from ${thisDevice()} to your server`" data-test="upload-row" @click="push('/forecast/upload')" />
         </UiSection>
 
         <UiSection title="Copying now">
@@ -167,7 +170,7 @@ async function cancel() {
           </UiSection>
 
           <UiSection title="SFTP inbox">
-            <UiRow icon="folder-network-outline" label="Inbox" :value="sftp?.enabled ? 'On' : 'Off'" :sub="sftp?.enabled ? 'Copy photos to the server from a phone or computer with an SFTP app.' : 'A folder on the server you can copy photos into over the network with an SFTP (file transfer) app. Turn it on in the server\'s web control panel.'" />
+            <UiRow icon="folder-network-outline" label="Inbox" :value="sftp?.enabled ? 'On' : 'Off'" :sub="sftp?.enabled ? 'Copy photos to the server from a phone or computer with an SFTP app.' : `A folder on the server you can copy photos into over the network with an SFTP (file transfer) app. Turn it on ${panel}.`" />
             <template v-if="sftp?.enabled">
               <UiRow v-if="host" label="Address" :value="host" selectable>
                 <template #right><button class="copy" aria-label="Copy the address" @click="copy('Address', host)"><MdiIcon name="content-copy" :size="18" /></button></template>
@@ -187,7 +190,7 @@ async function cancel() {
                 <button class="copy" aria-label="Copy the fingerprint" @click="copy('Fingerprint', sftp.fingerprint)"><MdiIcon name="content-copy" :size="18" /></button>
               </div>
               <p class="pad muted small">
-                The password is the one set in the server's web control panel; the app never sees it. The first time you connect, check
+                The password is the one set {{ panel }}; it's never shown here. The first time you connect, check
                 that your SFTP app shows this same fingerprint.
               </p>
             </template>
@@ -197,12 +200,17 @@ async function cancel() {
             <UiRow v-if="auto" icon="sd" label="Copy cards on their own" :value="auto.value" :sub="auto.sub" />
             <UiRow v-if="storage.hardware.model" icon="chip" label="Server" :value="storage.hardware.model" />
           </UiSection>
+
+          <!-- the server's own pages: where all of this is changed is one tap away -->
+          <UiSection v-if="hosted">
+            <UiRow icon="cog-outline" label="Change these" sub="Settings › Photos" data-test="storage-settings" @click="push('/settings/photos')" />
+          </UiSection>
         </template>
       </template>
 
       <p class="muted foot">
         Status from your CheapHunter Forecast server, while this screen is open. Text and numbers only: no photos are shown or sent to the app,
-        and nothing here is kept on your phone.
+        and nothing here is kept on {{ thisDevice() }}.
       </p>
     </template>
   </AppPage>

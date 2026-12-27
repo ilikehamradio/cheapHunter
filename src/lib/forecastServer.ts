@@ -20,6 +20,7 @@
  * Photos: only on the Season log screen (lib/serverPhotos.ts), and only for the admin access key or a share key the server
  * gave the opt-in "photos" scope. The server decides which photos a key may open; the app keeps them in memory only.
  */
+import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { reactive } from 'vue';
 import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix } from './db';
@@ -280,6 +281,8 @@ export type ServerProperty = {
 };
 
 export type ServerStatus = {
+  /** false: the animal models aren't on the server, so no photo is checked. Missing on older servers. */
+  detector_installed?: boolean;
   version?: string;
   data_as_of?: string | null;
   forecast_built_at?: string | null;
@@ -558,7 +561,7 @@ export function replaceQuestion(current: Pick<ServerPairing, 'url' | 'token'>, n
   if (!sameServer(current.url, next.url))
     return { header: 'Replace the paired server?', message: `Cheap Hunter is paired with ${current.url}. Pair with ${next.url} instead?`, ok: 'Replace' };
   if (current.token !== next.token)
-    return { header: 'Use the new key?', message: `Use this new key for ${current.url}? Cheap Hunter stops using the old one on this phone.`, ok: 'Use new key' };
+    return { header: 'Use the new key?', message: `Use this new key for ${current.url}? Cheap Hunter stops using the old one on ${thisDevice()}.`, ok: 'Use new key' };
   return { header: 'Pair again?', message: `Cheap Hunter is already paired with ${current.url} using this key. Check it and pair again?`, ok: 'Pair again' };
 }
 
@@ -647,6 +650,9 @@ export const forecastServer = reactive<{ loaded: boolean; pairing: ServerPairing
 let hosted: { onSignOut: () => Promise<void>; openSettings?: (section: string) => void } | null = null;
 
 export const isHosted = () => hosted !== null;
+
+/** What the words call what this page is open on: the app on a phone, else (a browser, maybe on a computer) "this device". */
+export const thisDevice = () => (!hosted && Capacitor.isNativePlatform() ? 'this phone' : 'this device');
 
 export function useHostSession(p: ServerPairing | null, onSignOut: () => Promise<void> = async () => {}, openSettings?: (section: string) => void) {
   hosted = { onSignOut, openSettings };
@@ -764,7 +770,7 @@ export function explainError(e: unknown): string {
   if (/abort|timeout|timed out/i.test(m)) return "The server didn't answer in time.";
   // Android's certificate check: a self-signed certificate, or one for another name
   if (/trust anchor|certpath|certification path|self.signed|hostname .* not verified|SSLHandshake|SSLPeerUnverified|ERR_CERT/i.test(m))
-    return "The server's https certificate isn't one this phone trusts (self-signed, expired or for another name). Cheap Hunter needs a real certificate: see the server's setup guide.";
+    return `The server's https certificate isn't one ${thisDevice()} trusts (self-signed, expired or for another name). Cheap Hunter needs a real certificate: see the server's setup guide.`;
   // Android's own HTTP stack (okhttp) words a dropped connection its own way ("unexpected end of stream on …"); a
   // desktop runtime's fetch (Electron, Node's undici) says "fetch failed"
   if (/failed to fetch|fetch failed|network|load failed|unable to resolve|connect|certificate|ssl|tls|end of stream|connection reset|broken pipe|socket|EOF/i.test(m)) return UNREACHABLE;
@@ -1896,6 +1902,15 @@ export function locationRow(
   return {
     label: 'No location set: no sunrise, sunset, weather or week forecast',
     sub: 'Tap to set your cameras’ location in Server settings → Location & time.',
+  };
+}
+
+/** The Server screen's row when the server has no animal models (only when it says so), or null. */
+export function modelsRow(status: Pick<ServerStatus, 'detector_installed'> | null | undefined): { label: string; sub: string } | null {
+  if (status?.detector_installed !== false) return null;
+  return {
+    label: 'The animal models are missing',
+    sub: 'New photos wait and nothing is counted until they’re downloaded. Tap to open Server settings → Advanced, then Detection models.',
   };
 }
 

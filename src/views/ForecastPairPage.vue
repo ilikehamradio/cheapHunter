@@ -14,9 +14,9 @@ import { confirmDialog, once, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
-  dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, pair, refreshRole, waitingForCameraNote,
+  dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, modelsRow, pair, refreshRole, waitingForCameraNote,
   type ForecastResponse, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
-  disconnectWords, openServerSettings, recheckConnection, scopeWords, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
+  disconnectWords, openServerSettings, recheckConnection, scopeWords, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, thisDevice, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { openExternal } from '../lib/platform/share';
@@ -116,6 +116,7 @@ async function loadStatus() {
 /** The whole-server forecast, when it could be read (see loadStatus). */
 const forecast = ref<ForecastResponse | null>(null);
 const noLocation = computed(() => locationRow(status.value, forecast.value));
+const noModels = computed(() => modelsRow(status.value));
 /** "Forecast checked through": the day, when the server says one (newer servers, photos waiting); else no row. */
 const checkedThrough = computed(() => {
   const t = fitThroughOf(forecast.value?.fit_through);
@@ -471,7 +472,7 @@ const cameras = computed(() => {
         icon-color="var(--ch-danger, #c62828)"
         :label="admin ? 'This device was removed from your server' : 'This key no longer works'"
         :sub="admin
-          ? 'Its key was removed or changed on the server, so this phone can no longer see the forecast. Pair again below.'
+          ? `Its key was removed or changed on the server, so ${thisDevice()} can no longer see the forecast. Pair again below.`
           : 'The server’s owner removed or changed it. Ask them for a new key, then connect with it below.'"
         data-test="server-removed"
       />
@@ -507,7 +508,7 @@ const cameras = computed(() => {
 
     <UiSection v-if="admin && !removed" title="Server tools" data-test="server-tools">
       <UiRow icon="share-variant" label="Share with someone" sub="Make a read-only key for a hunting buddy" @click="router.push('/forecast/share')" />
-      <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="router.push('/forecast/upload')" />
+      <UiRow icon="upload" label="Upload photos" :sub="`Send trail-camera photos from ${thisDevice()} to your server`" data-test="upload-row" @click="router.push('/forecast/upload')" />
       <UiRow icon="harddisk" label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" @click="router.push('/forecast/storage')" />
       <UiRow
         icon="cog-outline"
@@ -577,6 +578,7 @@ const cameras = computed(() => {
         </button>
       </div>
       <UiRow v-if="noLocation" icon="alert-outline" :label="noLocation.label" :sub="noLocation.sub" data-test="no-location" @click="busy || settings('location')" />
+      <UiRow v-if="noModels" icon="alert-outline" :label="noModels.label" :sub="noModels.sub" data-test="no-models" @click="busy || settings('advanced')" />
       <UiRow
         v-if="waitingNote"
         icon="alert-outline"
@@ -622,8 +624,8 @@ const cameras = computed(() => {
     <div class="muted note" data-test="pair-privacy">
       <ul>
         <li>The app talks only to the server you connect.</li>
-        <li>Photos are never saved on the phone.</li>
-        <li>The key stays on this phone and isn't in backups.</li>
+        <li>Photos are never saved on {{ thisDevice() }}.</li>
+        <li>The key stays on {{ thisDevice() }} and isn't in backups.</li>
       </ul>
       <details>
         <summary>More about privacy</summary>

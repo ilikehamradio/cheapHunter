@@ -13,9 +13,9 @@ import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import {
   type PhotosAccepted, type PhotosNote,
-  createShareKey, dayOnly, deleteShareKey, describeShareKey, explainError, forecastServer, getProperties, listShareKeys, loadPairing, PairingError, qrImageSrc,
+  createShareKey, dayOnly, deleteShareKey, describeShareKey, explainError, forecastServer, getProperties, isHosted, listShareKeys, loadPairing, PairingError, qrImageSrc,
   restoreShareKey, revokeShareKey, rotateShareKey,
-  shareMessage, sharePairing, updateShareKey, type NewShareKey, type ServerProperty, type ShareKey, type ShareKeyDraft, type ShareScope,
+  shareMessage, sharePairing, thisDevice, updateShareKey, type NewShareKey, type ServerProperty, type ShareKey, type ShareKeyDraft, type ShareScope,
 } from '../lib/forecastServer';
 import { copyText, shareText } from '../lib/platform/share';
 import { HttpError } from '../lib/platform/http';
@@ -276,8 +276,11 @@ const keySub = (k: ShareKey) =>
 <template>
   <AppPage title="Share with someone">
     <template v-if="!pairing || !admin">
-      <p class="pad t">
-        Only the server's admin can share it. Pair this phone with the admin access key (in the server's web control panel: Settings, "Connect your phone") to make
+      <p v-if="isHosted()" class="pad t" data-test="share-not-owner">
+        Only the server's owner can share it. Are you the owner? Sign out on this browser (Settings), then sign in with the admin access key to make share keys here.
+      </p>
+      <p v-else class="pad t" data-test="share-not-owner">
+        Only the server's admin can share it. Pair {{ thisDevice() }} with the admin access key (in the server's web control panel: Settings, "Connect your phone") to make
         share keys here. Someone sent you a key? Go back and pair with it.
       </p>
     </template>
@@ -293,7 +296,7 @@ const keySub = (k: ShareKey) =>
           <img v-if="qr" class="qr" :src="qr" alt="QR code with the share key" />
           <p v-else class="muted small">
             No QR code: the server's public address isn't set (on its web page: Settings, Connect your phone, Change the server's address). Use Share or Copy instead; the message
-            uses the address this phone reaches the server at.
+            uses the address {{ thisDevice() }} reaches the server at.
           </p>
           <p v-if="created.pairing_warning" class="muted small">{{ httpWarning(created.pairing_warning) }}</p>
           <p class="muted small">

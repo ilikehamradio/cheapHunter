@@ -46,6 +46,10 @@ describe('properties', () => {
     expect(p.map((x) => x.id)).toEqual([2, 1]);
     expect(p[0]).toMatchObject({ name: 'Property 2', spot: null, cameras: 0, keep: '', first: false, rut: { peak: '', own: false, typical: '', fallback: '11-10' } });
     expect(propertyValue(p[0])).toEqual({ text: 'Needs a location', warn: true });
+    // the server's own location is used for it: said, not flagged
+    expect(propertyValue(p[0], 'server')).toEqual({ text: 'Uses the server’s location', warn: false });
+    expect(propertyValue(p[0], 'cameras')).toEqual({ text: 'Uses your cameras’ spots', warn: false });
+    expect(propertyValue(p[1], 'server')).toEqual({ text: 'Rut Nov 15', warn: false });
     expect(propertyValue(p[1])).toEqual({ text: 'Rut Nov 15', warn: false });
     expect(propertyValue(P({ rut: {} }))).toEqual({ text: 'No rut date', warn: false });
     expect(normalizePlaces([prop({ lat: 0, lon: 0 })])[0].spot).toBeNull();
