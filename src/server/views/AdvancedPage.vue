@@ -29,7 +29,8 @@ const recounting = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let open = false;
 
-const usual = ADVANCED_FIELDS.filter((f) => !f.expert);
+const usual = ADVANCED_FIELDS.filter((f) => !f.expert && !f.pages);
+const pages = ADVANCED_FIELDS.filter((f) => f.pages);
 const expert = ADVANCED_FIELDS.filter((f) => f.expert);
 
 function watchRecount() {
@@ -115,7 +116,7 @@ const router = useIonRouter();
     <p class="lead">How photos are checked and counted. The usual settings suit most people. Changes save by themselves.</p>
     <p v-if="error" class="err" role="alert" data-test="adv-error">{{ error }}</p>
     <template v-if="data">
-      <UiSection v-for="group in [{ title: 'Checking and counting', fields: usual }, { title: 'For a slow NAS or cloud storage', fields: expert }]" :key="group.title" :title="group.title">
+      <UiSection v-for="group in [{ title: 'Checking and counting', fields: usual }, { title: 'For a slow NAS or cloud storage', fields: expert }, { title: 'These pages', fields: pages }]" :key="group.title" :title="group.title">
         <div class="grid">
           <template v-for="f in group.fields" :key="f.key">
             <SettingRow v-if="f.kind === 'switch'" :label="f.label" :sub="f.help" :busy="busy.has(f.key)" :tappable="data.values[f.key] !== null" :data-test="`adv-${f.key}`" @tap="set(f, !data.values[f.key])">
@@ -144,7 +145,6 @@ const router = useIonRouter();
         <UiRow label="Detection models" sub="Download or update the animal models" icon="paw" data-test="adv-models" @click="router.push('/settings/models')" />
         <UiRow label="Sync photos with storage" sub="Match the server’s list to your folders" icon="refresh" data-test="adv-sync" @click="router.push('/settings/sync')" />
       </UiSection>
-      <p class="lead">“More” opens the server’s usual pages for now. You stay signed in.</p>
     </template>
   </AppPage>
 </template>

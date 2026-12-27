@@ -45,3 +45,10 @@ export function tabOf(path: string): string {
   if (TABS.some((t) => t.path === p)) return p;
   return p.startsWith('/forecast/') ? '/forecast' : '/account';
 }
+
+/** Where a link to the older pages' tabs ("#log", "#settings/location", "#teach") goes here; null when it isn't one. */
+const OLD_TABS: Record<string, string> = { '#settings': '/account', '#teach': '/teach', '#log': '/forecast/season', '#photos': '/photos', '#bucks': '/photos', '#patterns': '/patterns', '#upload': '/forecast/upload', '#models': '/settings/models', '#week': '/forecast' };
+export function oldHashRoute(hash: string): string | null {
+  if (typeof hash !== 'string' || hash.length > 60) return null;
+  return OLD_TABS[hash] ?? (hash.startsWith('#settings/') ? (sectionRoute(hash) ?? '/account') : null);
+}

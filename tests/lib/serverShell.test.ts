@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix, resetShimKvForTests } from '../../src/server/shims/db';
-import { isTopLevel, SERVER_SECTIONS, TABS, tabsFor } from '../../src/server/nav';
+import { isTopLevel, oldHashRoute, SERVER_SECTIONS, TABS, tabsFor } from '../../src/server/nav';
 import { bootFailedHtml } from '../../src/server/bootFailed';
 // @ts-expect-error: a plain .mjs build script
 import { check, FORBIDDEN_MODULES } from '../../scripts/build/checkServerBundle.mjs';
@@ -75,13 +75,25 @@ describe('navigation', () => {
   });
 });
 
+describe('addresses of the older pages', () => {
+  test('a tab or Settings section of the older pages opens the same place here; anything else is left alone', () => {
+    expect(oldHashRoute('#settings/location')).toBe('/settings/location');
+    expect(oldHashRoute('#settings/photos')).toBe('/settings/photos');
+    expect(oldHashRoute('#settings/nosuch')).toBe('/account');
+    expect(oldHashRoute('#settings')).toBe('/account');
+    expect([oldHashRoute('#teach'), oldHashRoute('#log'), oldHashRoute('#bucks'), oldHashRoute('#upload')]).toEqual(['/teach', '/forecast/season', '/photos', '/forecast/upload']);
+    for (const junk of ['', '#', '#x', '#settings/../../x', '#SETTINGS', '#settings/' + 'a'.repeat(200), 'settings/location', '#__proto__', '#constructor']) expect([junk, oldHashRoute(junk)]).toEqual([junk, junk.startsWith('#settings/') && junk.length <= 60 ? '/account' : null]);
+    expect(oldHashRoute(7 as unknown as string)).toBeNull();
+  });
+});
+
 describe('start-up failure page', () => {
   test('the reason is escaped and cut short, with a way back', () => {
     const h = bootFailedHtml('<img src=x onerror=alert(1)>' + 'x'.repeat(1000));
     expect(h).not.toContain('<img');
     expect(h).toContain('&#60;img');
     expect(h.length).toBeLessThan(1200);
-    expect(h).toContain('href="/"');
+    expect(h).toContain('href="/old"');
   });
 });
 

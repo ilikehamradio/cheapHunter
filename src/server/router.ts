@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteRecordRaw } from 'vue-router';
 import { forecastServer } from '../lib/forecastServer';
+import { oldHashRoute } from './nav';
 
 /**
  * The server shell's screens. The forecast screens are the phone app's own views at the same paths, so their links to
@@ -37,6 +38,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/setup', component: () => import('./views/SetupPage.vue'), meta: { open: true } },
   { path: '/teach', component: () => import('./views/TeachPage.vue'), meta: { admin: true } },
   { path: '/how-it-works', component: () => import('./views/MethodPage.vue') },
+  { path: '/howto', component: () => import('./views/HowToPage.vue'), meta: { open: true } },
+  { path: '/howto/:slug', component: () => import('./views/HowToPage.vue'), meta: { open: true } },
   { path: '/:pathMatch(.*)*', redirect: '/forecast' },
 ];
 
@@ -48,6 +51,9 @@ export const setupGate = { needed: false };
 /** Nothing but the sign-in screen until this browser is signed in (the server refuses the data anyway). */
 router.beforeEach((to) => {
   if (setupGate.needed && to.path !== '/setup') return { path: '/setup', query: typeof to.query.code === 'string' ? { code: to.query.code } : {} };
+  // an address of the older pages (ending in "#settings/location", when the server's address opens these pages): the same place here
+  const moved = to.path === '/forecast' && to.hash ? oldHashRoute(to.hash) : null;
+  if (moved && moved !== to.path) return { path: moved, query: to.query, hash: '' };
   if (to.meta.open) return true;
   if (!forecastServer.pairing) return { path: '/signin', query: to.fullPath !== '/forecast' ? { next: to.fullPath } : {} };
   // owner-only screens: a guest goes back to This week (the server refuses their data anyway)

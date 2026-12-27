@@ -66,10 +66,10 @@ function session(token: string, who: Awaited<ReturnType<ChfClient['whoami']>>): 
   };
 }
 
-/** A screen asking for a Settings section ("location"): the new page when it has moved here, else the usual one. */
+/** A screen asking for a Settings section ("location"): its page here, or Settings when there's no such section. */
 function openSettings(section: string) {
   const to = sectionRoute(`settings/${section}`);
-  location.assign(to ? import.meta.env.BASE_URL.replace(/\/$/, '') + to : /^[a-z]+$/.test(section) ? `/#settings/${section}` : '/#settings');
+  location.assign(import.meta.env.BASE_URL.replace(/\/$/, '') + (to ?? '/account'));
 }
 
 async function signedOut() {

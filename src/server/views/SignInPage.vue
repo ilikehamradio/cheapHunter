@@ -78,7 +78,7 @@ async function go() {
           </p>
           <p>If someone shared their forecast with you, paste the whole message they sent. That key can only look, never change anything.</p>
         </details>
-        <p class="old"><a href="/">Use the server's usual pages instead</a></p>
+        <p class="old"><a href="/next/howto" data-test="signin-howto" @click.prevent="router.push('/howto')">How to: steps with pictures</a></p>
       </main>
     </ion-content>
   </ion-page>
@@ -132,9 +132,8 @@ textarea {
   color: var(--ch-sub);
 }
 .old a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
+  display: inline-block;
+  padding: 8px 0;
   color: var(--ch-brand-ink);
 }
 </style>

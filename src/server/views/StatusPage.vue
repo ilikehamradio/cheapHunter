@@ -73,13 +73,13 @@ async function setCheck(on: boolean) {
     saving.value = false;
   }
 }
-const howTo = () => location.assign('/howto#update-the-server');
+const howTo = () => router.push('/howto/update-the-server');
 const notes = () => window.open(upd.value.notesUrl, '_blank', 'noopener,noreferrer');
 const router = useIonRouter();
 const open = (hash: string) => {
   const to = hash === '#models' ? '/settings/models' : sectionRoute(hash);
   if (to && to !== '/settings/status') router.push(to);
-  else location.assign(`/${hash}`);
+  else router.push('/account');
 };
 </script>
 

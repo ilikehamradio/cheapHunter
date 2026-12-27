@@ -94,7 +94,7 @@ export function relabelLine(a: Pick<Animals, 'relabeling' | 'last' | 'classified
 /** A choice in a drop-down: what is sent, and what it says. */
 export type Choice = { value: number; label: string };
 
-export type AdvancedKey = 'poll_minutes' | 'visit_gap_minutes' | 'min_animal_conf' | 'repeat_filter' | 'photo_reads' | 'thumb_warmup' | 'thumb_warmup_mb_s';
+export type AdvancedKey = 'poll_minutes' | 'visit_gap_minutes' | 'min_animal_conf' | 'repeat_filter' | 'photo_reads' | 'thumb_warmup' | 'thumb_warmup_mb_s' | 'new_pages';
 
 export type AdvancedField = {
   key: AdvancedKey;
@@ -102,6 +102,8 @@ export type AdvancedField = {
   help: string;
   /** Shown folded under "For a slow NAS or cloud storage". */
   expert?: boolean;
+  /** Shown under "These pages". */
+  pages?: boolean;
 } & ({ kind: 'switch' } | { kind: 'pick'; min: number; max: number; choices: number[]; say: (v: number) => string });
 
 const minutes = (v: number) => (v < 60 ? `${v} min` : v % 60 ? `${Math.floor(v / 60)} h ${v % 60} min` : v === 60 ? '1 hour' : `${v / 60} hours`);
@@ -123,6 +125,7 @@ export const ADVANCED_FIELDS: AdvancedField[] = [
   { key: 'thumb_warmup', label: 'Make small pictures ahead', help: 'So pages open fast. Off leaves your storage alone between checks.', kind: 'switch', expert: true },
   { key: 'thumb_warmup_mb_s', label: 'Small pictures speed', help: 'How fast they read from your storage.', kind: 'pick', min: 0, max: 100, expert: true,
     choices: [0, 0.5, 1, 2, 5, 10, 20, 50, 100], say: (v) => (v === 0 ? 'Automatic' : `${v} MB/s`) },
+  { key: 'new_pages', label: 'Open these pages first', help: 'On: the server’s address opens these pages. Off: it opens the older ones, and these stay at /next/.', kind: 'switch', pages: true },
 ];
 
 export type Recount = { pending: boolean; last: { at: string | null; photos: number; changed: number; requeued: number; full: boolean } | null };

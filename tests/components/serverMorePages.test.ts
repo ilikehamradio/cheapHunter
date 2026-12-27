@@ -448,6 +448,8 @@ describe('Updates on Status', () => {
     await flushPromises();
     expect(w.find('[data-test=status-update-check]').exists()).toBe(false);
     expect(w.find('[data-test=status-update-howto]').exists()).toBe(true);
+    await w.get('[data-test=status-update-howto]').trigger('click');
+    expect(push).toHaveBeenCalledWith('/howto/update-the-server');
     w.unmount();
   });
 });

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * Settings on the server shell. The owner's settings still live on the server's usual pages while they're being
- * moved here (docs/one-ui-parity.md in the server repo): each row opens that section there, already signed in (same
- * site, same cookie). A guest sees which key they used and a way to sign out, nothing to change.
+ * Settings on the server shell: a row for every section (each opens its own screen here), what needs a look, and
+ * one row back to the pages the server had before (docs/one-ui-parity.md in the server repo). A guest sees which key they used and a way to sign out, nothing to change.
  */
 import { onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, ref, shallowRef } from 'vue';
@@ -47,10 +46,12 @@ const needs = computed(() => {
   return out;
 });
 
+/** The one way back to the pages the server had before (they stay at /old). */
+const older = () => location.assign('/old');
 const open = (hash: string) => {
   const to = sectionRoute(hash);
   if (to) router.push(to);
-  else location.assign(`/${hash}`);
+  else router.push('/account');
 };
 
 async function out() {
@@ -91,14 +92,17 @@ async function out() {
       <UiSection title="Photos and help">
         <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="router.push('/teach')" />
         <UiRow label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="set-photos" @click="router.push('/photos')" />
-        <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="open('howto')" />
+        <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="router.push('/howto')" />
         <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="set-method" @click="router.push('/how-it-works')" />
       </UiSection>
-      <p class="note">How to opens the server's usual pages for now. You stay signed in.</p>
+      <UiSection title="The older pages">
+        <UiRow label="Open the older pages" sub="The pages this server had before. You stay signed in." icon="open-in-new" data-test="set-old" @click="older" />
+      </UiSection>
     </template>
     <UiSection v-else title="Signed in">
       <UiRow label="Shared by the owner" :sub="p?.label ? `Key: ${p.label}` : undefined" icon="key-outline" />
       <UiRow v-if="photos" label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="guest-photos" @click="router.push('/photos')" />
+      <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="guest-howto" @click="router.push('/howto')" />
       <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="guest-method" @click="router.push('/how-it-works')" />
       <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
     </UiSection>
