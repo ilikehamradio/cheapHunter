@@ -20,11 +20,11 @@ import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonShot from '../components/SeasonShot.vue';
 import FixAnimalSheet from '../components/FixAnimalSheet.vue';
-import { canFixAnimals, pickedGroup, whyNotSaved, type FixPick } from '../lib/fixAnimal';
+import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick } from '../lib/fixAnimal';
 import SameOfferPanel from '../components/SameOffer.vue';
 import { presentToast, toast } from '../composables/dialogs';
 import { useSeasonFixes } from '../composables/seasonFixes';
-import { clearSame, undoClear, type SameOffer, type SamePhoto } from '../lib/sameThing';
+import { clearSame, undoClear, waitForSame, type SameOffer, type SamePhoto } from '../lib/sameThing';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -91,7 +91,10 @@ const fixing = ref<{ key: string; card: DayCard } | null>(null);
  * under the photo in the viewer (key: that photo's card).
  */
 const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean } | null>(null);
+/** Counts up when the owner goes to another day, range or camera, or leaves: an offer still on its way isn't shown. */
+let moved = 0;
 function closeSheets() {
+  moved++;
   fixing.value = null;
   offer.value = null;
 }
@@ -453,14 +456,21 @@ function closeViewer() {
   viewer.value = null;
   if (offer.value) offer.value.inside = false; // not answered in the viewer: it's in the list
 }
+/**
+ * A fix is saved: when the server has found more photos of the same thing, offer them, if the owner is still on the
+ * list they fixed it in and isn't fixing the next one.
+ */
+async function offerSame(r: Correction, at: number, key: string, after: string | null, inside: () => boolean) {
+  const same = await waitForSame(r, () => at === moved);
+  if (same && !fixing.value) offer.value = { same, key, after, inside: inside() };
+}
 /** Picked in the picker under card c: shown on it at once, saved in the background. */
 function picked(c: DayCard, p: FixPick) {
   fixing.value = null;
   const after = before(c.key);
+  const at = moved;
   fixes.fix(c.key, { group: pickedGroup(p, c.group), start: c.start, cameras: c.cameras }, p, {
-    saved: (r) => {
-      if (r.same && !fixing.value) offer.value = { same: r.same, key: c.key, after, inside: false };
-    },
+    saved: (r) => void offerSame(r, at, c.key, after, () => false),
   });
   if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
 }
@@ -477,6 +487,7 @@ function pickedInViewer(item: ViewerItem, p: FixPick) {
   const was = { caption: item.caption, fix: { ...f } };
   const animal = p.group !== 'none' && p.group !== 'people';
   const after = before(item.key);
+  const at = moved;
   offer.value = null;
   fixes.fix(item.key, was.fix.at, p, {
     show: () => {
@@ -490,7 +501,7 @@ function pickedInViewer(item: ViewerItem, p: FixPick) {
     },
     saved: (r) => {
       if (p.looked && item.fix) item.fix.target = { correction_id: r.correction_id };
-      if (r.same && !fixing.value) offer.value = { same: r.same, key: item.key, after, inside: !!viewer.value?.items.some((x) => x.key === item.key) };
+      void offerSame(r, at, item.key, after, () => !!viewer.value?.items.some((x) => x.key === item.key));
     },
   });
   if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
@@ -612,6 +623,7 @@ onIonViewWillEnter(async () => {
 });
 onIonViewDidLeave(forget);
 onBeforeUnmount(() => {
+  closeSheets();
   urls.clear();
   moreObs?.disconnect();
 });

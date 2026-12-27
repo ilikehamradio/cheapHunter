@@ -41,8 +41,10 @@ export type Correction = {
   boxes: number;
   undone: boolean;
   message: string;
-  /** After "Not an animal": older photos that may show the same thing. */
+  /** After "Not an animal": older photos that may show the same thing (only when the server knew them at once). */
   same?: SameOffer;
+  /** Or what to ask for them with, while the server looks for them (lib/sameThing.ts waitForSame). */
+  sameId?: number;
 };
 
 /** The server is older than "Wrong animal?" (it answered 404 on the choices). */
@@ -83,6 +85,7 @@ export function normalizeCorrection(raw: any): Correction {
     undone: !!raw.undone,
     message: str(raw.message) ? raw.message : raw.undone ? 'Back to the computer’s guess.' : 'Saved.',
     ...(same ? { same } : {}),
+    ...(Number.isInteger(raw.same_id) && raw.same_id > 0 ? { sameId: raw.same_id } : {}),
   };
 }
 
@@ -247,7 +250,8 @@ const inside = (outer: SeasonVisit, v: SeasonVisit) => v.start >= outer.start &&
  * the fixed visit keeps (another animal in the same photo has a card of its own at the same minute).
  */
 export function applyFixLocally(s: Season, at: FixPlace, f: FixPick, key?: string): Season {
-  const log: Record<string, SeasonVisit[]> = {};
+  // keyed by label, which can be any text: nothing inherited, so "constructor" is a label like any other
+  const log: Record<string, SeasonVisit[]> = Object.create(null);
   for (const [g, vs] of Object.entries(s.log)) log[g] = vs.slice();
   const from = log[at.group];
   const i = from ? from.findIndex((v) => v.start === at.start && sameCams(v.cameras, at.cameras)) : -1;
@@ -256,7 +260,7 @@ export function applyFixLocally(s: Season, at: FixPlace, f: FixPick, key?: strin
   const kind = (g: string) => DEER_KINDS.includes(g);
   const animal = f.group !== 'none' && f.group !== 'people';
   const groups = s.groups.slice();
-  const names = { ...s.names };
+  const names: Record<string, string> = Object.assign(Object.create(null), s.names);
   const add = (g: string, v: SeasonVisit) => {
     if (!log[g]) {
       log[g] = [];

@@ -2,7 +2,7 @@
 // day's cards keep their keys (so the screen keeps the same cards and photos). Made-up data.
 import { applyFixLocally, normalizeChoices, normalizeLook, othersText, queueFix, scopeText, whyNotSaved, type FixPick } from '../../src/lib/fixAnimal';
 import { HttpError } from '../../src/lib/platform/http';
-import { dayCards, dayUnits, type Season, type SeasonVisit } from '../../src/lib/serverPhotos';
+import { dayCards, dayUnits, normalizeSeason, type Season, type SeasonVisit } from '../../src/lib/serverPhotos';
 
 const v = (start: string, end: string, cam: string, photo: number, most = 1): SeasonVisit => ({ start, end, most, cameras: [cam], photo, confidence: 0.7, checked: false });
 const season = (): Season => ({
@@ -135,4 +135,25 @@ test('junk in the picker or in what a fix would change is left out', () => {
 test('why a fix was not saved: plain words for a busy server, with or without its own', () => {
   expect(whyNotSaved(new HttpError(503, 'Not saved, and nothing was changed: a sync is running'))).toBe('A sync is running.');
   for (const d of [undefined, '', ' . ']) expect(whyNotSaved(new HttpError(503, d))).toBe('The server is busy right now. Try again in a moment.');
+});
+
+test('a label that is also something every object has ("constructor", "__proto__") is a label like any other', () => {
+  for (const label of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    const raw = JSON.parse(`{"groups": ["turkey", ${JSON.stringify(label)}, "valueOf"], "names": {"turkey": "Turkey", ${JSON.stringify(label)}: "Odd one"},
+      "log": {"turkey": [["2026-11-14T09:00:00", "2026-11-14T09:30:00", 1, "cam-b", 13, 0.7, "model"]],
+              ${JSON.stringify(label)}: [["2026-11-14T10:00:00", "2026-11-14T10:00:00", 1, "constructor", 14, 0.7, "model"]]}}`);
+    const s = normalizeSeason(raw);
+    expect(s.groups).toEqual(['turkey', label]); // "valueOf" has no visits of its own
+    expect(s.log[label]).toHaveLength(1);
+    expect(s.names[label]).toBe('Odd one');
+    expect(s.cameras['constructor']).toBeUndefined();
+    const at = { group: 'turkey', start: '2026-11-14T09:00:00', cameras: ['cam-b'] };
+    expect(applyFixLocally(s, at, pick(label)).log[label]).toHaveLength(2);
+    // and into a log that doesn't have it yet
+    const t = applyFixLocally(season(), { ...at }, pick(label));
+    expect(t.log[label]).toHaveLength(1);
+    expect(t.groups).toContain(label);
+    expect(typeof t.names[label]).toBe('string');
+    expect(dayUnits(t, day).length).toBeGreaterThan(0);
+  }
 });
