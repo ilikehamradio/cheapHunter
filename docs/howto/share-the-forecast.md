@@ -14,7 +14,7 @@ server's web page (Settings, Sharing & access).
 1. On the forecast, tap **Server** at the top right, then **Share with someone** under **Server tools**.
 2. Under **Buddy's name**, type a name.
 3. Under **What can they see?**, tap the rows you want:
-   - **Best times to hunt** (the forecast and best sits): on for you.
+   - **Best times to hunt** (when deer are moving and the next 7 days): on for you.
    - **Which days animals came** (the season log, without photos): it shows a state-law notice and asks first.
    - **Trail-camera photos**: off unless you check it. It checks **Which days animals came** too. The first time on
      your server, a short note shows under the rows: *Some states limit sharing trail-camera photos and recent game

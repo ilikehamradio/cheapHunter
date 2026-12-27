@@ -38,8 +38,8 @@
  *   For the shots that need the Android app's look with photos (the Season log's ranges, Wrong animal?), the
  *   app is paired for a while with its own address, the way a server that serves the web app itself is: the browser
  *   answers that address's /api/ and /web/api/ from the local demo server too, so the cards show their photos as
- *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards) and
- *   forecast-fix-animal-more (More animals open).
+ *   they do in the Android app. SHOTS_EXTRA=1 also takes forecast-season-recent-web (the web build's text cards),
+ *   forecast-fix-animal-more (More animals open), and forecast-camera and forecast-dark for the server's guides.
  * - Map tiles, land data, elevation and weather come from the same public government services the app uses;
  *   requests to any other host are blocked. The weather service's "nearest town" is dropped from its answer (the
  *   Weather screen shows the coordinates instead) and its wind is a made-up 6 mph from the southwest, so the
@@ -96,6 +96,8 @@ const ONLY = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(','))
 /** The groups whose pictures show no map: the only ones SHOTS_LOCAL=1 may take. */
 const LOCAL_GROUPS = new Set(['settings', 'forecast', 'storage', 'season', 'fixanimal', 'upload', 'serversettings', 'howto']);
 const LOCAL = !!process.env.SHOTS_LOCAL;
+/** The Forecast screen's first heading: "When deer are moving" (an older server: "Best sits"). */
+const FORECAST_UP = /^(Best sits|When .+ (is|are) moving)/i;
 const ZONE = 'America/Chicago'; // the map location's time zone
 
 /** Phone viewport (CSS px) and the status bar / gesture bar insets. */
@@ -919,18 +921,31 @@ async function main() {
       await page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' }).waitFor({ timeout: 30000 });
       await shot('forecast-http-home', { wait: 900 });
       await alertBtn('Use http').click();
-      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      await page.getByText(FORECAST_UP).first().waitFor({ timeout: 30000 });
       await page.locator('ion-toast').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
       await settle(1500);
       await shot('forecast');
-      // Next 7 days: one row per day, each row one big target with a ›
-      await scrollTo(visible('[data-test="week-grid"]'), 'center');
+      // Next 7 days: By day / Best first, and one row per day (weather, wind, shooting light), each one big button
+      await scrollTo(visible('[data-test="week-ahead"]'), 'center');
       await shot('forecast-week', { wait: 600 });
-      // the best sit tapped (F7): its day opens as big hour blocks, its two hours outlined, its first hour in words
-      await scrollTo(visible('button[data-test="win"]').first());
-      await visible('button[data-test="win"]').first().click();
+      // tomorrow's row tapped: that day's light, weather and moon, deer by hour as counts, and its weather by hour
+      await visible('[data-test="week-row"]').nth(1).click();
+      await visible('[data-test="day-close"]').waitFor();
+      await scrollTo(visible('[data-test="day-close"]'), 'start');
       await shot('forecast-day', { wait: 1200 });
       await visible('[data-test="day-close"]').click();
+      if (process.env.SHOTS_EXTRA) {
+        // for the forecast server's guides (its app-forecast-camera and app-forecast-dark): one camera, light and dark
+        for (const [name, appearance] of [['forecast-camera', 'light'], ['forecast-dark', 'dark']]) {
+          await open('/forecast', { appearance });
+          await visible('[data-test="pick-cameras"]').selectOption({ label: 'Water hole' });
+          await settle(1500);
+          await shot(name);
+        }
+        await visible('[data-test="pick-cameras"]').selectOption('all');
+        await settle(1500);
+        await open('/forecast');
+      }
       // the Server button at the top right: the server's status and tools (A12)
       await visible('[data-test="server-button"]').click();
       await page.waitForURL(/\/forecast\/pair/);
@@ -955,7 +970,7 @@ async function main() {
       await shot('forecast-recheck');
       fc.recheck = false;
       await open('/forecast');
-      await page.getByText(/^Best sits/i).first().waitFor({ timeout: 30000 });
+      await page.getByText(FORECAST_UP).first().waitFor({ timeout: 30000 });
       // Activity on the forecast: Season log and (admin) I was at a camera
       await scrollTo(visible('[data-test="activity-section"]'), 'center');
       await settle(1200);
@@ -1007,7 +1022,7 @@ async function main() {
       await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url, token: FC_TOKEN, role: 'admin' }));
       await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
       const ask = page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' });
-      const best = page.getByText(/^Best sits/i).first();
+      const best = page.getByText(FORECAST_UP).first();
       await ask.or(best).first().waitFor({ timeout: 30000 });
       if (await ask.isVisible()) await alertBtn('Use http').click();
       await best.waitFor({ timeout: 30000 });

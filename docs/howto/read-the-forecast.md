@@ -17,6 +17,10 @@ disclaimers: forecast-limits, regs, weather-credit
 4. **When deer are moving** says how often deer (or the animal you picked) came lately, morning and evening, with the
    better one on top. Nothing here is a prediction: it's a count of your own photos.
    - **39%** with **7 of 18 mornings** under it: on 7 of the last 18 days a camera ran in those hours, one came by.
+   - **Which days:** the 3 weeks up to your newest photo, or 8 weeks when too few of those had a camera running (tap the
+     row and it says so). A day no camera ran isn't counted at all, not as a day without deer.
+   - **Which cameras:** the ones picked under **Cameras:**. A visit at any of them counts. With several properties, each
+     row is the property with the highest %, named under it.
    - The hours beside it (*6:30–8:30 AM*) are the first 2 hours of shooting light, and in the evening the last 2.
    - **down from before** or **up from before**: clearly fewer or more than in the weeks before that.
    - **Tap a row** for what's behind it: the count in words, and how far off a small count can be (*It could be
@@ -27,7 +31,7 @@ disclaimers: forecast-limits, regs, weather-credit
      a past record (*14 of 28, days deer came*) or a short reason. Tap one to see its hours. Update the server to get
      the counts.
 5. **Deer times, last 14 days** shows every visit: a line a day, newest on top, from midnight to midnight.
-   - A **big solid dot** is a visit in daylight; a **small ring** is one at night. The lighter band is shooting light.
+   - A **big solid dot** is a visit in daylight; a **small ring** is one at night. The shaded band is shooting light.
    - Striped with **no camera running**: no camera ran that day, so nobody knows. A striped stretch is the same for
      part of a day.
    - **Tap a line** to open that day in the [season log](view-the-season-log.md).
@@ -57,16 +61,16 @@ disclaimers: forecast-limits, regs, weather-credit
      no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
      settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
      follows when you come back. With several properties and a location on only some, the banner names the ones
-     without (such as *No location set for West Fork and North ridge*) and says which property the sits below are
+     without (such as *No location set for West Fork and North ridge*) and says which property the counts below are
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](check-or-change-the-pairing.md)).
 
-![Forecast: the Upload and Server buttons at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit (or its past record) and a › on the right](../images/forecast.webp)
+![Forecast: the Upload and Server buttons at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](../images/forecast.webp)
 
-![Next 7 days: a button for each property, and one row per day of colored hour squares, each row with a › to open it](../images/forecast-week.webp)
+![Next 7 days: a button for each property, the By day and Best first switch, and one row per day with its weather, wind and shooting light and a › to open it](../images/forecast-week.webp)
 
-![A day opened after tapping the best sit: ✕ Close, the day before and after, and the hours as big colored blocks with the hour, word and chance; the sit's two hours outlined and the first one's words under its row](../images/forecast-day.webp)
+![A day opened from its row: ✕ Close, the day before and after, its shooting light, weather and moon, deer by hour over the last 3 weeks as bars with their counts, the busiest hours bold, and the weather by hour](../images/forecast-day.webp)
 
 The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched by your server.

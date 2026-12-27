@@ -1358,7 +1358,7 @@ The cone is drawn at map scale: about 30 m long for a camera, 100 m for a stand 
 
 ### Link a camera spot to your forecast server
 
-*On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows that camera's odds and visits.*
+*On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows how often each animal came there, and its visits.*
 
 Optional, for **Trail Camera** spots, once you've [connected a forecast server](#connect-the-app-to-your-forecast-server).
 
@@ -1429,18 +1429,18 @@ A camera with a Trail Camera spot within about 50 m isn't listed: that spot is o
 
 ### See a camera's forecast and visits on its spot
 
-*Open a linked Trail Camera spot: it shows the camera's next best sits, the last 14 days of visits, and buttons for the forecast and season log.*
+*Open a linked Trail Camera spot: it shows how often each animal came lately, the last 14 days of visits, and buttons for the forecast and season log.*
 
 1. Open a Trail Camera spot that's [linked](#link-a-camera-spot-to-your-forecast-server) to a camera.
 2. Scroll to **Forecast camera**:
-   - **Forecast at this camera**: how often each animal came lately, morning and evening (*7 of 18
+   - **Lately at this camera**: how often each animal came lately, morning and evening (*7 of 18
      mornings*). An older server shows its next best sit instead.
    - **Visits, last 14 days**: a bar for each day and counts by animal (keys allowed activity), in visits, the same
      way the Season log counts them.
    - **Recent photos**: in the Android app only, for keys allowed photos.
 3. Tap **Open in Forecast** or **Season log** for more about this camera.
 
-![The camera panel: Creek crossing, Forecast at this camera with next best sits for Any deer, Buck and Doe, each with its chance and "3 times better than usual", and Visits, last 14 days](images/camlink-panel.webp)
+![The camera panel: Creek crossing, Lately at this camera with how many mornings and evenings Any deer, Buck and Doe came, and Visits, last 14 days](images/camlink-panel.webp)
 
 - It's fetched while the spot is open. Nothing from the server is saved with the spot.
 - The web app shows "Photos show in the Android app, not in the web app." On an iPhone, open your server's web page
@@ -1980,7 +1980,7 @@ tradition, not a promise.
 
 ![The Next 7 days with a star rating for each day](images/conditions-week.webp)
 
-The stars rate the solunar outlook (majors and minors near dawn or dusk, and the moon phase), not the weather: a guide, not a promise. For your own cameras' odds, see
+The stars rate the solunar outlook (majors and minors near dawn or dusk, and the moon phase), not the weather: a guide, not a promise. For what your own cameras saw, see
 [Read the trail-cam forecast](#read-the-trail-cam-forecast).
 
 > **Good to know**
@@ -2071,7 +2071,8 @@ piece. Then go on from step 4.
 *CheapHunter Forecast is an optional server you run yourself for your trail cameras; see its setup guide, then connect it here.*
 
 **This part is optional.** CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a
-Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal.
+Raspberry Pi). It reads your trail-camera photos and counts when each animal has been moving, morning and
+evening.
 
 1. Set up the server with the
    [CheapHunter Forecast setup guide](https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md).
@@ -2207,6 +2208,10 @@ http. See the server's
 4. **When deer are moving** says how often deer (or the animal you picked) came lately, morning and evening, with the
    better one on top. Nothing here is a prediction: it's a count of your own photos.
    - **39%** with **7 of 18 mornings** under it: on 7 of the last 18 days a camera ran in those hours, one came by.
+   - **Which days:** the 3 weeks up to your newest photo, or 8 weeks when too few of those had a camera running (tap the
+     row and it says so). A day no camera ran isn't counted at all, not as a day without deer.
+   - **Which cameras:** the ones picked under **Cameras:**. A visit at any of them counts. With several properties, each
+     row is the property with the highest %, named under it.
    - The hours beside it (*6:30–8:30 AM*) are the first 2 hours of shooting light, and in the evening the last 2.
    - **down from before** or **up from before**: clearly fewer or more than in the weeks before that.
    - **Tap a row** for what's behind it: the count in words, and how far off a small count can be (*It could be
@@ -2217,7 +2222,7 @@ http. See the server's
      a past record (*14 of 28, days deer came*) or a short reason. Tap one to see its hours. Update the server to get
      the counts.
 5. **Deer times, last 14 days** shows every visit: a line a day, newest on top, from midnight to midnight.
-   - A **big solid dot** is a visit in daylight; a **small ring** is one at night. The lighter band is shooting light.
+   - A **big solid dot** is a visit in daylight; a **small ring** is one at night. The shaded band is shooting light.
    - Striped with **no camera running**: no camera ran that day, so nobody knows. A striped stretch is the same for
      part of a day.
    - **Tap a line** to open that day in the [season log](#look-back-through-the-season-log).
@@ -2247,17 +2252,17 @@ http. See the server's
      no sunrise, sunset or weather for them. With the admin access key, tap **Set the location**: the server's
      settings open at **Location & time**, where **Use my location** fills it in (or type it), and the forecast
      follows when you come back. With several properties and a location on only some, the banner names the ones
-     without (such as *No location set for West Fork and North ridge*) and says which property the sits below are
+     without (such as *No location set for West Fork and North ridge*) and says which property the counts below are
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
 7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
    the top right (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)).
 
-![Forecast: the Upload and Server buttons at the top right, the Cameras and Animal drop-downs, and Best sits with dates and times, each with how it compares with usual and its weather on the left, and its chance of a visit (or its past record) and a › on the right](images/forecast.webp)
+![Forecast: the Upload and Server buttons at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](images/forecast.webp)
 
-![Next 7 days: a button for each property, and one row per day of colored hour squares, each row with a › to open it](images/forecast-week.webp)
+![Next 7 days: a button for each property, the By day and Best first switch, and one row per day with its weather, wind and shooting light and a › to open it](images/forecast-week.webp)
 
-![A day opened after tapping the best sit: ✕ Close, the day before and after, and the hours as big colored blocks with the hour, word and chance; the sit's two hours outlined and the first one's words under its row](images/forecast-day.webp)
+![A day opened from its row: ✕ Close, the day before and after, its shooting light, weather and moon, deer by hour over the last 3 weeks as bars with their counts, the busiest hours bold, and the weather by hour](images/forecast-day.webp)
 
 The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched by your server.
 
@@ -2605,7 +2610,7 @@ server's web page (Settings, Sharing & access).
 1. On the forecast, tap **Server** at the top right, then **Share with someone** under **Server tools**.
 2. Under **Buddy's name**, type a name.
 3. Under **What can they see?**, tap the rows you want:
-   - **Best times to hunt** (the forecast and best sits): on for you.
+   - **Best times to hunt** (when deer are moving and the next 7 days): on for you.
    - **Which days animals came** (the season log, without photos): it shows a state-law notice and asks first.
    - **Trail-camera photos**: off unless you check it. It checks **Which days animals came** too. The first time on
      your server, a short note shows under the rows: *Some states limit sharing trail-camera photos and recent game

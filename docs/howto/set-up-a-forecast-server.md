@@ -9,7 +9,8 @@ image: forecast-unpaired.webp
 disclaimers: forecast-limits, privacy, photos-sharing
 ---
 **This part is optional.** CheapHunter Forecast is a server you run yourself (on a home computer or a small box like a
-Raspberry Pi). It reads your trail-camera photos and works out the best 2-hour sits for each animal.
+Raspberry Pi). It reads your trail-camera photos and counts when each animal has been moving, morning and
+evening.
 
 1. Set up the server with the
    [CheapHunter Forecast setup guide](https://github.com/ilikehamradio/CheapHunterForecast/blob/master/docs/setup-guide.md).
