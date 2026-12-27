@@ -330,7 +330,7 @@ h2 {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;

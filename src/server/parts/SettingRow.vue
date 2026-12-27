@@ -52,7 +52,7 @@ defineEmits<{ tap: [] }>();
   max-width: 44vw;
   padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-control);
   color: var(--ch-ink);
   font: inherit;

@@ -105,7 +105,7 @@ textarea {
   font-size: 16px;
   padding: 12px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-card);
   color: var(--ch-ink);
   min-height: 88px;

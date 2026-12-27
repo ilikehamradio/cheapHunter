@@ -82,8 +82,8 @@ const spoken = computed(() => `Visits by hour. ${hours.value.filter((x) => x.n |
   gap: 1px;
 }
 .cells i {
-  height: 22px;
-  line-height: 22px;
+  min-height: 1.84em;
+  line-height: 1.84;
   border-radius: 3px;
   text-align: center;
   font-style: normal;
@@ -122,12 +122,13 @@ const spoken = computed(() => `Visits by hour. ${hours.value.filter((x) => x.n |
   background: var(--ch-sub);
 }
 .drops {
-  height: 12px;
+  height: auto;
+  font-size: 10px;
+  line-height: 1.2;
+  min-height: 1.2em;
 }
 .drops b {
   position: absolute;
-  font-size: 10px;
-  line-height: 12px;
   transform: translateX(-50%);
 }
 .axis {

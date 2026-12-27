@@ -708,7 +708,7 @@ select {
   max-width: 52vw;
   padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-control);
   color: var(--ch-ink);
   font: inherit;
@@ -719,7 +719,7 @@ select {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -765,8 +765,8 @@ select {
   border: 0;
   border-radius: 10px;
   padding: 8px 12px;
-  background: var(--ch-control);
-  color: var(--ch-danger);
+  background: var(--ch-danger-soft);
+  color: var(--ch-danger-ink);
   font: inherit;
   font-size: 14px;
   font-weight: 600;

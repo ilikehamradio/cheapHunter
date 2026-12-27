@@ -460,7 +460,9 @@ defineExpose({ urls });
 }
 .nav {
   position: absolute;
-  top: 50%;
+  /* beside the middle of the photo, and with large text above the words and buttons at the bottom */
+  font-size: 14px;
+  top: min(50%, 100% - 16em);
   transform: translateY(-50%);
 }
 .prev {
@@ -486,15 +488,6 @@ defineExpose({ urls });
 .others {
   margin-top: 8px;
 }
-.fixrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
-}
-.fixrow .hint {
-  margin-top: 8px;
-}
 .stage.fixing {
   bottom: 58%;
 }
@@ -515,7 +508,11 @@ defineExpose({ urls });
 .acts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0 10px;
+}
+.acts .hint {
+  margin-top: 8px;
 }
 a.wrong {
   display: flex;

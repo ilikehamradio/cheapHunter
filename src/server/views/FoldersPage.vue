@@ -182,7 +182,7 @@ async function save() {
   width: 100%;
   margin-top: 8px;
   padding: 9px 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   border-radius: 8px;
   background: var(--ch-control);
   color: var(--ch-ink);

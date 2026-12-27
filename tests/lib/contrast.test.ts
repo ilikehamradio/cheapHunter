@@ -48,6 +48,17 @@ test('red words on a red panel use the red made for it', () => {
   for (const f of sources('src/views')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/--ch-danger-soft\);\s+color: var\(--ch-danger\)/);
 });
 
+test('the server’s own screens: fields have the edge made for them, and green words the green made for them', () => {
+  for (const f of sources('src/server')) {
+    const s = readFileSync(f, 'utf8');
+    for (const [, sel, body] of s.slice(s.indexOf('<style')).matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      if (/\b(select|input|textarea)\b|\.pick\b|\.wide\b/.test(sel)) expect(body, `${f} ${sel}`).not.toMatch(/border: [^;]*--ch-line/);
+      expect(body, `${f} ${sel}`).not.toMatch(/(^|[^-])color: var\(--ch-brand\)/);
+      if (/background: var\(--ch-(control|soft|soft-2|danger-soft)\)/.test(body)) expect(body, `${f} ${sel}`).not.toMatch(/(^|[^-])color: var\(--ch-danger\)/);
+    }
+  }
+});
+
 test('a scoped :global(…) takes the whole selector (Vue drops what follows it, and the rule would hit the whole page)', () => {
   for (const f of sources('src')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/:global\([^)]*\)[ \t]+[.#\w[]/);
 });
@@ -102,6 +113,9 @@ describe('the photo viewer, over a white photo (the hardest one to read on)', ()
     ['.cap', /\n\.hint \{\s+color: (#\w{6})/.exec(css)![1]],
   ])('%s', (sel, color) => {
     expect(ratio(color, onWhite(rule(sel)))).toBeGreaterThanOrEqual(4.5);
+  });
+  test('with large text ‹ and › move up, clear of the words and the row of buttons', () => {
+    expect(css).toContain('top: min(50%, 100% - 16em)');
   });
   test('the dark behind the caption is full before its first line', () => {
     const pad = Number(/padding: (\d+)px/.exec(rule('.cap'))![1]);

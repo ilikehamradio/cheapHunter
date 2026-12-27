@@ -336,7 +336,7 @@ async function addKey() {
   width: 100%;
   margin: 6px 0;
   padding: 9px 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   border-radius: 8px;
   background: var(--ch-control);
   color: var(--ch-ink);
@@ -413,8 +413,8 @@ async function addKey() {
   padding: 7px 12px;
   border: 1px solid var(--ch-line);
   border-radius: 8px;
-  background: var(--ch-control);
-  color: var(--ch-danger);
+  background: var(--ch-danger-soft);
+  color: var(--ch-danger-ink);
   font: inherit;
   font-size: 13px;
   font-weight: 600;

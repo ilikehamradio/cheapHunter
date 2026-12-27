@@ -175,7 +175,7 @@ async function forget() {
   font-size: 16px;
 }
 .good {
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 .num {
   font-weight: 700;

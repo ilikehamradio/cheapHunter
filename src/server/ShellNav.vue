@@ -61,7 +61,9 @@ function go(p: string) {
   background: none;
   color: var(--ch-sub);
   font: inherit;
-  font-size: 12px;
+  /* large text: as big as the longest word still fits a quarter of the screen; two words take two lines */
+  font-size: min(12px, 5.4vw);
+  line-height: 1.2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -71,9 +73,6 @@ function go(p: string) {
   cursor: pointer;
 }
 .tab span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   max-width: 100%;
 }
 .tab.on {

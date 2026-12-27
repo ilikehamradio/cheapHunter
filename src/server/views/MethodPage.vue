@@ -72,6 +72,6 @@ onIonViewWillEnter(async () => {
   margin-top: 10px;
 }
 .block a {
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 </style>

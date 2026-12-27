@@ -145,7 +145,7 @@ const speciesPage = () => router.push('/settings/models/species');
   font-size: 16px;
 }
 .good {
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 .num {
   font-weight: 700;
@@ -207,7 +207,7 @@ progress {
 }
 .state.ok,
 .state.unchecked {
-  color: var(--ch-brand);
+  color: var(--ch-brand-ink);
 }
 .foot {
   margin: 10px 20px 0;
