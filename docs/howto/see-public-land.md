@@ -30,8 +30,8 @@ seasons apply. "Unknown" means the map data doesn't say: ask the managing agency
 <details>
 <summary>More detail</summary>
 
-- *Tapping shows a parcel instead.* With property lines on, a tap picks the parcel first. Turn **Property lines**
-  off under Layers to tap public land.
+- *Tapping shows a parcel, not the public land.* With property lines on, land that is both asks **Which one?**: tap the
+  public land's name. To see public land only, turn **Property lines** off under Layers.
 - *Nothing happens.* The land data for this area hasn't loaded. Wait for signal, or
   [download the area](download-an-offline-area.md) first.
 </details>

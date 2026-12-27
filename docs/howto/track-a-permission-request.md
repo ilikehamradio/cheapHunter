@@ -19,7 +19,7 @@ add a password when you back up.
 4. If you like, type the landowner's name, phone, email and notes. Tap **Save**, or just go back: what you typed is
    saved when you leave. With a phone number, a **Call** button appears.
 
-![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission](../images/land-permission-tracker.webp)
+![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, and a Save button](../images/land-permission-tracker.webp)
 
 The note above the boxes says where they're saved; **Backup settings** opens More, where you back up. On a New
 Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only

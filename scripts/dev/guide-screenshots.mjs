@@ -629,6 +629,8 @@ async function main() {
       await shot('land-parcel-details', { wait: 1500 });
       await scrollTo(visible('ion-content').getByText('Permission tracker'));
       await shot('land-permission-tracker');
+      await scrollTo(visible('ion-content').getByText('Written permission', { exact: true }), 'center');
+      await shot('land-written-permission');
       // to the bottom of the page: Show on map and Share location, with the parcel's facts above them
       await scrollTo(visible('ion-content').getByText('Share location'), 'center');
       await shot('land-parcel-location');
@@ -770,12 +772,28 @@ async function main() {
       await page.locator('[aria-label^="More for Lower bench"]').filter({ visible: true }).waitFor({ state: 'detached' });
       await settle(3000); // lets the web build's database save the delete before the next page load
 
-      await open('/tracks');
+      // the guides show the Android app's words here (the web app says to keep the screen on): the page takes itself for
+      // the Android app while the Tracks screen and the Record question are made, then is the web app again
+      const asAndroid = (on) => page.evaluate((v) => {
+        const w = /** @type {any} */ (window);
+        if (v) w.androidBridge = { postMessage() {} };
+        else delete w.androidBridge;
+      }, on);
+      await openMap();
+      await toolbar('More');
+      await visible('ion-content').getByText('Tracks', { exact: true }).waitFor();
+      await asAndroid(true);
+      await visible('ion-content').getByText('Tracks', { exact: true }).click();
+      await visible('ion-content').getByText('Tracks record in the background', { exact: false }).waitFor();
+      await asAndroid(false);
+      await settle(1200, 20000);
       await shot('tracks');
       await openMap();
+      await asAndroid(true);
       await toolbar('Record');
       // the first time, Record asks before it starts (Start / Cancel, Don't ask again)
-      await page.locator('ion-alert').waitFor();
+      await page.locator('ion-alert', { hasText: 'It keeps going with the screen off' }).waitFor();
+      await asAndroid(false);
       await shot('track-record-ask', { wait: 900 });
       await alertBtn('Start').click();
       await page.locator('.pill.rec').waitFor();
@@ -1377,6 +1395,7 @@ async function main() {
       await shot('map-spots-stacked');
       await page.locator('.wp-group .wp-pin').first().click();
       await page.locator('[aria-label="Which spot?"]').waitFor();
+      await page.evaluate(() => /** @type {any} */ (document.activeElement)?.blur()); // no keyboard focus ring in the picture
       await shot('map-which-spot', { wait: 900 });
       await page.locator('[data-test="chooser-cancel"]').click();
     }

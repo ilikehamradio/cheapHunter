@@ -26,8 +26,10 @@ new model, in the background. New photos always come first.
 ![The Server screen's Animal model: Now using BioCLIP 2, a better animal model with its X, then Checking photos again: 40% with a bar, about 8 min left, 212 labels changed so far, new photos come first, and a Pause button](../images/forecast-recheck.webp)
 
 - Your own fixes ([Fix a wrong animal](fix-a-wrong-animal.md)) are never changed by a check, or by its Undo.
-- Only photos under 60% sure are read again (and any that were never sorted). To change that, open the web control
-  panel → **Models** → **Expert**: it shows how many photos a threshold would read before you pick it.
-- To see each photo, old against new, use **See what changed** in the web control panel → **Models**.
+- Only photos under 60% sure are read again (and any that were never sorted). To change that, open
+  [Server settings](open-server-settings.md) → **Advanced** → **Detection models** → **Expert: which photos are checked
+  again**. It shows how many photos each choice would read before you pick it.
+- To see each photo, old against new, open **Server settings** → **Advanced** → **Detection models** → **See what
+  changed**.
 - It all runs on your own server. Nothing is sent anywhere else, and the phone keeps nothing.
 - Share keys never see it. With no signal, or a server older than this feature, nothing shows.

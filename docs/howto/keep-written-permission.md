@@ -5,7 +5,7 @@ keywords: written permission, permission slip, signed, photo, pdf, document, war
 synonyms: save my permission slip, show the warden permission, permission letter, scan permission, attach pdf
 section: Landowner permission
 order: 20
-image: land-permission-tracker.webp
+image: land-written-permission.webp
 disclaimers: owner-data, backup, not-legal-advice
 ---
 1. Tap the parcel, then **Details**, and scroll to **Written permission**.
@@ -15,7 +15,7 @@ disclaimers: owner-data, backup, not-legal-advice
 4. To delete a page, tap the trash can on its corner: it goes at once. Changed your mind? Tap **Undo** on the note that
    shows for a few seconds.
 
-![The Written permission section with the Camera, Photos and PDF buttons](../images/land-permission-tracker.webp)
+![The Written permission section with the Camera, Photos and PDF buttons](../images/land-written-permission.webp)
 
 Permission documents work offline and go into your backups.
 

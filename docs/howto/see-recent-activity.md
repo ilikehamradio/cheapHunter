@@ -13,8 +13,8 @@ disclaimers: photos-sharing, live-locations
 2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (a season runs
    from July 1 to June 30) or **Custom**. The list changes at once.
 3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
-   on the days you were looking at. The dates go back to your first photo, even before July 1, and up to today.
-   For an earlier season, use the **Calendar**.
+   on the days you were looking at. The dates go back to your first photo, even before July 1, and up to today,
+   so an earlier season works too.
 4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the
    same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
    calendar; **All** brings every animal back.

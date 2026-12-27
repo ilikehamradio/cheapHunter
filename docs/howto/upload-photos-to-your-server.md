@@ -37,7 +37,10 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 - Only JPEG photos (.JPG) are sent, as they are, with their date (the server needs it). The app first asks your
   server which ones it has (by file name and size) and sends only the rest. Photos already there are
   skipped, so sending the same ones again is safe.
-- If the signal drops, each photo is tried again. **Try those 2 again** (with how many) retries any that didn't get through.
+- If the signal drops, each photo is tried again. Any that didn't get through are listed by name, with the reason. **Try
+  those 2 again** (with how many) sends them again; for one photo the button says **Try it again**.
+- If the server has no animal models yet, the photos are saved and wait in line. Download the models in the server's
+  settings, under **Detection models**.
 - If the app closes during an upload, the screen says so next time: choose the same photos again, and the ones
   already on your server are skipped.
 

@@ -562,8 +562,8 @@ seasons apply. "Unknown" means the map data doesn't say: ask the managing agency
 <details>
 <summary>More detail</summary>
 
-- *Tapping shows a parcel instead.* With property lines on, a tap picks the parcel first. Turn **Property lines**
-  off under Layers to tap public land.
+- *Tapping shows a parcel, not the public land.* With property lines on, land that is both asks **Which one?**: tap the
+  public land's name. To see public land only, turn **Property lines** off under Layers.
 - *Nothing happens.* The land data for this area hasn't loaded. Wait for signal, or
   [download the area](#download-a-map-for-no-signal-use) first.
 </details>
@@ -748,7 +748,7 @@ add a password when you back up.
 4. If you like, type the landowner's name, phone, email and notes. Tap **Save**, or just go back: what you typed is
    saved when you leave. With a phone number, a **Call** button appears.
 
-![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, a Save button, and Written permission](images/land-permission-tracker.webp)
+![The permission tracker: status buttons, a note that the details are saved only on this phone and in your backups, labeled boxes for name, phone, email and notes, and a Save button](images/land-permission-tracker.webp)
 
 The note above the boxes says where they're saved; **Backup settings** opens More, where you back up. On a New
 Jersey parcel it also says that some people's names and contact details are protected by law (Daniel's Law): only
@@ -775,7 +775,7 @@ The tracker is on parcel screens only, not on public land.
 4. To delete a page, tap the trash can on its corner: it goes at once. Changed your mind? Tap **Undo** on the note that
    shows for a few seconds.
 
-![The Written permission section with the Camera, Photos and PDF buttons](images/land-permission-tracker.webp)
+![The Written permission section with the Camera, Photos and PDF buttons](images/land-written-permission.webp)
 
 Permission documents work offline and go into your backups.
 
@@ -1806,7 +1806,8 @@ screen's edge never cut it off.
 ![The map while recording, with the red Recording track label and the Stop button on the toolbar](images/track-recording.webp)
 
 - **Android app:** records with the screen off and needs no signal.
-- **Web app:** recording stops when the screen locks or you switch apps. Keep the screen on.
+- **Web app:** recording stops when the screen goes off or you switch apps. Keep the screen on and the page open. The
+  question and the Tracks screen say so there; the pictures show the Android app's words.
 - Checked **Don't ask again** by mistake? Turn **Ask before recording a walk** back on under **More → Units & display**.
 - Your saved tracks are under **More → Tracks**, or tap the **Recording track** label while recording.
 
@@ -2284,8 +2285,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (a season runs
    from July 1 to June 30) or **Custom**. The list changes at once.
 3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
-   on the days you were looking at. The dates go back to your first photo, even before July 1, and up to today.
-   For an earlier season, use the **Calendar**.
+   on the days you were looking at. The dates go back to your first photo, even before July 1, and up to today,
+   so an earlier season works too.
 4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the
    same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
    calendar; **All** brings every animal back.
@@ -2731,7 +2732,10 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 - Only JPEG photos (.JPG) are sent, as they are, with their date (the server needs it). The app first asks your
   server which ones it has (by file name and size) and sends only the rest. Photos already there are
   skipped, so sending the same ones again is safe.
-- If the signal drops, each photo is tried again. **Try those 2 again** (with how many) retries any that didn't get through.
+- If the signal drops, each photo is tried again. Any that didn't get through are listed by name, with the reason. **Try
+  those 2 again** (with how many) sends them again; for one photo the button says **Try it again**.
+- If the server has no animal models yet, the photos are saved and wait in line. Download the models in the server's
+  settings, under **Detection models**.
 - If the app closes during an upload, the screen says so next time: choose the same photos again, and the ones
   already on your server are skipped.
 
@@ -2778,9 +2782,11 @@ new model, in the background. New photos always come first.
 ![The Server screen's Animal model: Now using BioCLIP 2, a better animal model with its X, then Checking photos again: 40% with a bar, about 8 min left, 212 labels changed so far, new photos come first, and a Pause button](images/forecast-recheck.webp)
 
 - Your own fixes ([Fix a wrong animal](#fix-a-wrong-animal)) are never changed by a check, or by its Undo.
-- Only photos under 60% sure are read again (and any that were never sorted). To change that, open the web control
-  panel → **Models** → **Expert**: it shows how many photos a threshold would read before you pick it.
-- To see each photo, old against new, use **See what changed** in the web control panel → **Models**.
+- Only photos under 60% sure are read again (and any that were never sorted). To change that, open
+  [Server settings](#change-your-servers-settings-from-the-app) → **Advanced** → **Detection models** → **Expert: which photos are checked
+  again**. It shows how many photos each choice would read before you pick it.
+- To see each photo, old against new, open **Server settings** → **Advanced** → **Detection models** → **See what
+  changed**.
 - It all runs on your own server. Nothing is sent anywhere else, and the phone keeps nothing.
 - Share keys never see it. With no signal, or a server older than this feature, nothing shows.
 

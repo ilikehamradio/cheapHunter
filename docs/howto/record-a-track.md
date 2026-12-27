@@ -20,6 +20,7 @@ disclaimers: gps-accuracy, web-app
 ![The map while recording, with the red Recording track label and the Stop button on the toolbar](../images/track-recording.webp)
 
 - **Android app:** records with the screen off and needs no signal.
-- **Web app:** recording stops when the screen locks or you switch apps. Keep the screen on.
+- **Web app:** recording stops when the screen goes off or you switch apps. Keep the screen on and the page open. The
+  question and the Tracks screen say so there; the pictures show the Android app's words.
 - Checked **Don't ask again** by mistake? Turn **Ask before recording a walk** back on under **More → Units & display**.
 - Your saved tracks are under **More → Tracks**, or tap the **Recording track** label while recording.
