@@ -6,12 +6,21 @@
  * - `trap`: Tab and Shift+Tab go round inside it and never reach the page behind (a modal: the page is covered).
  * - `onEscape`: Esc closes it.
  * - On close, the focus goes back to what had it before (the photo, the button that opened it).
+ * - Opened by a tap or click, the focused row shows no ring (data-tapped, theme/app.css) until a key is pressed: the ring
+ *   is for the keyboard. The browser alone draws one after a tap on the map, which had no focus to go by.
  * `active` (optional) is for an overlay that's shown with v-if inside a bigger component: it runs while that is true.
  */
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** The last thing used was a finger or a mouse, not a key. */
+let tapped = false;
+if (typeof document !== 'undefined') {
+  for (const t of ['pointerdown', 'touchstart', 'mousedown']) document.addEventListener(t, () => (tapped = true), { capture: true, passive: true });
+  document.addEventListener('keydown', () => (tapped = false), true);
+}
 
 /** The overlay's focusable elements, in order, leaving out hidden ones. */
 export function focusables(el: HTMLElement): HTMLElement[] {
@@ -32,6 +41,7 @@ export function useDialogFocus(el: Ref<HTMLElement | null | undefined>, opts: Di
   const onKey = (e: KeyboardEvent) => {
     const box = el.value;
     if (!box) return;
+    delete box.dataset.tapped;
     if (e.key === 'Escape' && opts.onEscape) {
       e.preventDefault();
       e.stopPropagation();
@@ -67,6 +77,7 @@ export function useDialogFocus(el: Ref<HTMLElement | null | undefined>, opts: Di
     await nextTick();
     const box = el.value;
     if (!box) return;
+    if (tapped) box.dataset.tapped = '';
     const to = opts.first?.() ?? focusables(box)[0];
     if (to) to.focus({ preventScroll: true });
     else {

@@ -1,4 +1,4 @@
-await api.start(places.value.length > 1 ? Number(place.value) || 0 : 0, thumbs.value);<script setup lang="ts">
+<script setup lang="ts">
 /**
  * Settings › Sync photos with storage, in the new pages. One button checks the storage (it is only listed, never
  * changed); then the numbers on the right, which camera each folder is, exactly what Sync now will do, and Sync now.
@@ -121,9 +121,9 @@ function syncNow() {
             <template v-else>
               <p v-if="lastLine(c)" class="last" :class="{ bad: c.state === 'failed' }" role="status" data-test="sync-last">{{ lastLine(c) }}</p>
               <p v-if="checkedName && c.state !== 'idle'" class="which" data-test="sync-checked">Checked: {{ checkedName }}</p>
-              <label v-if="places.length > 1" class="place">Which place to check
+            <label v-if="places.length > 1" class="place">Which storage to check
                 <select v-model="place" data-test="sync-place">
-                  <option v-for="p in places" :key="p.id" :value="String(p.id)">{{ p.name }}{{ p.isDefault ? ' (uploads go here)' : '' }}</option>
+                <option v-for="p in places" :key="p.id" :value="String(p.id)">{{ p.name }}{{ p.isDefault ? ' (default storage)' : '' }}</option>
                 </select>
               </label>
               <label class="tick"><input v-model="thumbs" type="checkbox" data-test="sync-thumbs" /><span>Also make small pictures of the newest photos now</span></label>

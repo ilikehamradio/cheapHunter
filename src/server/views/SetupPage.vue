@@ -16,12 +16,15 @@ import { addressWords, checkAddress, createAccessClient } from '../access';
 import { animalsOff, createAdminClient, zoneGroups, type Animal } from '../admin';
 import { origin, startHost } from '../host';
 import { createModelsClient, percent, summary, type Models } from '../models';
+import DriveSteps from '../parts/DriveSteps.vue';
+import SetupPairing from '../parts/SetupPairing.vue';
+import { createPhotosClient, gb, type Keeping } from '../photos';
 import { parseSpot, spotText } from '../places';
 import { setupGate } from '../router';
-import { afterSetup, cleanCode, createSetupClient, firstZone, keyFileText, phoneAddresses, WAYS, type Found, type SetupInfo, type SetupStatus, type Way } from '../setup';
+import { afterSetup, cleanCode, createSetupClient, firstZone, keyFileText, phoneAddresses, printKey, WAYS, type Found, type SetupInfo, type SetupStatus, type Way } from '../setup';
 
-type Step = 'wait' | 'claim' | 'taken' | 'location' | 'zone' | 'phone' | 'photos' | 'animals' | 'models' | 'key';
-const ORDER: Step[] = ['location', 'zone', 'phone', 'photos', 'animals', 'models', 'key'];
+type Step = 'wait' | 'claim' | 'taken' | 'location' | 'zone' | 'phone' | 'drive' | 'photos' | 'animals' | 'models' | 'key';
+const ALL: Step[] = ['location', 'zone', 'phone', 'drive', 'photos', 'animals', 'models', 'key'];
 
 const router = useIonRouter();
 const route = useRoute();
@@ -31,20 +34,23 @@ const status = ref<SetupStatus | null>(null);
 const info = ref<SetupInfo | null>(null);
 const busy = ref('');
 const problem = ref('');
-const at = computed(() => ORDER.indexOf(step.value));
+/** The steps of this server: the drive one only on a Raspberry Pi or with a drive plugged in. */
+const order = computed(() => ALL.filter((s) => s !== 'drive' || info.value?.askDrive));
+const at = computed(() => order.value.indexOf(step.value));
 const why = (e: unknown) => (e instanceof HttpError && e.detail ? `${e.detail[0].toUpperCase()}${e.detail.slice(1)}${/[.!?]$/.test(e.detail) ? '' : '.'}` : explainError(e));
 
 function go(s: Step) {
   problem.value = '';
   step.value = s;
+  if (s === 'drive') void loadDrive();
   if (s === 'photos') void lookForPhotos();
   if (s === 'animals') void loadAnimals();
   if (s === 'models') void loadModels();
   else stopModels();
   if (s === 'key') void loadKey();
 }
-const next = () => go(ORDER[at.value + 1] ?? 'key');
-const back = () => go(ORDER[Math.max(0, at.value - 1)]);
+const next = () => go(order.value[at.value + 1] ?? 'key');
+const back = () => go(order.value[Math.max(0, at.value - 1)]);
 
 /** One save at a time: the button spins, a refusal is said under the question, and the screen stays. */
 async function save(fn: () => Promise<unknown>) {
@@ -197,7 +203,35 @@ function savePhone() {
   const c = checkAddress(phone.mode === 'home' ? phone.home : phone.away);
   if ('problem' in c) return void (problem.value = c.problem);
   if (!c.url) return void (problem.value = phone.mode === 'home' ? 'Type the address your home devices use for this server, or choose “Set it later”.' : 'Type your web address, or choose “Set it later”.');
-  void save(() => api.saveAddress(c.url));
+  void save(async () => {
+    await api.saveAddress(c.url);
+    if (info.value) info.value.address = c.url;
+  });
+}
+
+// ---------------------------------------------------------------- a drive for the photos (a Raspberry Pi, or one is plugged in)
+const photosApi = createPhotosClient(origin());
+/** null: still asking; '': the server couldn't say. */
+const drive = ref<Keeping | null | ''>(null);
+async function loadDrive() {
+  drive.value = null;
+  drive.value = await photosApi.keeping().catch(() => '' as const);
+}
+async function useDrive() {
+  if (busy.value) return;
+  busy.value = 'drive';
+  problem.value = '';
+  try {
+    await photosApi.keepHere();
+    // the photos are read from there now: the next step looks there
+    const i = await api.info().catch(() => null);
+    if (i && info.value) Object.assign(info.value, { source: i.source, local: i.local });
+    await loadDrive();
+  } catch (e) {
+    problem.value = why(e);
+  } finally {
+    busy.value = '';
+  }
 }
 
 // ---------------------------------------------------------------- 4: the photos
@@ -308,6 +342,13 @@ function keyFile() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   saved.value = true;
 }
+const canPrint = typeof window !== 'undefined' && typeof window.print === 'function';
+let endPrint = () => {};
+function print() {
+  endPrint = printKey(key.value, info.value?.address || origin());
+  saved.value = true;
+}
+onBeforeUnmount(() => endPrint());
 async function finish() {
   if (busy.value) return;
   busy.value = 'finish';
@@ -329,7 +370,7 @@ onMounted(begin);
     <ion-content>
       <main class="setup" data-test="setup">
         <p class="brand">CheapHunter Forecast</p>
-        <p v-if="at >= 0" class="count" data-test="setup-count">Step {{ at + 1 }} of {{ ORDER.length }}</p>
+        <p v-if="at >= 0" class="count" data-test="setup-count">Step {{ at + 1 }} of {{ order.length }}</p>
 
         <p v-if="step === 'wait'" role="status">One moment…</p>
 
@@ -368,7 +409,7 @@ onMounted(begin);
           <p class="hint">In a maps app, press and hold your hunting spot, copy the two numbers it shows, and paste them here.</p>
           <p v-if="problem" class="bad" role="alert" data-test="setup-problem">{{ problem }}</p>
           <div class="btns"><UiButton title="Continue" :loading="busy === 'save'" data-test="setup-next" /></div>
-          <button class="quiet" type="button" data-test="setup-restore" @click="router.push('/settings/backup')">Moving from another server? Restore a backup instead</button>
+          <button class="quiet" type="button" data-test="setup-restore" @click="router.push('/settings/backup?from=setup')">Moving from another server? Restore a backup instead</button>
         </form>
 
         <!-- 2 -->
@@ -424,6 +465,40 @@ onMounted(begin);
           </div>
           <button class="quiet" type="button" data-test="setup-phone-later" @click="next">Set it later</button>
         </form>
+
+        <!-- only on a Raspberry Pi, or with a drive plugged in -->
+        <template v-else-if="step === 'drive'">
+          <h1>Use an external drive for photos</h1>
+          <p v-if="drive === null" role="status">Looking for a drive…</p>
+          <p v-else-if="!drive" data-test="setup-drive-later">You can set this up later, in Settings › Photos.</p>
+          <template v-else>
+            <p v-if="drive.drive.pi">This server is a <b>{{ drive.drive.model || 'Raspberry Pi' }}</b>. Its own memory card is small and wears out, so photos are best kept on a USB flash drive or hard drive.</p>
+            <template v-if="drive.drive.present">
+              <ul class="cams" data-test="setup-drive">
+                <li><span>Drive</span><b>{{ drive.drive.label || 'Connected' }}{{ drive.drive.fs ? ` (${drive.drive.fs})` : '' }}</b></li>
+                <li v-if="drive.drive.free"><span>Free space</span><b>{{ gb(drive.drive.free) }}{{ drive.drive.total ? ` of ${gb(drive.drive.total)}` : '' }}</b></li>
+                <li v-if="drive.health"><span>Health</span><b :class="{ bad: !drive.healthOk }">{{ drive.health }}</b></li>
+              </ul>
+              <p v-if="drive.drive.low" class="bad" role="alert">The drive is almost full. New photos may not fit. Move old ones off it, or use a bigger drive.</p>
+              <p v-if="drive.usesLibrary" class="ok" role="status" data-test="setup-drive-used">The server reads photos from the drive.</p>
+              <p v-else>The server doesn’t read photos from the drive yet. Photos you have somewhere else are still read too.</p>
+            </template>
+            <template v-else>
+              <p data-test="setup-nodrive">No external drive is set up, so photos are kept on this server’s own disk{{ drive.free ? ` (${gb(drive.free)} free)` : '' }}.</p>
+              <p v-if="drive.drive.ownLow" class="bad" role="alert">Space is low. Add a drive, or free up space.</p>
+              <details class="more"><summary data-test="setup-drive-steps">Use a USB flash drive or hard drive</summary><DriveSteps /></details>
+            </template>
+            <p v-if="drive.drive.keepNote" class="bad">{{ drive.drive.keepNote }}</p>
+            <button v-if="drive.drive.keepNote && drive.drive.keepHowto" class="quiet" type="button" @click="router.push(`/howto/${drive.drive.keepHowto}`)">How to keep your photos when you update</button>
+            <p class="hint">Copying from SD cards and over your home network can be turned on later, in Settings › Photos.</p>
+          </template>
+          <p v-if="problem" class="bad" role="alert" data-test="setup-problem">{{ problem }}</p>
+          <div v-if="drive !== null" class="btns">
+            <UiButton v-if="drive && drive.drive.present && !drive.usesLibrary" title="Read photos from the drive" :loading="busy === 'drive'" data-test="setup-drive-use" @click="useDrive" />
+            <UiButton :title="drive && !drive.drive.present ? 'Skip for now' : 'Continue'" :kind="drive && drive.drive.present && !drive.usesLibrary ? 'secondary' : 'primary'" :disabled="busy === 'drive'" data-test="setup-next" @click="next" />
+            <UiButton title="Back" kind="ghost" :disabled="busy === 'drive'" data-test="setup-back" @click="back" />
+          </div>
+        </template>
 
         <!-- 4 -->
         <template v-else-if="step === 'photos'">
@@ -495,12 +570,16 @@ onMounted(begin);
 
         <!-- 7 -->
         <template v-else-if="step === 'key'">
-          <h1>Save your key</h1>
-          <p>Your server is ready, and this browser is signed in. The admin access key signs in other browsers and the app. Keep it somewhere safe, like a password manager, and share it with no one.</p>
+          <h1>You’re all set</h1>
+          <p>Your server is ready, and this browser is signed in.</p>
+          <SetupPairing :address="info?.address ?? ''" @address="go('phone')" />
+          <h2>Save your key</h2>
+          <p>The admin access key signs in other browsers and the app. Keep it somewhere safe, like a password manager, and share it with no one.</p>
           <template v-if="key">
             <p class="keybox" data-test="setup-key">{{ shown ? key : '••••••••••••••••' }}</p>
             <div class="btns first">
               <UiButton title="Save it as a file" data-test="setup-key-file" @click="keyFile" />
+              <UiButton v-if="canPrint" title="Print it" kind="secondary" data-test="setup-key-print" @click="print" />
               <UiButton title="Copy" kind="secondary" data-test="setup-key-copy" @click="copyKey" />
               <UiButton :title="shown ? 'Hide' : 'Show'" kind="ghost" data-test="setup-key-show" @click="shown = !shown" />
             </div>
@@ -509,12 +588,12 @@ onMounted(begin);
           </template>
           <p v-else-if="keyNote" class="hint" data-test="setup-key-note">{{ keyNote }}</p>
           <p v-if="rut" class="rut" data-test="setup-rut"><span><b>Rut peak.</b> {{ rut.date ? `${rut.label}. Change it` : 'Set yours' }} in Settings › Cameras &amp; properties. Check your state’s regulations.</span><b v-if="rut.date" class="num">{{ rut.date }}</b></p>
-          <p class="hint">To add your phone: Settings › Connect your phone. Forecasts are a guide, not a promise, and not legal advice: check your state’s regulations on seasons, legal shooting hours, baiting and trail cameras.</p>
+          <p class="hint">To connect another phone later: Settings › Connect your phone. Forecasts are a guide, not a promise, and not legal advice: check your state’s regulations on seasons, legal shooting hours, baiting and trail cameras.</p>
           <div class="btns">
             <UiButton title="Open my forecast" :disabled="!!key && !saved" :loading="busy === 'finish'" data-test="setup-finish" @click="finish" />
             <UiButton title="Back" kind="ghost" data-test="setup-back" @click="back" />
           </div>
-          <p v-if="key && !saved" class="hint">Save your key first: save the file, or check the box.</p>
+          <p v-if="key && !saved" class="hint">Save your key first: save the file, print it, or check the box.</p>
         </template>
       </main>
     </ion-content>
@@ -543,6 +622,16 @@ h1 {
   margin: 14px 0 10px;
   font-size: 22px;
   line-height: 1.25;
+}
+h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.more summary {
+  padding: 8px 0;
+  color: var(--ch-brand-ink);
+  font-weight: 600;
+  cursor: pointer;
 }
 p {
   margin: 0 0 12px;
@@ -711,5 +800,30 @@ p {
 .num {
   flex: none;
   font-size: 17px;
+}
+</style>
+
+<!-- Print it: only the sheet with the key goes on paper, and the sheet is never seen on the screen -->
+<style>
+@media screen {
+  #keyprint {
+    display: none;
+  }
+}
+@media print {
+  body.printkey > *:not(#keyprint) {
+    display: none !important;
+  }
+  body.printkey #keyprint {
+    color: #000;
+    background: #fff;
+    font: 14pt system-ui, sans-serif;
+  }
+  #keyprint .k {
+    padding: 10px;
+    border: 1px solid #000;
+    font: 600 15pt ui-monospace, Menlo, Consolas, monospace;
+    word-break: break-all;
+  }
 }
 </style>

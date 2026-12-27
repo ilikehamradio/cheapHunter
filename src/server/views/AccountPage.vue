@@ -84,7 +84,7 @@ async function out() {
         <UiSection title="Your forecast">
           <UiRow label="Share your forecast" sub="Read-only keys for a hunting buddy" icon="share-variant-outline" data-test="set-share" @click="router.push('/forecast/share')" />
           <UiRow label="Upload photos" sub="From this computer or phone" icon="upload" data-test="set-upload" @click="router.push('/forecast/upload')" />
-          <UiRow label="Storage and imports" sub="How full it is, SD cards being copied" icon="harddisk" data-test="set-storage" @click="router.push('/forecast/storage')" />
+        <UiRow label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" icon="harddisk" data-test="set-storage" @click="router.push('/forecast/storage')" />
         </UiSection>
         <UiSection title="Photos and help">
           <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="router.push('/teach')" />

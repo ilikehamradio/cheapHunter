@@ -121,6 +121,24 @@ describe('Link to forecast camera', () => {
 describe('"Which spot?" on the map', () => {
   const spot = (id: string, name: string) => ({ id, name, lat: 36.07, lon: -84.87, icon: 'camera', created: 0, updated: 0 }) as any;
 
+  test('opened by a tap: the first row has the focus but no ring; a key brings the ring back; opened by a key: a ring at once', async () => {
+    const rows = [{ id: 'w1', name: 'Creek', icon: 'camera', lat: 1, lon: 2 }, { id: 'w2', name: 'Ridge', icon: 'camera', lat: 1, lon: 2 }] as any;
+    document.dispatchEvent(new Event('pointerdown'));
+    const w = mount(SpotChooser, { props: { rows }, attachTo: document.body });
+    await nextTick();
+    await nextTick();
+    const card = w.get('[data-test=spot-chooser]').element as HTMLElement;
+    expect(document.activeElement).toBe(w.get('[data-test=choose-w1]').element);
+    expect(card.hasAttribute('data-tapped')).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(card.hasAttribute('data-tapped')).toBe(false);
+    w.unmount();
+    const k = mount(SpotChooser, { props: { rows }, attachTo: document.body });
+    await nextTick();
+    await nextTick();
+    expect(k.get('[data-test=spot-chooser]').element.hasAttribute('data-tapped')).toBe(false);
+    k.unmount();
+  });
   test('the focus goes to the first row and Esc cancels; Tab is not trapped (the map stays usable)', async () => {
     const from = opener();
     const w = mount(SpotChooser, { props: { rows: [spot('a', 'Creek cam'), spot('b', 'Creek feeder')] }, attachTo: document.body });

@@ -37,7 +37,7 @@ vi.mock('../../src/components/ui/AppPage.vue', () => ({
 const copied = vi.hoisted(() => [] as string[]);
 vi.mock('../../src/lib/platform/share', async (orig) => ({ ...(await orig<any>()), copyText: async (t: string) => void copied.push(t) }));
 
-import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import { endHostSessionForTests, forecastServer, manualPairing, pair, resetLaunchStateForTests, useHostSession } from '../../src/lib/forecastServer';
 import ForecastPage from '../../src/views/ForecastPage.vue';
 import ForecastPairPage from '../../src/views/ForecastPairPage.vue';
 import ForecastStoragePage from '../../src/views/ForecastStoragePage.vue';
@@ -80,7 +80,7 @@ beforeEach(async () => {
     const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
     if (u.pathname === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
     const auth = init.headers?.Authorization;
-    const role = auth === 'Bearer test-token' ? 'admin' : auth === 'Bearer chs_share' ? 'share' : null;
+    const role = auth === 'Bearer test-token' || init.headers?.['X-CheapHunter-Shell'] ? 'admin' : auth === 'Bearer chs_share' ? 'share' : null;
     if (!role) return res(401, {});
     if (u.pathname === '/api/v1/whoami') return res(200, { role, scopes: ['forecast'], properties: null, cameras: null });
     if (u.pathname === '/api/v1/properties') return res(200, []);
@@ -130,6 +130,15 @@ describe('Photos & storage screen', () => {
     expect(w.get('[data-test="not-paired"]').text()).toContain('No forecast server paired.');
     await w.get('[data-test="connect-server"]').trigger('click');
     expect(nav.pushed).toContain('/forecast/pair');
+  });
+  test('on the server’s own pages: names its Settings, with one tap there; no phone and no web control panel', async () => {
+    useHostSession({ url: URL_, token: '', role: 'admin', pairedAt: 1 } as any);
+    const w = await show(ForecastStoragePage);
+    expect(w.text()).not.toMatch(/web control panel|this phone|your phone/);
+    expect(w.text()).toContain('nothing here is kept on this device');
+    await w.get('[data-test="storage-settings"]').trigger('click');
+    expect(nav.pushed).toContain('/settings/photos');
+    endHostSessionForTests();
   });
   test('admin: drive, low space, SFTP details with Copy buttons, SD import reason; never a password', async () => {
     await pair(manualPairing(URL_, 'test-token'));

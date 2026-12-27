@@ -2550,6 +2550,10 @@ A newer server version? See [Find out when your forecast server has a new versio
 Checking photos again with a better animal model? It shows under **Animal model**, between the two: see
 [See your server check photos again with a better animal model](#see-your-server-check-photos-again-with-a-better-animal-model).
 
+**The animal models are missing** means new photos wait and nothing is counted yet: tap the row and
+[Server settings](#change-your-servers-settings-from-the-app) opens at **Advanced**, where **Detection models** downloads them. An older
+server may not say so here.
+
 **No location set: no sunrise, sunset, weather or week forecast** means the server needs its cameras' location: tap
 the row and [Server settings](#change-your-servers-settings-from-the-app) opens at **Location & time**. With several properties and a
 location on only some, the row names the ones without, such as **No location set for West Fork and North ridge**.
@@ -2746,7 +2750,9 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
   has them unless you pick another.
 - No server connected (say, after **Disconnect**)? The screen says **No forecast server paired.** with a **Connect a
   server** button.
-- If the server's photo storage is read-only (for example a shared link), the screen says so and how to fix it.
+- If your photos are in a folder the server can only read (for example a shared link), the screen says so. Tap **Keep
+  uploads on this server**: the server makes its own place for uploads, and the photos you have stay where they are
+  and are still read. Or tap **Open Server settings** to pick another place, under **Photos**.
 - Nothing about the photos is kept on the phone, only a note of an upload in progress (the camera and how many are
   done) until it ends. A share key never sees Upload photos.
 </details>

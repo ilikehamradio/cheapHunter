@@ -217,10 +217,10 @@ export function speedText(i: Import): string | null {
 export const canCancel = (i: Import) => i.state === 'detected' || i.state === 'copying' || i.state === 'verifying';
 
 /** The SD import line: on, off, or why it can't work on this server. */
-export function autoImportText(a: StorageInfo['auto_import']): { value: string; sub: string } {
+export function autoImportText(a: StorageInfo['auto_import'], where = "in the server's web control panel"): { value: string; sub: string } {
   if (!a.supported)
     return { value: 'Not available', sub: a.reason ?? "This server can't see SD cards plugged into it (for example, it runs in a container without access to USB)." };
-  if (!a.enabled) return { value: 'Off', sub: "Turn it on in the server's web control panel." };
+  if (!a.enabled) return { value: 'Off', sub: `Turn it on ${where}.` };
   return { value: 'On', sub: "Plug a camera's SD card into the server: its photos are copied to the drive on their own." };
 }
 

@@ -34,6 +34,7 @@ async function boot() {
   if (state.kind === 'setup') setupGate.needed = true; // no owner yet: every address opens first-run setup
   const app = createApp(ServerApp).use(IonicVue, { mode: 'md' }).use(router);
   if (state.kind === 'signin' && state.message) sessionStorage.setItem('chf-next-msg', state.message);
+  else if (state.kind === 'ready') sessionStorage.removeItem('chf-next-msg'); // signed in already: a note for the sign-in screen is out of date
   watchLoading(router);
   await router.isReady();
   app.mount('#app');

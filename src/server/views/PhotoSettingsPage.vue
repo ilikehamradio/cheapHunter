@@ -15,8 +15,9 @@ import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
+import DriveSteps from '../parts/DriveSteps.vue';
 import SettingRow from '../parts/SettingRow.vue';
-import { createPhotosClient, DRIVE_FORMATS, driveLines, gb, storageLine, type Keeping, type Sources, type Storage } from '../photos';
+import { createPhotosClient, gb, storageLine, type Keeping, type Sources, type Storage } from '../photos';
 
 const router = useIonRouter();
 const api = createPhotosClient(origin());
@@ -31,7 +32,6 @@ const openRow = ref('');
 const removing = ref('');
 const acceptOk = ref(false);
 const driveOpen = ref(false);
-const driveFs = ref('exfat');
 const busy = ref('');
 const newPassword = ref('');
 const keyText = ref('');
@@ -88,7 +88,7 @@ const toggle = (key: string) => {
   removing.value = '';
   problem.value = '';
 };
-const storageDo = (s: Storage, what: 'stop' | 'start' | 'default') => run(`${what}:${s.id}`, () => api.storageDo(s.id, what), what === 'stop' ? 'Stopped reading it. Its photos and results stay.' : what === 'start' ? 'Reading it again.' : 'Uploads go there now.');
+const storageDo = (s: Storage, what: 'stop' | 'start' | 'default') => run(`${what}:${s.id}`, () => api.storageDo(s.id, what), what === 'stop' ? 'Stopped reading it. Its photos and results stay.' : what === 'start' ? 'Reading it again.' : 'It’s the default storage now: uploads go there.');
 const removeStorage = (s: Storage, photos: 'keep' | 'remove') => run(`rm:${s.id}`, () => api.removeStorage(s.id, photos), photos === 'remove' ? 'Removed, with its photos’ results. The photos themselves weren’t touched.' : 'Removed. Its results are kept.');
 const removeConnection = (name: string) => run(`rmc:${name}`, () => api.removeConnection(name), 'Connection removed.');
 
@@ -124,7 +124,7 @@ async function addKey() {
       <p v-if="note" class="said" role="status" data-test="photos-note">{{ note }}</p>
 
       <UiCols>
-        <UiSection title="Where your photos are">
+        <UiSection title="Photo storage">
           <template v-for="s in src.storages" :key="s.id">
             <UiRow :label="s.name" :sub="s.where" icon="folder-outline" :icon-color="s.reading && !s.ok ? 'var(--ch-accent)' : undefined" :data-test="`storage-${s.id}`" @click="toggle(`s:${s.id}`)">
               <template #right><span class="val" :class="{ bad: s.reading && !s.ok }">{{ storageLine(s) }}</span></template>
@@ -141,14 +141,14 @@ async function addKey() {
               <div v-else class="btns">
                 <UiButton v-if="s.reading" title="Stop reading" kind="secondary" :loading="busy === `stop:${s.id}`" data-test="storage-stop" @click="storageDo(s, 'stop')" />
                 <UiButton v-else title="Read it again" :loading="busy === `start:${s.id}`" data-test="storage-start" @click="storageDo(s, 'start')" />
-                <UiButton v-if="!s.isDefault && s.writable && s.reading" title="Send uploads here" kind="secondary" :loading="busy === `default:${s.id}`" data-test="storage-default" @click="storageDo(s, 'default')" />
+              <UiButton v-if="!s.isDefault && s.writable && s.reading" title="Make it the default storage" kind="secondary" :loading="busy === `default:${s.id}`" data-test="storage-default" @click="storageDo(s, 'default')" />
                 <UiButton v-if="src.storages.length > 1" title="Remove" kind="ghost" data-test="storage-remove" @click="removing = `s:${s.id}`" />
               </div>
               <p v-if="!s.writable" class="hint">The server can only read this one, so uploads can’t be saved in it.</p>
               <p v-if="problem" class="bad" role="alert" data-test="photos-row-problem">{{ problem }}</p>
             </div>
           </template>
-          <UiRow label="Add a place for photos" sub="A folder, your own server, cloud storage or a share link" icon="plus" data-test="photos-add" @click="router.push('/settings/photos/add')" />
+        <UiRow label="Add photo storage" sub="A folder, your own server, cloud storage or a share link" icon="plus" data-test="photos-add" @click="router.push('/settings/photos/add')" />
           <UiRow label="Folders and cameras" sub="Which camera each folder is, and which folders are read" icon="cctv" data-test="photos-folders" @click="router.push('/settings/photos/folders')" />
         </UiSection>
 
@@ -189,33 +189,18 @@ async function addKey() {
           <template v-if="keep">
             <UiSection title="Photos kept on this server">
               <template v-if="keep.drive.present">
-                <UiRow label="External drive" :value="keep.drive.label || 'Connected'" :sub="keep.drive.fs || undefined" icon="harddisk" data-test="drive-row" />
-                <UiRow label="Room left" :value="keep.drive.free ? (keep.drive.total ? `${gb(keep.drive.free)} of ${gb(keep.drive.total)}` : gb(keep.drive.free)) : keep.free ? gb(keep.free) : '?'" :sub="keep.health || undefined" icon="harddisk" :icon-color="keep.healthOk && !keep.drive.low ? undefined : 'var(--ch-accent)'" data-test="keep-room" />
+            <UiRow label="Drive" :value="keep.drive.label || 'Connected'" :sub="keep.drive.fs || undefined" icon="harddisk" data-test="drive-row" />
+            <UiRow label="Free space" :value="keep.drive.free ? (keep.drive.total ? `${gb(keep.drive.free)} of ${gb(keep.drive.total)}` : gb(keep.drive.free)) : keep.free ? gb(keep.free) : '?'" :sub="keep.health || undefined" icon="harddisk" :icon-color="keep.healthOk && !keep.drive.low ? undefined : 'var(--ch-accent)'" data-test="keep-room" />
                 <p v-if="keep.drive.low" class="pad bad" role="alert" data-test="drive-low">The drive is almost full. New photos may not fit. Move old ones off it, or use a bigger drive.</p>
               </template>
               <template v-else>
-                <UiRow label="Room left" :value="keep.free ? gb(keep.free) : '?'" :sub="keep.drive.model ? `On this server’s own disk (${keep.drive.model})` : 'On this server’s own disk'" icon="harddisk" :icon-color="keep.drive.ownLow ? 'var(--ch-accent)' : undefined" data-test="keep-room" />
-                <p v-if="keep.drive.ownLow" class="pad bad" role="alert" data-test="drive-low">Space is low. Add an external drive, or free up space.</p>
+            <UiRow label="Free space" :value="keep.free ? gb(keep.free) : '?'" :sub="keep.drive.model ? `On this server’s own disk (${keep.drive.model})` : 'On this server’s own disk'" icon="harddisk" :icon-color="keep.drive.ownLow ? 'var(--ch-accent)' : undefined" data-test="keep-room" />
+            <p v-if="keep.drive.ownLow" class="pad bad" role="alert" data-test="drive-low">Space is low. Add a drive, or free up space.</p>
                 <div class="acts">
                   <div class="btns">
-                    <UiButton :title="driveOpen ? 'Close the steps' : keep.drive.pi ? 'Use a USB drive (best on a Raspberry Pi)' : 'Use a USB stick or hard disk'" kind="secondary" icon="harddisk" data-test="drive-steps-open" @click="driveOpen = !driveOpen" />
+                <UiButton :title="driveOpen ? 'Close the steps' : keep.drive.pi ? 'Use a USB drive (best on a Raspberry Pi)' : 'Use a USB flash drive or hard drive'" kind="secondary" icon="harddisk" data-test="drive-steps-open" @click="driveOpen = !driveOpen" />
                   </div>
-                  <template v-if="driveOpen">
-                    <ol class="steps" data-test="drive-steps">
-                      <li>On any computer, rename the drive to <b>CHFPHOTOS</b>. Its photos stay: nothing is erased.</li>
-                      <li>Plug it into the server.</li>
-                      <li>
-                        Pick how the drive is formatted:
-                        <select v-model="driveFs" class="wide" aria-label="How the drive is formatted" data-test="drive-fs">
-                          <option v-for="f in DRIVE_FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
-                        </select>
-                        Then add these lines to the server’s .env file (in Portainer: the stack’s environment variables):
-                        <pre class="env" data-test="drive-env">{{ driveLines(driveFs).join('\n') }}</pre>
-                      </li>
-                      <li>Restart the server (Portainer: update the stack).</li>
-                    </ol>
-                    <p class="hint">Not sure how it’s formatted? Windows: right-click the drive, then Properties. Mac: Disk Utility.</p>
-                  </template>
+              <DriveSteps v-if="driveOpen" />
                 </div>
               </template>
               <div v-if="keep.drive.keepNote" class="acts" data-test="drive-keep">
@@ -225,9 +210,9 @@ async function addKey() {
                 </div>
               </div>
               <div v-if="!keep.usesLibrary" class="acts">
-                <p class="say">Uploads, the SFTP inbox and SD cards save photos on this server. It isn’t reading that place yet.</p>
+            <p class="say">Uploads, the SFTP inbox and SD cards save photos on this server. The server isn’t reading them there yet. The storage you have now is still read.</p>
                 <div class="btns">
-                  <UiButton title="Keep photos on this server" :loading="busy === 'keep'" data-test="keep-here" @click="run('keep', api.keepHere, 'The server now reads the photos kept on it.')" />
+              <UiButton title="Keep uploads on this server" :loading="busy === 'keep'" data-test="keep-here" @click="run('keep', api.keepHere, 'The server now reads the photos kept on it.')" />
                 </div>
               </div>
             </UiSection>
@@ -272,9 +257,9 @@ async function addKey() {
               </template>
             </UiSection>
 
-            <UiSection title="SD-card import">
-              <SettingRow v-if="keep.sd.supported" label="Copy photos from a camera’s SD card" sub="Put the card into this server and it copies the photos." :busy="busy === 'sd'" tappable data-test="sd-on" @tap="run('sd', () => api.sd(!keep!.sd.enabled), keep!.sd.enabled ? 'SD-card import turned off.' : 'SD-card import turned on.')">
-                <UiSwitch :model-value="keep.sd.enabled" label="SD-card import" @update:model-value="(on) => run('sd', () => api.sd(on), on ? 'SD-card import turned on.' : 'SD-card import turned off.')" />
+        <UiSection title="SD card import">
+          <SettingRow v-if="keep.sd.supported" label="Copy cards on their own" sub="Plug a camera’s SD card into the server and it copies the photos." :busy="busy === 'sd'" tappable data-test="sd-on" @tap="run('sd', () => api.sd(!keep!.sd.enabled), keep!.sd.enabled ? 'SD card import turned off.' : 'SD card import turned on.')">
+            <UiSwitch :model-value="keep.sd.enabled" label="SD card import" @update:model-value="(on) => run('sd', () => api.sd(on), on ? 'SD card import turned on.' : 'SD card import turned off.')" />
               </SettingRow>
               <p v-else class="pad" data-test="sd-off">{{ keep.sd.reason || 'This server can’t read SD cards.' }}</p>
               <div v-for="c in keep.sd.cards" :key="c.key" class="keyrow" data-test="sd-card">
@@ -326,34 +311,9 @@ async function addKey() {
 .btns.top {
   margin-top: 10px;
 }
-.ask p,
-.steps {
+.ask p {
   margin: 10px 0;
-  padding-left: 22px;
   font-size: 14px;
-}
-.steps li {
-  margin-bottom: 8px;
-}
-.wide {
-  display: block;
-  width: 100%;
-  margin: 6px 0;
-  padding: 9px 10px;
-  border: 1px solid var(--ch-field);
-  border-radius: 8px;
-  background: var(--ch-control);
-  color: var(--ch-ink);
-  font: inherit;
-}
-.env {
-  margin: 6px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--ch-control);
-  font-size: 13px;
-  overflow-x: auto;
-  user-select: all;
 }
 .wt {
   font-weight: 600;

@@ -19,7 +19,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { FileTransfer } from '@capacitor/file-transfer';
-import { adminRequest } from './forecastServer';
+import { adminRequest, isHosted, webRequest } from './forecastServer';
 import { assertSafeToSend, getJson, HttpError, patchJson, postJson } from './platform/http';
 
 export type UploadResult = 'added' | 'already' | 'not_photo' | 'too_big' | 'failed';
@@ -31,6 +31,8 @@ export type UploadInfo = {
   ok: boolean;
   where: string;
   problem: string | null;
+  /** The photos can only be read where they are, and the server can keep uploads itself: its words and its button's. */
+  fix: { message: string; button: string } | null;
   becomesSource: boolean;
   accepted: boolean;
   acceptedAt: string | null;
@@ -90,6 +92,34 @@ export function normalizeChoices(raw: any): Pick<UploadInfo, 'storages' | 'defau
   return { storages, defaultStorage, cameraStorage };
 }
 
+/** The way out the server offers when its photo folder can only be read (none from an older server, or one we don't know). */
+export function normalizeFix(raw: any): UploadInfo['fix'] {
+  if (!raw || typeof raw !== 'object' || raw.kind !== 'use_library' || !str(raw.message)) return null;
+  return { message: str(raw.message), button: str(raw.button, 60) || 'Keep uploads on this server' };
+}
+
+/**
+ * The server's reason names where to fix it as its older pages call it ("Settings → Photos → Keep photos on this
+ * server → Storage → …"). On the server's new pages that place is Settings › Photos; the phone app opens the server's
+ * own Settings, so there the path stays and says whose settings it means.
+ */
+export function problemWords(problem: string, hosted = isHosted()): string {
+  if (!hosted) return problem.replace(/(?<!Server )Settings → Photos/g, 'Server settings → Photos');
+  return problem
+    .replace(/Settings → Photos → Keep photos on this server(?: → [A-Z][a-z]*(?: [a-z]+)*)*/g, 'Settings › Photos › Keep uploads on this server')
+    .replace(/Settings → Photos(?: → Photo source)?/g, 'Settings › Photos');
+}
+
+/**
+ * "Keep uploads on this server": its own photo folder becomes where uploads go; the photos where they are now are
+ * still read (POST /web/api/admin/storage/use-library, the same call as the server's own pages make).
+ */
+export async function keepUploadsHere(): Promise<void> {
+  const { headers } = await adminRequest('/uploads');
+  const { url } = await webRequest('/admin/storage/use-library');
+  await postJson(url, {}, { headers, timeoutMs: 60000 });
+}
+
 /** Only the fields the screen uses, of the right types, whatever the server sends. */
 export function normalizeInfo(raw: any): UploadInfo {
   const t = raw?.target ?? {};
@@ -98,7 +128,8 @@ export function normalizeInfo(raw: any): UploadInfo {
     ...normalizeChoices(raw?.choices),
     ok: t.ok === true,
     where: str(t.where, 300),
-    problem: t.ok === true ? null : str(t.problem) || "Uploads can't be saved anywhere on your server right now.",
+    problem: t.ok === true ? null : problemWords(str(t.problem)) || "Uploads can't be saved anywhere on your server right now.",
+    fix: t.ok === true ? null : normalizeFix(t.fix),
     becomesSource: t.becomes_source === true,
     accepted: raw?.accepted === true,
     acceptedAt: str(raw?.accepted_at, 40) || null,

@@ -15,7 +15,7 @@ vi.mock('../../src/lib/platform/share', () => ({ copyText: vi.fn(async () => {})
 
 import { addressWords } from '../../src/server/access';
 import { setupGate } from '../../src/server/router';
-import { afterSetup, cleanCode, firstZone, isAwayHost, isHomeHost, keyFileText, normalizeFound, normalizeSetupInfo, normalizeSetupStatus, phoneAddresses, rutWords, SETUP_ROUTES, WAYS } from '../../src/server/setup';
+import { afterSetup, cleanCode, firstZone, isAwayHost, isHomeHost, isLoopHost, keyFileText, normalizeFound, normalizeSetupInfo, normalizeSetupStatus, phoneAddresses, rutWords, SETUP_ROUTES, WAYS } from '../../src/server/setup';
 import SetupPage from '../../src/server/views/SetupPage.vue';
 
 const KEY = 'made-up-admin-key-0123456789';
@@ -211,6 +211,132 @@ describe('first-run setup', () => {
     expect(of('POST', '/setup/finish')).toHaveLength(1);
     expect(nav.navigate).toHaveBeenCalledWith('/settings/photos/add', 'root', 'replace');
     expect(JSON.stringify([localStorage, sessionStorage])).not.toContain(KEY);
+  });
+  describe('the drive step', () => {
+    const PI = { ...INFO, lat: 33.3, lon: -108.45, hardware: { is_pi: true, model: 'Raspberry Pi 5' } };
+    const DRIVE = { drive: { present: true, label: 'CHFPHOTOS', fs: 'exfat', free_bytes: 5e11, total_bytes: 1e12, health: 'ok', health_text: 'No problems', uses_library: false }, hardware: { is_pi: true, model: 'Raspberry Pi 5' } };
+    const toDrive = async (info: object, storage: () => { status?: number; body?: unknown }) => {
+      status = { claimed: true, signed_in: true, finished: false };
+      answer = (c) => (c.path.endsWith('/setup/info') ? { body: info } : c.path.endsWith('/admin/storage') ? storage() : undefined);
+      const w = await page();
+      await press(w, 'setup-next');
+      await press(w, 'setup-next');
+      await t(w, 'setup-phone-later').trigger('click');
+      await flushPromises();
+      return w;
+    };
+    test('asked only on a Raspberry Pi or with a drive plugged in; an older server or junk skips it', () => {
+      const ask = (x: object) => normalizeSetupInfo({ ...INFO, ...x }).askDrive;
+      expect([ask({ hardware: { is_pi: true } }), ask({ drive_present: true })]).toEqual([true, true]);
+      expect([ask({}), ask({ hardware: { is_pi: false }, drive_present: false }), ask({ hardware: 'x', drive_present: 'yes' }), ask({ hardware: null })]).toEqual([false, false, false, false]);
+    });
+    test('a drive: its space and health, and one tap makes the server read photos from it', async () => {
+      let used = false;
+      const w = await toDrive(PI, () => ({ body: { ...DRIVE, drive: { ...DRIVE.drive, uses_library: used } } }));
+      expect(t(w, 'setup-count').text()).toBe('Step 4 of 8');
+      expect(t(w, 'setup-drive').text()).toMatch(/CHFPHOTOS \(exfat\).*500 GB of 1 TB.*No problems/);
+      used = true;
+      await press(w, 'setup-drive-use');
+      expect(of('POST', '/storage/use-library')).toHaveLength(1);
+      expect(t(w, 'setup-drive-used').text()).toContain('reads photos from the drive');
+      expect(w.find('[data-test="setup-drive-use"]').exists()).toBe(false);
+      await press(w, 'setup-next');
+      expect(t(w, 'setup-count').text()).toBe('Step 5 of 8');
+      await press(w, 'setup-back');
+      expect(t(w, 'setup-count').text()).toBe('Step 4 of 8');
+    });
+    test('a Pi with no drive: the steps are one tap away, and it can be skipped', async () => {
+      const w = await toDrive(PI, () => ({ body: { drive: { present: false, where_free_bytes: 2e10, uses_library: true }, hardware: PI.hardware } }));
+      expect(w.text()).toContain('This server is a Raspberry Pi 5');
+      expect(t(w, 'setup-nodrive').text()).toContain('20 GB free');
+      expect(t(w, 'drive-steps').text()).toContain('CHFPHOTOS');
+      expect(t(w, 'setup-next').text()).toBe('Skip for now');
+      await press(w, 'setup-next');
+      expect(t(w, 'setup-count').text()).toBe('Step 5 of 8');
+    });
+    test('refused: says why and stays; a server that can’t say about its drive: later, in Settings', async () => {
+      const w = await toDrive(PI, () => ({ body: DRIVE }));
+      const before = answer;
+      answer = (c) => (c.path.endsWith('/use-library') ? { status: 507, body: { detail: 'the drive is full' } } : before(c));
+      await press(w, 'setup-drive-use');
+      expect(t(w, 'setup-problem').text()).toBe('The drive is full.');
+      const v = await toDrive(PI, () => ({ status: 404, body: {} }));
+      expect(t(v, 'setup-drive-later').text()).toContain('Settings › Photos');
+      await press(v, 'setup-next');
+      expect(t(v, 'setup-count').text()).toBe('Step 5 of 8');
+    });
+  });
+  describe('the last step: the phone and the key', () => {
+    const SVG = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+    const last = async (more: (c: Call) => ReturnType<typeof answer> = () => undefined, info: object = {}) => {
+      status = { claimed: true, signed_in: true, finished: true };
+      answer = (c) => more(c) ?? (c.path.endsWith('/setup/info') ? { body: { ...INFO, public_url: 'https://f.example.com', finished: true, ...info } } : undefined);
+      return page();
+    };
+    test('a one-time code with its QR code; the access key is never in it; a code that can’t be made says so', async () => {
+      const w = await last((c) => (c.path.endsWith('/pairing/code') ? { body: { code: 'ABCD-EFGH-JKLM', expires_in: 600, url: 'https://f.example.com', svg: SVG } } : c.path.endsWith('/web/api/devices') ? { body: { devices: [], code_left: 600 } } : undefined));
+      expect(t(w, 'setup-qr').attributes('src')).toContain('data:image/svg+xml');
+      expect(t(w, 'setup-pair-code').text()).toBe('ABCD-EFGH-JKLM');
+      expect(t(w, 'setup-pairing').text()).toContain('https://f.example.com');
+      expect(t(w, 'setup-pairing').html()).not.toContain(KEY);
+      w.unmount();
+      for (const [a, said] of [[{ status: 404, body: {} }, 'Settings › Connect your phone'], [{ body: 'junk' }, 'No code was made'], [{ status: 429, body: { detail: 'Too many codes. Wait 5 minutes.' } }, 'Wait 5 minutes']] as const) {
+        const v = await last((c) => (c.path.endsWith('/pairing/code') ? a : undefined));
+        expect(t(v, 'setup-pair-problem').text()).toContain(said);
+        expect(v.find('[data-test="setup-key"]').exists()).toBe(true);
+        v.unmount();
+      }
+    });
+    test('no address saved: no QR code, and the way to set one', async () => {
+      const w = await last((c) => (c.path.endsWith('/pairing/code') ? { body: { code: 'ABCD-EFGH-JKLM', url: '', svg: null } } : undefined), { public_url: '' });
+      expect(w.find('[data-test="setup-qr"]').exists()).toBe(false);
+      expect(t(w, 'setup-noqr').text()).toContain('address isn’t set');
+      expect(t(w, 'setup-pairing').text()).toContain('http://shell.test');
+      expect([isLoopHost('localhost'), isLoopHost('127.0.0.1'), isLoopHost('shell.test'), isLoopHost('')]).toEqual([true, true, false, false]);
+      await t(w, 'setup-pair-address').trigger('click');
+      await flushPromises();
+      expect(t(w, 'setup-count').text()).toBe('Step 3 of 7');
+      w.unmount();
+    });
+    test('the phone connects: said once, and the code goes', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      let devices: object[] = [], left = 600;
+      const w = await last((c) => (c.path.endsWith('/pairing/code') ? { body: { code: 'ABCD-EFGH-JKLM', expires_in: 600, url: 'https://f.example.com', svg: SVG } } : c.path.endsWith('/web/api/devices') ? { body: { devices, code_left: left } } : undefined));
+      devices = [{ device_id: 4, label: 'My phone' }];
+      left = 0;
+      await vi.advanceTimersByTimeAsync(3100);
+      await flushPromises();
+      vi.useRealTimers();
+      expect(t(w, 'setup-pair-note').text()).toBe('Connected: My phone');
+      expect(w.find('[data-test="setup-pair-code"]').exists()).toBe(false);
+      w.unmount();
+    });
+    test('Print it: a sheet with the key and the server, gone after printing; it counts as saved', async () => {
+      const print = vi.fn();
+      vi.stubGlobal('print', print);
+      const w = await last();
+      expect(t(w, 'setup-finish').attributes('disabled')).toBeDefined();
+      await t(w, 'setup-key-print').trigger('click');
+      expect(print).toHaveBeenCalledTimes(1);
+      const sheet = document.getElementById('keyprint')!;
+      expect(sheet.textContent).toContain(KEY);
+      expect(sheet.textContent).toContain('Server: https://f.example.com');
+      expect(document.body.classList.contains('printkey')).toBe(true);
+      window.dispatchEvent(new Event('afterprint'));
+      expect(document.getElementById('keyprint')).toBeNull();
+      expect(document.body.classList.contains('printkey')).toBe(false);
+      expect(t(w, 'setup-finish').attributes('disabled')).toBeUndefined();
+      // left before the print window closed: the key doesn't stay in the page
+      await t(w, 'setup-key-print').trigger('click');
+      w.unmount();
+      expect(document.getElementById('keyprint')).toBeNull();
+    });
+  });
+  test('Restore a backup instead opens the restore for setup', async () => {
+    status = { claimed: true, signed_in: true, finished: false };
+    const w = await page();
+    await t(w, 'setup-restore').trigger('click');
+    expect(nav.push).toHaveBeenCalledWith('/settings/backup?from=setup');
   });
   test('photos already there: the cameras and counts are shown; a zone fixed on the server is not asked', async () => {
     status = { claimed: true, signed_in: true, finished: false };

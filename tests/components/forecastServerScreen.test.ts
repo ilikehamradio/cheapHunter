@@ -315,6 +315,27 @@ test('photos waiting for a camera: nothing shown for none, or from a server that
   expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
 });
 
+test('the server has no animal models: a row says so and opens Server settings at Advanced; an older server or junk says nothing', async () => {
+  statusExtra = { detector_installed: false };
+  await pair(manualPairing(URL_, 'test-token'));
+  const w = await show();
+  const r = w.get('[data-test="no-models"]');
+  expect(r.text()).toContain('The animal models are missing');
+  expect(r.text()).toContain('Detection models');
+  const sent: string[] = [];
+  const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (this: HTMLFormElement) {
+    sent.push(String(new FormData(this).get('section')));
+  });
+  await r.trigger('click');
+  await flushPromises();
+  submit.mockRestore();
+  expect(sent).toEqual(['advanced']);
+  for (const x of [{}, { detector_installed: true }, { detector_installed: null }, { detector_installed: 'no' }, { detector_installed: 0 }]) {
+    statusExtra = x;
+    expect((await show()).find('[data-test="no-models"]').exists()).toBe(false);
+  }
+});
+
 test('no location set: says so and leads to Server settings', async () => {
   statusExtra = { location_set: false };
   await pair(manualPairing(URL_, 'test-token'));

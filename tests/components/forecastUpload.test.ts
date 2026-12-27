@@ -53,7 +53,7 @@ vi.mock('@capawesome/capacitor-file-picker', () => ({
   },
 }));
 
-import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
+import { endHostSessionForTests, forecastServer, manualPairing, pair, resetLaunchStateForTests, useHostSession } from '../../src/lib/forecastServer';
 import ForecastUploadPage from '../../src/views/ForecastUploadPage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -64,13 +64,14 @@ const WARNING = {
   accept: "I've read this. I have a backup, and I'm responsible for my storage and files.",
 };
 let calls: { method: string; path: string; body?: any; headers?: any; query?: string }[] = [];
-let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string; default?: unknown }[]; patch?: number; down?: boolean; choices?: any; full?: boolean; noModels?: boolean; cutShort?: boolean };
+let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string; default?: unknown }[]; patch?: number; down?: boolean; choices?: any; full?: boolean; noModels?: boolean; cutShort?: boolean; fix?: unknown; keep?: number };
 
 beforeEach(async () => {
   await Preferences.clear();
   forecastServer.loaded = false;
   forecastServer.pairing = null;
   forecastServer.blocked = null;
+  endHostSessionForTests();
   resetLaunchStateForTests();
   calls = [];
   dialogs.headers.length = 0;
@@ -92,12 +93,17 @@ beforeEach(async () => {
     const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
     if (u.pathname === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
     const auth = init.headers?.Authorization;
-    const role = auth === 'Bearer test-token' ? 'admin' : auth === 'Bearer chs_share' ? 'share' : null;
+    const role = auth === 'Bearer test-token' || init.headers?.['X-CheapHunter-Shell'] ? 'admin' : auth === 'Bearer chs_share' ? 'share' : null;
     if (!role) return res(401, {});
     if (u.pathname === '/api/v1/whoami') return res(200, { role, scopes: ['forecast'], properties: null, cameras: null });
     if (u.pathname.startsWith('/api/v1/admin/')) {
       if (role !== 'admin') return res(403, { detail: "this is a read-only share key: it can't do that" });
       if (server.old) return res(404, { detail: 'Not Found' });
+    }
+    if (u.pathname === '/web/api/admin/storage/use-library' && method === 'POST') {
+      if (server.keep) return res(server.keep, { detail: "This server's photo folder can't be used: it can't be written." });
+      server.ok = true;
+      return res(200, {});
     }
     if (u.pathname.startsWith('/api/v1/cameras/') && method === 'PATCH') return res(server.patch ?? 200, {});
     if (u.pathname === '/api/v1/admin/uploads' && method === 'GET')
@@ -105,7 +111,7 @@ beforeEach(async () => {
         // Save to's ?storage=: that storage's own answer
         target: (u.searchParams.get('storage') && server.choices ? server.choices.storages.find((x: any) => String(x.id) === u.searchParams.get('storage'))?.ok : server.ok)
           ? { ok: true, kind: 'library', where: "the photo library on this server's own disk", problem: null, becomes_source: false }
-          : { ok: false, kind: null, where: 'Google Drive · folder Trailcams', problem: "Your photo storage (Google Drive) is connected read-only, so uploads can't be saved there." },
+          : { ok: false, kind: null, where: 'Google Drive · folder Trailcams', problem: "Your photo storage (Google Drive) is connected read-only, so uploads can't be saved there. To upload, keep photos on this server instead: Settings → Photos → Keep photos on this server → Storage → Read photos from here.", fix: server.fix },
         accepted: server.accepted, accepted_at: null, warning: WARNING, reminder: 'Uploads write to this storage. Keep your own backup.',
         limits: { max_file_bytes: 64_000_000, max_files: 5000, max_batch_bytes: 50_000_000_000, types: ['image/jpeg'] },
         cameras: server.cameras ?? [{ camera: 'creek', name: 'Creek crossing' }], connections: [],
@@ -380,12 +386,55 @@ describe('Upload photos screen', () => {
     const w = await show();
     expect(btn(w, 'problem').text()).toMatch(/read-only, so uploads can't be saved there/);
     expect(btn(w, 'choose').exists()).toBe(false);
+    // an older server offers no way out: the button opens its settings, not a dead end
+    expect(btn(w, 'keep-here').exists()).toBe(false);
+    expect(btn(w, 'problem').text()).toContain('Server settings → Photos');
+    expect(btn(w, 'photo-settings').text()).toBe('Open Server settings');
+  });
+  const FIX = { kind: 'use_library', message: 'Your photos live in a folder this server can only read. To add photos from this computer, the server needs its own place to keep them.', button: 'Keep uploads on this server' };
+  test('a folder the server can only read: one tap keeps uploads on the server, then the photos can be picked', async () => {
+    Object.assign(server, { ok: false, fix: FIX });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(btn(w, 'read-only').text()).toContain(FIX.message);
+    expect(btn(w, 'read-only').text()).not.toMatch(/→/);
+    await btn(w, 'keep-here').trigger('click');
+    await settle();
+    expect(calls.filter((c) => c.path.endsWith('/use-library'))).toEqual([expect.objectContaining({ method: 'POST', body: {} })]);
+    expect(btn(w, 'fixed').text()).toContain('Uploads are kept on this server now');
+    expect(btn(w, 'choose').exists()).toBe(true);
+  });
+  test.each([
+    [403, /Ask the server's owner.*Settings, then Photos/],
+    [404, /update it, or use its Settings/],
+    [500, /nothing was changed.*can't be written/],
+  ])('keeping uploads there refused (%i): plain words, and Try again', async (status, said) => {
+    Object.assign(server, { ok: false, fix: FIX, keep: status });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'keep-here').trigger('click');
+    await settle();
+    expect(btn(w, 'fix-error').text()).toMatch(said);
+    expect(btn(w, 'keep-here').text()).toBe('Try again');
+    server.keep = 0;
+    await btn(w, 'keep-here').trigger('click');
+    await settle();
+    expect(btn(w, 'choose').exists()).toBe(true);
+  });
+  test('on the server’s own pages the reason and the button name Settings › Photos', async () => {
+    server.ok = false;
+    useHostSession({ url: URL_, token: '', role: 'admin', pairedAt: 1 } as any);
+    const w = await show();
+    expect(btn(w, 'problem').text()).toContain('Settings › Photos › Keep uploads on this server');
+    expect(btn(w, 'problem').text()).not.toContain('→');
+    await btn(w, 'photo-settings').trigger('click');
+    expect(uplNav.pushed).toContain('/settings/photos');
   });
 
   test('a share key: a note, and nothing is asked of the server', async () => {
     await pair(manualPairing(URL_, 'chs_share'));
     const w = await show();
-    expect(btn(w, 'not-admin').exists()).toBe(true);
+    expect(btn(w, 'not-admin').text()).toMatch(/Only the server's owner can upload photos.*Ask the server's owner/);
     expect(btn(w, 'choose').exists()).toBe(false);
     expect(calls.filter((c) => c.path.includes('/admin/'))).toEqual([]);
   });

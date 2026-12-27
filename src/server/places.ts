@@ -10,6 +10,7 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from '../lib/platform/http';
 import { authHeaders, COOKIE_SESSION } from '../lib/chf/transport';
 import type { VisitKind } from '../lib/forecastServer';
+import type { LocationUsed } from './admin';
 
 /** Every route this screen calls, as "METHOD path" (kept in step with the server's contract test). */
 export const PLACES_ROUTES = [
@@ -138,13 +139,13 @@ export function normalizePlaces(raw: unknown): Property[] {
 }
 
 /** The right-hand words of a property's row: what's missing first, else its rut date. */
-export function propertyValue(p: Property): { text: string; warn: boolean } {
-  if (!p.spot) return { text: 'Needs a location', warn: true };
+export function propertyValue(p: Property, used: LocationUsed = ''): { text: string; warn: boolean } {
+  if (!p.spot) return used ? { text: used === 'cameras' ? 'Uses your cameras’ spots' : 'Uses the server’s location', warn: false } : { text: 'Needs a location', warn: true };
   return { text: p.rut.peak ? `Rut ${mdText(p.rut.peak)}` : 'No rut date', warn: false };
 }
 
 /** What changed in a property form, as the PATCH body ({} when nothing did), or the problem in plain words. */
-export function propertyPatch(p: Property, f: { name: string; note: string; spot: string; rut: string }): { body: Record<string, unknown> } | { problem: string } {
+export function propertyPatch(p: Property, f: { name: string; note: string; spot: string; rut: string }, used: LocationUsed = ''): { body: Record<string, unknown> } | { problem: string } {
   const body: Record<string, unknown> = {};
   const name = f.name.trim();
   if (!name) return { problem: 'Give the property a name.' };
@@ -154,10 +155,9 @@ export function propertyPatch(p: Property, f: { name: string; note: string; spot
   const s = parseSpot(f.spot);
   if ('problem' in s) return s;
   if ('empty' in s) {
-    if (!p.spot) return { problem: 'Add the location: sunrise, sunset, the weather and the rut date come from it.' };
-    return { problem: 'A property needs its location. Put the numbers back, or paste new ones.' };
-  }
-  if (!p.spot || s.spot.lat !== p.spot.lat || s.spot.lon !== p.spot.lon) Object.assign(body, s.spot);
+    if (p.spot) return { problem: 'A property needs its location. Put the numbers back, or paste new ones.' };
+    if (!used) return { problem: 'Add the location: sunrise, sunset, the weather and the rut date come from it.' };
+  } else if (!p.spot || s.spot.lat !== p.spot.lat || s.spot.lon !== p.spot.lon) Object.assign(body, s.spot);
   if (f.rut !== p.rut.peak) {
     if (f.rut === '' || (f.rut === p.rut.typical && p.rut.own)) body.rut_reset = true;
     else if (parseMd(f.rut)) body.rut_peak = f.rut;

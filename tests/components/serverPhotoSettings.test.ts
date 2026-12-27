@@ -100,7 +100,7 @@ describe('the pure parts', () => {
   });
   test('a storage line names the count, a stop and a problem', () => {
     const [a, b] = normalizeSources(SOURCES).storages;
-    expect(storageLine(a)).toBe('1,200 photos · uploads go here');
+    expect(storageLine(a)).toBe('1,200 photos · default storage');
     expect(storageLine(b)).toBe('Not read now');
     expect(storageLine({ ...a, ok: false, error: '' })).toBe('Can’t be reached right now');
   });
@@ -383,7 +383,7 @@ describe('Folders and cameras', () => {
   test.each(JUNK)('junk folders %j: an empty screen that says what to do', async (raw) => {
     answer = () => ({ body: raw });
     const w = await page();
-    expect(w.text()).toContain('No place for photos yet');
+    expect(w.text()).toContain('No photo storage yet');
   });
 });
 

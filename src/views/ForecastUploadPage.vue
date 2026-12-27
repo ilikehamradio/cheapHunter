@@ -13,13 +13,13 @@ import UiCols from '../components/ui/UiCols.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
-import { explainError, forecastServer, loadPairing, usesHttp } from '../lib/forecastServer';
+import { explainError, forecastServer, isHosted, loadPairing, openServerSettings, usesHttp } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { keepScreenOn } from '../lib/platform/keepAwake';
 import { pickPhotos, type PickProgress } from '../lib/platform/pickers';
 import { opening, reading, waiting } from '../lib/platform/systemScreen';
 import {
-  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, firstCamera, getUploadInfo, makeDefaultCamera, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
+  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, firstCamera, getUploadInfo, keepUploadsHere, makeDefaultCamera, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
   sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type RunState, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
@@ -124,6 +124,48 @@ async function makeDefault() {
   }
 }
 
+// the photo folder can only be read: the way out is right here, not a place to go and find
+const fixing = ref(false);
+const fixError = ref<string | null>(null);
+/** Uploads are kept on the server from now on: said once, above the camera and the photos. */
+const fixed = ref(false);
+async function keepHere() {
+  if (fixing.value) return;
+  fixing.value = true;
+  fixError.value = null;
+  try {
+    await keepUploadsHere();
+    store.value = null;
+    storePicked.value = false;
+    fixed.value = true;
+    await load();
+  } catch (e) {
+    fixError.value =
+      e instanceof HttpError && (e.status === 401 || e.status === 403)
+        ? `This key can't change where photos are kept. Ask the server's owner: on the server's own page, they open Settings, then Photos, and tap "${info.value?.fix?.button ?? 'Keep uploads on this server'}".`
+        : e instanceof HttpError && e.status === 404
+          ? "Your server can't do this from here yet: update it, or use its Settings, under Photos."
+          : `That didn't work, and nothing was changed. ${e instanceof HttpError && e.detail ? e.detail : explainError(e)}`;
+  } finally {
+    fixing.value = false;
+  }
+}
+/** Settings, at Photos: this page's own on the server, Server settings in the app. */
+const toSettings = ref(false);
+async function photoSettings() {
+  if (isHosted()) return void push('/settings/photos');
+  if (toSettings.value) return;
+  toSettings.value = true;
+  try {
+    await openServerSettings('photos');
+    await load();
+  } catch (e) {
+    await showAlert("Couldn't open the server's settings", explainError(e));
+  } finally {
+    toSettings.value = false;
+  }
+}
+
 async function pickStore(ev: Event) {
   const id = Number((ev.target as HTMLSelectElement).value);
   if (!Number.isInteger(id) || id === store.value) return;
@@ -157,6 +199,8 @@ watch(
     ticked.value = false;
     last.value = null;
     message.value = null;
+    fixed.value = false;
+    fixError.value = null;
     if (admin.value) void load();
   },
 );
@@ -308,14 +352,25 @@ function again() {
       No forecast server paired.
       <UiButton title="Connect a server" icon="qrcode-scan" data-test="connect-server" style="margin-top: 12px" @click="push('/forecast/pair')" />
     </div>
-    <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's admin access key can upload photos. Ask the server's owner.</div>
+    <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's owner can upload photos or change where they're kept: that takes the admin access key, and yours is a read-only one. Ask the server's owner.</div>
     <template v-else>
       <div v-if="loadError" class="banner bad" data-test="load-error">
         {{ loadError }}
         <UiButton title="Try again" kind="secondary" icon="refresh" @click="load()" />
       </div>
       <div v-else-if="!info" class="loading"><span class="spinner" /> Asking your server…</div>
-      <div v-else-if="!info.ok" class="banner bad" data-test="problem">{{ info.problem }}</div>
+      <!-- a folder the server can only read: the plain words and the button that sorts it out; else the reason and where to fix it -->
+      <div v-else-if="!info.ok && info.fix" class="pad col" data-test="read-only">
+        <p>{{ info.fix.message }}</p>
+        <p class="muted small">The photos you have stay where they are, and the server still reads them.</p>
+        <p v-if="fixError" class="err" role="alert" data-test="fix-error">{{ fixError }}</p>
+        <UiButton :title="fixError ? 'Try again' : info.fix.button" icon="harddisk" :loading="fixing" data-test="keep-here" @click="keepHere" />
+        <UiButton :title="isHosted() ? 'Open Settings › Photos' : 'Open Server settings'" kind="ghost" icon="cog-outline" :loading="toSettings" data-test="photo-settings" @click="photoSettings" />
+      </div>
+      <div v-else-if="!info.ok" class="banner bad" data-test="problem">
+        {{ info.problem }}
+        <UiButton :title="isHosted() ? 'Open Settings › Photos' : 'Open Server settings'" kind="secondary" icon="cog-outline" :loading="toSettings" data-test="photo-settings" @click="photoSettings" />
+      </div>
       <template v-else>
         <div v-if="cutOff" class="banner warn" role="status" data-test="cut-off">
           <span>
@@ -325,6 +380,7 @@ function again() {
           </span>
           <UiButton title="OK" kind="secondary" data-test="cut-off-ok" @click="cutOff = null" />
         </div>
+        <p v-if="fixed" class="pad" role="status" data-test="fixed">Uploads are kept on this server now. Pick the camera and choose your photos.</p>
         <UiCols>
           <UiSection title="Where they go">
             <div class="pad col">

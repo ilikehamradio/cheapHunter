@@ -240,3 +240,9 @@ ion-toast.ch-toast {
 html.ch-repaint body {
   opacity: 0.999;
 }
+
+/* an overlay opened by a tap: the row it put the focus on has no ring until a key is pressed (composables/dialogFocus.ts) */
+[data-tapped] :focus-visible:not(input, select, textarea),
+[data-tapped]:focus-visible {
+  outline: none;
+}

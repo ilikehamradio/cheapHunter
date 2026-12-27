@@ -201,7 +201,7 @@ describe('Sync photos with storage', () => {
     const sel = w.get('[data-test=sync-place]');
     expect(sel.findAll('option')).toHaveLength(2);
     expect((sel.element as HTMLSelectElement).value).toBe('3');
-    expect(sel.findAll('option')[0].text()).toContain('(uploads go here)');
+    expect(sel.findAll('option')[0].text()).toContain('(default storage)');
     await sel.setValue('1');
     answer = (c) => (c.path.endsWith('/sources') ? { body: { storages: stores } } : { body: check({ storage: 1 }) });
     await w.get('[data-test=sync-check]').trigger('click');

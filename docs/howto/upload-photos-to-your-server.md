@@ -51,7 +51,9 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
   has them unless you pick another.
 - No server connected (say, after **Disconnect**)? The screen says **No forecast server paired.** with a **Connect a
   server** button.
-- If the server's photo storage is read-only (for example a shared link), the screen says so and how to fix it.
+- If your photos are in a folder the server can only read (for example a shared link), the screen says so. Tap **Keep
+  uploads on this server**: the server makes its own place for uploads, and the photos you have stay where they are
+  and are still read. Or tap **Open Server settings** to pick another place, under **Photos**.
 - Nothing about the photos is kept on the phone, only a note of an upload in progress (the camera and how many are
   done) until it ends. A share key never sees Upload photos.
 </details>
