@@ -110,7 +110,7 @@ async function out() {
       <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
     </UiSection>
     <UiSection title="This browser">
-      <SettingRow label="Light or dark" sub="Kept in this browser only" data-test="set-look">
+      <SettingRow label="Light or dark" sub="Automatic follows this device" data-test="set-look">
         <select class="ch-select" aria-label="Light or dark" :value="settings.appearance ?? 'system'" data-test="set-look-pick" @change="setLook(($event.target as HTMLSelectElement).value)">
           <option v-for="l in LOOKS" :key="l.value" :value="l.value">{{ l.label }}</option>
         </select>

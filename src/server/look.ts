@@ -7,7 +7,7 @@ import type { Appearance } from '../lib/theme';
 
 const KEY = 'chf-next-look';
 export const LOOKS: { value: Appearance; label: string }[] = [
-  { value: 'system', label: 'Same as this device' },
+  { value: 'system', label: 'Automatic' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
