@@ -280,7 +280,7 @@ function setCustom(which: 'from' | 'to', v: string) {
 function showInAddress() {
   if (typeof window === 'undefined' || !/\/forecast\/season\/?$/.test(window.location.pathname)) return;
   const q = new URLSearchParams(window.location.search);
-  for (const k of ['view', 'range', 'from', 'to']) q.delete(k);
+  for (const k of ['view', 'range', 'from', 'to', 'day']) q.delete(k);
   for (const [k, v] of Object.entries(seasonViewQuery(view.value, rangeId.value, span.value))) q.set(k, v);
   try {
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}${window.location.hash}`);
@@ -606,6 +606,9 @@ onIonViewWillEnter(async () => {
   // the key's scopes may have changed on the server (photos turned on or off): ask again, quietly
   if (pairing.value) await refreshRole().catch(() => {});
   await load();
+  // opened for one day (a line of the Forecast screen's chart): that day on the calendar
+  const d = route?.query?.day;
+  if (season.value && typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today.value) await showDay(d);
 });
 onIonViewDidLeave(forget);
 onBeforeUnmount(() => {

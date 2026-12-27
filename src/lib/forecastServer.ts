@@ -119,44 +119,56 @@ export type ForecastWindow = {
   property?: string;
 };
 
-/**
- * One of the coming days (newer servers): its best 2 hours, the chance in % and its margin. Shown through dayLines
- * (dayList.ts), which checks every field.
- */
-export type ForecastDay = {
-  date: string;
+/** How often the animal came in a part of the day (newer servers). Shown through partLines (deerTimes.ts), which checks every field. */
+export type OddsPart = {
   start: string;
   end: string;
-  pct: number | null;
-  margin: number | null;
-  low?: number | null;
-  high?: number | null;
-  /** 1 = the week's highest pct; the same pct shares a rank. */
-  rank: number | null;
-  /** The best window in the other half of the day, or null. */
-  other?: { start: string; end: string; pct: number; margin: number; low?: number; high?: number; basis?: string | null } | null;
-  /** The count behind it in a plain sentence, to show as sent. */
-  basis: string | null;
-  temp?: number | null;
-  wind?: number | null;
-  sky?: string | null;
+  /** A visit on `hits` of the last `days` days a camera ran in these hours: the share shown is this count's. */
+  hits: number;
+  days: number;
+  /** hits out of days in whole percent, and where the real share lies about 8 times out of 10. */
+  pct?: number;
+  low?: number;
+  high?: number;
+  basis?: string | null;
+  trend?: 'up' | 'down' | 'steady' | null;
+  before_hits?: number | null;
+  before_days?: number | null;
+  trend_basis?: string | null;
   property_id?: number;
   property?: string;
 };
-/** The coming days and their words (newer servers; older ones send none of these). */
-export type ForecastDays = {
-  days?: ForecastDay[];
-  /** One plain line above the days ("No day really stands out this week."). */
-  days_note?: string | null;
-  /** Why there's no %, to show once instead of the days. */
-  days_reason?: string | null;
-  /** The day of the newest photo counted (YYYY-MM-DD). */
-  days_through?: string | null;
+/** One of the last 14 days: the clock hours any camera ran ([from, to), [] for none), its shooting light and its visits. */
+export type RecentDay = { date: string; light_start?: string | null; light_end?: string | null; running?: [number, number][]; visits?: { ts: string; daylight?: boolean; property_id?: number }[] };
+/** One of the coming days: weather, wind and shooting light only. */
+export type FactDay = {
+  date: string;
+  light_start?: string | null;
+  light_end?: string | null;
+  temp?: number | null;
+  temp_low?: number | null;
+  temp_high?: number | null;
+  sky?: string | null;
+  wind?: number | null;
+  wind_mph?: number | null;
+  wind_dir?: string | number | null;
+  flag?: string | null;
+};
+/** What the cameras saw, and the week's weather (newer servers; older ones send no `odds`). */
+export type ForecastFacts = {
+  odds?: { morning?: OddsPart | null; midday?: OddsPart | null; evening?: OddsPart | null } | null;
+  odds_note?: string | null;
+  odds_reason?: string | null;
+  odds_through?: string | null;
+  days?: FactDay[];
+  /** Newest first; [] for a share key that may not see when animals came (and last_daylight null). */
+  recent?: RecentDay[] | null;
+  last_daylight?: { ts: string; property_id?: number } | null;
 };
 
 export type Heat = 'cold' | 'usual' | 'warm' | 'hot';
 
-export type AnimalForecast = ForecastDays & {
+export type AnimalForecast = ForecastFacts & {
   name: string;
   n_visits?: number;
   /** Usual hourly chance in shooting light. */
@@ -208,7 +220,7 @@ export type PropertyForecast = {
   cameras?: { camera: string; name: string }[];
   notes?: string[];
   hours?: ForecastHour[];
-  animals?: Record<string, ForecastDays & { hours?: AnimalForecast['hours']; windows: ForecastWindow[] }>;
+  animals?: Record<string, ForecastFacts & { hours?: AnimalForecast['hours']; windows: ForecastWindow[] }>;
 };
 
 export type ForecastResponse = {
@@ -1019,10 +1031,11 @@ export function normalizeForecast(raw: any): ForecastResponse {
     if (!a || typeof a !== 'object') continue;
     animals[k] = { ...a, name: String(a.name ?? k), windows: Array.isArray(a.windows) ? a.windows.filter(isWindow) : [] };
   }
-  // an animal seen too few times for hourly odds still gets its days (newer servers): "4%" is an answer too
+  // an animal seen too few times for hourly odds still has its counts (newer servers)
   for (const [k, a] of Object.entries<any>(raw.skipped && typeof raw.skipped === 'object' ? raw.skipped : {})) {
-    if (animals[k] || !a || typeof a !== 'object' || !Array.isArray(a.days) || !a.days.some((d: any) => isNum(d?.pct))) continue;
-    animals[k] = { name: String(a.name ?? k), windows: [], hours: [], days: a.days, days_note: a.days_note, days_reason: a.days_reason, days_through: a.days_through };
+    if (animals[k] || !a || typeof a !== 'object' || !a.odds || typeof a.odds !== 'object' || !Object.values(a.odds).some(Boolean)) continue;
+    const { odds, odds_note, odds_reason, odds_through, days, recent, last_daylight } = a;
+    animals[k] = { name: String(a.name ?? k), windows: [], hours: [], odds, odds_note, odds_reason, odds_through, days, recent, last_daylight };
   }
   const out: ForecastResponse = { ...raw, animals, hours: Array.isArray(raw.hours) ? raw.hours : [] };
   if (raw.properties !== undefined) out.properties = Array.isArray(raw.properties) ? raw.properties.filter((p: any) => p && typeof p === 'object') : undefined;
@@ -1552,6 +1565,20 @@ export function serverCacheId(url: string): string {
 
 const serverPrefix = (p: Pick<ServerPairing, 'url'>) => `${CACHE_PREFIX}${serverCacheId(p.url)}|`;
 const forecastPrefix = (p: Pick<ServerPairing, 'url'>) => `${serverPrefix(p)}forecast|`;
+/**
+ * The forecast as kept on the phone: without when animals came (the 14-day chart and the last one in daylight). Like
+ * the season log, those are only shown while the server answers, and never saved.
+ */
+function withoutVisits(f: ForecastResponse): ForecastResponse {
+  const strip = <T extends ForecastFacts>(all: Record<string, T> | undefined) =>
+    Object.fromEntries(Object.entries(all ?? {}).map(([k, a]) => {
+      if (!a || typeof a !== 'object') return [k, a];
+      const { recent: _r, last_daylight: _l, ...rest } = a;
+      return [k, rest as T];
+    }));
+  const { skipped: _s, ...rest } = f as ForecastResponse & { skipped?: unknown }; // its counts are in animals already
+  return { ...rest, animals: strip(f.animals), ...(f.properties ? { properties: f.properties.map((p) => (p.animals ? { ...p, animals: strip(p.animals) } : p)) } : {}) };
+}
 const cacheKey = (p: Pick<ServerPairing, 'url'>, sel?: Selection) => `${forecastPrefix(p)}${selectionQuery(sel)}`;
 const propertiesKey = (p: Pick<ServerPairing, 'url'>) => `${serverPrefix(p)}properties`;
 
@@ -1581,7 +1608,7 @@ async function forgetIfRefused(e: unknown, p: ServerPairing) {
 
 async function saveCopy(p: ServerPairing, sel: Selection | undefined, forecast: ForecastResponse) {
   if (!stillPaired(p)) return;
-  await kvSet(cacheKey(p, sel), forecast);
+  await kvSet(cacheKey(p, sel), withoutVisits(forecast));
   await kvTrimPrefix(forecastPrefix(p), MAX_SAVED_FORECASTS);
 }
 

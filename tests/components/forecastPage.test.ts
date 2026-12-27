@@ -1469,65 +1469,89 @@ test('last 4 weeks on the page: big recent count, season small, one plain note s
   expect(nums).not.toContain('Seen on 14');
 });
 
-describe('the coming days, one line each (a server that sends days)', () => {
+describe('what the cameras saw, as plain counts (a server that sends odds)', () => {
   const on = (k: number) => {
     const d = new Date();
     d.setDate(d.getDate() + k);
     return localIso(d).slice(0, 10);
   };
-  const day = (k: number, pct: number | null, rank: number | null, o: Record<string, unknown> = {}) => ({
-    date: on(k), start: `${on(k)}T16:00:00`, end: `${on(k)}T18:00:00`, pct, margin: pct === null ? null : 15, rank,
-    basis: pct === null ? null : `Deer came 4–6 PM on ${pct} of the last 28 days your cameras ran.`, temp: 40, wind: 6, sky: 'Cloudy', ...o,
+  const part = (a: string, b: string, hits: number, o = {}) => ({ start: `${on(1)}T${a}:00`, end: `${on(1)}T${b}:00`, hits, days: 18, pct: 39, low: 20, high: 55, basis: `Deer came on ${hits} of the 18 days.`, trend: 'steady', trend_basis: null, ...o });
+  const facts = (o = {}) => ({
+    odds: { morning: part('06:30', '08:30', 7), midday: part('08:30', '15:00', 4), evening: part('15:00', '17:00', 1) },
+    odds_note: 'Mornings are clearly better right now.', odds_reason: null, odds_through: '2026-12-26',
+    recent: [0, 1].map((k) => ({ date: on(-k), light_start: `${on(-k)}T06:25:00`, light_end: `${on(-k)}T17:05:00`, running: k ? [[0, 24]] : [], visits: k ? [{ ts: `${on(-k)}T07:00:00`, daylight: true }] : [] })),
+    last_daylight: { ts: `${on(-1)}T07:00:00` },
+    days: [1, 2].map((k) => ({ date: on(k), light_start: `${on(k)}T06:25:00`, light_end: `${on(k)}T17:05:00`, temp_low: 31, temp_high: 40, sky: 'Cloudy', wind_mph: 5, wind_dir: 'NW', flag: null })),
+    ...o,
   });
-  const withDays = async (fields: Record<string, unknown>, f: (w: Awaited<ReturnType<typeof show>>) => Promise<void> | void) => {
+  const withFacts = async (fields: Record<string, unknown>, key: string, f: (w: Awaited<ReturnType<typeof show>>) => Promise<void> | void) => {
     const original = structuredClone(forecast.animals.deer_all);
     Object.assign(forecast.animals.deer_all, fields);
     try {
-      await pair(manualPairing(URL_, 'test-token'));
+      await pair(manualPairing(URL_, key));
       await f(await show());
     } finally {
       forecast.animals.deer_all = original;
     }
   };
 
-  test('rows in place of the cards; Best first sorts and numbers them and is remembered; a row opens its day with the count', async () => {
-    await withDays({ days: [day(1, 25, 2, { other: { start: `${on(1)}T06:30:00`, end: `${on(1)}T08:30:00`, pct: 5, margin: 8 } }), day(2, 35, 1)], days_note: 'No day really stands out this week.', days_reason: null, days_through: '2026-12-26' }, async (w) => {
+  test('counts in place of the cards; the range only in an opened row; a chart line opens its day; a day opens its hours', async () => {
+    await withFacts(facts(), 'test-token', async (w) => {
       expect(w.find('[data-test="win"]').exists()).toBe(false);
-      expect(w.findAll('[data-test="day-pct"]').map((x) => x.text())).toEqual(['25%', '35%']);
-      expect(w.get('[data-test="day-margin"]').text()).toBe('give or take 15%');
-      expect(w.find('[data-test="day-rank"]').exists()).toBe(false);
-      expect(w.get('[data-test="days-note"]').text()).toBe('No day really stands out this week.');
-      expect(w.get('[data-test="days-foot"]').text()).toContain('The chance a deer comes by a camera in those 2 hours.');
+      expect(w.find('[data-test="week-grid"]').exists()).toBe(false);
+      expect(w.findAll('[data-test="moving-num"]').map((x) => x.text())).toEqual(['39%7 of 18 mornings', '6%1 of 18 evenings']);
+      expect(w.get('[data-test="moving-midday"]').text()).toBe('Midday: deer on 4 of 18 days');
+      const card = () => w.get('[data-test="moving"]').text();
+      expect(card()).not.toMatch(/20%|chance|odds|forecast/i);
+      await w.get('[data-test="moving-row"]').trigger('click');
+      expect(card()).toContain('It could be anywhere from 20% to 55% over the long run.');
+      expect(w.get('[data-test="moving-row"]').attributes('aria-expanded')).toBe('true');
       expect(w.text()).toContain("check your state's regulations");
-      await w.get('[data-test="order-best"]').trigger('click');
-      expect(w.findAll('[data-test="day-pct"]').map((x) => x.text())).toEqual(['35%', '25%']);
-      expect(w.get('[data-test="order-best"]').attributes('aria-pressed')).toBe('true');
-      expect((await Preferences.get({ key: 'forecastDayOrder' })).value).toBe('best');
-      // tomorrow has hours: its day opens, with what the margin means and the count
-      await w.findAll('[data-test="day-line"]')[1].trigger('click');
+      expect(w.get('[data-test="times-summary"]').text()).toContain('No camera ran on 1 day.');
+      expect(w.get('[data-test="last-daylight"]').text()).toContain('Last deer in daylight');
+      pushed.length = 0;
+      await w.findAll('[data-test="times-day"]')[1].trigger('click');
+      expect(pushed).toEqual([`/forecast/season?day=${on(-1)}`]);
+      // tomorrow has hours: a button; the day after has none yet: it isn't one
+      const rows = w.findAll('[data-test="week-row"]');
+      expect(rows.map((x) => x.element.tagName)).toEqual(['BUTTON', 'DIV']);
+      expect(rows[0].text()).toContain('31–40°F · cloudy · wind NW 5 mph');
+      await rows[0].trigger('click');
+      expect(w.find('[data-test="day-panel"]').exists()).toBe(true);
+      await w.get('[data-test="day-close"]').trigger('click');
       await flushPromises();
-      expect(w.get('[data-test="day-basis"]').text()).toBe('25%, give or take 15%. That means somewhere from 10% to 40%. Deer came 4–6 PM on 25 of the last 28 days your cameras ran.');
-      expect(w.get('[data-test="day-other"]').text().replace(/\s/g, ' ')).toBe('Morning, 6:30–8:30 AM: 5%, give or take 8%');
-      expect(w.find('[data-test="day-told"]').exists()).toBe(false);
-      // the day after has none in the grid: said under its own row, and closed by the same tap
-      const last = w.findAll('[data-test="day-line"]')[0];
-      await last.trigger('click');
-      expect(last.attributes('aria-expanded')).toBe('true');
-      expect(w.get('[data-test="day-told"]').text()).toContain('somewhere from 20% to 50%');
-      await last.trigger('click');
-      expect(w.find('[data-test="day-told"]').exists()).toBe(false);
-      await w.get('[data-test="order-day"]').trigger('click');
+      expect(w.find('[data-test="day-panel"]').exists()).toBe(false);
     });
   });
 
-  test('no %: the reason once, no rows, no switch; without days: the cards as before', async () => {
-    await withDays({ days: [day(1, null, null)], days_reason: 'No % yet: 5 days so far. It takes 14.' }, (w) => {
-      expect(w.get('[data-test="days-reason"]').text()).toBe('No % yet: 5 days so far. It takes 14.');
-      for (const t of ['day-line', 'order-day', 'win']) expect(w.find(`[data-test="${t}"]`).exists()).toBe(false);
+  test('when animals came is never saved on the phone: the saved forecast keeps the counts only', async () => {
+    await withFacts(facts(), 'test-token', async (w) => {
+      expect(w.find('[data-test="deer-times"]').exists()).toBe(true);
+      const kept = JSON.stringify((await cachedForecast())!.forecast);
+      expect(kept).toContain('"hits":7');
+      expect(kept).not.toMatch(/recent"|last_daylight|visits"/);
     });
-    await withDays({ days: null }, (w) => {
+  });
+
+  test('a share key without the season log: no chart and no last-daylight line, even if a server sent them', async () => {
+    for (const o of [{ recent: [], last_daylight: null }, {}]) {
+      await withFacts(facts(o), 'chs_test-share-token', (w) => {
+        for (const t of ['deer-times', 'last-daylight']) expect(w.find(`[data-test="${t}"]`).exists()).toBe(false);
+        expect(w.text()).not.toMatch(/no camera running|No camera ran/);
+        expect(w.findAll('[data-test="moving-row"]')).toHaveLength(2);
+        expect(w.findAll('[data-test="week-row"]')).toHaveLength(2);
+      });
+    }
+  });
+
+  test('no counts yet: the reason, and the days still show; no odds at all: the cards as before', async () => {
+    await withFacts(facts({ odds: { morning: null, midday: null, evening: null }, odds_note: null, odds_reason: 'No count yet: 5 days so far.' }), 'test-token', (w) => {
+      expect(w.get('[data-test="moving-reason"]').text()).toBe('No count yet: 5 days so far.');
+      expect(w.findAll('[data-test="week-row"]')).toHaveLength(2);
+    });
+    await withFacts({}, 'test-token', (w) => {
       expect(w.find('[data-test="win"]').exists()).toBe(true);
-      expect(w.find('[data-test="day-list"]').exists()).toBe(false);
+      expect(w.find('[data-test="moving"]').exists()).toBe(false);
     });
   });
 });

@@ -5,7 +5,9 @@ import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import BestSitCard from '../components/BestSitCard.vue';
-import DayList from '../components/DayList.vue';
+import DeerTimes from '../components/DeerTimes.vue';
+import MovingTimes from '../components/MovingTimes.vue';
+import WeekAhead from '../components/WeekAhead.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -28,7 +30,7 @@ import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
-import { chanceLine, dayLines, dayOrder, inOrder, loadDayOrder, noDaysReason, sentence, setDayOrder, throughLine, type DayLine } from '../lib/dayList';
+import { chartDays, hasFacts, lastDaylight, middayLine, movingTitle, noCounts, partLines, sentence, throughLine, timesTitle, weekLines } from '../lib/deerTimes';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
@@ -78,9 +80,18 @@ const multiProperty = computed(() => (fc.value?.properties?.length ?? 0) > 1);
 /** The phone's clock as of the last load: hours and windows before it are grayed out or left out. */
 const now = ref(new Date());
 const windows = computed(() => (fc.value && animal.value ? upcomingWindows(bestWindows(fc.value, animal.value), now.value).slice(0, 5) : []));
-/** The coming days, one line each (newer servers), or null: an older server, so the best-sit cards show. */
-const days = computed(() => (fc.value && animal.value ? dayLines(current.value?.days, now.value) : null));
-const daysReason = computed(() => (days.value ? noDaysReason(current.value, days.value) : null));
+/** What the cameras saw, as plain counts (newer servers); an older server's best-sit cards show instead. */
+const facts = computed(() => hasFacts(current.value));
+const parts = computed(() => (facts.value ? partLines(current.value?.odds) : []));
+/** The last 14 days' visits: only for a key that may see when animals came (the server leaves them out otherwise). */
+const times = computed(() => (facts.value && showActivity.value ? chartDays(current.value?.recent, current.value?.name) : null));
+const lastSeen = computed(() => (times.value ? lastDaylight(current.value?.last_daylight) : null));
+/** The coming days' weather and light, at the property the days are shown for. */
+const week = computed(() => {
+  if (!facts.value) return [];
+  const own = gridTabs.value ? fc.value?.properties?.find((p) => p.property_id === gridPropertyId.value)?.animals?.[animal.value]?.days : undefined;
+  return weekLines(Array.isArray(own) ? own : current.value?.days, now.value);
+});
 /**
  * The week grid shows one property at a time. The Cameras picker rules it (as on the web app): on "All properties"
  * (a forecast with several properties) the grid has a tab for each; on one property or camera it has a plain
@@ -103,7 +114,7 @@ const gridPropertyId = computed(() => {
   const blocks = fc.value?.properties ?? [];
   if (gridTabs.value) {
     if (gridTab.value !== null && blocks.some((b) => b.property_id === gridTab.value)) return gridTab.value;
-    const top = days.value?.length ? inOrder(days.value, 'best')[0].propertyId : windows.value[0]?.property_id;
+    const top = facts.value ? parts.value[0]?.propertyId : windows.value[0]?.property_id;
     if (top !== undefined && blocks.some((b) => b.property_id === top)) return top;
   }
   return blocks[0]?.property_id ?? properties.value?.[0]?.property_id;
@@ -149,14 +160,6 @@ function openDayAt(date: string) {
   if (openDate.value !== date) gridPick.value = null;
   openDate.value = date;
 }
-/** What the opened day's % and margin mean and the count behind it, for the property the grid shows (its own days, on "All properties"). */
-const openBasis = computed(() => {
-  if (!openDate.value || !days.value || daysReason.value) return null;
-  const own = gridTabs.value ? fc.value?.properties?.find((p) => p.property_id === gridPropertyId.value)?.animals?.[animal.value]?.days : undefined;
-  const row = (own ? dayLines(own, now.value) : days.value)?.find((d) => d.date === openDate.value);
-  if (!row || row.pct === null || (!own && gridTabs.value && row.propertyId !== gridPropertyId.value)) return null;
-  return row;
-});
 /** ‹ and ›: the day before or after, with no hour picked (the best sit's outline stays on its own day). */
 function stepDay(k: number) {
   const d = grid.value[openIndex.value + k];
@@ -243,30 +246,20 @@ const sitTime = (w: ForecastWindow) => fmtWindow(w).time.replace(/(\s)(AM|PM) �
  * opens its day, outlines its two hours, shows the first one's words and brings it on screen (no smooth scroll when
  * the phone asks for reduced motion).
  */
-async function goSit(w: Pick<ForecastWindow, 'start' | 'end' | 'property_id'>) {
+async function goSit(w: ForecastWindow) {
   if (gridTabs.value && w.property_id !== undefined) gridTab.value = w.property_id;
   const first = hourKey(w.start);
   gridGo.value = [first, hourKey(localIso(new Date(parseLocal(w.start).getTime() + 3600e3)))];
-  // 6:30–8:30 is in three of the grid's hours
-  const last = hourKey(localIso(new Date(parseLocal(w.end).getTime() - 1)));
-  if (last && !last.startsWith('NaN') && last > first && !gridGo.value.includes(last)) gridGo.value.push(last);
   const at = grid.value.flatMap((d) => d.hours.map((h) => ({ d, h }))).find(({ h }) => hourKey(h.ts) === first);
   openDate.value = at ? at.d.date : null;
-  // the words open at the first hour in shooting light (6:30–8:30 starts in an hour that's partly dark)
-  const lit = at?.d.hours.find((h) => gridGo.value.includes(hourKey(h.ts)) && hourLive(h)) ?? at?.h;
-  gridPick.value = at && lit ? `${at.d.date}|${lit.hour}` : null;
+  gridPick.value = at ? `${at.d.date}|${at.h.hour}` : null;
   await nextTick();
-  const cell = dayEl.value?.querySelector<HTMLElement>(`[data-ts="${hourKey(lit?.ts) || first}"]`) ?? gridEl.value;
+  const cell = dayEl.value?.querySelector<HTMLElement>(`[data-ts="${first}"]`) ?? gridEl.value;
   if (!cell) return;
   const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cell.focus?.({ preventScroll: true });
   cell.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' });
 }
-/** The days the grid can't open: the 7th in the evening, or no weather forecast yet. */
-const daysNoHours = computed(() =>
-  (days.value ?? []).filter((d) => !(animalHours(fc.value!, animal.value, gridTabs.value ? d.propertyId : undefined) ?? []).some((h) => hourKey(h?.ts) === hourKey(d.start))).map((d) => d.date),
-);
-const goDay = (d: DayLine) => goSit({ start: d.start, end: d.end, property_id: d.propertyId });
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 const statusNote = computed(() => statusMessage(fc.value?.status));
 /** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
@@ -304,7 +297,7 @@ function whenBack(f: () => void) {
 }
 onBeforeUnmount(() => offBack?.());
 /** The no-location banner's words: which properties, and only what is true of the sits shown under it. */
-const locationNote = computed(() => locationBanner(fc.value, { admin: admin.value, sits: days.value ? days.value.length : windows.value.length }));
+const locationNote = computed(() => locationBanner(fc.value, { admin: admin.value, sits: facts.value ? parts.value.length + week.value.length : windows.value.length }));
 /** Photos at the top of a storage the server won't read until a camera is picked for them (admin's status only). */
 const waitingNote = computed(() => waitingForCameraNote(status.value));
 /** Notes, without the "checked through" sentence when it already shows under the best sits. */
@@ -443,7 +436,6 @@ const route = (() => {
 
 onIonViewWillEnter(async () => {
   pageShown.value = true;
-  await loadDayOrder();
   if (!forecastServer.loaded) await loadPairing();
   const who = pairing.value ? `${pairing.value.url} ${pairing.value.token}` : '';
   if (who !== shownFor) {
@@ -504,8 +496,9 @@ async function chooseCamera(id: string | undefined) {
   await load();
 }
 
-function openSeason() {
+function openSeason(day?: string) {
   const q = new URLSearchParams();
+  if (day) q.set('day', day);
   if (propertyId.value !== undefined) q.set('property', String(propertyId.value));
   if (cameraId.value) q.set('camera', cameraId.value);
   const s = q.toString();
@@ -659,27 +652,16 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         <div v-if="statusNote" class="banner">{{ statusNote }}</div>
 
         <template v-if="animals.length">
-          <UiSection :title="`Best sits · ${current?.name ?? ''}`">
-            <!-- newer servers: the coming days, one line each, with the % and its margin; older ones: the cards -->
-            <template v-if="days">
-              <DayList
-                v-if="daysReason || days.length"
-                :rows="days"
-                :order="dayOrder"
-                :note="sentence(current?.days_note)"
-                :reason="daysReason"
-                :means="chanceLine(current?.name)"
-                :through="throughLine(current?.days_through)"
-                :show-property="multiProperty || (propertyId === undefined && multiProps)"
-                :no-hours="daysNoHours"
-                @select="goDay"
-                @update:order="setDayOrder"
-              />
-              <div v-else-if="result?.stale" class="pad muted">No days left in this saved forecast. It updates when you have signal or your server is back.</div>
-              <div v-else-if="locationMissing(fc)" class="pad muted" data-test="no-sits-location">No sits until the location is set (see above).</div>
-              <div v-else class="pad muted" data-test="no-days">No shooting light left in the coming days.</div>
-            </template>
-            <template v-else>
+          <!-- newer servers: what the cameras saw, as plain counts; older ones: the best-sit cards -->
+          <template v-if="facts">
+            <UiSection :title="movingTitle(current?.name)">
+              <MovingTimes :rows="parts" :note="sentence(current?.odds_note)" :reason="noCounts(current)" :show-property="multiProperty" :midday="middayLine(current?.odds, current?.name)" />
+            </UiSection>
+            <UiSection v-if="times" :title="timesTitle(current?.name)">
+              <DeerTimes :days="times" :name="current?.name" :last="lastSeen" @day="openSeason" />
+            </UiSection>
+          </template>
+          <UiSection v-else :title="`Best sits · ${current?.name ?? ''}`">
             <!-- each card is a button (as on the web app): it shows that sit in the grid below, "See this morning ›" says so -->
             <!-- a tablet: the cards side by side (two or more columns), no wide empty gap between the words and the % -->
             <div class="wins">
@@ -735,10 +717,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <span data-test="fit-hint-words">{{ fitHintLine }}</span>
               <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
             </div>
-            </template>
           </UiSection>
 
-          <UiSection v-if="grid.length" :title="`Next ${grid.length} days`">
+          <UiSection v-if="facts ? week.length || openDay : grid.length" :title="facts ? 'Next 7 days' : `Next ${grid.length} days`">
             <!-- one property at a time: on "All properties" a tab for each (only the grid follows them); on one property
                  or camera a plain heading naming it, as on the web app. The Cameras picker at the top rules the rest -->
             <div v-if="gridTabs" class="pad grid-tabs" role="group" aria-label="Property the grid shows" data-test="grid-tabs">
@@ -756,7 +737,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             <h3 v-else-if="gridHeading" class="pad grid-title" data-test="grid-heading">
               {{ gridHeading }}<span class="grid-how"> · to see another place, change Cameras at the top</span>
             </h3>
-            <div v-show="!openDay" class="pad muted small grid-head" data-test="grid-which">
+            <div v-if="!facts" v-show="!openDay" class="pad muted small grid-head" data-test="grid-which">
               <span><b>Tap a day</b> to see its hours.</span>
             </div>
             <!-- a day opened from its row: its hours as big blocks, in the grid's place (no overlay); ✕ Close or
@@ -769,8 +750,6 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 :next-label="neighbor(1)"
                 :picked="openPicked"
                 :go="gridGo"
-                :basis="openBasis?.opened"
-                :other="openBasis?.other"
                 :says="openSays"
                 :colors="blockColors(openDay.best)"
                 :live="hourLive"
@@ -783,7 +762,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               />
             </div>
             <!-- the 7 days at a glance: each day's row is one big target (its squares are too small to tap one by one) -->
-            <div v-show="!openDay" ref="gridEl" class="grid" data-test="week-grid">
+            <div v-if="facts" v-show="!openDay" ref="gridEl">
+              <WeekAhead :rows="week" :opens="grid.map((d) => d.date)" @select="openDayAt" />
+            </div>
+            <div v-else v-show="!openDay" ref="gridEl" class="grid" data-test="week-grid">
               <button
                 v-for="d in grid"
                 :key="d.date"
@@ -821,14 +803,15 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 <span><i :style="{ background: HEAT.hot }" /> best</span>
               </div>
             </div>
-            <!-- with the day list: under the grid, whose colors it's about. Which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
-            <div v-if="days && fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
+            <!-- with the counts: under the days, whose hours it's about. Which day the forecast is checked through, when a camera's newer photos aren't in yet: the server's words -->
+            <div v-if="facts && fitLine" class="pad muted small fit-note" data-test="fit-note">{{ fitLine }}</div>
             <!-- for the owner, what to do when that card will never come: the server's words, and the way to the visit form -->
-            <div v-if="days && fitHintLine" class="pad muted small fit-hint" data-test="fit-hint">
+            <div v-if="facts && fitHintLine" class="pad muted small fit-hint" data-test="fit-hint">
               <span data-test="fit-hint-words">{{ fitHintLine }}</span>
               <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
             </div>
           </UiSection>
+          <p v-if="facts && throughLine(current?.odds_through)" class="muted through" data-test="facts-through">{{ throughLine(current?.odds_through) }}</p>
         </template>
       </template>
 
@@ -1216,6 +1199,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   height: 10px;
   border-radius: 2px;
   vertical-align: middle;
+}
+.through {
+  margin: 10px 20px 0;
+  font-size: 12px;
 }
 .note-line {
   margin: 0;
