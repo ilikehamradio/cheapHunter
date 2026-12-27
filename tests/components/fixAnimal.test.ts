@@ -85,7 +85,7 @@ let calls: { url: string; init: any }[] = [];
 let offline = false;
 /** hold: POSTs wait until released (to look at the screen while a fix is being saved); fail: they answer 500. */
 /** look: what the server says a fix would change (null: a server without it); choices: its picker; status, detail: how a POST fails. */
-const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], same: null as any, offers: null as null | any[], cleared: [] as any[], /** the photos of a visit (null: the server's list fails); after: the log once a fix is saved */ sightings: undefined as undefined | null | any, after: null as null | (() => void), fail: false, hold: null as null | Promise<void> };
+const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], same: null as any, offers: null as null | any[], cleared: [] as any[], /** the photos of a visit (null: the server's list fails); after: the log once a fix is saved */ sightings: undefined as undefined | null | any, after: null as null | (() => void), /** the season log waits for this */ holdSeason: null as null | Promise<void>, fail: false, hold: null as null | Promise<void> };
 let release = () => {};
 const holdPosts = () => (fix.hold = new Promise<void>((r) => (release = r)));
 const CHOICES = ['buck', 'doe', 'deer', 'fawn', 'raccoon', 'turkey', 'coyote', 'none', 'other', 'person', 'vehicle'].map((l) => ({ label: l, name: l === 'none' ? 'No animal' : l === 'other' ? 'Something else' : l === 'deer' ? 'Deer (not sure if buck or doe)' : l[0].toUpperCase() + l.slice(1), group: ['buck', 'doe', 'deer', 'fawn'].includes(l) ? 'deer' : 'animal' }));
@@ -137,6 +137,7 @@ beforeEach(async () => {
   fix.hold = null;
   fix.sightings = undefined;
   fix.after = null;
+  fix.holdSeason = null;
   nav.toasts.length = 0;
   _forgetChoices();
   nav.pushed.length = 0;
@@ -166,7 +167,10 @@ beforeEach(async () => {
     if (u.pathname === '/api/v1/whoami') return offline ? Promise.reject(new TypeError('Failed to fetch')) : res(200, who);
     if (u.pathname === '/api/v1/properties') return res(200, []);
     if (u.pathname === '/api/v1/forecast') return res(200, { status: 'ok', hours: [], animals: {} });
-    if (u.pathname === '/web/api/season') return res(200, seasonFor(who));
+    if (u.pathname === '/web/api/season') {
+      if (fix.holdSeason) await fix.holdSeason;
+      return res(200, seasonFor(who));
+    }
     if (u.pathname.startsWith('/api/v1/corrections')) {
       if (who.role !== 'admin') return res(403, { detail: "this is a read-only share key: it can't do that" });
       if (fix.old) return res(404, { detail: 'Not Found' });
@@ -1072,5 +1076,79 @@ describe('every photo of a visit', () => {
     expect(calls.filter((c) => c.url.endsWith('/thumb')).length).toBeLessThan(20);
     expect(calls.filter((c) => /\/photos\/\d+$/.test(c.url)).length).toBe(3); // this one, the next and the one before
     expect(listCalls()).toHaveLength(1);
+  });
+
+  test('two photos fixed one after the other, the second not saved: it is a doe again, the first stays a buck', async () => {
+    night(2);
+    LOG.doe = [[at(15), at(24), 2, 'cam-a', 32, 0.7, 'model', 40, 2]];
+    fix.sightings = [row(35, 24), row(32, 15, 2)];
+    const w = await openNight();
+    holdPosts();
+    fix.after = () => (fix.fail = true); // the first is saved, then the server has a problem
+    await tap('[data-test="viewer-wrong"]');
+    await tap('[data-test="viewer-fix"] [data-label="buck"]');
+    await tap('[data-test="viewer-next"]');
+    await tap('[data-test="viewer-wrong"]');
+    await tap('[data-test="viewer-fix"] [data-label="buck"]');
+    expect(cardText(w)).toContain('Buck · 12:15 AM–12:24 AM');
+    const season = calls.filter((c) => c.url.includes('/web/api/season')).length;
+    fix.holdSeason = new Promise(() => {}); // before the server's own log is in
+    release();
+    await settle(20);
+    expect($('[data-test="viewer-words"]')!.textContent).toBe('Probably doe');
+    expect($('[data-test="viewer-failed"]')!.textContent).toContain('Not saved: Buck.');
+    expect(cardText(w)).toContain('Buck + Doe · 12:15 AM–12:24 AM');
+    // and the server's own log is asked for, for the one that was saved
+    expect(calls.filter((c) => c.url.includes('/web/api/season')).length).toBe(season + 1);
+  });
+
+  test('the arrow keys in the picker are its own: “How many at once?” changes, the visit and the photo stay', async () => {
+    night();
+    await openNight();
+    await tap('[data-test="viewer-wrong"]');
+    const select = $('[data-test="viewer-fix"] select')!;
+    for (const key of ['ArrowDown', 'ArrowRight']) select.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    await settle();
+    expect($('[data-test="viewer-fix"]')).not.toBeNull();
+    select.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect($('[data-test="viewer-fix"]')).toBeNull();
+    expect(count()).toBe('Photo 3 of 5');
+  });
+
+  test('on to another visit and back while the list is on its way: the photo on screen stays', async () => {
+    night();
+    const slow: ((v: any) => void)[] = [];
+    fix.sightings = { then: (ok: any) => void slow.push(ok) };
+    await openNight();
+    await tap('[data-test="viewer-next-visit"]');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    await settle();
+    expect(slow).toHaveLength(2);
+    slow[0](NIGHT());
+    await settle();
+    await tap('[data-test="viewer-next"]');
+    expect(count()).toBe('Photo 4 of 5');
+    slow[1](NIGHT());
+    await settle();
+    expect(count()).toBe('Photo 4 of 5');
+  });
+
+  test('the keyboard is on Close while a photo is open, and back on the card after', async () => {
+    night();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    const card = w.findAll('[data-test="shot"]')[0].element as HTMLElement;
+    document.body.appendChild(w.element); // on the page, so it can have the focus
+    card.focus();
+    expect(document.activeElement).toBe(card);
+    card.click();
+    await settle();
+    expect(document.activeElement).toBe($('[data-test="viewer-close"]'));
+    await tap('[data-test="viewer-next"]');
+    await tap('[data-test="viewer-close"]');
+    expect($('[data-test="viewer"]')).toBeNull();
+    expect(document.activeElement).toBe(card);
   });
 });

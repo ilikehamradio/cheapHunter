@@ -63,6 +63,7 @@ async function loadVisit() {
   if (!v || !several.value || (v.photos && !v.partial)) return;
   loadingVisit.value = true;
   const got = await getVisitPhotos(v.card).catch(() => []);
+  if (v.photos && !v.partial) return; // asked for twice (another visit and back): the first answer is on screen
   const i = got.findIndex((p) => p.id === keep);
   v.partial = i < 0;
   if (i >= 0) v.photos = got;
@@ -228,6 +229,8 @@ function wheel(e: WheelEvent) {
 const transform = computed(() => `translate(${z.x}px, ${z.y}px) scale(${z.s})`);
 
 function key(e: KeyboardEvent) {
+  // the picker's own keys stay its own (the arrows change "How many at once?")
+  if (e.key !== 'Escape' && (e.target as Element | null)?.closest?.('.fixwrap')) return;
   if (e.key === 'ArrowRight') go(1);
   else if (e.key === 'ArrowLeft') go(-1);
   else if (e.key === 'ArrowUp') goVisit(-1);
@@ -235,7 +238,12 @@ function key(e: KeyboardEvent) {
   else if (e.key === 'Escape') leave();
 }
 let back: { unregister: () => void } | null = null;
+/** The keyboard is on Close while the viewer is open (on the card behind it, Enter would open it again), then back on the card. */
+const closeBtn = ref<HTMLElement | null>(null);
+let from: Element | null = null;
 onMounted(() => {
+  from = document.activeElement;
+  closeBtn.value?.focus({ preventScroll: true });
   show();
   void loadVisit();
   window.addEventListener('keydown', key);
@@ -243,6 +251,7 @@ onMounted(() => {
   back = b && typeof (b as any).unregister === 'function' ? (b as any) : null;
 });
 onBeforeUnmount(() => {
+  if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
   window.removeEventListener('keydown', key);
   back?.unregister();
   urls.clear();
@@ -289,7 +298,7 @@ defineExpose({ urls });
           <button type="button" aria-label="Next visit in the list" data-test="viewer-next-visit" :disabled="index === items.length - 1" @click="goVisit(1)"><MdiIcon name="chevron-right" :size="24" color="#fff" /></button>
         </span>
         <span v-else />
-        <button type="button" class="x" aria-label="Close" data-test="viewer-close" @click="emit('close')"><MdiIcon name="close" :size="26" color="#fff" /></button>
+        <button ref="closeBtn" type="button" class="x" aria-label="Close" data-test="viewer-close" @click="emit('close')"><MdiIcon name="close" :size="26" color="#fff" /></button>
       </div>
       <button v-if="steps.i > 0 && !fixing && !offering" type="button" class="nav prev" aria-label="Previous photo" @click="go(-1)"><MdiIcon name="chevron-left" :size="30" color="#fff" /></button>
       <button v-if="steps.i < steps.n - 1 && !fixing && !offering" type="button" class="nav next" aria-label="Next photo" data-test="viewer-next" @click="go(1)">

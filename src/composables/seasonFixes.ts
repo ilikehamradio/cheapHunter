@@ -13,7 +13,7 @@ import { cancelSame } from '../lib/sameThing';
 import { toast } from './dialogs';
 
 /** apply: the log with this fix in it (one visit, or one photo of it: lib/visitPhotos.ts applyPhotoFix). */
-type Waiting = { apply: (s: Season) => Season };
+type Waiting = { apply: (s: Season) => Season; saved?: boolean };
 
 /** What else shows the fix (the photo viewer's caption): show it now, put it back, or note that it's saved. */
 export type FixHooks = { show?: () => void; back?: () => void; saved?: (r: Correction) => void };
@@ -26,9 +26,14 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
   const saving = reactive(new Map<string, number>());
   /** Cards (by key) whose last fix wasn't saved. */
   const failed = reactive(new Map<string, FixFailure>());
-  /** The log as the server has it, without the fixes still being saved. */
+  /**
+   * The log as the server last sent it, and the fixes on top of it since, in order. A saved one stays in the list until
+   * the server's own log is in: a fix of one photo counts its visit again from the visit's photos as they are now, so
+   * when a later one fails, all of them are counted again without it.
+   */
   let base: Season | null = null;
   let waiting: Waiting[] = [];
+  const onTheWay = () => waiting.some((w) => !w.saved);
   /** Bumped when the screen starts over: answers for an older log are ignored. */
   let era = 0;
 
@@ -39,10 +44,21 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
     else saving.delete(key);
   };
 
+  /** None on its way, some saved: the server's own log, quietly (no loading state; the cards and their photos stay). */
+  async function settle() {
+    if (onTheWay() || !waiting.length) return;
+    const mine = era;
+    const fresh = await reload().catch(() => null);
+    if (!fresh || mine !== era) return;
+    base = fresh;
+    waiting = waiting.filter((x) => !x.saved);
+    shown();
+  }
+
   function fix(key: string, at: FixPlace, pick: FixPick, hooks?: FixHooks, one?: { photo: number; apply: (s: Season) => Season }) {
     if (!season.value) return;
     cancelSame();
-    if (!waiting.length) base = season.value;
+    if (!onTheWay()) (base = season.value), (waiting = []);
     const w: Waiting = { apply: one?.apply ?? ((s) => applyFixLocally(s, at, pick, key)) };
     waiting.push(w);
     failed.delete(key);
@@ -51,19 +67,12 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
     mark(key, 1);
     const mine = era;
     void queueFix(pick).then(
-      async (r) => {
+      (r) => {
         if (mine !== era) return;
         mark(key, -1);
         hooks?.saved?.(r);
-        waiting = waiting.filter((x) => x !== w);
-        base = w.apply(base!);
-        if (waiting.length) return;
-        // all saved: the server's own log, quietly (no loading state; the cards and their photos stay)
-        const fresh = await reload().catch(() => null);
-        if (fresh && mine === era) {
-          base = fresh;
-          shown();
-        }
+        w.saved = true;
+        void settle();
       },
       (e) => {
         const text = `Not saved: ${pick.name}. ${whyNotSaved(e)}`;
@@ -74,6 +83,7 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
         shown();
         if (canRetryFix(e) && onScreen(key)) failed.set(key, { text, retry: () => fix(key, at, pick, hooks, one), ...(one ? { photo: one.photo } : {}) });
         else void toast(text, 4000);
+        void settle(); // the ones saved before it
       },
     );
   }
