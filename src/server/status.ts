@@ -18,7 +18,7 @@ export function statusRows(st: ServerStatus | Record<string, unknown>): StatusRo
   const done = count(q.done), pending = count(q.pending), errors = count(q.errors);
   const out: StatusRow[] = [];
   out.push({ key: 'done', label: 'Photos checked', value: done === null ? '?' : n(done), icon: 'image-multiple-outline' });
-  if (pending) out.push({ key: 'pending', label: 'Waiting to be checked', value: n(pending), icon: 'history', sub: 'The server is working through them.' });
+  if (pending) out.push({ key: 'pending', label: 'Waiting to be checked', value: n(pending), icon: 'history', sub: s.detector_installed === false ? 'They wait for the animal models.' : 'The server is working through them.' });
   if (errors)
     out.push({ key: 'errors', label: "Photos it couldn't read", value: n(errors), icon: 'alert-outline', warn: true, sub: 'Damaged or not a photo. See the list there.', fix: '#settings/status' });
   out.push({ key: 'newest', label: 'Newest photo', value: when(s.data_as_of), icon: 'camera-outline' });

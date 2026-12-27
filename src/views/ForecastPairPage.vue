@@ -16,7 +16,7 @@ import { confirmInsecure } from '../composables/insecurePrompt';
 import {
   dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, pair, refreshRole, waitingForCameraNote,
   type ForecastResponse, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
-  disconnectWords, openServerSettings, recheckConnection, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
+  disconnectWords, openServerSettings, recheckConnection, scopeWords, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { openExternal } from '../lib/platform/share';
@@ -411,7 +411,7 @@ const connection = computed(() => {
 /** The row (and dialog) that withdraws the http agreement. */
 const httpOffLabel = computed(() => (paired.value?.insecure?.level === 'home' ? 'Turn off home-network mode' : 'Stop using the unencrypted link'));
 
-const scopes = computed(() => paired.value?.scopes?.join(', ') || 'forecast');
+const scopes = computed(() => scopeWords(paired.value?.scopes?.length ? paired.value.scopes : ['forecast']));
 const cameras = computed(() => {
   const p = paired.value;
   if (!p) return '';

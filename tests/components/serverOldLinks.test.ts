@@ -19,7 +19,7 @@ vi.mock('../../src/server/parts/OwnerNotices.vue', () => ({ default: defineCompo
 vi.mock('../../src/lib/forecastServer', async (orig) => ({
   ...(await orig<typeof import('../../src/lib/forecastServer')>()),
   forecastServer: { get pairing() { return { url: 'http://shell.test', token: '', role: nav.role, scopes: [], label: 'Buddy' }; } },
-  getStatus: async () => ({ location_set: false, cameras: [] }),
+  getStatus: async () => ({ location_set: false, detector_installed: false, cameras: [] }),
 }));
 
 import AccountPage from '../../src/server/views/AccountPage.vue';
@@ -56,6 +56,8 @@ describe('Settings', () => {
     expect(nav.push).toHaveBeenLastCalledWith('/howto');
     await w.get('[data-test="need-location"]').trigger('click');
     expect(nav.push).toHaveBeenLastCalledWith('/settings/location');
+    await w.get('[data-test="need-models"]').trigger('click');
+    expect(nav.push).toHaveBeenLastCalledWith('/settings/models');
     expect(assign).not.toHaveBeenCalled();
     await w.get('[data-test="set-old"]').trigger('click');
     expect(assign.mock.calls).toEqual([['/old']]);

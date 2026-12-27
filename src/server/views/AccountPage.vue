@@ -13,7 +13,7 @@ import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } fr
 import { canSeePhotos } from '../../lib/serverPhotos';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
 import { signOut } from '../host';
-import { sectionRoute, SERVER_SECTIONS } from '../nav';
+import { oldHashRoute, SERVER_SECTIONS } from '../nav';
 import OwnerNotices from '../parts/OwnerNotices.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import { LOOKS, setLook } from '../look';
@@ -26,7 +26,8 @@ const admin = computed(() => p.value?.role === 'admin');
 const photos = computed(() => canSeePhotos(p.value));
 const busy = ref(false);
 
-// what needs a look, named, each with the one place to fix it (the same three things as This week's Server dot)
+// what needs a look, named, each with the one place to fix it (what This week's Server dot is for, and the animal
+// models: without them no photo is ever checked)
 const status = shallowRef<ServerStatus | null>(null);
 onIonViewWillEnter(async () => {
   if (!admin.value) return;
@@ -40,6 +41,8 @@ const needs = computed(() => {
   const st = status.value;
   if (!st) return [];
   const out: { label: string; sub: string; hash: string; test: string }[] = [];
+  if (st.detector_installed === false)
+    out.push({ label: 'Download the animal models', sub: 'A one-time download. Until then new photos wait and nothing is counted.', hash: '#models', test: 'need-models' });
   if (st.location_set === false)
     out.push({ label: 'Set your location', sub: 'The weather and the forecast need to know where your cameras are.', hash: '#settings/location', test: 'need-location' });
   const waiting = waitingForCameraNote(st);
@@ -52,7 +55,7 @@ const needs = computed(() => {
 /** The one way back to the pages the server had before (they stay at /old). */
 const older = () => location.assign('/old');
 const open = (hash: string) => {
-  const to = sectionRoute(hash);
+  const to = oldHashRoute(hash);
   if (to) router.push(to);
   else router.push('/account');
 };

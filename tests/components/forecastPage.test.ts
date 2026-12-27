@@ -598,6 +598,18 @@ async function withForecast<T>(body: any, run: () => Promise<T>) {
   return run();
 }
 
+test('no photos yet: the owner reads what to do next, a share key only that there are none', async () => {
+  await withForecast({ ...forecast, status: 'no_data', animals: {}, hours: [] }, async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.text()).toContain("The server hasn't processed any photos yet. Tap Upload to send some, or tap Server to connect the place they are in.");
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    const g = await show();
+    expect(g.text()).toContain("The server hasn't processed any photos yet.");
+    expect(g.text()).not.toContain('Tap Upload');
+  });
+});
+
 test('best-sit cards are buttons (F7): "See tomorrow morning ›" / "tomorrow evening" for tomorrow\'s sits (U1); a tap switches the grid, outlines the 2 hours, opens the bubble, scrolls', async () => {
   properties = { status: 200, body: twoPropList };
   await pair(manualPairing(URL_, 'test-token'));

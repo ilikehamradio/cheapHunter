@@ -1574,10 +1574,15 @@ export function qrImageSrc(svg: string | null | undefined): string | null {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
 }
 
+/** What a key can see, in the words it was made with: "Best times to hunt and Which days animals came". */
+export function scopeWords(scopes: readonly string[]): string {
+  const names = (['forecast', 'activity', 'photos'] as ShareScope[]).filter((s) => scopes.includes(s)).map((s) => SHARE_SCOPE_WORDS[s][0]);
+  return names.length ? (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]) : 'Nothing';
+}
+
 /** What a key can see, in plain words. */
 export function describeShareKey(k: Pick<ShareKey, 'scopes' | 'properties' | 'cameras'>, props?: ServerProperty[] | null): string {
-  const names = (['forecast', 'activity', 'photos'] as ShareScope[]).filter((s) => k.scopes.includes(s)).map((s) => SHARE_SCOPE_WORDS[s][0]);
-  const what = names.length ? (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]) : 'Nothing';
+  const what = scopeWords(k.scopes);
   if (k.properties === null && k.cameras === null) return `${what} · all my places`;
   const pname = (id: number) => props?.find((p) => p.property_id === id)?.name ?? `property ${id}`;
   const cname = (c: string) => camerasIn(props).find((x) => x.camera === c)?.name ?? c;

@@ -166,7 +166,7 @@ describe('Status rows', () => {
     } as any);
     const by = Object.fromEntries(rows.map((r) => [r.key, r]));
     expect(by.done.value).toBe('1,718');
-    expect(by.pending.value).toBe('12');
+    expect(by.pending).toMatchObject({ value: '12', sub: 'They wait for the animal models.' });
     expect(by.errors).toMatchObject({ warn: true, fix: '#settings/status' });
     expect(by.source).toMatchObject({ value: 'Problem', sub: "Can't reach the NAS", warn: true });
     expect(by.detector).toMatchObject({ value: 'Not yet', fix: '#models' });

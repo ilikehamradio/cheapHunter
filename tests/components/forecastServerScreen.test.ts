@@ -579,6 +579,7 @@ describe('one clear state when the server can\'t be used (M3, L4)', () => {
     expect(w.find('[data-test="server-unreachable"]').exists()).toBe(false);
     expect(heading()).toBe('Connected');
     expect(w.text()).toContain('Read-only share');
+    expect(w.text()).toContain('Best times to hunt · all cameras');     // what this phone can see, in the words the key was made with
   });
 
   test('a share key on a server that answers: just Connected', async () => {

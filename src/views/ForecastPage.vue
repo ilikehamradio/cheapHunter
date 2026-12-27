@@ -279,7 +279,11 @@ const current = computed(() => (fc.value && animal.value ? fc.value.animals[anim
 watch([grid, week], ([g, w]) => {
   if (openDate.value && !(facts.value ? w : g).some((d) => d.date === openDate.value)) openDate.value = null;
 });
-const statusNote = computed(() => statusMessage(fc.value?.status));
+/** With no photos yet, the owner also reads what to do next (a guest can't do anything about it). */
+const statusNote = computed(() => {
+  const s = statusMessage(fc.value?.status);
+  return s && admin.value && fc.value?.status === 'no_data' ? `${s} Tap Upload to send some, or tap Server to connect the place they are in.` : s;
+});
 /** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
 const openingLoc = ref(false);
 async function setLocation() {
