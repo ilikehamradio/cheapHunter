@@ -15,7 +15,7 @@ disclaimers: gps-accuracy, not-survey
    allows for the terrain.
 5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).
 
-![The Ridge stand spot with Walking picked and the Start navigation button](../images/spot-stand.webp)
+![A stand spot, scrolled to Navigate here, with Walking picked and the Start navigation button](../images/spot-stand.webp)
 
 **Quicker, from the map:** tap the spot, tap **Navigate** on its card and pick **Walking**, **UTV / ATV** or
 **Truck**. Navigation starts at once (Truck also opens your map app). Then follow the arrow as in steps 4 and 5.

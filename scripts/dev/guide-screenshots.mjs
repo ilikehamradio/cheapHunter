@@ -412,7 +412,8 @@ async function main() {
           // made-up camera locations on the checked public land, for the spot link shots (admin key only)
           const props = await res.json();
           for (const p of Array.isArray(props) ? props : [])
-            for (const c of p.cameras ?? []) if (CAMERA_PLACES[c.camera]) [c.lat, c.lon] = CAMERA_PLACES[c.camera];
+            // the demo's other cameras are in New Mexico: left without a location, or they'd read "1350 mi from this spot"
+            for (const c of p.cameras ?? []) [c.lat, c.lon] = CAMERA_PLACES[c.camera] ?? [null, null];
           return route.fulfill({ response: res, json: props, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
         }
         return route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': APP } });
@@ -628,7 +629,8 @@ async function main() {
       await shot('land-parcel-details', { wait: 1500 });
       await scrollTo(visible('ion-content').getByText('Permission tracker'));
       await shot('land-permission-tracker');
-      await scrollTo(visible('ion-content').getByText('Show on map'), 'end');
+      // to the bottom of the page: Show on map and Share location, with the parcel's facts above them
+      await scrollTo(visible('ion-content').getByText('Share location'), 'center');
       await shot('land-parcel-location');
 
       await open('/contacts');
@@ -716,6 +718,10 @@ async function main() {
 
       await spotRow('Ridge stand').click();
       await visible('ion-content').getByText('Start navigation').waitFor();
+      // Notes with the Camera and Library buttons under Photos, then Navigate here with its three choices
+      await scrollTo(visible('ion-content').getByText('Notes', { exact: true }));
+      await shot('spot-notes-photos', { wait: 800 });
+      await scrollTo(visible('ion-content').getByText('Navigate here', { exact: true }), 'center');
       await shot('spot-stand', { wait: 800 });
     }
 
@@ -1122,6 +1128,18 @@ async function main() {
       await settle(1500, 15000);
       await scrollTo(visible('[data-test="month-nav"]'));
       await shot('forecast-season-animal', { wait: 1000 });
+      // a card of several photos, full size: its own photos (Photo 2 of 5), and the visits' arrows at the top
+      await open('/forecast/season');
+      await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
+      await settle(2500, 20000);
+      const many = page.locator('.gallery .cardbox').filter({ has: page.locator('[data-test="shot-photos"]'), visible: true }).first();
+      await many.scrollIntoViewIfNeeded();
+      await many.locator('button').first().click();
+      await visible('[data-test="viewer-count"]').waitFor({ timeout: 15000 });
+      await visible('[data-test="viewer-next"]').click();
+      await settle(1500, 15000);
+      await page.evaluate(() => document.activeElement?.blur());
+      await shot('forecast-photo-viewer', { wait: 1000 });
     }
 
     // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)

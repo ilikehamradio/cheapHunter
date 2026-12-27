@@ -12,7 +12,7 @@ disclaimers: not-survey
 2. Tap the map around the area's edge.
 3. Tap **Area** in the **Line / Area** switch. The bar shows the acres and the perimeter.
 
-![Area mode: the points as a shape, 1.63 acres, perimeter 1.89 miles](../images/measure-area.webp)
+![Area mode: the points as a shape, 11.8 acres, perimeter 1.69 miles](../images/measure-area.webp)
 
 These are map measurements, not a survey.
 
