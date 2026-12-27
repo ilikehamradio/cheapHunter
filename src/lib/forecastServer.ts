@@ -1329,7 +1329,7 @@ export type ShareScope = 'forecast' | 'activity' | 'photos';
 
 /** What a buddy can see, in the forecast web page's words (its Settings → Sharing & access): a title, one line under it. */
 export const SHARE_SCOPE_WORDS: Record<ShareScope, [string, string]> = {
-  forecast: ['Best times to hunt', 'The forecast and best sits'],
+  forecast: ['Best times to hunt', 'When animals are moving, and the coming days'],
   activity: ['Which days animals came', 'The season log, without photos'],
   photos: ['Trail-camera photos', 'Only if you trust them: some states limit sharing these. Also turns on the row above.'],
 };

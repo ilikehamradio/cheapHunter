@@ -209,7 +209,7 @@ async function deleteTiles() {
       <UiRow icon="vector-polygon" label="Areas & lines" sub="Saved from Measure" data-testid="row-areas" @click="push('/areas')" />
       <UiRow icon="account-box-multiple-outline" label="Landowner contacts" sub="Permission requests & status" data-testid="row-contacts" @click="push('/contacts')" />
       <UiRow icon="weather-partly-cloudy" label="Weather" sub="Wind, legal light, sun, moon & solunar" data-testid="row-weather" @click="push('/conditions')" />
-      <UiRow icon="paw" label="Forecast" sub="Best sits from your trail cameras (your own CheapHunter Forecast server)" data-testid="row-forecast" @click="push('/forecast')" />
+      <UiRow icon="paw" label="Forecast" sub="When deer are moving, from your trail cameras (your own CheapHunter Forecast server)" data-testid="row-forecast" @click="push('/forecast')" />
     </UiSection>
 
     <UiSection title="Help">
