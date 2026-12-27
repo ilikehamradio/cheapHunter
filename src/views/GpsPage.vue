@@ -268,12 +268,16 @@ async function allow() {
   font-variant-numeric: tabular-nums;
   word-break: break-word;
 }
+/* two across; one across when the words need it (large text) */
 .facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   margin: 0;
 }
 .facts div {
+  flex: 1 0 50%;
+  box-sizing: border-box;
+  min-width: min-content;
   padding: 12px 16px;
   border-bottom: 1px solid var(--ch-line);
 }

@@ -228,7 +228,7 @@ async function cancel() {
 }
 .bad {
   background: var(--ch-danger-soft);
-  color: var(--ch-danger);
+  color: var(--ch-danger-ink);
 }
 .loading {
   display: flex;

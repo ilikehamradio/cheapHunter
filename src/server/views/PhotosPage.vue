@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Photos, in the new pages: bucks first, then the less common visitors, rarest first, each as a grid of the app's own
- * photo cards (SeasonShot), with the app's own viewer and "Wrong animal?" picker (FixAnimalSheet) for the owner. A fix
+ * photo cards (SeasonShot), with the app's own viewer (all of a visit's photos) and "Wrong animal?" picker (FixAnimalSheet) for the owner. A fix
  * shows on its card at once with a small spinner; nothing reloads. Photos are shown, never stored in the browser.
  */
 import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
@@ -14,11 +14,12 @@ import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiEmpty from '../../components/ui/UiEmpty.vue';
 import { presentToast, toast } from '../../composables/dialogs';
-import { useSeasonFixes } from '../../composables/seasonFixes';
-import { canFixAnimals, pickedGroup, whyNotSaved, type FixPick } from '../../lib/fixAnimal';
-import { clearSame, undoClear, type SameOffer, type SamePhoto } from '../../lib/sameThing';
+import { fixOnePhoto, useSeasonFixes } from '../../composables/seasonFixes';
+import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick } from '../../lib/fixAnimal';
+import { clearSame, undoClear, waitForSame, type SameOffer, type SamePhoto } from '../../lib/sameThing';
 import { explainError, forecastServer } from '../../lib/forecastServer';
 import { badge, canSeePhotos, cardTime, fmtClock, fmtDay, getSeason, PhotoUrls, type DayCard, type Season } from '../../lib/serverPhotos';
+import { getVisitPhotos, hasAllDeer, type CardVisit } from '../../lib/visitPhotos';
 import { galleries, skippedLine } from '../gallery';
 
 const STEP = 12;
@@ -31,7 +32,7 @@ const shown = reactive<Record<string, number>>({});
 const fixing = ref<string | null>(null);
 const viewer = ref<{ items: ViewerItem[]; start: number } | null>(null);
 /** After a fix to "Not an animal": older photos that may show the same thing, under that card (or in the viewer). */
-const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean } | null>(null);
+const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean; photo?: number } | null>(null);
 let urls = new PhotoUrls(4, 600);
 let open = false;
 
@@ -125,19 +126,41 @@ function closeViewer() {
   viewer.value = null;
   if (offer.value) offer.value.inside = false;
 }
+/** After a saved "Not an animal": more photos of the same thing, once the server has found them (sameThing.ts). */
+async function offerSame(r: Correction, key: string, inside: () => boolean, photo?: number) {
+  const same = await waitForSame(r, () => open);
+  if (same && !fixing.value) offer.value = { same, key, after: key, inside: inside(), photo };
+}
+/** A card's visit, for the viewer (its photos come when it's opened). */
+const visitOf = (c: DayCard): CardVisit => ({ card: c, photos: null, partial: false, allDeer: !!season.value && hasAllDeer(season.value, c) });
 /** Picked in the picker under card c: shown on it at once, saved in the background. */
 function picked(c: DayCard, p: FixPick) {
   fixing.value = null;
+  if ('photo_id' in p.target && (c.photos ?? 1) > 1) {
+    // "Only this photo" of a longer visit: the rest of it stays what it was, which takes the visit's own photos
+    const visit = reactive(visitOf(c)) as CardVisit;
+    fixOnePhoto(fixes, c.key, visit, p.target.photo_id, p, { saved: (r) => void offerSame(r, c.key, () => false) });
+    void getVisitPhotos(c).then((ps) => {
+      if (!fixes.saving.has(c.key)) return; // saved by now: the server's own log is on its way
+      visit.photos = ps;
+      fixes.redraw();
+    }, () => {});
+    return;
+  }
   fixes.fix(c.key, { group: pickedGroup(p, c.group), start: c.start, cameras: c.cameras }, p, {
-    saved: (r) => {
-      if (r.same && !fixing.value) offer.value = { same: r.same, key: c.key, after: c.key, inside: false };
-    },
+    saved: (r) => void offerSame(r, c.key, () => false),
   });
 }
 /** Picked in the photo viewer: the same, on that photo's own card, and the viewer's caption follows. */
-function pickedInViewer(item: ViewerItem, p: FixPick) {
+function pickedInViewer(item: ViewerItem, p: FixPick, photo?: number) {
   const f = item.fix;
   if (!f) return;
+  const here = () => !!viewer.value?.items.some((x) => x.key === item.key);
+  if (photo !== undefined && item.visit) {
+    offer.value = null;
+    fixOnePhoto(fixes, item.key, item.visit, photo, p, { saved: (r) => void offerSame(r, item.key, here, photo) });
+    return;
+  }
   const all = list.value.flatMap((g) => g.cards);
   const same = (x: DayCard) => x.photo === item.id && x.group === f.at.group;
   const c = all.find((x) => x.key === item.key && same(x)) ?? all.find(same);
@@ -157,7 +180,7 @@ function pickedInViewer(item: ViewerItem, p: FixPick) {
     },
     saved: (r) => {
       if (p.looked && item.fix) item.fix.target = { correction_id: r.correction_id };
-      if (r.same && !fixing.value) offer.value = { same: r.same, key: item.key, after: item.key, inside: !!viewer.value?.items.some((x) => x.key === item.key) };
+      void offerSame(r, item.key, here);
     },
   });
 }
@@ -168,6 +191,8 @@ function show(g: { cards: DayCard[] }, c: DayCard) {
     ts: x.start,
     caption: `${x.name} · ${fmtDay(x.start.slice(0, 10))} · ${cardTime(x)} · ${camNames(x)}`,
     fix: fixable.value ? { target: { photo_id: x.photo as number, from: x.group }, from: fixFrom(x), was: fixWas(x), at: { group: x.group, start: x.start, cameras: x.cameras } } : undefined,
+    // a server that says how many photos each visit has: all of them can be looked at
+    ...(x.photos !== undefined ? { visit: visitOf(x) } : {}),
   }));
   const start = g.cards.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
@@ -235,7 +260,7 @@ const teach = () => router.push('/teach');
       </template>
       <p class="foot">Photos are shown, never stored in this browser.<template v-if="guest"> Photos where the server spotted a person or a vehicle are never shared.</template></p>
     </template>
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" @clear="clearPicked" @offer-close="offer = null" day-link @day="showDay" @close="closeViewer" @fix="pickedInViewer" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" :names="season?.names" :cameras="season?.cameras" :thumbs="urls" @clear="clearPicked" @offer-close="offer = null" day-link @day="showDay" @close="closeViewer" @fix="pickedInViewer" />
   </AppPage>
 </template>
 

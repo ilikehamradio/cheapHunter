@@ -708,7 +708,7 @@ const cameras = computed(() => {
 }
 .notice.bad {
   background: var(--ch-danger-soft);
-  color: var(--ch-danger);
+  color: var(--ch-danger-ink);
 }
 .back-link {
   display: flex;
@@ -737,7 +737,7 @@ const cameras = computed(() => {
   margin: 0;
   padding: 10px 14px 0;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 .actions {
   display: flex;
@@ -745,9 +745,12 @@ const cameras = computed(() => {
   gap: 10px;
 }
 .row2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
+}
+.row2 > * {
+  flex: 1 1 0;
 }
 .mono {
   font-family: ui-monospace, monospace;

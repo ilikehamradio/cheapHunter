@@ -60,7 +60,7 @@ pre {
   margin: 0;
   padding: 12px 14px;
   font-size: 11px;
-  line-height: 15px;
+  line-height: 1.36;
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;

@@ -3,7 +3,8 @@
 // (month and year pickers, ‹ ›, "Back to this month"; it opens on this month), a Cameras picker ("All cameras" first;
 // the same choice as the Forecast screen's pickers), a calendar of the month, and the day picked: that day's visits,
 // one card per visit (the best photo for keys allowed photos, its time and camera, and a badge in the web page's words:
-// "Very likely buck", "Probably buck", "Maybe buck", or "Checked by you"), with "All" or one animal. Fetched when the screen opens, on pull-to-refresh or when the
+// "Very likely buck", "Probably buck", "Maybe buck", or "Checked by you"). "Animals spotted" (All, or one animal) sits over the
+// calendar and over a range's list: one pick, and everything below it follows. Fetched when the screen opens, on pull-to-refresh or when the
 // cameras change, never in the background, and nothing is saved on the phone (photos live in memory and are revoked
 // when not shown). The server decides which cameras, visits and photos a key gets; a key without photos sees the
 // visits as text only. It always opens on "Last 14 days" (it took over the old Recent activity screen; ?view=recent is
@@ -14,9 +15,10 @@
 // shows a page of cards at a time and adds the next as the list nears its end. "Wrong animal?" is only under a card
 // with a photo to judge.
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
+import AnimalChips from '../components/AnimalChips.vue';
 import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonDayFacts from '../components/SeasonDayFacts.vue';
 import SeasonShot from '../components/SeasonShot.vue';
@@ -24,7 +26,8 @@ import FixAnimalSheet from '../components/FixAnimalSheet.vue';
 import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick } from '../lib/fixAnimal';
 import SameOfferPanel from '../components/SameOffer.vue';
 import { presentToast, toast } from '../composables/dialogs';
-import { useSeasonFixes } from '../composables/seasonFixes';
+import { fixOnePhoto, useSeasonFixes, type FixHooks } from '../composables/seasonFixes';
+import { getVisitPhotos, hasAllDeer, type CardVisit } from '../lib/visitPhotos';
 import { clearSame, undoClear, waitForSame, type SameOffer, type SamePhoto } from '../lib/sameThing';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -35,9 +38,9 @@ import { useNav } from '../composables/nav';
 import { ACTIVITY_NOTICE, clearPick, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, pickedSelection, refreshRole } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
-  badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtClock, fmtDay, getSeason, MONTHS, monthName, monthOf, PHOTOS_NOTICE, PhotoUrls,
-  dayTotals, daysBetween, fmtSpan, parseSeasonView, photosNeedApp, RANGES, rangeSpan, rangeWords, recentCards, recentTotals, seasonViewQuery, serverToday, spottedIn, spottedOn,
-  startDay, WEB_PHOTOS_NOTE, type DayCard, type Season, type SeasonRange,
+  animalWord, badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtClock, fmtDay, getSeason, MONTHS, monthName, monthOf, monthWeeks, PHOTOS_NOTICE, PhotoUrls,
+  dayTotals, daysBetween, fmtSpan, parseSeasonView, photosNeedApp, RANGES, rangeSpan, rangeWords, recentCards, recentTotals, seasonViewQuery, serverToday, spottedIn,
+  startDay, WEB_PHOTOS_NOTE, withPicked, type DayCard, type Season, type SeasonRange,
 } from '../lib/serverPhotos';
 import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick } from '../lib/cameraPick';
 import CameraMix from '../components/CameraMix.vue';
@@ -71,7 +74,13 @@ const day = ref<string | null>(null);
 const dayPicked = ref(false);
 const auto = ref<'today' | 'latest' | ''>('');
 const today = ref(serverToday(null));
+/**
+ * The animal picked under "Animals spotted", one pick for the whole screen: the calendar's numbers, colors and
+ * sentence, the day below and the ranges. It stays through other days, months, ranges and cameras (0 if it isn't there).
+ */
 const group = ref<'all' | string>('all');
+/** Its name, kept for cameras whose season log doesn't have it. */
+const groupName = ref('');
 const shownCount = ref(PAGE);
 /** Bumped whenever the thumbnails start over (new URLs), so every card fetches its own again. */
 const gen = ref(0);
@@ -81,8 +90,6 @@ const view = ref<'calendar' | 'range'>('range');
 const rangeId = ref<SeasonRange>('14');
 /** Custom's from and to, as picked (rangeSpan keeps them inside the season and in order). */
 const custom = ref<{ from?: string; to?: string }>({});
-/** The animal picked in the range view (its own pick, so the calendar's day keeps its own). */
-const recentGroup = ref<'all' | string>('all');
 /**
  * "Wrong animal?" (FixAnimalSheet): the card its picker is open under. Picking closes it; the card shows the new
  * animal at once, with a small spinner until the server has it (useSeasonFixes): no reload, no redraw.
@@ -92,7 +99,7 @@ const fixing = ref<{ key: string; card: DayCard } | null>(null);
  * After "Not an animal": more photos of the same thing, offered where its card was (after: the card before it) or, inside,
  * under the photo in the viewer (key: that photo's card).
  */
-const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean } | null>(null);
+const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean; photo?: number } | null>(null);
 /** Counts up when the owner goes to another day, range or camera, or leaves: an offer still on its way isn't shown. */
 let moved = 0;
 function closeSheets() {
@@ -113,7 +120,12 @@ let shownFor: string | null = null;
 /** The ?camera= / ?property= this screen was opened with, once applied (a linked spot's "Season log"). */
 let applied: string | null = null;
 
-const counts = computed(() => (season.value ? dayCounts(season.value) : { visits: {}, photos: {} }));
+/** Every animal's visits by day: which days and months have any. */
+const anyCounts = computed(() => (season.value ? dayCounts(season.value) : { visits: {}, photos: {} }));
+/** The picked animal's: the calendar's numbers. */
+const counts = computed(() => (season.value && group.value !== 'all' ? dayCounts(season.value, group.value) : anyCounts.value));
+/** The picked animal inside a sentence: "doe" ("animal" for all of them). */
+const word = computed(() => (group.value === 'all' ? 'animal' : animalWord(groupName.value)));
 const range = computed(() => (season.value?.first ? calRange(season.value.first, season.value.last, today.value) : null));
 const thisMonth = computed(() => monthOf(today.value));
 /** Months with any photo: a camera hour, or a visit. */
@@ -121,7 +133,7 @@ const withData = computed(() => {
   const out = new Set<number>();
   if (!season.value) return out;
   for (const [d, h] of Object.entries(season.value.covered)) if (h > 0) out.add(monthOf(d));
-  for (const d of Object.keys(counts.value.visits)) out.add(monthOf(d));
+  for (const d of Object.keys(anyCounts.value.visits)) out.add(monthOf(d));
   return out;
 });
 const most = computed(() => Math.max(1, ...Object.values(counts.value.visits)));
@@ -141,19 +153,28 @@ const monthOptions = computed(() =>
     return { k, label: nm + (out || withData.value.has(k) ? '' : ' (none)'), disabled: out };
   }),
 );
-/** The month's line: visits, and on how many of the days the cameras were on they came. */
+/** The days of the month shown, and the animals spotted in it: the chips over the calendar. */
+const monthDays = computed(() => (calMonth.value === null ? [] : monthWeeks(calMonth.value).flat().filter((d): d is string => !!d)));
+const monthSpotted = computed(() => (season.value ? withPicked(spottedIn(season.value, monthDays.value), group.value, groupName.value) : []));
+const monthAll = computed(() => monthDays.value.reduce((n, d) => n + (anyCounts.value.visits[d] ?? 0), 0));
+/** The month's line: the picked animal's visits, and on how many of the days a camera was on they came. */
 const monthLine = computed(() => {
   if (calMonth.value === null || !season.value) return '';
-  const m = calMonth.value;
   let visits = 0,
     seen = 0,
-    camDays = 0;
-  for (const [d, n] of Object.entries(counts.value.visits)) if (monthOf(d) === m) (visits += n), seen++;
-  for (const [d, h] of Object.entries(season.value.covered)) if (monthOf(d) === m && h > 0) camDays++;
-  if (!visits && !camDays) return '';
-  return `${visits} animal visit${visits === 1 ? '' : 's'} on ${seen} of ${Math.max(seen, camDays)} day${Math.max(seen, camDays) === 1 ? '' : 's'} the cameras were on in ${monthName(m)}`;
+    on = 0;
+  for (const d of monthDays.value) {
+    const n = counts.value.visits[d] ?? 0;
+    visits += n;
+    if (n) seen++;
+    if (season.value.covered[d] > 0 || anyCounts.value.visits[d]) on++; // a visit means a camera was on
+  }
+  if (!on) return '';
+  const days = `${on === 1 ? 'the one day' : `the ${on} days`} a camera was on in ${monthName(calMonth.value)}`;
+  if (!visits) return `No ${word.value} visits on ${on === 1 ? '' : 'any of '}${days}`;
+  return `${visits} ${word.value} visit${visits === 1 ? '' : 's'} on ${on === 1 ? '' : `${seen} of `}${days}`;
 });
-/** The color key: the visits each color stands for, over the whole season. */
+/** The color key: the picked animal's visits each color stands for, over the whole season. */
 const legend = computed(() => {
   const mx = most.value,
     lo = (q: number) => Math.floor((mx * (q - 1)) / 5) + 1,
@@ -206,10 +227,8 @@ const peopleDays = computed<Record<string, boolean>>(() => Object.fromEntries((s
 const peopleShown = computed(() => calMonth.value !== null && Object.keys(peopleDays.value).some((d) => monthOf(d) === calMonth.value));
 
 // ---- the day panel
-const spotted = computed(() => (season.value && day.value ? spottedOn(season.value, day.value) : []));
 /** All, as the calendar counts: a buck and a doe that came together are one visit (one card, "Buck + Doe"). */
 const totals = computed(() => (season.value && day.value ? dayTotals(season.value, day.value) : { all: 0, deer: null, others: 0 }));
-const total = computed(() => totals.value.all);
 const cards = computed<DayCard[]>(() => (season.value && day.value ? dayCards(season.value, day.value, group.value) : []));
 const visible = computed(() => cards.value.slice(0, shownCount.value));
 const caption = computed(() =>
@@ -217,7 +236,7 @@ const caption = computed(() =>
     ? dayCaption({
         day: day.value,
         all: group.value === 'all',
-        name: spotted.value.find((x) => x.group === group.value)?.name ?? '',
+        name: groupName.value,
         n: cards.value.length,
         photos: photos.value,
         needApp: canSeePhotos(pairing.value) && photosNeedApp(),
@@ -225,26 +244,26 @@ const caption = computed(() =>
         month: calMonth.value === null ? '' : MONTHS[calMonth.value % 12],
         today: day.value === today.value,
         deer: totals.value.deer,
-        others: group.value === 'all' ? totals.value.others : 0,
+        others: group.value === 'all' ? totals.value.others : totals.value.all,
       })
     : null,
 );
 const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id] ?? id).join(' + ');
 
 // ---- the range view (Last 14 days to start)
-const span = computed(() => rangeSpan(rangeId.value, today.value, season.value?.first ?? null, season.value?.last ?? null, custom.value));
-const seasonSpan = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null));
+const span = computed(() => rangeSpan(rangeId.value, today.value, season.value?.first ?? null, season.value?.last ?? null, custom.value, season.value?.seasonStart));
+const seasonSpan = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null, undefined, season.value?.seasonStart));
 const recentDays = computed(() => daysBetween(span.value.from, span.value.to));
-const recentSpotted = computed(() => (season.value ? spottedIn(season.value, recentDays.value) : []));
+const recentSpotted = computed(() => (season.value ? withPicked(spottedIn(season.value, recentDays.value), group.value, groupName.value) : []));
 const recentSum = computed(() => (season.value ? recentTotals(season.value, recentDays.value) : { all: 0, deer: null, others: 0 }));
-const recentList = computed<DayCard[]>(() => (season.value ? recentCards(season.value, recentDays.value, recentGroup.value) : []));
+const recentList = computed<DayCard[]>(() => (season.value ? recentCards(season.value, recentDays.value, group.value) : []));
 /** The span, oldest to newest: "Nov 3 – Nov 16". */
 const recentSpan = computed(() => fmtSpan(span.value.from, span.value.to, today.value));
 const recentHead = computed(() => {
   const n = recentList.value.length,
     t = recentSum.value,
     v = (k: number, w = '') => `${k} ${w}visit${k === 1 ? '' : 's'}`;
-  if (recentGroup.value !== 'all') return `${recentSpotted.value.find((x) => x.group === recentGroup.value)?.name ?? ''} · ${v(n)}`;
+  if (group.value !== 'all') return n ? `${groupName.value} · ${v(n)}` : `No ${word.value} in ${rangeWords(rangeId.value)}`;
   if (t.deer === null) return `${v(n)}, all animals`;
   return `${t.deer ? v(t.deer, 'deer ') : 'No deer visits'}${t.others ? ` · ${v(t.others, 'other animal ')}` : ''}`;
 });
@@ -262,12 +281,6 @@ const recentShown = computed(() => {
   return out;
 });
 const recentVisible = computed(() => recentShown.value.flatMap((x) => x.cards));
-function pickRecentGroup(g: 'all' | string) {
-  if (g === recentGroup.value) return;
-  recentGroup.value = g;
-  closeSheets();
-  fresh();
-}
 function pickView(v: 'calendar' | 'range') {
   if (v === view.value) return;
   view.value = v;
@@ -362,15 +375,14 @@ function settleDay() {
     m = calMonth.value;
   if (!s || m === null) return;
   if (!dayPicked.value || !day.value || monthOf(day.value) !== m) {
-    const st = startDay(m, today.value, new Set(Object.keys(counts.value.visits)), new Set(Object.keys(s.covered).filter((d) => s.covered[d] > 0)));
-    const changed = st.day !== day.value;
+    const on = new Set(Object.keys(s.covered).filter((d) => s.covered[d] > 0));
+    let st = startDay(m, today.value, new Set(Object.keys(counts.value.visits)), on);
+    // none of the picked animal this month: the day All would open on, which says there's none of it
+    if (!st.auto && group.value !== 'all') st = { day: startDay(m, today.value, new Set(Object.keys(anyCounts.value.visits)), on).day, auto: '' };
     day.value = st.day;
     auto.value = st.auto;
     dayPicked.value = false;
-    if (changed) group.value = 'all';
   }
-  if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
-  if (recentGroup.value !== 'all' && !recentSpotted.value.some((x) => x.group === recentGroup.value)) recentGroup.value = 'all';
 }
 function goMonth(k: number) {
   const r = range.value;
@@ -392,7 +404,6 @@ async function pickDay(d: string) {
   dayPicked.value = true;
   auto.value = '';
   if (!same) {
-    group.value = 'all';
     closeSheets();
     fresh();
   }
@@ -404,6 +415,9 @@ async function pickDay(d: string) {
 function pickGroup(g: 'all' | string) {
   if (g === group.value) return;
   group.value = g;
+  groupName.value = g === 'all' ? '' : (season.value?.names[g] ?? g);
+  // the day shown stays the one shown, now that an animal was picked for it
+  if (day.value) (dayPicked.value = true), (auto.value = '');
   closeSheets();
   fresh();
 }
@@ -476,27 +490,58 @@ function closeViewer() {
  * A fix is saved: when the server has found more photos of the same thing, offer them, if the owner is still on the
  * list they fixed it in and isn't fixing the next one.
  */
-async function offerSame(r: Correction, at: number, key: string, after: string | null, inside: () => boolean) {
+async function offerSame(r: Correction, at: number, key: string, after: string | null, inside: () => boolean, photo?: number) {
   const same = await waitForSame(r, () => at === moved);
-  if (same && !fixing.value) offer.value = { same, key, after, inside: inside() };
+  if (same && !fixing.value) offer.value = { same, key, after, inside: inside(), photo };
 }
 /** Picked in the picker under card c: shown on it at once, saved in the background. */
 function picked(c: DayCard, p: FixPick) {
   fixing.value = null;
   const after = before(c.key);
   const at = moved;
+  if ('photo_id' in p.target && (c.photos ?? 1) > 1) {
+    // "Only this photo" of a longer visit: the rest of it stays what it was, which takes the visit's own photos
+    const visit = reactive(visitOf(c)) as CardVisit;
+    fixPhoto(c.key, visit, p.target.photo_id, p, { saved: (r) => void offerSame(r, at, c.key, after, () => false) });
+    void getVisitPhotos(c).then((ps) => {
+      if (!fixes.saving.has(c.key)) return; // saved by now: the server's own log is on its way
+      visit.photos = ps;
+      fixes.redraw();
+    }, () => {});
+    return;
+  }
   fixes.fix(c.key, { group: pickedGroup(p, c.group), start: c.start, cameras: c.cameras }, p, {
     saved: (r) => void offerSame(r, at, c.key, after, () => false),
   });
-  if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
+}
+/** A card's visit, for the viewer (its photos come when it's opened). */
+const visitOf = (c: DayCard): CardVisit => ({ card: c, photos: null, partial: false, allDeer: !!season.value && hasAllDeer(season.value, c) });
+const fixPhoto = (key: string, visit: CardVisit, id: number, p: FixPick, more: FixHooks) => fixOnePhoto(fixes, key, visit, id, p, more);
+/** The card of this visit as it's on screen now (its start can move when its first photo is fixed). */
+function cardOf(item: ViewerItem): DayCard | undefined {
+  const c = item.visit!.card,
+    deer = (x: DayCard) => !!x.kinds;
+  return (
+    listCards.value.find((x) => x.key === item.key) ??
+    listCards.value.find((x) => (deer(c) ? deer(x) : x.group === c.group) && x.start <= c.end && x.end >= c.start && x.cameras.some((k) => c.cameras.includes(k)))
+  );
 }
 /**
  * Picked in the photo viewer: the same, on that photo's own card (another animal in the same photo has a card of its
  * own), and the viewer's caption follows. Once saved, "Wrong animal?" again fixes exactly that fix again.
  */
-function pickedInViewer(item: ViewerItem, p: FixPick) {
+function pickedInViewer(item: ViewerItem, p: FixPick, photo?: number) {
   const f = item.fix;
   if (!f) return;
+  if (photo !== undefined && item.visit) {
+    item.key = cardOf(item)?.key ?? item.key;
+    const [after, at] = [before(item.key), moved];
+    offer.value = null;
+    fixPhoto(item.key, item.visit, photo, p, {
+      saved: (r) => void offerSame(r, at, item.key, after, () => !!viewer.value?.items.some((x) => x.key === item.key), photo),
+    });
+    return;
+  }
   const same = (x: DayCard) => x.photo === item.id && x.group === f.at.group;
   const c = listCards.value.find((x) => x.key === item.key && same(x)) ?? listCards.value.find(same);
   if (c) (item.key = c.key), (f.at = { group: c.group, start: c.start, cameras: c.cameras });
@@ -520,7 +565,6 @@ function pickedInViewer(item: ViewerItem, p: FixPick) {
       void offerSame(r, at, item.key, after, () => !!viewer.value?.items.some((x) => x.key === item.key));
     },
   });
-  if (group.value !== 'all' && !spotted.value.some((x) => x.group === group.value)) group.value = 'all';
 }
 function open(c: DayCard) {
   const items = withPhotos.value.map((x) => ({
@@ -532,6 +576,8 @@ function open(c: DayCard) {
     fix: fixable.value
       ? { target: { photo_id: x.photo as number, from: x.group }, from: fixFrom(x), was: fixWas(x), at: { group: x.group, start: x.start, cameras: x.cameras } }
       : undefined,
+    // a server that says how many photos each visit has: all of them can be looked at (an older one: the card's own)
+    ...(x.photos !== undefined ? { visit: visitOf(x) } : {}),
   }));
   const start = withPhotos.value.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
@@ -571,7 +617,6 @@ async function load() {
     const r = s.first ? calRange(s.first, s.last, today.value) : null;
     if (r && (calMonth.value === null || calMonth.value < r.min || calMonth.value > r.max)) calMonth.value = Math.min(r.max, Math.max(r.min, monthOf(today.value)));
     settleDay();
-    if (recentGroup.value !== 'all' && !recentSpotted.value.some((x) => x.group === recentGroup.value)) recentGroup.value = 'all';
     // the same server, key and cameras again (after a fix, or pull to refresh): the cards update in place
     const from = `${pairing.value?.url}|${pairing.value?.token}|${JSON.stringify(pickedSelection() ?? null)}`;
     if (from !== shownFor) restart();
@@ -612,7 +657,7 @@ function forget() {
   dayPicked.value = false;
   auto.value = '';
   group.value = 'all';
-  recentGroup.value = 'all';
+  groupName.value = '';
   view.value = 'range';
   rangeId.value = '14';
   custom.value = {};
@@ -723,15 +768,12 @@ async function refresh(ev: CustomEvent) {
             </label>
           </div>
           <h3 class="paneltitle" data-test="recent-title">{{ recentSpan }} · {{ camTitle }}</h3>
-          <template v-if="recentList.length || recentGroup !== 'all'">
-            <div v-if="recentSpotted.length" class="daychips" role="group" :aria-label="`Animals spotted in ${rangeWords(rangeId)}`" data-test="recent-pills">
-              <span class="lbl">Animals spotted:</span>
-              <UiChip :label="`All ${recentSum.all}`" :active="recentGroup === 'all'" data-test="recent-pill-all" @click="pickRecentGroup('all')" />
-              <UiChip v-for="x in recentSpotted" :key="x.group" :label="`${x.name} ${x.visits}`" :active="recentGroup === x.group" @click="pickRecentGroup(x.group)" />
-            </div>
+          <template v-if="recentList.length || group !== 'all'">
+            <AnimalChips :items="recentSpotted" :all="recentSum.all" :picked="group" :period="rangeWords(rangeId)" test="recent-pills" @pick="pickGroup" />
             <div class="daycap">
               <h4 data-test="recent-head">{{ recentHead }}</h4>
-              <p class="note" data-test="recent-note">{{ recentNote }}</p>
+              <p v-if="recentList.length" class="note" data-test="recent-note">{{ recentNote }}</p>
+              <UiButton v-else class="allbtn" title="All animals" kind="secondary" icon="paw" data-test="recent-all-animals" @click="pickGroup('all')" />
             </div>
             <div class="recentlist" :key="gen">
               <SameOfferPanel v-if="offerTop" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
@@ -750,14 +792,14 @@ async function refresh(ev: CustomEvent) {
               <section v-for="g in recentShown" :key="g.day" class="rday" data-test="recent-day">
                 <div class="rdayhead">
                   <h4>{{ fmtDay(g.day) }}{{ g.day === today ? ' (today)' : '' }}</h4>
-                  <button type="button" class="link" data-test="recent-see-day" :aria-label="`See ${fmtDay(g.day)} on the calendar`" @click="showDay(g.day)">See this day</button>
+                  <button type="button" class="link" data-test="recent-see-day" :aria-label="`See this day, ${fmtDay(g.day)}, on the calendar`" @click="showDay(g.day)">See this day</button>
                 </div>
                 <div class="gallery">
                   <template v-for="c in g.cards" :key="c.key">
                     <SeasonShot
                       :card="photos ? c : { ...c, photo: null }"
                       :urls="urls"
-                      :named="recentGroup === 'all'"
+                      :named="group === 'all'"
                       :cameras="camNames(c)"
                       :guest="guest"
                       :fixable="fixable"
@@ -836,6 +878,9 @@ async function refresh(ev: CustomEvent) {
             </div>
           </div>
 
+          <!-- right under the month: everything below it is about the animal picked here -->
+          <AnimalChips v-if="monthAll || group !== 'all'" :items="monthSpotted" :all="monthAll" :picked="group" :period="monthName(calMonth)" test="pills" @pick="pickGroup" />
+
           <h3 class="calhead" data-test="cal-head">Tap a day to see its {{ what }}</h3>
           <p v-if="monthLine" class="note pad-x" data-test="month-line">{{ monthLine }}</p>
           <SeasonCalendar
@@ -844,7 +889,9 @@ async function refresh(ev: CustomEvent) {
             :selected="day"
             :visits="counts.visits"
             :photos="photos ? counts.photos : {}"
+            :any="anyCounts.visits"
             :covered="season.covered"
+            :animal="word"
             :most="most"
             :what="what"
             :people="peopleDays"
@@ -856,7 +903,7 @@ async function refresh(ev: CustomEvent) {
           <div class="legend" aria-label="Color key" data-test="legend">
             <span class="lrow"><span>Visits that day (red = busiest):</span><i v-for="l in legend" :key="l.q" :class="`q${l.q}`">{{ l.label }}</i></span>
             <span class="lrow">
-              <span><i class="gapkey" /> Gray = no photos those days</span>
+              <span><i class="gapkey" /> Gray = no photos those days</span><span data-test="zero-key"><b class="zerokey">0</b> = camera on, no {{ group === 'all' ? 'animals' : word }}</span>
               <span v-if="peopleShown" data-test="legend-people"><MdiIcon name="walk" :size="15" /> = someone was at a camera</span>
             </span>
           </div>
@@ -865,14 +912,10 @@ async function refresh(ev: CustomEvent) {
             <template v-if="day && caption">
               <h3 class="paneltitle" data-test="day-title">{{ caption.title }}</h3>
               <SeasonDayFacts class="dayfacts" :day="day" :season="season" :starts="cards.map((c) => c.start)" />
-              <div v-if="spotted.length" class="daychips" role="group" aria-label="Animals spotted that day" data-test="pills">
-                <span class="lbl">Animals spotted:</span>
-                <UiChip :label="`All ${total}`" :active="group === 'all'" data-test="pill-all" @click="pickGroup('all')" />
-                <UiChip v-for="s in spotted" :key="s.group" :label="`${s.name} ${s.visits}`" :active="group === s.group" @click="pickGroup(s.group)" />
-              </div>
               <div class="daycap">
                 <h4 data-test="caption">{{ caption.head }}</h4>
                 <p v-if="caption.note" class="note" data-test="caption-note">{{ caption.note }}</p>
+                <UiButton v-if="group !== 'all' && !cards.length" class="allbtn" title="All animals" kind="secondary" icon="paw" data-test="day-all-animals" @click="pickGroup('all')" />
                 <p v-if="photos && !withPhotos.length && cards.length" class="note">
                   {{ guest ? 'No photos from this day are shared with this key.' : 'No photos of these visits on the server.' }}
                 </p>
@@ -945,7 +988,7 @@ async function refresh(ev: CustomEvent) {
       </template>
     </template>
 
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" @clear="clearPicked" @offer-close="offer = null" @close="closeViewer" @fix="pickedInViewer" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" :names="season?.names" :cameras="season?.cameras" :thumbs="urls" @clear="clearPicked" @offer-close="offer = null" @close="closeViewer" @fix="pickedInViewer" />
   </AppPage>
 </template>
 
@@ -969,7 +1012,7 @@ async function refresh(ev: CustomEvent) {
 }
 .bad {
   background: var(--ch-danger-soft);
-  color: var(--ch-danger);
+  color: var(--ch-danger-ink);
 }
 .off {
   color: var(--ch-ink);
@@ -1061,7 +1104,7 @@ async function refresh(ev: CustomEvent) {
   width: 100%;
   padding: 0 8px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-card);
   color: var(--ch-ink);
   font: inherit;
@@ -1177,6 +1220,13 @@ async function refresh(ev: CustomEvent) {
   background: #c9281c;
   color: #fff;
 }
+.zerokey {
+  font-weight: 400;
+  font-size: 14px;
+}
+.allbtn {
+  margin-top: 12px;
+}
 .gapkey {
   display: inline-block;
   width: 18px;
@@ -1208,19 +1258,6 @@ async function refresh(ev: CustomEvent) {
 }
 .near {
   margin: 12px 16px 0;
-}
-.daychips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 12px 16px 0;
-}
-.lbl {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ch-sub);
-  margin-right: 2px;
 }
 .daycap {
   margin: 16px 16px 0;
@@ -1265,7 +1302,7 @@ async function refresh(ev: CustomEvent) {
   min-height: 44px;
   padding: 0 8px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-card);
   color: var(--ch-ink);
   font: inherit;

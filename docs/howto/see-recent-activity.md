@@ -10,14 +10,16 @@ disclaimers: photos-sharing, live-locations
 ---
 1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
    opens on **Last 14 days** every time.
-2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (from the first
-   photo to today) or **Custom**. The list changes at once.
+2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (a season runs
+   from July 1 to June 30) or **Custom**. The list changes at once.
 3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
    on the days you were looking at, and dates before the first photo or after today can't be picked.
 4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the
-   same way as the calendar, so the numbers match. Tap an animal to see only its visits.
+   same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
+   calendar; **All** brings every animal back.
 5. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
-   camera and how sure the computer is. In the Android app, tap a photo to see it full size. A long range shows more
+   camera and how sure the computer is. In the Android app, tap a photo to see it full size, and swipe
+   for the visit's other photos. A long range shows more
    cards as you scroll.
 6. **See this day** next to a day's name opens that day on the calendar. **Calendar** at the top opens the month view.
 7. A visit labeled wrong? Tap **Wrong animal?** under its photo ([fix a wrong animal](fix-a-wrong-animal.md)); with

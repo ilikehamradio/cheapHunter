@@ -19,7 +19,7 @@ function galleryOf(s: Season, group: string): Gallery | null {
   const ok = all.filter((v) => v.checked || v.confidence >= SURE);
   if (!ok.length) return null;
   const cards = ok
-    .map((v): DayCard => ({ ...v, group, name, key: `${group}|${v.start}|${v.cameras.join('+')}`, kinds: null }))
+    .map((v): DayCard => ({ ...v, group, name, key: v.cardKey ?? `${group}|${v.start}|${v.cameras.join('+')}`, kinds: null }))
     .sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
   return { group, title: `${name} visits`, noun: nounOf(name), cards, skipped: all.length - ok.length };
 }

@@ -160,7 +160,7 @@ async function copy() {
   font-size: 12px;
   color: var(--ch-sub);
   margin-top: 8px;
-  line-height: 17px;
+  line-height: 1.42;
 }
 .land {
   margin-top: 8px;

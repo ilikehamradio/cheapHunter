@@ -91,8 +91,12 @@ watch(() => props.rows, (r) => {
 }
 .mv-body {
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
   overflow-wrap: anywhere;
+}
+/* "Morning" stays in one piece however large the text is */
+.mv-body b {
+  overflow-wrap: normal;
 }
 .mv-when {
   display: inline-block;
@@ -117,7 +121,7 @@ watch(() => props.rows, (r) => {
   stroke-width: 1.6;
 }
 .mv-num {
-  flex: none;
+  flex: 0 1 auto;
   max-width: 50%;
   text-align: right;
 }
@@ -136,7 +140,7 @@ watch(() => props.rows, (r) => {
 }
 .mv-go {
   flex: none;
-  width: 14px;
+  width: max(14px, 1ch);
   font-size: 24px;
   line-height: 1;
   text-align: center;

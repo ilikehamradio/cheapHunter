@@ -80,7 +80,8 @@ describe('Round map buttons', () => {
 describe('Spot type grid (A7)', () => {
   it('three across, 28 px icons, 14 px labels that wrap with a normal line height: no ellipsis, no clipped letters', () => {
     const page = src('src/views/WaypointPage.vue');
-    expect(page).toMatch(/\.grid \{\s*display: grid;\s*grid-template-columns: repeat\(3, 1fr\);/);
+    // 30% leaves room for three and never four; 8ch drops to two only when large text needs the width
+    expect(page).toMatch(/\.grid \{\s*display: grid;\s*grid-template-columns: repeat\(auto-fit, minmax\(max\(30%, 8ch\), 1fr\)\);/);
     expect(page).toMatch(/\.cell \{\s*min-height: 70px;[^}]*font-size: 14px;\s*line-height: 1\.25;/);
     const span = page.match(/\.cell span \{[^}]*\}/)![0];
     expect(span).not.toMatch(/nowrap|ellipsis|overflow: hidden/);

@@ -147,7 +147,7 @@ function onSubmit() {
   padding: 12px 14px;
   font: inherit;
   font-size: 17px;
-  border: 2px solid var(--ch-line);
+  border: 2px solid var(--ch-field);
   border-radius: 12px;
   background: var(--ch-card, var(--ion-background-color));
   color: var(--ch-ink);

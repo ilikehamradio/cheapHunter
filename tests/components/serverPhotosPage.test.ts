@@ -33,6 +33,9 @@ vi.mock('../../src/lib/serverPhotos', async (orig) => {
   };
 });
 
+const visit = vi.hoisted(() => ({ photos: [] as any[], asked: 0 }));
+vi.mock('../../src/lib/visitPhotos', async (orig) => ({ ...(await orig<any>()), getVisitPhotos: async () => (visit.asked++, visit.photos) }));
+
 import SeasonShot from '../../src/components/SeasonShot.vue';
 import { forecastServer } from '../../src/lib/forecastServer';
 import { galleries, skippedLine } from '../../src/server/gallery';
@@ -125,6 +128,38 @@ describe('Photos', () => {
     await flushPromises();
     expect(w2.find('[data-test=photos-notallowed]').exists()).toBe(true);
     expect(w2.find('[data-test=shot]').exists()).toBe(false);
+  });
+
+  test('a visit of several photos: the viewer goes through all of them, Download and "Show this day" are about the one on screen', async () => {
+    const p = (id: number, ts: string) => ({ id, ts, camera: 'A', labels: [{ label: 'buck', count: 1, confidence: 0.9, checked: false }] });
+    visit.photos = [p(11, '2026-12-01T06:58:00'), p(107, '2026-12-01T07:00:00'), p(13, '2026-12-01T07:03:00')];
+    visit.asked = 0;
+    season.value = S({ groups: ['buck'], log: { buck: [v('2026-12-01T07:00:00', { start: '2026-12-01T06:58:00', end: '2026-12-01T07:03:00', photos: 3 })] } });
+    const w = mount(PhotosPage, { attachTo: document.body });
+    await flushPromises();
+    await w.find('[data-test=shot]').trigger('click');
+    await flushPromises();
+    const at = (t: string) => document.querySelector<HTMLElement>(`[data-test=${t}]`);
+    expect(visit.asked).toBe(1);
+    expect(at('viewer-count')!.textContent).toBe('Photo 2 of 3'); // on the card's own photo
+    at('viewer-next')!.click();
+    await flushPromises();
+    expect(at('viewer-count')!.textContent).toBe('Photo 3 of 3');
+    expect(at('viewer-only')!.textContent).toMatch(/only this photo/i);
+    at('viewer-day')!.click();
+    expect(nav.pushed).toEqual(['/forecast/season?day=2026-12-01']);
+    w.unmount();
+  });
+
+  test('an older server that doesn’t say how many photos a visit has: swiping goes through the visits, as before', async () => {
+    visit.asked = 0;
+    const w = mount(PhotosPage, { attachTo: document.body });
+    await flushPromises();
+    await w.find('[data-test=shot]').trigger('click');
+    await flushPromises();
+    expect(visit.asked).toBe(0);
+    expect(document.querySelector('[data-test=viewer] .count')!.textContent).toBe('1 / 2');
+    w.unmount();
   });
 
   test('many photos: 12 first, then more on a tap', async () => {

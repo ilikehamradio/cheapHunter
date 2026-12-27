@@ -43,6 +43,8 @@ export type SeasonVisit = {
   confidence: number;
   /** Checked by eye (true), or a model guess. */
   checked: boolean;
+  /** How many photos the visit has that this key may open; not there: the server doesn't say (older), or no photos for this key. */
+  photos?: number;
   /** Just fixed on this screen (applyFixLocally): the key its card had, and keeps. */
   cardKey?: string;
 };
@@ -76,6 +78,8 @@ export type Season = {
   /** The first and last day (YYYY-MM-DD) with a photo for this selection; null when there are none yet. */
   first: string | null;
   last: string | null;
+  /** The first day of this season (July 1, or your opening day if it's in spring); null from an older server. */
+  seasonStart?: string | null;
   /**
    * Per day, the hours the server counts as "camera likely on" (inside stretches with a photo at least every 3 days).
    * 0 marks a day with no photos for 3 days or more around it.
@@ -87,6 +91,8 @@ export type Season = {
   people: string[];
   /** The feeder's drops on the owner's record, or null: clock hours (0–23), from this day on ('' = always). */
   drops: { hours: number[]; since: string } | null;
+  /** Photos up to this many minutes apart are one visit (newer servers say). */
+  gapMinutes?: number;
   /** The server's time zone, for "today" on its wall clock (the log's days are its days). */
   tz: string | null;
 };
@@ -120,6 +126,7 @@ export function normalizeSeason(raw: any): Season {
         photo: Number.isInteger(v[4]) && v[4] > 0 ? v[4] : null,
         confidence: num(v[5]) ?? 0,
         checked: typeof v[6] === 'string' ? !GUESS_SOURCES.includes(v[6]) : false,
+        ...(Number.isInteger(v[8]) && v[8] > 0 ? { photos: v[8] as number } : {}),
       }));
   }
   const cameras: Record<string, string> = Object.create(null);
@@ -150,7 +157,7 @@ export function normalizeSeason(raw: any): Season {
   const dropHours = [...new Set((Array.isArray(f?.times) ? f.times : []).map(hhmm).filter(Boolean).map((t: any) => Number(t.slice(0, 2))) as number[])].sort((a, b) => a - b);
   const drops = dropHours.length ? { hours: dropHours, since: isDay(f.since) ? f.since : '' } : null;
   const first = isDay(raw.first) ? raw.first : null;
-  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, covered, facts, people, drops, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null };
+  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, seasonStart: isDay(raw.season_start) ? raw.season_start : null, covered, facts, people, drops, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null, ...((num(raw.visit_gap_minutes) ?? 0) > 0 ? { gapMinutes: raw.visit_gap_minutes as number } : {}) };
 }
 
 /** The season log for a selection, fetched only when asked. Not saved on the phone. */
@@ -338,6 +345,31 @@ export function recentTotals(s: Season, days: string[]): { all: number; deer: nu
   return { all, deer: has === null ? null : deer, others };
 }
 
+/** A list of the animals spotted, with the picked one always in it: 0 visits when it didn't come in those days. */
+export function withPicked(list: { group: string; name: string; visits: number }[], picked: 'all' | string, name: string): { group: string; name: string; visits: number }[] {
+  return picked === 'all' || list.some((x) => x.group === picked) ? list : [...list, { group: picked, name, visits: 0 }];
+}
+
+/**
+ * Which chips fit in so many rows of width px (their places, in order), leaving room for a "More" chip when some don't.
+ * The picked one is always among them. Without a layout (every width 0) all of them fit.
+ */
+export function chipsThatFit(widths: number[], width: number, gap: number, rows: number, more: number, picked: number): number[] {
+  const rowsOf = (ws: number[]) => {
+    let r = 1,
+      x = 0;
+    for (const w of ws) x && x + gap + w > width + 0.5 ? (r++, (x = w)) : (x += (x ? gap : 0) + w);
+    return r;
+  };
+  const all = widths.map((_, i) => i);
+  if (rowsOf(widths) <= rows) return all;
+  for (let n = widths.length - 1; n > 0; n--) {
+    const idx = picked >= n ? [...all.slice(0, n), picked] : all.slice(0, n);
+    if (rowsOf([...idx.map((i) => widths[i]), more]) <= rows) return idx;
+  }
+  return picked > 0 ? [0, picked] : [0];
+}
+
 /** The cards of those days (All, or one animal), newest first, as the day panel has them (dayCards). */
 export function recentCards(s: Season, days: string[], group: 'all' | string): DayCard[] {
   return days.flatMap((d) => (byDay(s).has(d) ? dayCards(s, d, group).reverse() : []));
@@ -367,13 +399,13 @@ export function daysBetween(from: string, to: string): string[] {
 }
 
 /**
- * A range's first and last day. The whole season runs from the log's first day to today (or its last day, if later);
- * a custom range is kept inside that, its days in order (swapped if the start is after the end).
+ * A range's first and last day. The whole season runs from its first day (season: the server's; or the log's first day,
+ * if later or the server is older) to today (or its last day, if later); a custom range is kept inside the log, its days in order (swapped if the start is after the end).
  */
-export function rangeSpan(r: SeasonRange, today: string, first: string | null, last: string | null, custom?: { from?: string; to?: string }): { from: string; to: string } {
+export function rangeSpan(r: SeasonRange, today: string, first: string | null, last: string | null, custom?: { from?: string; to?: string }, season?: string | null): { from: string; to: string } {
   const end = last && last > today ? last : today;
   const start = first && first < end ? first : end;
-  if (r === 'season') return { from: start, to: end };
+  if (r === 'season') return { from: season && season > start && season <= end ? season : start, to: end };
   if (r === 'custom') {
     let f = isDayStr(custom?.from) ? custom!.from! : lastDays(today, RECENT_DAYS)[RECENT_DAYS - 1];
     let t = isDayStr(custom?.to) ? custom!.to! : today;
@@ -431,6 +463,8 @@ export function fmtClock(ts: string): string {
 /** An animal's name as a plain lowercase word, as the web page has it (app.js nounOf): "Buck", "Any deer" → "deer". */
 export const nounOf = (name: string) => name.replace(/\s*\(.*\)$/, '').replace(/^Any /, '').toLowerCase();
 /** The plural, as the web page has it (app.js nouns): deer stay deer, "raccoon" → "raccoons", "turkey" → "turkeys". */
+/** An animal's name inside a sentence ("7 doe visits", "No doe on this day"). Deer whose sex isn't known never read as all deer. */
+export const animalWord = (name: string) => (/^deer \(sex unknown\)$/i.test(name.trim()) ? 'unknown-sex deer' : nounOf(name));
 export const nouns = (w: string) =>
   /(deer|elk|moose|sheep)$/.test(w) ? w : /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
 /** " · 7 raccoons at once" when several were seen together (app.js atOnce); nothing for one. */
@@ -483,21 +517,26 @@ export function dayCaption(o: {
   const day = fmtDay(o.day);
   const title = `${o.photos ? 'Photos from ' : 'Visits on '}${day}${o.today ? ' (today)' : ''}`;
   const noPhotos = o.photos ? '' : o.needApp ? WEB_PHOTOS_NOTE : 'Photos aren’t shared with this key.';
+  const NOTHING = 'The cameras may have been running but caught no animals, or that day’s photos haven’t been added yet.';
   const pick = `Tap any day on the calendar to see its ${what}.`;
   const why =
-    o.auto === 'today' ? `Today is picked to start. ${pick}` : o.auto === 'latest' ? `Picked to start: the latest day ${o.month ? `in ${o.month} ` : ''}with ${what}. ${pick}` : '';
+    o.auto === 'today' ? `Today is picked to start. ${pick}` : o.auto === 'latest' ? `Picked to start: the latest day ${o.month ? `in ${o.month} ` : ''}with ${o.all ? '' : `${animalWord(o.name)} `}${what}. ${pick}` : '';
   // under All, the deer visits first, then the rest, adding up to All: "3 deer visits · 1 other animal visit"
   const allHead = () =>
     o.deer == null
       ? `${visits(o.n)}, all animals`
       : `${o.deer ? `${o.deer} deer visit${o.deer === 1 ? '' : 's'}` : 'No deer visits'}${o.others ? ` · ${o.others} other animal visit${o.others === 1 ? '' : 's'}` : ''}`;
   if (o.n) return { title, head: o.all ? allHead() : `${o.name} · ${visits(o.n)}`, note: join(why, noPhotos) };
-  if (o.others)
-    return { title, head: `No ${o.name.toLowerCase()} ${what} found for ${day}`, note: join(`Other animals were spotted that day: pick All or one of them above to see their ${what}.`, noPhotos) };
+  if (!o.all)
+    return {
+      title,
+      head: `No ${animalWord(o.name)} on this day`,
+      note: join(o.others ? 'Other animals were spotted that day.' : NOTHING, noPhotos),
+    };
   return {
     title,
     head: `No ${o.photos ? 'animal photos' : 'visits'} found for ${day}`,
-    note: join('The cameras may have been running but caught no animals, or that day’s photos haven’t been added yet.', noPhotos),
+    note: join(NOTHING, noPhotos),
   };
 }
 
@@ -557,11 +596,11 @@ export function serverToday(tz: string | null | undefined, now = new Date()): st
 }
 
 /** Every animal's visits per day, counted as the day's All (dayUnits: a buck and a doe that came together once), and how many have a photo this key may open. */
-export function dayCounts(s: Season): { visits: Record<string, number>; photos: Record<string, number> } {
+export function dayCounts(s: Season, group: 'all' | string = 'all'): { visits: Record<string, number>; photos: Record<string, number> } {
   const visits: Record<string, number> = {},
     photos: Record<string, number> = {};
   for (const d of byDay(s).keys()) {
-    const u = dayUnits(s, d);
+    const u = dayCards(s, d, group);
     if (!u.length) continue;
     visits[d] = u.length;
     const p = u.filter((c) => c.photo != null).length;

@@ -932,6 +932,21 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
     padding-inline: 8px;
   }
 }
+/* large text: the title keeps its room, and Server goes under Upload when they don't fit beside it */
+.two-actions :deep(ion-buttons[slot='end']) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+}
+.two-actions :deep(ion-toolbar::part(content)) {
+  min-width: min-content;
+}
+.two-actions :deep(ion-title) {
+  min-width: calc(min(4.4em, 28.2vw) + 16px);
+}
+.two-actions :deep(.page-title) {
+  font-size: min(1em, 6.4vw);
+}
 @media (max-width: 359px) {
   .upload-btn {
     padding: 0 11px;
@@ -1020,7 +1035,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   width: 100%;
   padding: 0 8px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-card);
   color: var(--ch-ink);
   font: inherit;
@@ -1063,7 +1078,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 }
 .bad {
   background: var(--ch-danger-soft);
-  color: var(--ch-danger);
+  color: var(--ch-danger-ink);
 }
 .loading {
   display: flex;
@@ -1255,7 +1270,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 .note-line {
   margin: 0;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 1.38;
 }
 .foot {
   margin: 16px;

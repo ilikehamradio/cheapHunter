@@ -4,6 +4,8 @@
   --ch-ink: #1d211c;
   --ch-sub: #5d655b;
   --ch-line: #dedbd2;
+  /* the edge of a box you type in or pick from: 3:1 against the page and a card */
+  --ch-field: #868a80;
   --ch-brand: #2f5d3a;
   /* brand-colored text and icons on cards (a lighter green in dark mode, for contrast) */
   --ch-brand-ink: #2f5d3a;
@@ -17,6 +19,9 @@
   --ch-control: #e7e5dd;
   --ch-switch-off: #c9c6bc;
   --ch-danger-soft: #fbeaea;
+  /* red words on a --ch-danger-soft panel */
+  --ch-danger-ink: #c62828;
+  --ch-star: #9a6400;
   /* small labels floating over the map */
   --ch-float: rgba(255, 255, 255, 0.92);
   /* behind Android's 2/3-button navigation bar */
@@ -49,6 +54,7 @@ html.ion-palette-dark.ios {
   --ch-ink: #e5e8e2;
   --ch-sub: #a5ada2;
   --ch-line: #353b34;
+  --ch-field: #757c72;
   /* button fills: dark enough for white text (5.7:1); text on cards uses --ch-brand-ink (6.9:1 on the card) */
   --ch-brand: #3d7149;
   --ch-brand-ink: #8cc799;
@@ -58,6 +64,8 @@ html.ion-palette-dark.ios {
   --ch-control: #2f352f;
   --ch-switch-off: #4a5149;
   --ch-danger-soft: #3a2222;
+  --ch-danger-ink: #ff8a80;
+  --ch-star: #f9a825;
   --ch-float: rgba(30, 34, 30, 0.92);
   --ch-nav-scrim: rgba(18, 21, 18, 0.75);
   --ch-status-scrim: rgba(18, 21, 18, 0.94);
@@ -96,12 +104,16 @@ body {
   width: 100%;
   box-sizing: border-box;
   background: var(--ch-card);
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 15px;
   color: var(--ch-ink);
   font-family: inherit;
+}
+::placeholder {
+  color: var(--ch-sub);
+  opacity: 1;
 }
 .ch-input:focus {
   outline: 2px solid var(--ch-brand);

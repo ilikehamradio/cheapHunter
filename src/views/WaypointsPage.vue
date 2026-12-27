@@ -152,7 +152,7 @@ function show(w: Waypoint) {
   padding: 0 12px;
   min-height: 48px;
   border-radius: 12px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-card);
 }
 .q {

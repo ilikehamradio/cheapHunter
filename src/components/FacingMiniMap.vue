@@ -214,11 +214,11 @@ defineExpose({ startMove, endMove, moving });
   gap: 8px;
   z-index: 3;
 }
+/* at the right, clear of Move at the left however large the text is */
 .unset {
   position: absolute;
-  left: 50%;
+  right: 8px;
   top: 14px;
-  transform: translateX(-50%);
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
   font-size: 13px;
