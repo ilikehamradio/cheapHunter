@@ -67,7 +67,7 @@ async function loadVisit() {
     keep = id.value;
   if (!v || !several.value || (v.photos && !v.partial)) return;
   loadingVisit.value = true;
-  const got = await getVisitPhotos(v.card).catch(() => []);
+  const got = await getVisitPhotos(v.card, v.photos?.[0]).catch(() => []);
   if (v.photos && !v.partial) return; // asked for twice (another visit and back): the first answer is on screen
   const i = got.findIndex((p) => p.id === keep);
   v.partial = i < 0;
@@ -305,8 +305,8 @@ defineExpose({ urls });
       </button>
       <div v-if="!fixing && !offering" class="cap">
         <template v-if="photo && visit && !visit.partial">
-          <b data-test="viewer-count">Photo {{ (at + 1).toLocaleString() }} of {{ steps.n.toLocaleString() }}</b> · {{ fmtClock(photo.ts) }} · <span data-test="viewer-words">{{ words }}</span>
-          <div class="hint">{{ fmtDay(photo.ts.slice(0, 10)) }} · {{ cameras?.[photo.camera] ?? photo.camera }}</div>
+          <b data-test="viewer-count">Photo {{ (at + 1).toLocaleString() }} of {{ steps.n.toLocaleString() }}</b><template v-if="photo.ts"> · {{ fmtClock(photo.ts) }}</template> · <span data-test="viewer-words">{{ words }}</span>
+          <div class="hint">{{ photo.ts ? `${fmtDay(photo.ts.slice(0, 10))} · ` : '' }}{{ cameras?.[photo.camera] ?? photo.camera }}</div>
           <VisitStrip :photos="visit.photos!" :at="at" :urls="thumbs" @go="(i) => (at = i)" />
         </template>
         <template v-else>
@@ -417,7 +417,7 @@ defineExpose({ urls });
 }
 .count {
   font-size: 13px;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.72);
   padding: 3px 9px;
   border-radius: 12px;
 }
@@ -427,7 +427,8 @@ defineExpose({ urls });
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  background: rgba(0, 0, 0, 0.5);
+  /* dark enough for the words over a bright photo (4.5:1 on white) */
+  background: rgba(0, 0, 0, 0.72);
   border-radius: 22px;
 }
 .visits button {
@@ -443,7 +444,7 @@ defineExpose({ urls });
 .nav {
   pointer-events: auto;
   border: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.72);
   border-radius: 22px;
   padding: 6px;
   display: flex;
@@ -464,13 +465,14 @@ defineExpose({ urls });
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 10px 14px calc(env(safe-area-inset-bottom) + 14px);
+  padding: 18px 14px calc(env(safe-area-inset-bottom) + 14px);
   font-size: 13px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  /* dark before the first line starts: the words read over snow, too */
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.78) 18px);
   pointer-events: none;
 }
 .hint {
-  color: #aaa;
+  color: #c4c8c1;
 }
 .others {
   margin-top: 8px;

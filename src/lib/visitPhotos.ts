@@ -7,7 +7,7 @@
  */
 import { apiGet } from './forecastServer';
 import { nounOf, nouns, DEER_KINDS, type DayCard, type Season, type SeasonVisit } from './serverPhotos';
-import type { FixPick } from './fixAnimal';
+import { lookFix, type FixPick } from './fixAnimal';
 
 /** One animal in a photo. name: as just picked by the owner (the season log may not have that animal yet). */
 export type PhotoLabel = { label: string; count: number; confidence: number; checked: boolean; name?: string };
@@ -35,11 +35,11 @@ const isTs = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-
 /** The labels a Season log group stands for ("label:any": an animal that is itself named "any"). */
 export const groupLabels = (g: string): string[] => (g === 'deer_all' ? DEER_KINDS : [g.startsWith('label:') ? g.slice(6) : g]);
 
-/** The server's sightings as photos, oldest first, one per photo; labels: only these animals. Junk rows are left out. */
-export function normalizeVisitPhotos(rows: unknown, labels: string[]): VisitPhoto[] {
+/** The server's sightings as photos, oldest first, one per photo; labels: only these animals (null: any). Junk rows are left out. */
+export function normalizeVisitPhotos(rows: unknown, labels: string[] | null): VisitPhoto[] {
   const by = new Map<number, VisitPhoto>();
   for (const r of (Array.isArray(rows) ? rows : []) as any[]) {
-    if (!r || !Number.isInteger(r.photo_id) || r.photo_id <= 0 || !isTs(r.ts) || typeof r.label !== 'string' || !labels.includes(r.label)) continue;
+    if (!r || !Number.isInteger(r.photo_id) || r.photo_id <= 0 || !isTs(r.ts) || typeof r.label !== 'string' || !r.label || (labels && !labels.includes(r.label))) continue;
     let p = by.get(r.photo_id);
     if (!p) by.set(r.photo_id, (p = { id: r.photo_id, ts: r.ts, camera: typeof r.camera === 'string' ? r.camera : '', labels: [] }));
     if (p.labels.some((x) => x.label === r.label)) continue;
@@ -50,16 +50,27 @@ export function normalizeVisitPhotos(rows: unknown, labels: string[]): VisitPhot
       checked: typeof r.id_source === 'string' && !GUESSES.includes(r.id_source),
     });
   }
-  return [...by.values()].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id - b.id));
+  return [...by.values()].sort(byTime);
 }
+const byTime = (a: VisitPhoto, b: VisitPhoto) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id - b.id);
 
 /** A second later, as the server writes times (no zone): its lists end before their "to". */
 const nextSecond = (ts: string) => new Date(Date.parse(`${ts}Z`) + 1000).toISOString().slice(0, 19);
 
-/** A card's photos, oldest first. */
-export async function getVisitPhotos(c: Pick<DayCard, 'start' | 'end' | 'cameras' | 'group'>): Promise<VisitPhoto[]> {
+/**
+ * A card's photos, oldest first. own: the card's own photo, on screen alone since the list couldn't be had. One fixed
+ * meanwhile stays in the list with what was picked: the server has it as another animal now, or as none.
+ */
+export async function getVisitPhotos(c: Pick<DayCard, 'start' | 'end' | 'cameras' | 'group'>, own?: VisitPhoto): Promise<VisitPhoto[]> {
   const q = new URLSearchParams({ from: c.start, to: nextSecond(c.end), cameras: c.cameras.join(','), limit: '10000' });
-  return normalizeVisitPhotos(await apiGet(`/sightings?${q}`), groupLabels(c.group));
+  const rows = await apiGet(`/sightings?${q}`);
+  const photos = normalizeVisitPhotos(rows, groupLabels(c.group));
+  if (!own || own.now === undefined || !Array.isArray(rows)) return photos;
+  const listed = normalizeVisitPhotos(rows, null).find((p) => p.id === own.id);
+  // "Not an animal": in no list any more, so its time is asked for
+  const ts = listed?.ts ?? (own.ts || (await lookFix(own.correction ? { correction_id: own.correction } : { photo_id: own.id }).catch(() => null))?.start || '');
+  Object.assign(own, { ts, camera: listed?.camera || own.camera });
+  return [...photos.filter((p) => p.id !== own.id), own].sort(byTime);
 }
 
 /** The card's own photo alone, when the visit's list can't be had: its animals as the card has them. */

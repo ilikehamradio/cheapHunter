@@ -56,7 +56,7 @@ onBeforeUnmount(() => {
         type="button"
         class="tiny"
         :style="{ left: `${(range[0] + i) * STEP}px` }"
-        :aria-label="`Photo ${range[0] + i + 1} of ${photos.length}, ${fmtClock(p.ts)}`"
+        :aria-label="`Photo ${range[0] + i + 1} of ${photos.length}${p.ts ? `, ${fmtClock(p.ts)}` : ''}`"
         :aria-current="range[0] + i === at || undefined"
         @click="emit('go', range[0] + i)"
         @contextmenu.prevent

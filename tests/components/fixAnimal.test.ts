@@ -1029,6 +1029,40 @@ describe('every photo of a visit', () => {
     expect(w.exists()).toBe(true);
   });
 
+  // the list fails, the owner fixes the photo on screen, then Try again: the server's list has it as another animal, or
+  // (Not an animal) not at all
+  test.each([
+    ['turkey', 'Turkey', () => [...NIGHT().filter((r) => r.photo_id !== 33), row(33, 19, 1, 'turkey')], 'Checked by you: turkey', 'Photo 3 of 5', '12:19 AM'],
+    ['buck', 'Buck', () => [...NIGHT().filter((r) => r.photo_id !== 33), row(33, 19, 1, 'buck')], 'Checked by you: buck', 'Photo 3 of 5', '12:19 AM'],
+    ['none', 'Not an animal', () => NIGHT().filter((r) => r.photo_id !== 33), 'Checked by you: no animal', 'Photo 3 of 5', '12:19 AM'],
+    ['none', 'Not an animal', () => [], 'Checked by you: no animal', 'Photo 1 of 1', '12:19 AM'],
+  ])('the list fails, the photo is fixed to %s, then Try again: the whole visit is there', async (label, _name, after, words, n, time) => {
+    night();
+    fix.look = (t) => ({ photos: 1, start: at(19), end: at(19), boxes: 1, most: 1, labels: [{ label: 'doe', name: 'Doe' }], now: 'doe', others: [], t });
+    fix.sightings = null;
+    await openNight();
+    await tap('[data-test="viewer-wrong"]');
+    await tap(`[data-test="viewer-fix"] [data-label="${label}"]`);
+    expect($('[data-test="viewer-partial"]')).not.toBeNull();
+    fix.sightings = after();
+    await tap('[data-test="viewer-visit-retry"]');
+    expect($('[data-test="viewer-partial"]')).toBeNull();
+    expect(count()).toBe(n);
+    expect($('[data-test="viewer-words"]')!.textContent).toBe(words);
+    expect($('[data-test="viewer"]')!.textContent).toContain(time);
+  });
+
+  test('fixed, and still no list: the card’s photo with its fix, and Try again', async () => {
+    night();
+    fix.sightings = null;
+    await openNight();
+    await tap('[data-test="viewer-wrong"]');
+    await tap('[data-test="viewer-fix"] [data-label="turkey"]');
+    await tap('[data-test="viewer-visit-retry"]');
+    expect($('[data-test="viewer-partial"]')!.textContent).toContain('Try again');
+    expect($('[data-test="viewer"]')!.textContent).toContain('Checked by you: turkey');
+  });
+
   test('a share key with photos: only the photos the server gave an id; no Wrong animal?', async () => {
     night(4);
     fix.sightings = NIGHT().map((r) => (r.photo_id === 34 ? { ...r, photo_id: null } : r));

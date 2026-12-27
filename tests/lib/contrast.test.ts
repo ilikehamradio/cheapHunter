@@ -85,3 +85,26 @@ describe('Forecast header with large text', () => {
     expect(buttons).not.toContain('max-width');
   });
 });
+
+describe('the photo viewer, over a white photo (the hardest one to read on)', () => {
+  const css = readFileSync('src/components/PhotoViewer.vue', 'utf8');
+  const rule = (sel: string) => css.slice(css.indexOf(`\n${sel} {`), css.indexOf('}', css.indexOf(`\n${sel} {`)));
+  /** The gray that a see-through black makes of white. */
+  const onWhite = (b: string) => {
+    const a = Number(/rgba\(0, 0, 0, ([\d.]+)\)/.exec(b)![1]);
+    return `#${Math.round(255 * (1 - a)).toString(16).padStart(2, '0').repeat(3)}`;
+  };
+  test.each([
+    ['.count', '#eeeeee'],
+    ['.visits', '#eeeeee'],
+    ['.x,\n.nav', '#ffffff'],
+    ['.cap', '#eeeeee'],
+    ['.cap', /\n\.hint \{\s+color: (#\w{6})/.exec(css)![1]],
+  ])('%s', (sel, color) => {
+    expect(ratio(color, onWhite(rule(sel)))).toBeGreaterThanOrEqual(4.5);
+  });
+  test('the dark behind the caption is full before its first line', () => {
+    const pad = Number(/padding: (\d+)px/.exec(rule('.cap'))![1]);
+    expect(Number(/0\.\d+\) (\d+)px\)/.exec(rule('.cap'))![1])).toBeLessThanOrEqual(pad);
+  });
+});
