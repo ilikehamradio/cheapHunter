@@ -210,7 +210,7 @@ const featureSub = (f: LandHit) =>
   padding: 0 12px;
   background: var(--ch-card);
   border-radius: 12px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
 }
 /* the field shows it has the keyboard (the input itself draws no outline) */
 .bar:focus-within {

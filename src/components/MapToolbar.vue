@@ -43,6 +43,8 @@ const router = useIonRouter();
   display: flex;
   justify-content: space-around;
   gap: 2px;
+  /* large text: two rows of buttons, every name whole */
+  flex-wrap: wrap;
   background: var(--ch-dark);
   margin: 0 8px;
   border-radius: 16px;
@@ -53,8 +55,8 @@ const router = useIonRouter();
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: min-content;
   min-height: 52px;
   justify-content: center;
   padding: 0 1px;
@@ -70,8 +72,6 @@ const router = useIonRouter();
   display: block;
   max-width: 100%;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
 }
 /* the red dot of "Record", the size of the other icons */
 .rec-icon {

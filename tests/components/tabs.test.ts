@@ -79,11 +79,13 @@ describe('map toolbar', () => {
     expect(pushed).toEqual(['/tracks']);
   });
 
-  test('each label is on one line and clipped to its own button, so labels never run together at 320 px', () => {
+  test('each label is whole and on one line: buttons too wide to fit (large text) go to a second row, so labels never run together or get cut', () => {
     const css = readFileSync(join(__dirname, '../../src/components/MapToolbar.vue'), 'utf8');
     const lbl = css.slice(css.indexOf('.lbl {'), css.indexOf('}', css.indexOf('.lbl {')));
     expect(lbl).toContain('white-space: nowrap');
-    expect(lbl).toContain('overflow: hidden');
+    expect(lbl).not.toContain('overflow: hidden');
+    expect(css).toMatch(/\.toolbar \{[^}]*flex-wrap: wrap/);
+    expect(css).toMatch(/\.tool \{[^}]*min-width: min-content/);
     expect(css).toMatch(/\.toolbar \{[^}]*gap: 2px/);
     expect(css).toMatch(/@media \(max-width: 359px\)[^@]*\.tool \+ \.tool \{\s*box-shadow/);
   });

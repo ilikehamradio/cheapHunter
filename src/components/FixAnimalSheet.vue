@@ -326,7 +326,7 @@ h3 {
   min-width: 64px;
   font: inherit;
   border-radius: 8px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-control);
   color: var(--ch-ink);
 }

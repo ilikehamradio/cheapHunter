@@ -399,7 +399,7 @@ function scentHere() {
             <button class="thumb-x" :aria-label="`Remove photo ${i + 1}`" @click="removePhoto(i)"><MdiIcon name="close" :size="16" color="#fff" /></button>
           </div>
         </div>
-        <div style="display: flex; gap: 8px; padding: 12px">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 12px">
           <UiButton style="flex: 1" title="Camera" kind="secondary" icon="camera-outline" @click="addPhoto(true)" />
           <UiButton style="flex: 1" title="Library" kind="secondary" icon="image-outline" @click="addPhoto(false)" />
         </div>
@@ -585,10 +585,10 @@ function scentHere() {
   font-size: 13px;
   color: var(--ch-danger);
 }
-/* three across, labels that wrap to two lines: full words, nothing clipped (no ellipsis, normal line height) */
+/* three across (two with large text), labels that wrap to two lines: full words, nothing clipped */
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(max(30%, 8ch), 1fr));
   gap: 2px;
   padding: 6px;
 }
@@ -610,6 +610,7 @@ function scentHere() {
 }
 .cell span {
   text-align: center;
+  hyphens: auto;
   overflow-wrap: break-word;
   max-width: 100%;
 }

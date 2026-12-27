@@ -17,7 +17,7 @@ defineProps<{ title: string; noPadBottom?: boolean; onBack?: () => void }>();
           <button v-if="onBack" class="page-back" aria-label="Back" data-test="page-back" @click="onBack()"><MdiIcon name="arrow-left" :size="24" /></button>
           <ion-back-button v-else default-href="/" text="" />
         </ion-buttons>
-        <ion-title>{{ title }}</ion-title>
+        <ion-title><span class="page-title">{{ title }}</span></ion-title>
         <ion-buttons slot="end">
           <slot name="actions" />
         </ion-buttons>
@@ -34,6 +34,12 @@ defineProps<{ title: string; noPadBottom?: boolean; onBack?: () => void }>();
 </template>
 
 <style scoped>
+/* a long title, or large text, takes a second line instead of ending in "…" */
+.page-title {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
 .page-back {
   width: 48px;
   height: 48px;

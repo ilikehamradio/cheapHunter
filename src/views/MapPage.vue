@@ -2020,6 +2020,7 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 /* no signal: tap for the downloaded areas */
 .offline {
+  max-width: calc(100vw - 90px); /* clear of the map buttons on the right */
   background: #455a64;
   gap: 6px;
 }

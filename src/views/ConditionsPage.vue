@@ -268,7 +268,7 @@ function scentCone() {
   line-height: 1.4;
 }
 .stars {
-  color: #f9a825;
+  color: var(--ch-star);
   font-size: 15px;
 }
 </style>
