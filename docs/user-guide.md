@@ -2366,7 +2366,7 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ![Doe picked under Animals spotted: each day's number counts does only, with a 0 on days without one, and the line above the calendar says how many days they came](images/forecast-season-animal.webp)
 
-![The visits from one day: how long the cameras ran, the weather, sun and moon, the visits by hour, Animals spotted with All picked, the heading in deer visits and other animal visits, and visit cards with times and cameras](images/forecast-season-day.webp)
+![The visits from one day: how long the cameras ran, the weather, sun and moon, the visits by hour, the heading in deer visits, and a visit card with its time and camera](images/forecast-season-day.webp)
 
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").
