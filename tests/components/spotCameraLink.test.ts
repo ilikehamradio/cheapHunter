@@ -304,6 +304,22 @@ describe('admin access key', () => {
     expect(await (await getDb()).first('SELECT server_camera, server_id FROM waypoints')).toEqual({ server_camera: 'cam-a', server_id: 'forecast.example.com' });
   });
 
+  test('a newer server: how often it came by time of day at this camera, nothing predicted', async () => {
+    const part = (a: string, b: string, hits: number) => ({ start: `${TOMORROW}T${a}:00`, end: `${TOMORROW}T${b}:00`, hits, days: 18, pct: 39, low: 20, high: 55 });
+    deerExtra = { show_pct: true, windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.3, pct: 31, ratio: 2.6 }], odds: { morning: part('06:30', '08:30', 7), midday: null, evening: part('15:00', '17:00', 1) } };
+    try {
+      await cameraSpot();
+      const w = await open('cam-spot');
+      await w.find('[data-test=camlink-suggest-yes]').trigger('click');
+      await settle();
+      expect(w.findAll('[data-test=camlink-count]').map((x) => x.text().replace(/\s/g, ' '))).toEqual(['Morning, 6:30–8:30 AM: 7 of 18 mornings', 'Evening, 3–5 PM: 1 of 18 evenings']);
+      expect(w.find('[data-test=camlink-sits]').text()).not.toMatch(/%|best sit/);
+      w.unmount();
+    } finally {
+      deerExtra = {};
+    }
+  });
+
   test("the next best sit: the server's own % and ratio; none while it isn't reliable yet", async () => {
     deerExtra = { show_pct: true, windows: [{ start: `${TOMORROW}T16:00:00`, end: `${TOMORROW}T18:00:00`, p: 0.3, pct: 31, ratio: 2.6 }] };
     try {

@@ -991,3 +991,16 @@ describe('ranges', () => {
     expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 3 – Nov 16 · All cameras');
   });
 });
+
+test('opened for one day (a line of the Forecast screen’s chart): that day on the calendar; junk or a future day: as usual', async () => {
+  await pair(manualPairing(URL_, 'test-token'));
+  route.query = { day: '2026-11-14' };
+  const w = await show(ForecastSeasonPage);
+  expect(w.text()).toMatch(/Sat, Nov 14/);
+  expect(w.text()).toContain('Turkey');
+  for (const day of ['soon', '2999-01-01']) {
+    route.query = { day };
+    const x = await show(ForecastSeasonPage);
+    expect(x.text()).not.toMatch(/Visits on Sat, Nov 14/);
+  }
+});

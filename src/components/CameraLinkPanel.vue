@@ -11,6 +11,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { choose, confirmDialog, promptDialog, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
+import { hasFacts, partLines } from '../lib/deerTimes';
 import { effectiveFov, facingLabel } from '../lib/facing';
 import {
   ACTIVITY_NOTICE, animalOrder, bestWindows, cachedForecast, canSeeActivity, explainError, fmtWindow, forecastServer,
@@ -70,8 +71,8 @@ const sits = computed(() => {
   if (!f) return [];
   return animalOrder(f)
     .slice(0, 3)
-    .map((a) => ({ key: a, name: f.animals[a].name, usual: f.animals[a].usual, showPct: f.animals[a].show_pct, next: upcomingWindows(bestWindows(f, a))[0] }))
-    .filter((x) => x.next || typeof x.usual === 'number');
+    .map((a) => ({ key: a, name: f.animals[a].name, counts: hasFacts(f.animals[a]) ? partLines(f.animals[a].odds) : null, usual: f.animals[a].usual, showPct: f.animals[a].show_pct, next: upcomingWindows(bestWindows(f, a))[0] }))
+    .filter((x) => (x.counts ? x.counts.length : x.next || typeof x.usual === 'number'));
 });
 type Sit = (typeof sits.value)[number];
 /** The next best sit's % as shown: the server's own (windowPct), none while its check hasn't found them reliable. */
@@ -333,11 +334,15 @@ async function useServers() {
       <p v-if="err" class="note warn" data-test="camlink-error">{{ err }}{{ stale && fc ? ' Showing the last saved forecast.' : '' }}</p>
 
       <div class="block">
-        <div class="head">Forecast at this camera</div>
+        <div class="head">{{ sits.some((s) => s.counts) ? 'Lately at this camera' : 'Forecast at this camera' }}</div>
         <div v-if="sits.length" class="sits" data-test="camlink-sits">
           <div v-for="s in sits" :key="s.key" class="sit">
             <div class="animal">{{ s.name }}</div>
-            <div v-if="s.next" class="when">
+            <!-- a newer server: plain counts by time of day, nothing predicted -->
+            <template v-if="s.counts">
+              <div v-for="p in s.counts" :key="p.id" class="when" data-test="camlink-count">{{ p.name }}, {{ p.time }}: <b>{{ p.count }}</b></div>
+            </template>
+            <div v-else-if="s.next" class="when">
               Next best sit: {{ fmtWindow(s.next).day }}, {{ fmtWindow(s.next).time }} ·
               <!-- the server's own % first (none while it isn't reliable yet: "not enough data yet"), then how it
                    compares with usual, as on the best-sit cards -->
@@ -350,7 +355,7 @@ async function useServers() {
         </div>
         <div v-else-if="!loading" class="muted small">No forecast for this camera yet.</div>
         <p v-if="sits.length" class="note small" data-test="camlink-forecast-note">
-          A guess from your own camera history and the weather, not a promise. Shooting hours are approximate: check your state's regulations.
+          {{ sits.some((s) => s.counts) ? "Counted from this camera's photos. A guide, not a promise." : 'A guess from your own camera history and the weather, not a promise.' }} Shooting hours are approximate: check your state's regulations.
           <WeatherCredit source="open-meteo" />, via your server.
         </p>
       </div>
