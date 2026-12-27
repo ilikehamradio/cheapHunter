@@ -1670,7 +1670,7 @@ function fly(t: typeof mapBus.flyTarget) {
               <button
                 class="pill coord"
                 :class="coordSrc"
-                :aria-label="`${SOURCE_CAPTION[coordSrc]}: ${pillText}. Share, copy or put on a photo`"
+                :aria-label="`${SOURCE_CAPTION[coordSrc]} ${pillText}. Share, copy or put on a photo`"
                 data-test="coord-pill"
                 @click="coordMenu"
               >
@@ -2163,7 +2163,7 @@ function fly(t: typeof mapBus.flyTarget) {
 .fab-label {
   font-size: 11px;
   font-weight: 700;
-  line-height: 14px;
+  line-height: 1.27;
   padding: 0 5px;
   border-radius: 7px;
   color: #fff;

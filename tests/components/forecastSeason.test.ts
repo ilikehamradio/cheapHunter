@@ -206,8 +206,11 @@ describe('admin', () => {
     expect(badges.map((b) => b.text())).toEqual(['Very likely buck', 'Maybe turkey', 'Checked by you']);
     expect(badges[0].attributes('title')).toBe('The computer’s guess: 91% sure');
     expect(badges[2].attributes('title')).toBeUndefined();
-    expect(shots[0].attributes('aria-label')).toContain('Very likely buck (The computer’s guess: 91% sure)');
-    expect(shots[2].attributes('aria-label')).toContain('Doe, Checked by you, ');
+    // the screen-reader label starts with the words on the card, in their order (voice control: "tap Very likely buck")
+    expect(shots[0].attributes('aria-label')).toMatch(/^Very likely buck, Buck · 6:40 AM–6:52 AM, /);
+    expect(shots[0].attributes('aria-label')).toContain('(The computer’s guess: 91% sure), open the photo');
+    expect(shots[2].attributes('aria-label')).toMatch(/^Checked by you, Doe · /);
+    expect(shots[2].attributes('aria-label')).not.toContain('guess');
     for (const s of shots) expect(s.text()).not.toMatch(/%|AI guess|Confirmed/);
     expect(shots[1].text()).toContain('Ridge');
     await flushPromises();
@@ -773,7 +776,7 @@ describe('Last 14 days (it took over Recent activity)', () => {
     await w.get('[data-test="recent-more"]').trigger('click');
     await flushPromises();
     const see = w.findAll('[data-test="recent-see-day"]');
-    expect(see[1].attributes('aria-label')).toBe('See Sat, Nov 14 on the calendar');
+    expect(see[1].attributes('aria-label')).toBe('See this day, Sat, Nov 14, on the calendar'); // starts with the words shown
     await see[1].trigger('click');
     for (let i = 0; i < 4; i++) await flushPromises();
     expect(w.find('[data-test="recent"]').exists()).toBe(false);

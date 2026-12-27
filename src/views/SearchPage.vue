@@ -123,6 +123,7 @@ const featureSub = (f: LandHit) =>
             autocomplete="off"
             autocorrect="off"
             placeholder="Place, parcel ID, spot or lat, lon"
+            aria-label="Search for a place, parcel ID, spot or coordinates"
             data-test="search-input"
             @keydown.enter.prevent="onEnter"
           />
@@ -210,6 +211,11 @@ const featureSub = (f: LandHit) =>
   background: var(--ch-card);
   border-radius: 12px;
   border: 1px solid var(--ch-line);
+}
+/* the field shows it has the keyboard (the input itself draws no outline) */
+.bar:focus-within {
+  outline: 2px solid var(--ch-brand);
+  outline-offset: -1px;
 }
 .q {
   flex: 1;
