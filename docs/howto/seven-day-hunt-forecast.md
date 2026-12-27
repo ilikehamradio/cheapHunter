@@ -13,5 +13,5 @@ disclaimers: forecast-limits, weather-credit
 
 ![The Next 7 days with a star rating for each day](../images/conditions-week.webp)
 
-The stars rate the solunar outlook (majors and minors near dawn or dusk, and the moon phase), not the weather: a guide, not a promise. For your own cameras' odds, see
+The stars rate the solunar outlook (majors and minors near dawn or dusk, and the moon phase), not the weather: a guide, not a promise. For what your own cameras saw, see
 [Read the trail-cam forecast](read-the-forecast.md).

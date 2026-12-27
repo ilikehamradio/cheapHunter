@@ -1,6 +1,6 @@
 ---
 title: Link a camera spot to your forecast server
-summary: On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows that camera's odds and visits.
+summary: On a Trail Camera spot, tap Link to forecast camera and pick the camera; the spot then shows how often each animal came there, and its visits.
 keywords: link, forecast camera, trail camera, server, camera link, picker, odds
 synonyms: connect my camera spot, link camera to forecast, which camera is this, camera on the map, tie spot to camera
 section: Trail cameras on your spots
