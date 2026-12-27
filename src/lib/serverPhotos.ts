@@ -60,6 +60,8 @@ export type Season = {
   /** The first and last day (YYYY-MM-DD) with a photo for this selection; null when there are none yet. */
   first: string | null;
   last: string | null;
+  /** The first day of this season (July 1, or your opening day if it's in spring); null from an older server. */
+  seasonStart?: string | null;
   /**
    * Per day, the hours the server counts as "camera likely on" (inside stretches with a photo at least every 3 days).
    * 0 marks a day with no photos for 3 days or more around it. The server's weather for the day is left out.
@@ -115,7 +117,7 @@ export function normalizeSeason(raw: any): Season {
   for (const [d, v] of Object.entries(raw.days && typeof raw.days === 'object' ? raw.days : {}))
     if (isDay(d) && Array.isArray(v)) covered[d] = num(v[0]) ?? 0;
   const first = isDay(raw.first) ? raw.first : null;
-  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, covered, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null };
+  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, seasonStart: isDay(raw.season_start) ? raw.season_start : null, covered, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null };
 }
 
 /** The season log for a selection, fetched only when asked. Not saved on the phone. */
@@ -357,13 +359,13 @@ export function daysBetween(from: string, to: string): string[] {
 }
 
 /**
- * A range's first and last day. The whole season runs from the log's first day to today (or its last day, if later);
- * a custom range is kept inside that, its days in order (swapped if the start is after the end).
+ * A range's first and last day. The whole season runs from its first day (season: the server's; or the log's first day,
+ * if later or the server is older) to today (or its last day, if later); a custom range is kept inside the log, its days in order (swapped if the start is after the end).
  */
-export function rangeSpan(r: SeasonRange, today: string, first: string | null, last: string | null, custom?: { from?: string; to?: string }): { from: string; to: string } {
+export function rangeSpan(r: SeasonRange, today: string, first: string | null, last: string | null, custom?: { from?: string; to?: string }, season?: string | null): { from: string; to: string } {
   const end = last && last > today ? last : today;
   const start = first && first < end ? first : end;
-  if (r === 'season') return { from: start, to: end };
+  if (r === 'season') return { from: season && season > start && season <= end ? season : start, to: end };
   if (r === 'custom') {
     let f = isDayStr(custom?.from) ? custom!.from! : lastDays(today, RECENT_DAYS)[RECENT_DAYS - 1];
     let t = isDayStr(custom?.to) ? custom!.to! : today;

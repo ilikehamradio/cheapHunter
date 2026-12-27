@@ -2280,8 +2280,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
    opens on **Last 14 days** every time.
-2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (from the first
-   photo to today) or **Custom**. The list changes at once.
+2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (a season runs
+   from July 1 to June 30) or **Custom**. The list changes at once.
 3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
    on the days you were looking at, and dates before the first photo or after today can't be picked.
 4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the

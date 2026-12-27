@@ -350,6 +350,14 @@ describe('the Season log ranges', () => {
     expect(rangeSpan('30', t, '2026-09-01', t)).toEqual({ from: '2026-10-18', to: t });
     expect(rangeSpan('season', t, '2025-09-01', t)).toEqual({ from: '2025-09-01', to: t });
     expect(rangeSpan('season', t, null, null)).toEqual({ from: t, to: t });
+    // the server's season start: used inside the log; an older server, a later or a too-early one changes nothing
+    expect(rangeSpan('season', t, '2025-09-01', t, undefined, '2026-07-01')).toEqual({ from: '2026-07-01', to: t });
+    expect(rangeSpan('season', t, '2026-09-01', t, undefined, '2026-07-01')).toEqual({ from: '2026-09-01', to: t });
+    expect(rangeSpan('season', t, '2025-09-01', t, undefined, '2027-07-01')).toEqual({ from: '2025-09-01', to: t });
+    expect(rangeSpan('season', t, '2025-09-01', t, undefined, null)).toEqual({ from: '2025-09-01', to: t });
+    expect(rangeSpan('custom', t, '2025-09-01', t, { from: '2025-10-01', to: '2025-10-05' }, '2026-07-01')).toEqual({ from: '2025-10-01', to: '2025-10-05' });
+    expect(normalizeSeason({ season_start: '2026-07-01' }).seasonStart).toBe('2026-07-01');
+    expect(normalizeSeason({ season_start: 'soon' }).seasonStart).toBe(null);
     // a photo stamped after today (a camera's clock ahead): the season runs to it
     expect(rangeSpan('season', t, '2026-09-01', '2026-11-18').to).toBe('2026-11-18');
     expect(rangeSpan('custom', t, '2026-09-01', t, { from: '2026-10-05', to: '2026-10-01' })).toEqual({ from: '2026-10-01', to: '2026-10-05' });

@@ -234,8 +234,8 @@ const caption = computed(() =>
 const camNames = (c: DayCard) => c.cameras.map((id) => season.value?.cameras[id] ?? id).join(' + ');
 
 // ---- the range view (Last 14 days to start)
-const span = computed(() => rangeSpan(rangeId.value, today.value, season.value?.first ?? null, season.value?.last ?? null, custom.value));
-const seasonSpan = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null));
+const span = computed(() => rangeSpan(rangeId.value, today.value, season.value?.first ?? null, season.value?.last ?? null, custom.value, season.value?.seasonStart));
+const seasonSpan = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null, undefined, season.value?.seasonStart));
 const recentDays = computed(() => daysBetween(span.value.from, span.value.to));
 const recentSpotted = computed(() => (season.value ? withPicked(spottedIn(season.value, recentDays.value), group.value, groupName.value) : []));
 const recentSum = computed(() => (season.value ? recentTotals(season.value, recentDays.value) : { all: 0, deer: null, others: 0 }));
