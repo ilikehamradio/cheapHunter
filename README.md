@@ -4,6 +4,11 @@ An offline hunting map built on **free public government data**:
 property lines, public land, topo/satellite basemaps, wind and sun/moon times. Everything you download stays on
 the phone and works with no cell signal.
 
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ilikehamradio/cheapHunter"><img src="docs/install/get-it-on-obtainium.png" height="60" alt="Get it on Obtainium"></a>
+
+**On Android**, with [Obtainium](https://github.com/ImranR98/Obtainium/releases/latest) already on your phone, tap the
+button, then **Install**. New to Obtainium, or on an iPhone? See [Install](#install).
+
 For private land the app keeps **lines only**: no owner names, addresses or values are stored or shown anywhere.
 To find out who owns a tract, each parcel has an **official record** button that opens the county's or state's own
 website in your browser.
@@ -101,7 +106,12 @@ public land, spots, offline areas, a map that turns with you, Weather. Compared 
 and open it. Android asks you to allow your browser to install apps: tap **Settings**, turn on
 **Allow from this source**, go back and tap **Install**. Open Obtainium; allow notifications so it can tell you about updates.
 
-**2. Add Cheap Hunter.** Tap **+ Add**. In **App source URL** enter
+**2. Add Cheap Hunter.** On your phone, tap this button:
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ilikehamradio/cheapHunter"><img src="docs/install/get-it-on-obtainium.png" height="50" alt="Get it on Obtainium"></a>
+
+It opens Obtainium with Cheap Hunter filled in (by way of Obtainium's own website, which has ads and visit counts).
+Rather not, or nothing happened? In Obtainium, tap **+ Add**. In **App source URL** enter
 
 ```
 https://github.com/ilikehamradio/cheapHunter
@@ -423,5 +433,8 @@ the tip page in your browser, and the app loads nothing from it.
 Copyright (C) 2026 ilikehamradio
 
 Cheap Hunter is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+
+The "Get it on Obtainium" button is from the [Obtainium](https://github.com/ImranR98/Obtainium) project (GPL-3.0), which
+isn't affiliated with Cheap Hunter.
 
 Map tiles, parcel lines, public-land boundaries and weather come from the government services listed above under their own terms. They're fetched by the app at runtime and aren't part of this repository or covered by this license. Linked government record sites have their own terms. None of this data is guaranteed to be accurate; property lines are approximate and not a legal survey.
