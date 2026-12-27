@@ -260,6 +260,46 @@ describe('Teach: several animals in a photo', () => {
   });
 });
 
+describe('Teach: easy to get wrong', () => {
+  test('a double tap answers one animal, not the next one too', async () => {
+    boxes = [{ id: 1, photo: 1, x: 0.1 }, { id: 2, photo: 1, x: 0.5 }];
+    await start();
+    const clock = vi.spyOn(performance, 'now');
+    const at = async (ms: number) => {
+      clock.mockReturnValue(1e6 + ms);
+      $('doe').element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      await flushPromises();
+    };
+    await at(0);
+    await at(150);
+    expect(labels()).toEqual([[1, 'doe']]);
+    await at(600);
+    expect(labels()).toEqual([[1, 'doe'], [2, 'doe']]);
+  });
+  test('an answer isn’t written over the animal asked about; the time reads as on a clock; a guess of deer is just deer', async () => {
+    boxes = [{ id: 1, photo: 1, x: 0.1 }, { id: 2, photo: 1, x: 0.15 }, { id: 3, photo: 1, x: 0.6 }];
+    await start();
+    expect($('guess').text()).toContain('Nov 3, 6:41 AM');
+    await tap('none');
+    expect($('box-1').text()).toBe('✓');
+    await tap('doe');
+    expect($('box-1').text()).toBe('✓ Not an animal');
+  });
+});
+
+describe('Teach: nothing left', () => {
+  test('it says so, and doesn’t ask about an animal', async () => {
+    const extra = { to_embed: 1105, last_reclassify: { changed: 1, photos_recounted: 0 } };
+    const was = fetch;
+    vi.stubGlobal('fetch', async (u: string, i?: RequestInit) => (/\/teach$/.test(u) ? new Response(JSON.stringify({ ...state(), ...extra }), { headers: { 'Content-Type': 'application/json' } }) : was(u, i)));
+    await start(false);
+    expect(w.text()).toContain('Nothing to label right now');
+    expect(w.text()).not.toContain('What is');
+    expect($('none').text()).toContain('New photos add more. 1,105 older photos');
+    expect(w.text()).toContain('1 animal changed, in 0 photos.');
+  });
+});
+
 describe('Teach: the whole photo', () => {
   test('a tap opens it large; Close, Esc and Back close it and the keyboard comes back', async () => {
     boxes = [{ id: 1, photo: 1 }];

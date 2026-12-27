@@ -18,8 +18,9 @@ import { explainError } from '../../lib/forecastServer';
 import { openImageZoom, type ImageZoom } from '../../lib/imageZoom.js';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
+import { plural } from '../camtools';
 import { advice, barWidth, BUTTONS, createTeachClient, headLine, nameOf, otherCounts, type Crop, type Teach } from '../teach';
-import { arrange, drawn, hit, nextOf, outline, type Area, type Item } from '../teachPhoto';
+import { arrange, drawn, hit, nextOf, outline, touching, whenOf, type Area, type Item } from '../teachPhoto';
 
 /** Photos asked for at once; as many in a row that can't be opened, and it stops and says so. */
 const BATCH = 6;
@@ -199,6 +200,7 @@ function shown(e: Event) {
   if (!p.value) return;
   p.value.ratio = im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 4 / 3;
   seen.value = true;
+  changed = performance.now();
   inARow = 0;
   void tidy();
   ahead();
@@ -270,11 +272,20 @@ onIonViewDidLeave(() => {
 onBeforeUnmount(forget);
 
 // ---- what the owner taps
+/** When the question moved on to another animal. A double tap answers once: its second tap comes when the next animal is
+ *  already asked about (the keyboard has detail 0). */
+let changed = 0;
+const DOUBLE = 350;
+function once(e: MouseEvent) {
+  if (e.detail > 0 && performance.now() - changed < DOUBLE) e.stopPropagation();
+}
 /** The next animal of this photo, else the next photo. */
 function advance() {
   const n = p.value && nextOf(p.value.items);
-  if (n) p.value!.cur = n;
-  else leavePhoto();
+  if (n) {
+    p.value!.cur = n;
+    changed = performance.now();
+  } else leavePhoto();
 }
 function leavePhoto() {
   if (p.value) passed.add(idOf(p.value.crop));
@@ -433,7 +444,7 @@ async function revert() {
     </UiEmpty>
     <p v-if="error" class="err" role="alert" data-test="teach-error">{{ error }}</p>
     <UiCols v-if="t && !noModels">
-      <UiSection :title="!p && stopped ? 'Photos can’t be shown' : question">
+      <UiSection :title="p || loadingPhoto ? question : stopped ? 'Photos can’t be shown' : 'Nothing to label right now'">
         <div v-if="p || loadingPhoto" ref="card" class="block">
           <div class="pic" :style="{ '--ratio': p?.ratio || 4 / 3 }">
             <div v-if="p" class="shot" :class="{ seen }" @click="onPicture">
@@ -451,7 +462,7 @@ async function revert() {
                   :data-test="`teach-box-${b.k}`"
                   @click="$event.detail === 0 && ($event.stopPropagation(), pick(b))"
                 >
-                  <span v-if="b.done" class="ans">✓ {{ said(b.label) }}</span>
+                  <span v-if="b.done" class="ans">✓{{ cur?.box && touching(b.box!, cur.box) ? '' : ` ${said(b.label)}` }}</span>
                 </button>
               </template>
             </div>
@@ -460,11 +471,11 @@ async function revert() {
           <div class="about">
             <p class="which" aria-live="polite" data-test="teach-which">{{ which }}</p>
             <p v-if="cur" class="hint" data-test="teach-guess">
-              <template v-if="cur.label">You labeled it: {{ nameOf(cur.label) }} · </template>Its guess: {{ nameOf(cur.guess) || 'none' }}<template v-if="cur.sure !== null"> ({{ cur.sure }}%)</template><template v-if="cur.camera"> · {{ cur.camera }}</template><template v-if="cur.ts"> · {{ cur.ts.replace('T', ' ') }}</template>
+              <template v-if="cur.label">You labeled it: {{ nameOf(cur.label) }} · </template>Its guess: {{ cur.guess === 'deer' ? 'Deer' : nameOf(cur.guess) || 'none' }}<template v-if="cur.sure !== null"> ({{ cur.sure }}%)</template><template v-if="cur.camera"> · {{ cur.camera }}</template><template v-if="whenOf(cur.ts)"> · {{ whenOf(cur.ts) }}</template>
             </p>
             <p class="hint" data-test="teach-tip">{{ which ? 'Tap another animal to name it next, or the photo to see all of it.' : 'Tap the photo to see all of it.' }}</p>
           </div>
-          <div class="grid">
+          <div class="grid" @click.capture="once">
             <UiButton v-for="k in BUTTONS" :key="k" :title="nameOf(k)" :kind="k === 'skip' ? 'ghost' : 'secondary'" :loading="saving === k" :disabled="!canAnswer || (!!saving && saving !== k)" :data-test="`teach-${k}`" @click="tap(k)" />
             <UiButton v-if="p && p.n > 1" title="Next photo" kind="ghost" :disabled="!canAnswer || !!saving" data-test="teach-next" @click="nextPhoto" />
           </div>
@@ -484,7 +495,7 @@ async function revert() {
             <p class="say" role="alert" data-test="teach-stopped">{{ stopped }}</p>
             <div class="btns"><UiButton title="Try again" kind="secondary" icon="refresh" data-test="teach-again" @click="again" /></div>
           </template>
-          <p v-else class="say" data-test="teach-none">{{ t.prepared ? 'Nothing left to label right now. New photos add more.' : 'Nothing to label yet: animals show here once your photos have been checked.' }}<template v-if="t.toPrepare"> {{ t.toPrepare.toLocaleString('en-US') }} older photos are still being prepared.</template></p>
+          <p v-else class="say" data-test="teach-none">{{ t.prepared ? 'Nothing left to label right now. New photos add more.' : 'Nothing to label yet: animals show here once your photos have been checked.' }}{{ t.toPrepare ? ` ${t.toPrepare.toLocaleString('en-US')} older photos are still being prepared.` : '' }}</p>
           <p v-if="note" class="bad" role="alert" data-test="teach-note">{{ note }}</p>
           <div v-if="last.length" class="line">
             <span class="grow" />
@@ -511,7 +522,7 @@ async function revert() {
             <p class="say" data-test="teach-head">{{ headLine(t) }}</p>
             <p v-if="t.taught?.summary" class="hint">Last training: {{ t.taught.summary }}</p>
             <p v-if="t.relabeling" class="hint" role="status" data-test="teach-relabeling"><span class="spin" aria-hidden="true" /> Labeling your photos again…</p>
-            <p v-else-if="t.relabeled" class="hint">Labeled again: {{ t.relabeled.changed.toLocaleString('en-US') }} animals changed, in {{ t.relabeled.photos.toLocaleString('en-US') }} photos.</p>
+            <p v-else-if="t.relabeled" class="hint">Labeled again: {{ plural(t.relabeled.changed, 'animal') }} changed, in {{ plural(t.relabeled.photos, 'photo') }}.</p>
             <div v-if="asking" class="ask" data-test="teach-ask">
               <p>Go back to the built-in list? Your labels stay, so you can train again later.</p>
               <div class="btns">
@@ -646,9 +657,12 @@ async function revert() {
 .ans {
   position: absolute;
   left: 0;
-  top: 0;
+  bottom: 0; /* not over a head */
+  max-width: max(100%, 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 1px 6px;
-  border-radius: 4px 0 6px 0;
+  border-radius: 0 6px 0 4px;
   background: rgba(0, 0, 0, 0.75);
   font-size: 12px;
   font-weight: 600;
