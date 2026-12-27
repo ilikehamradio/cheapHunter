@@ -552,12 +552,12 @@ wildlife management areas.
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
    **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 
-![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access, and Navigate, Mark spot, Measure, Save offline and Details](images/land-public-card.webp)
+![A card at the bottom of the map: State Land, Catoosa WMA - Crooked Fork, Tennessee Wildlife Resources Agency, and Navigate, Mark spot, Measure, Save offline and Details](images/land-public-card.webp)
 
-![Public Land details: managed by State Fish and Wildlife, public access Restricted Access, local manager Tennessee Wildlife Resources Agency](images/land-public-details.webp)
+![Public Land details: managed by Tennessee Wildlife Resources Agency, public access Unknown, type of land WMA, then the size and center](images/land-public-details.webp)
 
 PAD-US shows who owns the land, not the hunting rules. "Restricted Access" usually means permits, quota hunts or
-seasons apply.
+seasons apply. "Unknown" means the map data doesn't say: ask the managing agency.
 
 <details>
 <summary>More detail</summary>
@@ -994,7 +994,7 @@ to find again.
    Sighting, Harvest, Tracks / Sign, Turkey, Waterfowl, Hog, Water, Parking, Camp, Gate, Fence / Crossing, Flag or Pin.
 3. Tap **Save**.
 
-![Trail Camera picked in the Type grid, with Notes and Photos below](images/spot-type.webp)
+![Trail Camera picked in the Type grid, with Notes below](images/spot-type.webp)
 
 - **Harvest** and **Sighting** add game fields: see [Log a harvest](#log-a-harvest).
 - **Trail Camera** can be linked to your forecast server: see
@@ -1013,7 +1013,7 @@ to find again.
 4. Tap a photo to see it full size. Tap its **X** to remove it.
 5. Tap **Save**.
 
-![A spot with the Notes box and the Photos section with Camera and Library buttons](images/spot-type.webp)
+![A spot with the Notes box and the Photos section with Camera and Library buttons](images/spot-notes-photos.webp)
 
 Spot photos stay on your phone and go into your backups. When you share a spot, photos are re-saved first so their
 hidden GPS data isn't sent.
@@ -1379,7 +1379,7 @@ Optional, for **Trail Camera** spots, once you've [connected a forecast server](
 > **Good to know**
 >
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 > - **What leaves your phone:** Your data stays on your phone; the app only asks public map, land, weather and search services for what you use. [More](#what-leaves-your-phone)
 
 [Back to contents](#contents)
@@ -1450,7 +1450,7 @@ A camera with a Trail Camera spot within about 50 m isn't listed: that spot is o
 
 > **Good to know**
 >
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
 > - **Check your state's regulations:** Seasons, legal shooting light and land access shown here can be wrong: always check your state's regulations. [More](#check-your-states-regulations)
 
@@ -1664,7 +1664,7 @@ Only the location is sent. Cheap Hunter has no owner information to send.
    allows for the terrain.
 5. When you get there it says **Arrived**. Tap **End** to stop (Android's back button asks **Stop navigating?** first).
 
-![The Ridge stand spot with Walking picked and the Start navigation button](images/spot-stand.webp)
+![A stand spot, scrolled to Navigate here, with Walking picked and the Start navigation button](images/spot-stand.webp)
 
 **Quicker, from the map:** tap the spot, tap **Navigate** on its card and pick **Walking**, **UTV / ATV** or
 **Truck**. Navigation starts at once (Truck also opens your map app). Then follow the arrow as in steps 4 and 5.
@@ -1724,7 +1724,7 @@ app you pick gets the destination, under its own terms.
 
 To start from a place on some land, tap the land, then **Measure** on its card: the first point is where you tapped.
 
-![Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking](images/measure-distance.webp)
+![Measuring: four points joined by a line, 0.89 miles, with From a spot, Undo, Save and Done](images/measure-distance.webp)
 
 Want to keep it? See [Save a measured area or line](#save-a-measured-area-or-line).
 
@@ -1743,7 +1743,7 @@ Want to keep it? See [Save a measured area or line](#save-a-measured-area-or-lin
 2. Tap the map around the area's edge.
 3. Tap **Area** in the **Line / Area** switch. The bar shows the acres and the perimeter.
 
-![Area mode: the points as a shape, 1.63 acres, perimeter 1.89 miles](images/measure-area.webp)
+![Area mode: the points as a shape, 11.8 acres, perimeter 1.69 miles](images/measure-area.webp)
 
 These are map measurements, not a survey.
 
@@ -1783,7 +1783,7 @@ It's shown on the map as a hunt area (or a route, for a line). See [See or delet
 3. Tap a row to see it on the map.
 4. The **More** button on its row has **Show on map**, **Rename**, **Share (GPX file)** and **Delete** (it asks first).
 
-![Areas and Lines: Lower bench, 1.63 acres, and Bench hunt area, 22.07 acres](images/areas.webp)
+![Areas and Lines: Lower bench, 11.8 acres, and Bench hunt area, 22.1 acres](images/areas.webp)
 
 On the map, an area's name sits on the part of it that's clear on screen, so the map buttons, the search bar and the
 screen's edge never cut it off.
@@ -1868,7 +1868,7 @@ To use tracks in other apps, [export them as GPX](#export-spots-tracks-and-areas
   signal, it updates by itself.
 - Wind in the woods swirls: use it as a guide.
 
-![The wind label with no signal: Wind SW 6 mph, scent to NE, From: you, as of 10:45 AM](images/wind-scent-cone-saved.webp)
+![The wind label with no signal: Wind SW 6 mph, scent to NE, From: you, as of 7:42 AM](images/wind-scent-cone-saved.webp)
 
 > **Good to know**
 >
@@ -1968,7 +1968,7 @@ tradition, not a promise.
 
 > **Good to know**
 >
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 
 [Back to contents](#contents)
 
@@ -1986,7 +1986,7 @@ The stars rate the solunar outlook (majors and minors near dawn or dusk, and the
 
 > **Good to know**
 >
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 > - **Weather credits:** Weather is from the National Weather Service (and Open-Meteo, CC BY 4.0, through your forecast server) and can be wrong. [More](#weather-credits)
 
 [Back to contents](#contents)
@@ -2101,7 +2101,7 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
 
 > **Good to know**
 >
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 > - **What leaves your phone:** Your data stays on your phone; the app only asks public map, land, weather and search services for what you use. [More](#what-leaves-your-phone)
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
 
@@ -2140,7 +2140,7 @@ The key stays on your phone and isn't included in backups.
 >
 > - **Plain http isn't encrypted:** Over plain http, anyone along the way can read what's sent, including your server's key. [More](#plain-http-isnt-encrypted)
 > - **What leaves your phone:** Your data stays on your phone; the app only asks public map, land, weather and search services for what you use. [More](#what-leaves-your-phone)
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 
 [Back to contents](#contents)
 
@@ -2162,7 +2162,7 @@ personal use: don't pass it or the key on.
 > **Good to know**
 >
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 > - **Plain http isn't encrypted:** Over plain http, anyone along the way can read what's sent, including your server's key. [More](#plain-http-isnt-encrypted)
 
 [Back to contents](#contents)
@@ -2269,7 +2269,7 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 > **Good to know**
 >
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 > - **Check your state's regulations:** Seasons, legal shooting light and land access shown here can be wrong: always check your state's regulations. [More](#check-your-states-regulations)
 > - **Weather credits:** Weather is from the National Weather Service (and Open-Meteo, CC BY 4.0, through your forecast server) and can be wrong. [More](#weather-credits)
 
@@ -2284,7 +2284,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (a season runs
    from July 1 to June 30) or **Custom**. The list changes at once.
 3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
-   on the days you were looking at, and dates before the first photo or after today can't be picked.
+   on the days you were looking at. The dates go back to July 1 (or to the first photo, if that's later) and up to today.
+   For an earlier season, use the **Calendar**.
 4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the
    same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
    calendar; **All** brings every animal back.
@@ -2330,8 +2331,9 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
    after, or pick a month and a year from the two lists. **Back to this month** brings you back. A month marked
    **(none)** has no photos. Months after this one can't be picked.
 3. To see one camera or one property only, pick it in **Cameras:** at the top (the default is **All cameras**, or
-   **All properties** with more than one). With more than 2 cameras, **Pick cameras…** lets you check several. It's the same choice as **Cameras:** on the forecast. **Show all cameras**
-   goes back to all of them.
+   **All properties** with more than one). With more than 2 cameras, **Pick cameras…** lets you check any
+   mix, then tap **Show** (**Change** opens it again). It's the same choice as **Cameras:** on the forecast. **Show all
+   cameras** goes back to all of them.
 4. **Animals spotted:** lists what came that month, most visits first (**More** shows the rest). **All** is picked at
    first. Tap an animal, and everything below it counts that animal only: the calendar's numbers and colors, the line
    above it and the photos of the day you pick. Your pick stays as you change days, months and ranges. Tap **All** to see
@@ -2368,6 +2370,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ![The visits from one day: how long the cameras ran, the weather, sun and moon, the visits by hour, the heading in deer visits, and a visit card with its time and camera](images/forecast-season-day.webp)
 
+![A visit's photos full size, with a plain color in place of a photo: Visit 1 of 117 with its arrows at the top, an arrow on each side of the photo, Photo 2 of 3 with its time and animal, the visit's small pictures, and Wrong animal? that changes only this photo](images/forecast-photo-viewer.webp)
+
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").
 - The animal you picked didn't come that day? It says so (for example "No doe on this day"), with **All animals** right there.
@@ -2375,7 +2379,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 - A month with no photos says so ("No photos came in this month, or they haven't been added to the server yet") and
   offers buttons to the nearest months that have some.
 - With a keyboard: the arrow keys move between days, Enter opens one, and Page Up or Page Down change the month. In
-  the photo viewer, Tab stays inside it, the arrow keys go to the next or previous photo and Esc closes it.
+  the photo viewer, Tab stays inside it, the left and right arrow keys go to the visit's previous or next photo, up and down to the
+  previous or next visit, and Esc closes it.
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
 - Photos are shown while the screen is open, never saved on the phone, and have no save or share button.
@@ -2476,7 +2481,7 @@ You need your server's admin access key; a share key can't fix animals.
 
 > **Good to know**
 >
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 
 [Back to contents](#contents)
 
@@ -2665,7 +2670,7 @@ The full step-by-step, from the app and from the server's web page, is in
 >
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
 > - **Game locations:** Some states restrict sharing game locations or sightings during the season; the app never shares them by itself. [More](#game-locations)
-> - **The forecast is a guess:** The trail-cam forecast is a guess from your own camera history and the weather, not a promise. [More](#the-forecast-is-a-guess)
+> - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 
 [Back to contents](#contents)
 
@@ -3344,15 +3349,16 @@ full list.
 
 ### Weather credits
 
-Hunt Wx and the scent cone use the National Weather Service forecast (weather.gov, public domain). The trail-cam
+The Weather screen and the scent cone use the National Weather Service forecast (weather.gov, public domain). The trail-cam
 forecast's weather comes from Open-Meteo, fetched by your own forecast server, not by the app: "Weather data by
 Open-Meteo.com", under the CC BY 4.0 license. Weather can be late or wrong; check official forecasts before you rely
 on it.
 
-### The forecast is a guess
+### The forecast is a guide
 
-The trail-cam forecast is a guess from your own camera history and the weather, **not a promise**. Animals don't read
-forecasts. Shooting hours shown with it are approximate: check your state's regulations.
+The trail-cam forecast counts how often animals came by your own cameras lately. It's a guide, **not a promise**:
+animals don't read forecasts, and the computer can take one animal for another. **Best first**, the best sits an older
+server shows, the stars and the solunar times are rough guesses. Shooting hours shown with it are approximate: check your state's regulations.
 
 ### Trail-camera photos and sightings
 

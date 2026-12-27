@@ -15,8 +15,9 @@ disclaimers: photos-sharing, live-locations
    after, or pick a month and a year from the two lists. **Back to this month** brings you back. A month marked
    **(none)** has no photos. Months after this one can't be picked.
 3. To see one camera or one property only, pick it in **Cameras:** at the top (the default is **All cameras**, or
-   **All properties** with more than one). With more than 2 cameras, **Pick cameras…** lets you check several. It's the same choice as **Cameras:** on the forecast. **Show all cameras**
-   goes back to all of them.
+   **All properties** with more than one). With more than 2 cameras, **Pick cameras…** lets you check any
+   mix, then tap **Show** (**Change** opens it again). It's the same choice as **Cameras:** on the forecast. **Show all
+   cameras** goes back to all of them.
 4. **Animals spotted:** lists what came that month, most visits first (**More** shows the rest). **All** is picked at
    first. Tap an animal, and everything below it counts that animal only: the calendar's numbers and colors, the line
    above it and the photos of the day you pick. Your pick stays as you change days, months and ranges. Tap **All** to see
@@ -53,6 +54,8 @@ disclaimers: photos-sharing, live-locations
 
 ![The visits from one day: how long the cameras ran, the weather, sun and moon, the visits by hour, the heading in deer visits, and a visit card with its time and camera](../images/forecast-season-day.webp)
 
+![A visit's photos full size, with a plain color in place of a photo: Visit 1 of 117 with its arrows at the top, an arrow on each side of the photo, Photo 2 of 3 with its time and animal, the visit's small pictures, and Wrong animal? that changes only this photo](../images/forecast-photo-viewer.webp)
+
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").
 - The animal you picked didn't come that day? It says so (for example "No doe on this day"), with **All animals** right there.
@@ -60,7 +63,8 @@ disclaimers: photos-sharing, live-locations
 - A month with no photos says so ("No photos came in this month, or they haven't been added to the server yet") and
   offers buttons to the nearest months that have some.
 - With a keyboard: the arrow keys move between days, Enter opens one, and Page Up or Page Down change the month. In
-  the photo viewer, Tab stays inside it, the arrow keys go to the next or previous photo and Esc closes it.
+  the photo viewer, Tab stays inside it, the left and right arrow keys go to the visit's previous or next photo, up and down to the
+  previous or next visit, and Esc closes it.
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
 - Photos are shown while the screen is open, never saved on the phone, and have no save or share button.

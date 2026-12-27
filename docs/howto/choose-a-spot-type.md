@@ -13,7 +13,7 @@ disclaimers: none
    Sighting, Harvest, Tracks / Sign, Turkey, Waterfowl, Hog, Water, Parking, Camp, Gate, Fence / Crossing, Flag or Pin.
 3. Tap **Save**.
 
-![Trail Camera picked in the Type grid, with Notes and Photos below](../images/spot-type.webp)
+![Trail Camera picked in the Type grid, with Notes below](../images/spot-type.webp)
 
 - **Harvest** and **Sighting** add game fields: see [Log a harvest](log-a-harvest.md).
 - **Trail Camera** can be linked to your forecast server: see

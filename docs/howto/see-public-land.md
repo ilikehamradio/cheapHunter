@@ -20,12 +20,12 @@ wildlife management areas.
 3. Tap **Details** for more: **Managed by**, **Owned by** (an agency, never a person), **Public access**,
    **Type of land** (e.g. National Forest), **Local manager**, the size and center point (**Copy**), and **Show on map**.
 
-![A card at the bottom of the map: State Land, Catoosa Wildlife Management Area, State Fish and Wildlife, Restricted Access, and Navigate, Mark spot, Measure, Save offline and Details](../images/land-public-card.webp)
+![A card at the bottom of the map: State Land, Catoosa WMA - Crooked Fork, Tennessee Wildlife Resources Agency, and Navigate, Mark spot, Measure, Save offline and Details](../images/land-public-card.webp)
 
-![Public Land details: managed by State Fish and Wildlife, public access Restricted Access, local manager Tennessee Wildlife Resources Agency](../images/land-public-details.webp)
+![Public Land details: managed by Tennessee Wildlife Resources Agency, public access Unknown, type of land WMA, then the size and center](../images/land-public-details.webp)
 
 PAD-US shows who owns the land, not the hunting rules. "Restricted Access" usually means permits, quota hunts or
-seasons apply.
+seasons apply. "Unknown" means the map data doesn't say: ask the managing agency.
 
 <details>
 <summary>More detail</summary>

@@ -13,7 +13,7 @@ disclaimers: none
 3. Tap a row to see it on the map.
 4. The **More** button on its row has **Show on map**, **Rename**, **Share (GPX file)** and **Delete** (it asks first).
 
-![Areas and Lines: Lower bench, 1.63 acres, and Bench hunt area, 22.07 acres](../images/areas.webp)
+![Areas and Lines: Lower bench, 11.8 acres, and Bench hunt area, 22.1 acres](../images/areas.webp)
 
 On the map, an area's name sits on the part of it that's clear on screen, so the map buttons, the search bar and the
 screen's edge never cut it off.

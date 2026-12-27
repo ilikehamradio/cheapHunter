@@ -51,17 +51,18 @@ full list.
 
 Short: Weather is from the National Weather Service (and Open-Meteo, CC BY 4.0, through your forecast server) and can be wrong.
 
-Hunt Wx and the scent cone use the National Weather Service forecast (weather.gov, public domain). The trail-cam
+The Weather screen and the scent cone use the National Weather Service forecast (weather.gov, public domain). The trail-cam
 forecast's weather comes from Open-Meteo, fetched by your own forecast server, not by the app: "Weather data by
 Open-Meteo.com", under the CC BY 4.0 license. Weather can be late or wrong; check official forecasts before you rely
 on it.
 
-## The forecast is a guess {#forecast-limits}
+## The forecast is a guide {#forecast-limits}
 
-Short: The trail-cam forecast is a guess from your own camera history and the weather, not a promise.
+Short: The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise.
 
-The trail-cam forecast is a guess from your own camera history and the weather, **not a promise**. Animals don't read
-forecasts. Shooting hours shown with it are approximate: check your state's regulations.
+The trail-cam forecast counts how often animals came by your own cameras lately. It's a guide, **not a promise**:
+animals don't read forecasts, and the computer can take one animal for another. **Best first**, the best sits an older
+server shows, the stars and the solunar times are rough guesses. Shooting hours shown with it are approximate: check your state's regulations.
 
 ## Trail-camera photos and sightings {#photos-sharing}
 

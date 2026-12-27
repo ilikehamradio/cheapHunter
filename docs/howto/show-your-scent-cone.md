@@ -35,4 +35,4 @@ disclaimers: weather-credit, gps-accuracy
   signal, it updates by itself.
 - Wind in the woods swirls: use it as a guide.
 
-![The wind label with no signal: Wind SW 6 mph, scent to NE, From: you, as of 10:45 AM](../images/wind-scent-cone-saved.webp)
+![The wind label with no signal: Wind SW 6 mph, scent to NE, From: you, as of 7:42 AM](../images/wind-scent-cone-saved.webp)

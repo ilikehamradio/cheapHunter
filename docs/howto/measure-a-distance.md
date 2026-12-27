@@ -17,6 +17,6 @@ disclaimers: gps-accuracy, not-survey
 
 To start from a place on some land, tap the land, then **Measure** on its card: the first point is where you tapped.
 
-![Measuring: four points joined by a line, 0.99 miles, from a point to Truck parking](../images/measure-distance.webp)
+![Measuring: four points joined by a line, 0.89 miles, with From a spot, Undo, Save and Done](../images/measure-distance.webp)
 
 Want to keep it? See [Save a measured area or line](save-a-measured-area.md).
