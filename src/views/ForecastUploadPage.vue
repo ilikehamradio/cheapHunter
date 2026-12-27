@@ -449,10 +449,16 @@ function again() {
             <b>{{ summaryText(last.counts) }}.</b>
             <span v-if="last.left.length" class="small">{{ last.left.length.toLocaleString() }} {{ last.left.length === 1 ? "photo wasn't" : "photos weren't" }} sent.</span>
             <span v-if="last.fatal" class="err small" data-test="fatal">{{ last.fatal }}</span>
-            <span v-if="last.counts.added && !last.fatal" class="muted small">The new photos are being checked for animals now.</span>
+            <span v-if="last.counts.added && !last.fatal" class="muted small" data-test="next">{{
+              info.waitsForModels
+                ? 'The new photos are saved. They wait in line until the animal models are downloaded on the server (Settings, Detection models).'
+                : 'The new photos are being checked for animals now.'
+            }}</span>
+            <!-- which ones, and why: one bad photo among hundreds can't be found otherwise -->
+            <span v-for="(x, n) in last.failed.slice(0, 20)" :key="n" class="small why" data-test="why">{{ x.file.name }}{{ x.why ? `: ${x.why}` : '' }}</span>
             <UiButton
               v-if="retryList(last).length"
-              :title="`Try those ${retryList(last).length.toLocaleString()} again`"
+              :title="retryList(last).length === 1 ? 'Try it again' : `Try those ${retryList(last).length.toLocaleString()} again`"
               icon="refresh"
               kind="secondary"
               data-test="again"
@@ -531,6 +537,9 @@ function again() {
 }
 .err {
   color: var(--ch-danger);
+}
+.why {
+  overflow-wrap: anywhere;
 }
 .mkdefault {
   align-self: flex-start;

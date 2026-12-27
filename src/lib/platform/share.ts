@@ -33,11 +33,36 @@ export async function shareFile(path: string, opts: { mime: string; title: strin
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/**
+ * Copy text, or throw when it couldn't be copied (the caller then shows it). A page on plain http (a server at its home
+ * address) has no navigator.clipboard, so a hidden box and the browser's own copy command do it there.
+ */
 export async function copyText(text: string) {
   try {
     await Clipboard.write({ string: text });
+  } catch (e) {
+    if (Capacitor.isNativePlatform() || !copyByCommand(text)) throw e;
+  }
+}
+function copyByCommand(text: string): boolean {
+  const had = document.activeElement as HTMLElement | null;
+  const box = document.createElement('textarea');
+  box.value = text;
+  box.readOnly = true;
+  box.tabIndex = -1;
+  box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  document.body.appendChild(box);
+  try {
+    box.focus({ preventScroll: true });
+    box.select();
+    box.setSelectionRange(0, text.length);
+    return document.execCommand?.('copy') === true;
   } catch {
-    await navigator.clipboard?.writeText(text);
+    return false;
+  } finally {
+    box.remove();
+    had?.focus?.({ preventScroll: true });
   }
 }
 

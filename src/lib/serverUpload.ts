@@ -36,6 +36,8 @@ export type UploadInfo = {
   acceptedAt: string | null;
   warning: WriteWarning | null;
   reminder: string;
+  /** The server has no animal models yet: new photos wait in line until they're downloaded. */
+  waitsForModels: boolean;
   limits: { maxFileBytes: number; maxFiles: number };
   /** default: the camera the owner made the default (missing on a server that keeps none). */
   cameras: { camera: string; name: string; default?: boolean }[];
@@ -102,6 +104,7 @@ export function normalizeInfo(raw: any): UploadInfo {
     acceptedAt: str(raw?.accepted_at, 40) || null,
     warning: normalizeWarning(raw?.warning),
     reminder: str(raw?.reminder),
+    waitsForModels: raw?.detector_installed === false,
     limits: { maxFileBytes: num(raw?.limits?.max_file_bytes, DEFAULT_MAX_FILE), maxFiles: num(raw?.limits?.max_files, DEFAULT_MAX_FILES) },
     cameras: cams
       .filter((c: any) => c && typeof c.camera === 'string' && c.camera)

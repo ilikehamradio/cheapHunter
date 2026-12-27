@@ -64,7 +64,7 @@ const WARNING = {
   accept: "I've read this. I have a backup, and I'm responsible for my storage and files.",
 };
 let calls: { method: string; path: string; body?: any; headers?: any; query?: string }[] = [];
-let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string; default?: unknown }[]; patch?: number; down?: boolean; choices?: any; full?: boolean };
+let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string; default?: unknown }[]; patch?: number; down?: boolean; choices?: any; full?: boolean; noModels?: boolean; cutShort?: boolean };
 
 beforeEach(async () => {
   await Preferences.clear();
@@ -110,6 +110,7 @@ beforeEach(async () => {
         limits: { max_file_bytes: 64_000_000, max_files: 5000, max_batch_bytes: 50_000_000_000, types: ['image/jpeg'] },
         cameras: server.cameras ?? [{ camera: 'creek', name: 'Creek crossing' }], connections: [],
         ...(server.choices ? { choices: server.choices } : {}),
+        ...(server.noModels === undefined ? {} : { detector_installed: !server.noModels }),
       });
     if (u.pathname === '/api/v1/admin/uploads' && method === 'POST') {
       const b = JSON.parse(init.body);
@@ -123,6 +124,7 @@ beforeEach(async () => {
       // the signal goes for good after the first photo
       if (server.down === false) server.down = true;
       if (server.full) return res(507, { detail: 'The storage is full.' });
+      if (server.cutShort && u.searchParams.get('name') === 'IMG_0002.JPG') return res(200, { name: 'x', result: 'failed', message: 'The photo is cut short.' });
       return res(200, { name: 'x', result: 'added', saved_as: 'x' });
     }
     if (u.pathname === '/api/v1/admin/uploads/upl_1/finish') return res(200, { id: 'upl_1', state: 'done' });
@@ -343,6 +345,33 @@ describe('Upload photos screen', () => {
     expect(btn(w, 'load-error').exists()).toBe(false);
     expect(btn(w, 'summary').text()).toContain('1 added');
     expect(btn(w, 'again').exists()).toBe(true);
+  });
+
+  test.each([[undefined, /being checked for animals now/], [false, /being checked for animals now/], [true, /saved\. They wait in line until the animal models are downloaded/]])(
+    'what happens next, with the animal models missing: %s',
+    async (noModels, words) => {
+      Object.assign(server, { accepted: true, noModels });
+      await pair(manualPairing(URL_, 'test-token'));
+      const w = await show();
+      await btn(w, 'choose').trigger('click');
+      await settle();
+      await btn(w, 'upload').trigger('click');
+      await settle();
+      expect(btn(w, 'next').text()).toMatch(words);
+      expect(btn(w, 'why').exists()).toBe(false);
+    },
+  );
+
+  test('a photo that failed is named, with the reason', async () => {
+    Object.assign(server, { accepted: true, cutShort: true });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(w.findAll('[data-test="why"]').map((x: any) => x.text())).toEqual(['IMG_0002.JPG: The photo is cut short.']);
+    expect(btn(w, 'again').text()).toBe('Try it again');
   });
 
   test('read-only storage: the plain reason, and no way to pick photos', async () => {
