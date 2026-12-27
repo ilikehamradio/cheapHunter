@@ -2288,7 +2288,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
    same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
    calendar; **All** brings every animal back.
 5. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
-   camera and how sure the computer is. In the Android app, tap a photo to see it full size. A long range shows more
+   camera and how sure the computer is. In the Android app, tap a photo to see it full size, and swipe
+   for the visit's other photos. A long range shows more
    cards as you scroll.
 6. **See this day** next to a day's name opens that day on the calendar. **Calendar** at the top opens the month view.
 7. A visit labeled wrong? Tap **Wrong animal?** under its photo ([fix a wrong animal](#fix-a-wrong-animal)); with
@@ -2345,7 +2346,11 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 7. Each visit is a card with its time and camera, and "7 raccoons at once" when several came together. Its badge
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
    **Checked by you** when you checked or [fixed](#fix-a-wrong-animal) it. A screen reader also reads the percent. Android app: tap a photo to see
-   it full size; pinch to zoom, swipe for that day's others.
+   it full size; pinch to zoom.
+   A card that says **5 photos** stands for a visit of 5: photos taken close together. It opens on the best one. Swipe,
+   tap **‹** or **›**, or tap one of the small pictures to go through all 5, oldest first. **Photo 2 of 5** says where
+   you are, with that photo's own time and what the server took it for. **‹ Visit 3 of 24 ›** at the top goes to the
+   next card, and **✕** closes it.
 8. Wrong animal? Tap **Wrong animal?** under the card's photo (or under the photo, full size) and tap what it really
    is ([fix a wrong animal](#fix-a-wrong-animal)). The card changes at once; tap it again to change it again. A
    card with no photo has no **Wrong animal?**: there's nothing to judge the animal from.
@@ -2389,6 +2394,7 @@ You need your server's admin access key; a share key can't fix animals.
 2. Tap **Wrong animal?** at the bottom of its card. A picker opens right there on the screen, not as a pop-up.
 3. Read the line on top: it says whether the fix changes **this photo only** or **the whole visit** (and how many
    photos), and which other animals in it stay as they are. For just the photo on the card, tap **Only this photo**.
+   On a photo opened full size, it's always that one photo.
 4. Tap what it really is. **Not an animal** (a stump, a salt block, a branch) is the wide button on top, then the usual
    animals: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Turkey**, **Raccoon**, **Coyote** and a
    few more. **More animals** opens the rest right there, with **Something else**, **Person** and **Vehicle**. The one
@@ -2411,6 +2417,9 @@ You need your server's admin access key; a share key can't fix animals.
 
   ![After Not an animal: 10 more photos may show the same thing, cards of a stump with check marks, their dates and Whole photo buttons](images/forecast-same-thing.webp)
 
+- **One buck among the does?** A visit of does can hold a photo of a buck the server took for a doe. Tap the card,
+  swipe to the buck's photo, tap **Wrong animal?** and then **Buck**. The card becomes **Buck + Doe**, and the does stay
+  does. (With an older server, a card opens only its best photo. Updating the server adds the rest.)
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
   **All of them**. Picking Buck changes only the buck in that visit.
 - **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server

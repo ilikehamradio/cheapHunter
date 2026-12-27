@@ -43,6 +43,8 @@ export type SeasonVisit = {
   confidence: number;
   /** Checked by eye (true), or a model guess. */
   checked: boolean;
+  /** How many photos the visit has that this key may open; not there: the server doesn't say (older), or no photos for this key. */
+  photos?: number;
   /** Just fixed on this screen (applyFixLocally): the key its card had, and keeps. */
   cardKey?: string;
 };
@@ -67,6 +69,8 @@ export type Season = {
    * 0 marks a day with no photos for 3 days or more around it. The server's weather for the day is left out.
    */
   covered: Record<string, number>;
+  /** Photos up to this many minutes apart are one visit (newer servers say). */
+  gapMinutes?: number;
   /** The server's time zone, for "today" on its wall clock (the log's days are its days). */
   tz: string | null;
 };
@@ -100,6 +104,7 @@ export function normalizeSeason(raw: any): Season {
         photo: Number.isInteger(v[4]) && v[4] > 0 ? v[4] : null,
         confidence: num(v[5]) ?? 0,
         checked: typeof v[6] === 'string' ? !GUESS_SOURCES.includes(v[6]) : false,
+        ...(Number.isInteger(v[8]) && v[8] > 0 ? { photos: v[8] as number } : {}),
       }));
   }
   const cameras: Record<string, string> = Object.create(null);
@@ -117,7 +122,7 @@ export function normalizeSeason(raw: any): Season {
   for (const [d, v] of Object.entries(raw.days && typeof raw.days === 'object' ? raw.days : {}))
     if (isDay(d) && Array.isArray(v)) covered[d] = num(v[0]) ?? 0;
   const first = isDay(raw.first) ? raw.first : null;
-  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, seasonStart: isDay(raw.season_start) ? raw.season_start : null, covered, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null };
+  return { groups, names, log, cameras, cameraProperty, properties, first, last: isDay(raw.last) ? raw.last : first, seasonStart: isDay(raw.season_start) ? raw.season_start : null, covered, tz: typeof raw.tz === 'string' && raw.tz ? raw.tz : null, ...((num(raw.visit_gap_minutes) ?? 0) > 0 ? { gapMinutes: raw.visit_gap_minutes as number } : {}) };
 }
 
 /** The season log for a selection, fetched only when asked. Not saved on the phone. */

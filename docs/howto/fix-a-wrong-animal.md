@@ -15,6 +15,7 @@ You need your server's admin access key; a share key can't fix animals.
 2. Tap **Wrong animal?** at the bottom of its card. A picker opens right there on the screen, not as a pop-up.
 3. Read the line on top: it says whether the fix changes **this photo only** or **the whole visit** (and how many
    photos), and which other animals in it stay as they are. For just the photo on the card, tap **Only this photo**.
+   On a photo opened full size, it's always that one photo.
 4. Tap what it really is. **Not an animal** (a stump, a salt block, a branch) is the wide button on top, then the usual
    animals: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Turkey**, **Raccoon**, **Coyote** and a
    few more. **More animals** opens the rest right there, with **Something else**, **Person** and **Vehicle**. The one
@@ -37,6 +38,9 @@ You need your server's admin access key; a share key can't fix animals.
 
   ![After Not an animal: 10 more photos may show the same thing, cards of a stump with check marks, their dates and Whole photo buttons](../images/forecast-same-thing.webp)
 
+- **One buck among the does?** A visit of does can hold a photo of a buck the server took for a doe. Tap the card,
+  swipe to the buck's photo, tap **Wrong animal?** and then **Buck**. The card becomes **Buck + Doe**, and the does stay
+  does. (With an older server, a card opens only its best photo. Updating the server adds the rest.)
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
   **All of them**. Picking Buck changes only the buck in that visit.
 - **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server
