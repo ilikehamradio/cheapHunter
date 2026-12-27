@@ -21,6 +21,8 @@ import { parseSpot, SPOT_HINT, spotText } from '../places';
 const api = createLocationClient(origin());
 const was = ref<LocationSettings | null>(null);
 const zones = ref<string[]>([]);
+/** No location saved here, but the cameras have theirs: the server uses those meanwhile. */
+const fromCameras = ref(false);
 const f = reactive({ spot: '', tz: '', cameraClock: 'local', weather: null as boolean | null, seasonOpener: '', rutPeak: '' });
 const loading = ref(false);
 const saving = ref(false);
@@ -40,6 +42,7 @@ async function load() {
     const r = await api.load();
     if (!open) return;
     zones.value = r.zones;
+    fromCameras.value = r.used === 'cameras';
     fill(r.settings);
     error.value = '';
   } catch (e) {
@@ -107,7 +110,8 @@ async function save() {
       <UiCols>
         <UiSection title="Where your cameras are">
           <div class="block">
-            <div v-if="!was.spot" class="need" data-test="loc-missing">No location saved yet. The weather and sun times need one.</div>
+            <p v-if="!was.spot && fromCameras" class="hint uses" data-test="loc-uses">No location saved here, so the server uses its cameras’ location. Add one if that’s not right.</p>
+            <div v-else-if="!was.spot" class="need" data-test="loc-missing">No location saved yet. The weather and sun times need one.</div>
             <div class="line">
               <input v-model="f.spot" class="ch-input" aria-label="Latitude, longitude" placeholder="33.30, -108.45" data-test="loc-spot" />
               <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="loc-locate" @click="useMyLocation" />
@@ -169,6 +173,9 @@ async function save() {
   font-weight: 600;
   font-size: 14px;
   margin-bottom: 10px;
+}
+.block .uses {
+  margin: 0 0 10px;
 }
 .line {
   display: flex;

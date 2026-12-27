@@ -64,7 +64,7 @@ const WARNING = {
   accept: "I've read this. I have a backup, and I'm responsible for my storage and files.",
 };
 let calls: { method: string; path: string; body?: any; headers?: any; query?: string }[] = [];
-let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string; default?: unknown }[]; patch?: number; down?: boolean; choices?: any; full?: boolean; noModels?: boolean; cutShort?: boolean; fix?: unknown; keep?: number };
+let server: { ok: boolean; accepted: boolean; old: boolean; cameras?: { camera: string; name: string; default?: unknown }[]; patch?: number; down?: boolean; choices?: any; full?: boolean; noModels?: boolean; undated?: string[]; cutShort?: boolean; fix?: unknown; keep?: number };
 
 beforeEach(async () => {
   await Preferences.clear();
@@ -130,6 +130,7 @@ beforeEach(async () => {
       // the signal goes for good after the first photo
       if (server.down === false) server.down = true;
       if (server.full) return res(507, { detail: 'The storage is full.' });
+      if (server.undated?.includes(u.searchParams.get('name')!)) return res(200, { name: 'x', result: 'failed', reason: 'no_date', message: 'The photo has no date in it.' });
       if (server.cutShort && u.searchParams.get('name') === 'IMG_0002.JPG') return res(200, { name: 'x', result: 'failed', message: 'The photo is cut short.' });
       return res(200, { name: 'x', result: 'added', saved_as: 'x' });
     }
@@ -378,6 +379,20 @@ describe('Upload photos screen', () => {
     await settle();
     expect(w.findAll('[data-test="why"]').map((x: any) => x.text())).toEqual(['IMG_0002.JPG: The photo is cut short.']);
     expect(btn(w, 'again').text()).toBe('Try it again');
+  });
+
+  test('photos without a date are listed by name, with why, and nothing to try again', async () => {
+    Object.assign(server, { accepted: true, undated: ['IMG_0002.JPG'] });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(btn(w, 'summary').text()).toContain('1 without a date');
+    expect(btn(w, 'undated').text()).toMatch(/^This photo has no date in it, so it wasn’t saved:.*IMG_0002\.JPG.*pick the one from the camera’s card\.$/s);
+    expect(btn(w, 'why').exists()).toBe(false);
+    expect(btn(w, 'again').exists()).toBe(false);
   });
 
   test('read-only storage: the plain reason, and no way to pick photos', async () => {

@@ -1,8 +1,8 @@
 /**
  * "Wrong animal?": the owner fixes what a Season log card, a photo or a recent visit shows, on their own CheapHunter
  * Forecast server (POST /api/v1/corrections). The server counts it at once (the season log, visits, the calendar
- * and the forecast follow) and learns from it: photos that look the same get checked again there, in the
- * background. Admin key only: the server refuses share keys (403), and the app never offers it to them. Nothing is
+ * and the forecast follow) and learns from it for the photos that come in later; the stored photos
+ * beside it keep theirs. Admin key only: the server refuses share keys (403), and the app never offers it to them. Nothing is
  * kept on the phone, and nothing goes anywhere but the owner's own server.
  *
  * Picking is the whole task: no Undo step (pick again to change it, as often as you like). Servers older than this

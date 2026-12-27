@@ -512,6 +512,20 @@ function again() {
                     ? 'The new photos are saved. They wait in line until the animal models are downloaded on the server (Settings, Detection models).'
                     : 'The new photos are being checked for animals now.'
                 }}</span>
+                <!-- photos without a date: not saved, by name. Sending them again won't help, so they aren't in Try again -->
+                <div v-if="last.undated.length" class="undated small" data-test="undated">
+                  <b>{{ last.undated.length === 1 ? 'This photo has no date in it, so it wasn’t saved:' : 'These photos have no date in them, so they weren’t saved:' }}</b>
+                  <ul>
+                    <li v-for="(name, n) in last.undated.slice(0, 20)" :key="n" data-test="undated-name">{{ name }}</li>
+                  </ul>
+                  <details v-if="last.undated.length > 20">
+                    <summary>{{ (last.undated.length - 20).toLocaleString() }} more</summary>
+                    <ul>
+                      <li v-for="(name, n) in last.undated.slice(20)" :key="n" data-test="undated-name">{{ name }}</li>
+                    </ul>
+                  </details>
+                  <span class="muted">The server needs to know when a photo was taken. Edited photos, and ones sent in a message, often lose their date: pick the {{ last.undated.length === 1 ? 'one' : 'ones' }} from the camera’s card.</span>
+                </div>
                 <!-- which ones, and why: one bad photo among hundreds can't be found otherwise -->
                 <span v-for="(x, n) in last.failed.slice(0, 20)" :key="n" class="small why" data-test="why">{{ x.file.name }}{{ x.why ? `: ${x.why}` : '' }}</span>
                 <UiButton
@@ -600,6 +614,15 @@ function again() {
 }
 .why {
   overflow-wrap: anywhere;
+}
+.undated ul {
+  margin: 4px 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.undated summary {
+  padding: 13px 0;
+  cursor: pointer;
 }
 .mkdefault {
   align-self: flex-start;

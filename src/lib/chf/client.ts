@@ -142,6 +142,8 @@ export type Patterns = {
   tod: Record<string, number[]>;
   first: string | null;
   last: string | null;
+  /** Which cameras have photos dated in the future (a wrong clock), in the server's words; null: none, or an older server. */
+  futureNote: string | null;
 };
 
 /**
@@ -193,6 +195,7 @@ export function normalizePatterns(raw: unknown): Patterns {
     tod,
     first: day(r.first),
     last: day(r.last) ?? day(r.first),
+    futureNote: typeof r.future_note === 'string' ? r.future_note.replace(/\s+/g, ' ').trim().slice(0, 600) || null : null,
   };
 }
 

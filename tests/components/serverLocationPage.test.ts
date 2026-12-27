@@ -33,6 +33,19 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+test.each([
+  [{ source: 'cameras' }, true],
+  [{ source: null }, false],
+  [undefined, false],
+  ['junk', false],
+])('no saved location, and the server uses %j', async (location_used, uses) => {
+  answer = (_m, path) => (path.endsWith('/timezones') ? undefined : { body: { values: values({ lat: null, lon: null }), location_used } });
+  const w = mount(LocationPage);
+  await flushPromises();
+  expect(w.find('[data-test=loc-uses]').exists()).toBe(uses);
+  expect(w.find('[data-test=loc-missing]').exists()).toBe(!uses);
+});
+
 describe('junk from the server', () => {
   test.each([undefined, null, 'x', 4, [], {}, { values: 'x' }, { values: { lat: 'a', lon: 500, tz: '<script>', camera_clock: 'moon', weather_enabled: 'yes', season_opener: '02-30', rut_peak: 'Nov' } }])('%j: nothing set, no crash', (raw) => {
     expect(normalizeLocation(raw)).toEqual({ spot: null, tz: '', cameraClock: 'local', weather: null, seasonOpener: '', rutPeak: '' });

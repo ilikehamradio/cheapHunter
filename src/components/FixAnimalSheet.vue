@@ -180,7 +180,7 @@ const counts = () => Array.from({ length: Math.max(6, nowMost.value) }, (_, i) =
         </label>
         <p v-if="!err" class="muted note">
           <template v-if="look">It counts right away</template><template v-else>{{ nowWhat }} will count as what you pick right away</template>, and the server learns
-          from it: photos that look like it get checked again. Picked the wrong one? Fix it again.
+          from it for the photos that come in later. Picked the wrong one? Fix it again.
         </p>
       </template>
     </template>

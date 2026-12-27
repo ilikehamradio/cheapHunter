@@ -23,7 +23,10 @@ import { adminRequest, isHosted, webRequest } from './forecastServer';
 import { assertSafeToSend, getJson, HttpError, patchJson, postJson } from './platform/http';
 
 export type UploadResult = 'added' | 'already' | 'not_photo' | 'too_big' | 'failed';
-export type Counts = Record<UploadResult, number>;
+/** The server's answer for one photo; `reason` (newer servers) is 'no_date' for a photo it can't date. */
+export type SendResult = { result: UploadResult; message?: string; reason?: string };
+/** no_date: photos the server refused because it can't tell when they were taken (newer servers say so; only there when there are any). */
+export type Counts = Record<UploadResult, number> & { no_date?: number };
 
 export type WriteWarning = { version: number; title: string; points: string[]; accept: string };
 
@@ -249,6 +252,7 @@ export function summaryText(c: Partial<Counts>): string {
   if (c.already) parts.push(`${c.already.toLocaleString()} already there`);
   if (c.not_photo) parts.push(plural(c.not_photo, 'not a photo', 'not photos'));
   if (c.too_big) parts.push(`${c.too_big.toLocaleString()} too big`);
+  if (c.no_date) parts.push(`${c.no_date.toLocaleString()} without a date`);
   if (c.failed) parts.push(`${c.failed.toLocaleString()} didn't upload`);
   return parts.join(', ') || 'Nothing uploaded';
 }
@@ -339,7 +343,7 @@ async function hookProgress() {
  * nothing read into memory); a browser sends the picked Blob. Resolves to the server's answer; rejects with an
  * HttpError (with the server's own words) for an HTTP error, or an Error when the connection dropped.
  */
-export async function sendPhoto(id: string, f: PickedPhoto, onProgress: (share: number) => void = () => {}): Promise<{ result: UploadResult; message?: string }> {
+export async function sendPhoto(id: string, f: PickedPhoto, onProgress: (share: number) => void = () => {}): Promise<SendResult> {
   const r = await adminRequest(`/admin/uploads/${encodeURIComponent(id)}/files`);
   const url = `${r.url}?name=${encodeURIComponent(f.name)}`;
   const headers = { ...r.headers, 'Content-Type': 'application/octet-stream' };
@@ -404,6 +408,8 @@ export type RunState = {
   counts: Counts;
   active: { name: string; share: number }[];
   failed: { file: PickedPhoto; why: string }[];
+  /** Names of the photos without a date: not saved, and sending them again won't help, so they're never in retryList. */
+  undated: string[];
   left: PickedPhoto[];
   fatal: string | null;
   stopped: boolean;
@@ -411,7 +417,7 @@ export type RunState = {
 
 export type RunDeps = {
   begin: (camera: string, files: PickedPhoto[], storage?: number | null) => Promise<string>;
-  send: (id: string, f: PickedPhoto, onProgress: (share: number) => void) => Promise<{ result: UploadResult; message?: string }>;
+  send: (id: string, f: PickedPhoto, onProgress: (share: number) => void) => Promise<SendResult>;
   finish: (id: string) => Promise<void>;
   wait: (ms: number) => Promise<void>;
   /** The indexes of the photos the server has already (photosThere); null: it can't say, send them all. */
@@ -450,6 +456,7 @@ export async function runUpload(
     counts: { added: 0, already: 0, not_photo: 0, too_big: 0, failed: 0, ...opts.skipped },
     active: [],
     failed: [],
+    undated: [],
     left: [],
     fatal: null,
     stopped: false,
@@ -485,7 +492,7 @@ export async function runUpload(
     const row = { name: f.name, share: 0 };
     s.active.push(row);
     changed();
-    let res: { result: UploadResult; message?: string } | null = null,
+    let res: SendResult | null = null,
       err: unknown = null;
     for (let i = 0; i < TRIES && !stop(); i++) {
       const sentTo = s.id;
@@ -534,9 +541,13 @@ export async function runUpload(
       s.left.push(f); // not sent: it goes in the "try again" list
     } else {
       s.done++;
-      const kind: UploadResult = res && typeof res.result === 'string' && Object.prototype.hasOwnProperty.call(s.counts, res.result) ? res.result : 'failed';
-      s.counts[kind]++;
-      if (kind === 'failed') s.failed.push({ file: f, why: res?.message || (err ? words(err) : '') });
+      const kind: UploadResult = res && typeof res.result === 'string' && Object.prototype.hasOwnProperty.call(s.counts, res.result) && (res.result as string) !== 'no_date' ? res.result : 'failed';
+      const noDate = kind === 'failed' && res?.reason === 'no_date';
+      if (noDate) {
+        s.counts.no_date = (s.counts.no_date ?? 0) + 1;
+        s.undated.push(f.name);
+      } else s.counts[kind]++;
+      if (kind === 'failed' && !noDate) s.failed.push({ file: f, why: res?.message || (err ? words(err) : '') });
     }
     changed();
   }

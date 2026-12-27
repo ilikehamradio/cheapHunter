@@ -168,6 +168,8 @@ const empty = computed(() => !!pat.value && !pat.value.first && !pat.value.tiles
                 <div class="k">{{ t.k }}</div>
               </div>
             </div>
+            <!-- photos dated in the future (a wrong camera clock) are left out: which cameras, for the owner -->
+            <p v-if="admin && pat.futureNote" class="note" data-test="patterns-future">{{ pat.futureNote }}</p>
 
             <h2 class="h">When to expect what</h2>
             <p v-if="!pat.rows.length" class="note">No animal visits counted yet.</p>

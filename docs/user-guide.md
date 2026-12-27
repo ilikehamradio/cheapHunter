@@ -2219,6 +2219,8 @@ http. See the server's
    - **Tap a row** for what's behind it: the count in words, and how far off a small count can be (*It could be
      anywhere from 20% to 55% over the long run*).
    - **Midday: deer on 4 of 18 days** is one small line, without a %: it's many more hours than the other two.
+   - **A camera is behind?** With the admin access key, a line names the camera and the day of its newest photo. Any photos
+     it took since aren't in yet, so the counts leave them out.
    - Too few photos? One line says why. The days below still work.
    - **On an older server** you see **Best sits** cards instead: the best 2-hour windows this week, each with a percent,
      a past record (*14 of 28, days deer came*) or a short reason. Tap one to see its hours. Update the server to get
@@ -2434,9 +2436,10 @@ You need your server's admin access key; a share key can't fix animals.
   does. (With an older server, a card opens only its best photo. Updating the server adds the rest.)
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
   **All of them**. Picking Buck changes only the buck in that visit.
-- **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server
-  checks your photos again in the background, and after every few fixes it trains itself again. Training or new
-  models never change a visit you fixed; only a new fix does.
+- **Your server learns from it.** New photos that look a lot like the one you fixed follow your answer. The fix
+  itself changes only what you fixed, not the photo beside it. After every few fixes the server trains itself again and
+  checks your other photos with what it learned. Training or new models never change a visit you fixed; only a new fix
+  does. (An older server may also change stored photos that look the same.)
 - *An older server?* It may show every animal in one list, without the line about what the fix changes. Updating the
   server adds both.
 - **Person** and **Vehicle** photos are never shown to a share key, and they count as people at the camera.
@@ -2738,6 +2741,9 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
   skipped, so sending the same ones again is safe.
 - If the signal drops, each photo is tried again. Any that didn't get through are listed by name, with the reason. **Try
   those 2 again** (with how many) sends them again; for one photo the button says **Try it again**.
+- **A photo without a date isn't saved**: the server has to know when it was taken. **Done** lists these photos by name.
+  Edited photos, and ones sent in a message, often lose their date: pick the one from the camera's card. (An older server
+  lists them with the ones that didn't upload.)
 - If the server has no animal models yet, the photos are saved and wait in line. Download the models in the server's
   settings, under **Detection models**.
 - If the app closes during an upload, the screen says so next time: choose the same photos again, and the ones

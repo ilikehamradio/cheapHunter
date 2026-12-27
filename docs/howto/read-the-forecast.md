@@ -26,6 +26,8 @@ disclaimers: forecast-limits, regs, weather-credit
    - **Tap a row** for what's behind it: the count in words, and how far off a small count can be (*It could be
      anywhere from 20% to 55% over the long run*).
    - **Midday: deer on 4 of 18 days** is one small line, without a %: it's many more hours than the other two.
+   - **A camera is behind?** With the admin access key, a line names the camera and the day of its newest photo. Any photos
+     it took since aren't in yet, so the counts leave them out.
    - Too few photos? One line says why. The days below still work.
    - **On an older server** you see **Best sits** cards instead: the best 2-hour windows this week, each with a percent,
      a past record (*14 of 28, days deer came*) or a short reason. Tap one to see its hours. Update the server to get

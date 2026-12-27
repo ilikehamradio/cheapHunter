@@ -27,7 +27,7 @@ import SameSpot from '../parts/SameSpot.vue';
 import ThingsList from '../parts/ThingsList.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import {
-  addFeedTime, cameraPatch, CLOCKS, clockText, createPlacesClient, daysIn, DIRECTIONS, facingWords, feederLine, mdText, MONTHS, offsetChoices, parseMd, parseSpot, propertyPatch, propertyValue, RANGES, spinChoices, SPOT_HINT, spotText, toMd, USUAL_RANGE, WIDTHS, withOwn,
+  addFeedTime, cameraPatch, CLOCKS, clockText, createPlacesClient, daysIn, DIRECTIONS, facingWords, feederLine, mdText, MONTHS, offsetChoices, parseMd, parseSpot, propertyPatch, propertyValue, RANGES, spinChoices, SPOT_HINT, spotText, toMd, usedBy, USUAL_RANGE, WIDTHS, withOwn,
   type Camera, type Feeder, type Property, type Trip,
 } from '../places';
 
@@ -343,7 +343,7 @@ async function deleteTrip(t: Trip) {
       <UiCols>
         <UiSection title="Properties">
           <template v-for="p in props" :key="p.id">
-          <UiRow :label="p.name" :sub="p.note || (p.cameras === 1 ? '1 camera' : `${p.cameras} cameras`)" :icon="p.spot || used ? 'map-marker-outline' : 'alert-outline'" :icon-color="p.spot || used ? undefined : 'var(--ch-accent)'" :data-test="`prop-${p.id}`" @click="editProperty(p)">
+          <UiRow :label="p.name" :sub="p.note || (p.cameras === 1 ? '1 camera' : `${p.cameras} cameras`)" :icon="p.spot || usedBy(p, used) ? 'map-marker-outline' : 'alert-outline'" :icon-color="p.spot || usedBy(p, used) ? undefined : 'var(--ch-accent)'" :data-test="`prop-${p.id}`" @click="editProperty(p)">
               <template #right>
                 <span v-if="busyRow.has(`p:${p.id}`)" class="spin small" role="status" aria-label="Saving" />
               <span class="val" :class="{ warn: propertyValue(p, used).warn }">{{ propertyValue(p, used).text }}</span>
@@ -358,7 +358,7 @@ async function deleteTrip(t: Trip) {
                   <input :id="`spot-${p.id}`" v-model="pf.spot" class="ch-input" inputmode="text" placeholder="33.30, -108.45" data-test="prop-spot" />
                   <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
                 </div>
-              <p v-if="!p.spot && used" class="hint" data-test="prop-uses">It has no location of its own, so it uses {{ used === 'cameras' ? 'the middle of your cameras’ spots' : 'the server’s location (Settings › Location & time)' }}. Somewhere else? Add its own here.</p>
+                <p v-if="usedBy(p, used)" class="hint" data-test="prop-uses">It has no location of its own, so it uses {{ usedBy(p, used) === 'cameras' ? (p.from ? 'its cameras’ location' : 'the middle of your cameras’ spots') : 'the server’s location (Settings › Location & time)' }}. Somewhere else? Add its own here.</p>
                 <p class="hint">{{ SPOT_HINT }}</p>
               </div>
               <div class="q">

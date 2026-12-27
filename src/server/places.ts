@@ -96,6 +96,8 @@ export type Property = {
   name: string;
   note: string;
   spot: Spot | null;
+  /** What it uses with no location of its own, as the server says for this property; undefined: an older server doesn't. */
+  from?: LocationUsed;
   rut: Rut;
   first: boolean;
   /** Why it can't be deleted now, or ''. */
@@ -109,11 +111,13 @@ export function normalizeProperty(raw: unknown): Property | null {
   const lat = coord(p.lat, 90), lon = coord(p.lon, 180);
   const r = obj(p.rut);
   const peak = parseMd(r.peak) ? r.peak : '';
+  const from = locationFrom(p.location_from);
   return {
     id: p.property_id,
     name: text(p.name) || `Property ${p.property_id}`,
     note: text(p.note),
     spot: lat !== null && lon !== null && !(lat === 0 && lon === 0) ? { lat, lon } : null,
+    ...(from === undefined ? {} : { from }),
     rut: {
       peak,
       own: !!peak && r.source === 'manual',
@@ -128,6 +132,14 @@ export function normalizeProperty(raw: unknown): Property | null {
   };
 }
 
+/** The server's `location_from`: null is none to use; missing or junk is not known (undefined). */
+function locationFrom(v: unknown): LocationUsed | undefined {
+  return v === 'default' ? 'server' : v === 'cameras' ? 'cameras' : v === null ? '' : undefined;
+}
+
+/** What a property with no location of its own uses: its own answer first, else (an older server) `used`, one for all. */
+export const usedBy = (p: Property, used: LocationUsed = ''): LocationUsed => (p.spot ? '' : (p.from ?? used));
+
 /** GET /api/v1/properties (as the owner), cleaned: rows without a real id are dropped, an id listed twice once. */
 export function normalizePlaces(raw: unknown): Property[] {
   const out: Property[] = [];
@@ -140,7 +152,8 @@ export function normalizePlaces(raw: unknown): Property[] {
 
 /** The right-hand words of a property's row: what's missing first, else its rut date. */
 export function propertyValue(p: Property, used: LocationUsed = ''): { text: string; warn: boolean } {
-  if (!p.spot) return used ? { text: used === 'cameras' ? 'Uses your cameras’ spots' : 'Uses the server’s location', warn: false } : { text: 'Needs a location', warn: true };
+  const u = usedBy(p, used);
+  if (!p.spot) return u ? { text: u !== 'cameras' ? 'Uses the server’s location' : p.from ? 'Uses its cameras’ location' : 'Uses your cameras’ spots', warn: false } : { text: 'Needs a location', warn: true };
   return { text: p.rut.peak ? `Rut ${mdText(p.rut.peak)}` : 'No rut date', warn: false };
 }
 
@@ -156,7 +169,7 @@ export function propertyPatch(p: Property, f: { name: string; note: string; spot
   if ('problem' in s) return s;
   if ('empty' in s) {
     if (p.spot) return { problem: 'A property needs its location. Put the numbers back, or paste new ones.' };
-    if (!used) return { problem: 'Add the location: sunrise, sunset, the weather and the rut date come from it.' };
+    if (!usedBy(p, used)) return { problem: 'Add the location: sunrise, sunset, the weather and the rut date come from it.' };
   } else if (!p.spot || s.spot.lat !== p.spot.lat || s.spot.lon !== p.spot.lon) Object.assign(body, s.spot);
   if (f.rut !== p.rut.peak) {
     if (f.rut === '' || (f.rut === p.rut.typical && p.rut.own)) body.rut_reset = true;

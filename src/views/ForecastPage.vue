@@ -692,6 +692,8 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           <template v-if="facts">
             <UiSection :title="movingTitle(current?.name)">
               <MovingTimes :rows="parts" :note="sentence(current?.odds_note)" :reason="noCounts(current)" :show-property="multiProperty" :midday="middayLine(current?.odds, current?.name)" />
+              <!-- a camera whose newest photos aren't in: which one and since when, in the server's words (the owner only) -->
+              <p v-if="admin && fc.behind_note" class="pad muted small behind-note" data-test="behind-note">{{ fc.behind_note }}</p>
             </UiSection>
             <UiSection v-if="times" :title="timesTitle(current?.name)">
               <DeerTimes :days="times" :name="current?.name" :last="lastSeen" @day="openSeason" />
@@ -1116,6 +1118,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 }
 .small {
   font-size: 12px;
+}
+.behind-note {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .rec-note {
   display: block;

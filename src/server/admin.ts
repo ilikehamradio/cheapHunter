@@ -363,10 +363,10 @@ export function createLocationClient(base: string, http: Pick<AdminHttp, 'getJso
   const at = (path: string) => base.replace(/\/+$/, '') + '/web/api/admin' + path;
   const opts = (timeoutMs = 30000) => ({ headers: authHeaders(COOKIE_SESSION), timeoutMs });
   return {
-    async load(): Promise<{ settings: LocationSettings; zones: string[] }> {
+    async load(): Promise<{ settings: LocationSettings; zones: string[]; used: LocationUsed }> {
       const [s, z] = await Promise.all([http.getJson(at('/settings'), opts()), http.getJson(at('/timezones'), opts())]);
       const settings = normalizeLocation(s);
-      return { settings, zones: normalizeZones(z, settings.tz) };
+      return { settings, zones: normalizeZones(z, settings.tz), used: normalizeUsed(s) };
     },
     /** What a property with no location of its own uses now: the server's, the middle of the camera spots, or none (''). */
     async used(): Promise<LocationUsed> {

@@ -1508,6 +1508,22 @@ describe('what the cameras saw, as plain counts (a server that sends odds)', () 
     }
   };
 
+  test('a camera that is behind is named beside the counts, for the owner only; junk or an older server: no line', async () => {
+    const NOTE = 'Creek’s newest photo is from Nov 9. Any photos it took since aren’t in yet, so these counts leave them out.';
+    const line = '[data-test="behind-note"]';
+    try {
+      (forecast as any).behind_note = NOTE;
+      await withFacts(facts(), 'test-token', (w) => expect(w.get(line).text()).toBe(NOTE));
+      await withFacts(facts(), 'chs_test-share-token', (w) => expect(w.find(line).exists()).toBe(false));
+      for (const junk of [null, 7, {}, ' ', undefined]) {
+        (forecast as any).behind_note = junk;
+        await withFacts(facts(), 'test-token', (w) => expect(w.find(line).exists()).toBe(false));
+      }
+    } finally {
+      delete (forecast as any).behind_note;
+    }
+  });
+
   test('counts in place of the cards; the range only in an opened row; a chart line opens its day; a day opens its hours', async () => {
     await withFacts(facts(), 'test-token', async (w) => {
       expect(w.find('[data-test="win"]').exists()).toBe(false);

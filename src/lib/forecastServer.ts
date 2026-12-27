@@ -256,6 +256,8 @@ export type ForecastResponse = {
   fit_hours_left_out?: number;
   cameras_left_out?: number;
   fit_note?: string | null;
+  /** Newer servers, admin access key only: the cameras that are behind and the day of each one's newest photo, to show as sent. */
+  behind_note?: string | null;
   /**
    * Newer servers, admin access key only, beside fit_note: what the owner can do when that card will never come ("Took
    * that camera down? Log it and the check catches up."), to show as sent with a way to the visit form.
@@ -1096,6 +1098,9 @@ export function normalizeForecast(raw: any): ForecastResponse {
   if (note) out.fit_note = note.length > FIT_NOTE_MAX ? `${note.slice(0, FIT_NOTE_MAX - 1).trimEnd()}…` : note;
   else if (raw.fit_note === null) out.fit_note = null;
   else delete out.fit_note;
+  const behind = typeof raw.behind_note === 'string' ? raw.behind_note.replace(/\s+/g, ' ').trim() : '';
+  if (/[\p{L}\p{N}]/u.test(behind)) out.behind_note = behind.length > FIT_NOTE_MAX ? `${behind.slice(0, FIT_NOTE_MAX - 1).trimEnd()}…` : behind;
+  else delete out.behind_note;
   // the owner's hint: words the screen can show, or null. The field being there at all (see takenDownSupported) is kept
   if ('fit_hint' in raw) {
     const hint = typeof raw.fit_hint === 'string' ? raw.fit_hint.replace(/\s+/g, ' ').trim() : '';

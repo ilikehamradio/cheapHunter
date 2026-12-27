@@ -43,9 +43,10 @@ You need your server's admin access key; a share key can't fix animals.
   does. (With an older server, a card opens only its best photo. Updating the server adds the rest.)
 - A **Buck + Doe** card (a buck and a doe that came together) asks **Which one is wrong?**: **Buck**, **Doe** or
   **All of them**. Picking Buck changes only the buck in that visit.
-- **Your server learns from it.** Photos that look a lot like the one you fixed follow your answer, the server
-  checks your photos again in the background, and after every few fixes it trains itself again. Training or new
-  models never change a visit you fixed; only a new fix does.
+- **Your server learns from it.** New photos that look a lot like the one you fixed follow your answer. The fix
+  itself changes only what you fixed, not the photo beside it. After every few fixes the server trains itself again and
+  checks your other photos with what it learned. Training or new models never change a visit you fixed; only a new fix
+  does. (An older server may also change stored photos that look the same.)
 - *An older server?* It may show every animal in one list, without the line about what the fix changes. Updating the
   server adds both.
 - **Person** and **Vehicle** photos are never shown to a share key, and they count as people at the camera.
