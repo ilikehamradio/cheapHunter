@@ -55,7 +55,7 @@ vi.mock('../../src/lib/platform/serverPage', () => ({
   clearServerPage: vi.fn(async () => {}),
 }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
-  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
+  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.overlay?.(), slots.default?.()]) }),
 }));
 
 import { getDb } from '../../src/lib/db';
@@ -164,6 +164,14 @@ async function show() {
   return w;
 }
 
+/** Open the menu (☰) at the top right. */
+const openMenu = (w: any) => w.get('[data-test="menu-button"]').trigger('click');
+/** Open the menu and choose this row. */
+const choose = async (w: any, row: string) => {
+  await openMenu(w);
+  await w.get(`[data-test="${row}"]`).trigger('click');
+};
+
 test('not paired (A10): one question, three big choices in the server\'s own words; each opens its step', async () => {
   pushed.length = 0;
   const w = await show();
@@ -193,12 +201,12 @@ test('paired: no setup guide link on the forecast', async () => {
   expect(w.find('[data-test="forecast-setup-guide"]').exists()).toBe(false);
 });
 
-test('admin (A12): best sits, I was at a camera under Activity; the server tools sit behind a labeled Server button', async () => {
+test('admin (A12): best sits; everything else is in the menu at the top right', async () => {
   await pair(manualPairing(URL_, 'test-token'));
   const w = await show();
   expect(w.text()).toContain('Best sits');
   expect(w.text()).toContain('4 times better than usual');
-  expect(w.get('[data-test="activity-section"]').text()).toContain('I was at a camera');
+  expect(w.find('[data-test="activity-section"]').exists()).toBe(false);
   expect(w.text()).not.toContain('Log a visit');
   // the server's raw average, rounded for people
   expect(w.text()).not.toContain('1.884');
@@ -207,18 +215,12 @@ test('admin (A12): best sits, I was at a camera under Activity; the server tools
   for (const gone of ['Server settings in a browser', 'Server settings', 'Upload photos', 'Photos & storage', 'Check for new versions', 'Share with someone', '2 waiting', 'Photos up to'])
     expect(w.text()).not.toContain(gone);
   expect(w.find('[data-test="update-check-row"]').exists()).toBe(false);
-  // a word, not a bare gear, and it opens the Server screen
-  const btn = w.get('[data-test="server-button"]');
-  expect(btn.text()).toBe('Server');
-  expect(btn.attributes('aria-label')).toBe('Server');
-  expect(btn.find('svg').exists()).toBe(false);
-  expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
-});
-
-test('a share key also gets the Server button (pairing, Re-check, Unpair), with no admin rows on the forecast', async () => {
-  await pair(manualPairing(URL_, 'chs_test-share-token'));
-  const w = await show();
-  expect(w.get('[data-test="server-button"]').text()).toBe('Server');
+  // the title bar holds one button: the menu, closed
+  const btn = w.get('[data-test="menu-button"]');
+  expect(btn.element.parentElement!.querySelectorAll('button')).toHaveLength(1);
+  expect(btn.attributes('aria-label')).toBe('Menu');
+  expect(btn.attributes('aria-expanded')).toBe('false');
+  for (const row of ['season-row', 'log-visit', 'upload-shortcut', 'server-button']) expect(w.find(`[data-test="${row}"]`).exists()).toBe(false);
   expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
 });
 
@@ -394,7 +396,7 @@ test('best sits: the % is big in its own right column, vertically centered; no-%
   expect(css).toMatch(/\.win-nodata \{\s*max-width: 6\.2em;[^}]*font-size: 12px;/);
 });
 
-test('something on the Server screen needs a look: a dot on the Server button (admin only), the details stay there', async () => {
+test('something on the Server screen needs a look: a dot on the menu (admin only), words on its Server row, the details stay there', async () => {
   for (const extra of [
     { waiting_for_camera: { total: 12, storages: [{ storage: 2, photos: 12 }] } },
     { location_set: false },
@@ -404,7 +406,9 @@ test('something on the Server screen needs a look: a dot on the Server button (a
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
     expect(w.find('[data-test="server-dot"]').exists()).toBe(true);
-    expect(w.get('[data-test="server-button"]').attributes('aria-label')).toBe('Server: something needs a look');
+    expect(w.get('[data-test="menu-button"]').attributes('aria-label')).toBe('Menu: the server needs a look');
+    await openMenu(w);
+    expect(w.get('[data-test="server-button"]').text()).toContain('Something needs a look');
     expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
     expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
     w.unmount();
@@ -419,6 +423,8 @@ test('something on the Server screen needs a look: a dot on the Server button (a
   await pair(manualPairing(URL_, 'chs_test-share-token'));
   const g = await show();
   expect(g.find('[data-test="server-dot"]').exists()).toBe(false);
+  await openMenu(g);
+  expect(g.get('[data-test="server-button"]').text()).toBe('Server');
 });
 
 test('share key: forecast only, no edit controls or admin links', async () => {
@@ -602,11 +608,11 @@ test('no photos yet: the owner reads what to do next, a share key only that ther
   await withForecast({ ...forecast, status: 'no_data', animals: {}, hours: [] }, async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
-    expect(w.text()).toContain("The server hasn't processed any photos yet. Tap Upload to send some, or tap Server to connect the place they are in.");
+    expect(w.text()).toContain("The server hasn't processed any photos yet. Tap the menu (☰) at the top right, then Upload photos to send some, or Server to connect the place they are in.");
     await pair(manualPairing(URL_, 'chs_test-share-token'));
     const g = await show();
     expect(g.text()).toContain("The server hasn't processed any photos yet.");
-    expect(g.text()).not.toContain('Tap Upload');
+    expect(g.text()).not.toContain('Upload photos');
   });
 });
 
@@ -989,7 +995,7 @@ test('I was at a camera: asks which camera, what and when, then sends the camera
   forecastPick.cameraId = undefined;
   const w = await show();
   expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
-  await w.get('[data-test="log-visit"]').trigger('click');
+  await choose(w, 'log-visit');
   const f = w.get('[data-test="visit-form"]');
   expect(f.text()).toContain('Which camera?');
   expect(f.text()).toContain('What did you do?');
@@ -1024,7 +1030,7 @@ test('I was at a camera: starts on the picked camera; Cancel closes it without s
   const w = await show();
   await w.get('[data-test=pick-cameras]').setValue('c:cam-b');      // the page's Cameras: picker
   await flushPromises();
-  await w.get('[data-test="log-visit"]').trigger('click');
+  await choose(w, 'log-visit');
   const f = w.get('[data-test="visit-form"]');
   // one property, few cameras: chips, the picked camera already on
   const chips = f.get('[data-test="visit-where-chips"]');
@@ -1269,46 +1275,294 @@ describe('"Checked through": the server\'s note under the best sits', () => {
   });
 });
 
-describe('Upload photos from the Forecast screen (asked for from real use)', () => {
-  test('the admin access key: a button in the title bar opens Upload photos; the best sits are not pushed down', async () => {
-    await pair(manualPairing(URL_, 'test-token'));
-    const w = await show();
-    const b = w.get('[data-test="upload-shortcut"]');
-    expect(b.attributes('aria-label')).toBe('Upload photos');
-    expect(b.text()).toBe('Upload');
-    expect(b.find('svg').exists()).toBe(true);
-    // in the title bar (the actions slot), before Server: nothing is added to the page above the sits
-    const actions = b.element.parentElement!;
-    expect([...actions.children].slice(0, 2).map((c) => c.getAttribute('data-test'))).toEqual(['upload-shortcut', 'server-button']);
-    pushed.length = 0;
-    await b.trigger('click');
-    expect(pushed).toEqual(['/forecast/upload']); // a push: Back on Upload photos comes back to the forecast
-    // the Server button is as it was
-    expect(w.get('[data-test="server-button"]').text()).toBe('Server');
-    // two buttons beside the title: the page is marked so the title gives up side space (at 360 px it read "Fore…")
-    expect(w.find('.two-actions').exists()).toBe(true);
-  });
+describe('the menu at the top right (asked for from real use)', () => {
+  const ROWS = ['season-row', 'log-visit', 'upload-shortcut', 'server-button'];
+  const rows = (w: any) => w.get('[data-test="menu"]').findAll('button').map((b: any) => b.attributes('data-test'));
+  const isOpen = (w: any) => {
+    const open = w.find('[data-test="menu"]').exists();
+    expect(w.get('[data-test="menu-button"]').attributes('aria-expanded')).toBe(String(open));
+    return open;
+  };
+  /** Mounted in the document, so the focus is real. */
+  const showReal = async () => {
+    const w = mount(ForecastPage, { attachTo: document.body });
+    mounted.push(w);
+    await flushPromises();
+    await flushPromises();
+    return w;
+  };
 
-  test('one button beside the title (a share key): the title keeps its usual space', async () => {
-    await pair(manualPairing(URL_, 'chs_test-share-token'));
-    const w = await show();
-    expect(w.find('[data-test="server-button"]').exists()).toBe(true);
-    expect(w.find('.two-actions').exists()).toBe(false);
-  });
-
-  test('never for a share key, with no server connected, or once the server has refused the key', async () => {
+  test('who sees what: the admin access key, a share key with and without the season log, a refused key, not paired', async () => {
     let w = await show(); // not paired
-    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
-    w.unmount();
-    await pair(manualPairing(URL_, 'chs_test-share-token'));
-    w = await show();
-    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
-    expect(w.find('[data-test="server-button"]').exists()).toBe(true);
+    await openMenu(w);
+    expect(rows(w)).toEqual(['server-button']);
     w.unmount();
     await pair(manualPairing(URL_, 'test-token'));
+    w = await show();
+    await openMenu(w);
+    expect(rows(w)).toEqual(ROWS);
+    for (const b of w.get('[data-test="menu"]').findAll('button')) expect(b.find('svg').exists()).toBe(true);
+    w.unmount();
     refuse = 401;
     w = await show();
-    expect(w.find('[data-test="upload-shortcut"]').exists()).toBe(false);
+    await openMenu(w);
+    expect(rows(w)).toEqual(['server-button']);
+    w.unmount();
+    refuse = 0;
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    w = await show();
+    await openMenu(w);
+    expect(rows(w)).toEqual(['server-button']);
+    // the same key once the owner lets it see the season log
+    forecastServer.pairing = { ...forecastServer.pairing!, scopes: ['forecast', 'activity'] };
+    await flushPromises();
+    expect(rows(w)).toEqual(['season-row', 'server-button']);
+  });
+
+  test('https broken, http answering (blocked): no I was at a camera, which could send nothing', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await openMenu(w);
+    forecastServer.blocked = DOWNGRADE_MESSAGE;
+    await flushPromises();
+    expect(rows(w)).toEqual(['season-row', 'upload-shortcut', 'server-button']);
+  });
+
+  test.each([['season-row', '/forecast/season'], ['upload-shortcut', '/forecast/upload'], ['server-button', '/forecast/pair']])('%s opens its screen and closes the menu', async (row, path) => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    pushed.length = 0;
+    await choose(w, row);
+    expect(pushed).toEqual([path]); // a push: Back comes back to the forecast
+    expect(isOpen(w)).toBe(false);
+  });
+
+  test('closes on a tap outside, the button again, Escape, Android Back and leaving the screen; not on a tap in its own edge', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showReal();
+    const before = backs.length;
+    const ways: Record<string, () => unknown> = {
+      outside: () => w.get('[data-test="menu-backdrop"]').trigger('click'),
+      button: () => openMenu(w),
+      escape: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      back: () => backs.at(-1)!.f(),
+      leave: () => leaveHooks.at(-1)!(),
+    };
+    for (const [name, close] of Object.entries(ways)) {
+      await openMenu(w);
+      await flushPromises();
+      expect(isOpen(w), name).toBe(true);
+      expect(backs.length, name).toBe(before + 1);
+      expect(document.activeElement?.getAttribute('data-test'), name).toBe('season-row');
+      await w.get('[data-test="menu"]').trigger('click');
+      expect(isOpen(w), name).toBe(true);
+      await close();
+      await flushPromises();
+      expect(isOpen(w), name).toBe(false);
+      expect(backs.length, name).toBe(before);
+      expect(document.activeElement?.getAttribute('data-test'), name).toBe('menu-button');
+    }
+  });
+
+  test('Android Back closes the menu before an opened day', async () => {
+    const at = backs.length;
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    await w.get('[data-test="grid-day"]').trigger('click');
+    await openMenu(w);
+    const mine = backs.slice(at);
+    expect(mine).toHaveLength(2);
+    expect(mine[1].p).toBeGreaterThan(mine[0].p);
+  });
+
+  test('Tab past the last row closes it: the focus never sits behind the backdrop', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showReal();
+    await openMenu(w);
+    await flushPromises();
+    w.get<HTMLElement>('[data-test="server-button"]').element.focus();
+    await flushPromises();
+    expect(isOpen(w)).toBe(true);
+    w.get<HTMLElement>('[data-test="pick-animal"], [data-test="grid-day"]').element.focus();
+    await flushPromises();
+    expect(isOpen(w)).toBe(false);
+  });
+
+  test('I was at a camera opens at the top of the page, over the pickers; choosing it again, or Log it, keeps what was typed', async () => {
+    const keep = { ...forecast };
+    onTestFinished(() => { for (const k of Object.keys(forecast)) if (!(k in keep)) delete (forecast as any)[k]; });
+    Object.assign(forecast, { fit_through: '2026-12-12T17:00:00', fit_note: 'Checked through Dec 12.', fit_hint: 'Took that camera down? Log it.' });
+    properties = { status: 200, body: [{ property_id: 1, name: 'North tract', cameras: [{ camera: 'cam-a', name: 'Feeder' }, { camera: 'cam-b', name: 'Ridge' }] }] };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showReal();
+    await choose(w, 'log-visit');
+    await flushPromises();
+    expect(isOpen(w)).toBe(false);
+    const box = w.get('[data-test="visit-section"]');
+    expect(box.get('h2').text()).toBe('I was at a camera');
+    expect(box.element.nextElementSibling).toBe(w.get('[data-test="filters"]').element);
+    expect(document.activeElement).toBe(box.element);
+    await w.get('[data-test="visit-note"]').setValue('new batteries');
+    await w.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Ridge')!.trigger('click');
+    const same = () => {
+      expect((w.get('[data-test="visit-note"]').element as HTMLInputElement).value).toBe('new batteries');
+      expect(w.get('[data-test="visit-where-chips"] [aria-pressed="true"]').text()).toBe('Ridge');
+    };
+    await choose(w, 'log-visit');
+    same();
+    await w.get('[data-test="fit-hint-log"]').trigger('click');
+    await flushPromises();
+    same();
+    expect(w.get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
+    await w.get('[data-test="visit-cancel"]').trigger('click');
+    expect(w.find('[data-test="visit-section"]').exists()).toBe(false);
+    expect(document.activeElement?.getAttribute('data-test')).toBe('menu-button');
+  });
+
+  test('I was at a camera works while the forecast cannot load', async () => {
+    await pair(manualPairing('https://down.example.com', 'test-token'));
+    const w = await show();
+    expect(w.find('[data-test="win"]').exists()).toBe(false);
+    await choose(w, 'log-visit');
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(true);
+  });
+});
+
+describe('a wide title bar: the options as labeled buttons, no menu', () => {
+  const IDS = ['season-row', 'log-visit', 'upload-shortcut', 'server-button'];
+  /** Made-up sizes (px): the title bar, its title's words, and all the option buttons with their words. */
+  const size = { bar: 1100, words: 83, options: 620 };
+  let resized: (() => void)[] = [];
+  /** The real title bar around the slot, which the stubbed page frame leaves out. */
+  const showBar = async () => {
+    const host = document.createElement('ion-toolbar');
+    host.innerHTML = '<ion-title><span class="page-title">Forecast</span></ion-title><div></div>';
+    document.body.append(host);
+    const w = mount(ForecastPage, { attachTo: host.lastElementChild as HTMLElement });
+    mounted.push(w, { unmount: () => host.remove() });
+    await flushPromises();
+    await flushPromises();
+    return w;
+  };
+  const resize = async (o: Partial<typeof size>) => {
+    Object.assign(size, o);
+    resized.forEach((f) => f());
+    await flushPromises();
+  };
+  const shown = (w: any) => IDS.filter((id) => w.find(`button.bar-btn[data-test="${id}"]`).exists());
+  beforeEach(() => {
+    Object.assign(size, { bar: 1100, words: 83, options: 620 });
+    resized = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(f: () => void) { resized.push(f); }
+      observe() {}
+      disconnect() {}
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.matches('ion-toolbar') ? size.bar : this.matches('.page-title') ? size.words : this.matches('.measure') ? size.options : 0;
+      return { left: 0, right: this.matches('.bar') ? size.bar : width, width, top: 0, bottom: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) };
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  test('the four in order, each with its word and icon and its screen; no menu; the dot is on Server', async () => {
+    statusExtra = { location_set: false };
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showBar();
+    await resize({});
+    expect(shown(w)).toEqual(IDS);
+    expect(w.findAll('button.bar-btn').map((b) => b.text())).toEqual(['Season log', 'I was at a camera', 'Upload photos', 'Server']);
+    for (const b of w.findAll('button.bar-btn')) expect(b.find('svg').exists()).toBe(true);
+    expect(w.find('[data-test="menu-button"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="server-dot"]')).toHaveLength(1);
+    expect(w.get('[data-test="server-button"]').find('[data-test="server-dot"]').exists()).toBe(true);
+    expect(w.get('[data-test="server-button"]').attributes('aria-label')).toBe('Server: something needs a look');
+    // the hidden copy that is measured can't be reached or read out
+    const copy = w.get('[data-test="bar-measure"]');
+    expect(copy.element.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(copy.findAll('button, a, input, [tabindex]')).toHaveLength(0);
+    pushed.length = 0;
+    for (const id of ['season-row', 'upload-shortcut', 'server-button']) await w.get(`[data-test="${id}"]`).trigger('click');
+    expect(pushed).toEqual(['/forecast/season', '/forecast/upload', '/forecast/pair']);
+  });
+
+  test('the same rules for who sees what as in the menu', async () => {
+    let w = await showBar(); // not paired
+    await resize({});
+    expect(shown(w)).toEqual(['server-button']);
+    w.unmount();
+    await pair(manualPairing(URL_, 'chs_test-share-token'));
+    w = await showBar();
+    await resize({});
+    expect(shown(w)).toEqual(['server-button']);
+    w.unmount();
+    await pair(manualPairing(URL_, 'test-token'));
+    w = await showBar();
+    await resize({});
+    forecastServer.blocked = DOWNGRADE_MESSAGE;
+    await flushPromises();
+    expect(shown(w)).toEqual(['season-row', 'upload-shortcut', 'server-button']);
+    forecastServer.blocked = null;
+    w.unmount();
+    refuse = 401;
+    w = await showBar();
+    await resize({});
+    expect(shown(w)).toEqual(['server-button']);
+  });
+
+  test('the menu again when they do not all fit: a narrower bar, larger text; never the buttons on a phone', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showBar();
+    const menu = () => w.find('[data-test="menu-button"]').exists();
+    await resize({});
+    expect(menu()).toBe(false);
+    await resize({ bar: 710 }); // 83 + 620 and no room to spare
+    expect(menu()).toBe(true);
+    expect(shown(w)).toEqual([]);
+    await resize({ bar: 1100 });
+    expect(menu()).toBe(false);
+    await resize({ words: 166, options: 1200 });
+    expect(menu()).toBe(true);
+    await resize({ bar: 0 }); // another screen is showing: left as it is
+    expect(menu()).toBe(true);
+    await resize({ bar: 360, words: 83, options: 90 });
+    expect(menu()).toBe(true);
+  });
+
+  test('the bar gets wide while the panel is open: it closes, and the focus moves to the buttons', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showBar();
+    await resize({ bar: 400 });
+    await openMenu(w);
+    await flushPromises();
+    expect(w.find('[data-test="menu"]').exists()).toBe(true);
+    const before = backs.length;
+    await resize({ bar: 1100 });
+    expect(w.find('[data-test="menu"]').exists()).toBe(false);
+    expect(backs.length).toBe(before - 1);
+    expect(document.activeElement).toBe(w.get('button.bar-btn').element);
+    await resize({ bar: 400 });
+    expect(w.find('[data-test="menu"]').exists()).toBe(false); // not open again by itself
+    expect(document.activeElement).toBe(w.get('[data-test="menu-button"]').element);
+  });
+
+  test('I was at a camera opens the same form at the top; again keeps what was typed; Cancel gives the focus back', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showBar();
+    await resize({});
+    const btn = w.get('[data-test="log-visit"]');
+    await btn.trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(w.get('[data-test="visit-section"]').element);
+    await w.get('[data-test="visit-note"]').setValue('new batteries');
+    await btn.trigger('click');
+    expect((w.get('[data-test="visit-note"]').element as HTMLInputElement).value).toBe('new batteries');
+    await w.get('[data-test="visit-cancel"]').trigger('click');
+    expect(w.find('[data-test="visit-form"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(btn.element);
   });
 });
 
@@ -1327,7 +1581,7 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     await pair(manualPairing(URL_, 'test-token'));
     properties = TWO;
     const w = await show();
-    await w.get('[data-test="log-visit"]').trigger('click');
+    await choose(w, 'log-visit');
     expect(kindsOf(w.get('[data-test="visit-form"]'))).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Something else']);
     expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
   });
@@ -1355,7 +1609,7 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     properties = TWO;
     const w = await show();
     expect(w.find('[data-test="fit-hint"]').exists()).toBe(false); // null: nothing to say
-    await w.get('[data-test="log-visit"]').trigger('click');
+    await choose(w, 'log-visit');
     const f = w.get('[data-test="visit-form"]');
     expect(kindsOf(f)).toEqual(['Pulled the card', 'Filled the feeder', 'Checked the camera', 'Took the camera down', 'Something else']);
     expect(f.find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false); // nothing picked for you
@@ -1387,9 +1641,9 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     await flushPromises();
     const f = w.get('[data-test="visit-form"]');
     expect(f.get('[data-test="visit-kind"] [aria-pressed="true"]').text()).toBe('Took the camera down');
-    // Cancel is a way back; the Activity row then opens the form with nothing picked
+    // Cancel is a way back; the menu then opens the form with nothing picked
     await f.get('[data-test="visit-cancel"]').trigger('click');
-    await w.get('[data-test="log-visit"]').trigger('click');
+    await choose(w, 'log-visit');
     expect(w.get('[data-test="visit-form"]').find('[data-test="visit-kind"] [aria-pressed="true"]').exists()).toBe(false);
     // and Log it while the form is already open picks it there too
     await w.get('[data-test="fit-hint-log"]').trigger('click');
@@ -1404,6 +1658,7 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     expect(w.get('[data-test="fit-note"]').text()).toBe(NOTE);
     expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
     expect(w.text()).not.toContain('log it');
+    await openMenu(w);
     expect(w.find('[data-test="log-visit"]').exists()).toBe(false);
   });
 
@@ -1414,7 +1669,7 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     const w = await show();
     expect(w.find('[data-test="fit-hint"]').exists()).toBe(false);
     expect(w.text()).not.toMatch(/undefined|\[object Object\]|\bnull\b|\btrue\b/);
-    await w.get('[data-test="log-visit"]').trigger('click');
+    await choose(w, 'log-visit');
     expect(kindsOf(w.get('[data-test="visit-form"]'))).toContain('Took the camera down');
   });
 
@@ -1436,7 +1691,7 @@ describe('Took the camera down (mirror of the server\'s visit form; made-up data
     await pair(manualPairing(URL_, 'test-token'));
     properties = TWO;
     const w = await show();
-    await w.get('[data-test="log-visit"]').trigger('click');
+    await choose(w, 'log-visit');
     const f = w.get('[data-test="visit-form"]');
     await f.findAll('[data-test="visit-kind"] button').find((b) => b.text() === 'Took the camera down')!.trigger('click');
     await f.findAll('[data-test="visit-where-chips"] button').find((b) => b.text() === 'Ridge')!.trigger('click');

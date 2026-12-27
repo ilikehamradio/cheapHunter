@@ -1,6 +1,6 @@
 ---
 title: Open your server's web control panel
-summary: With the admin access key, tap Server on the forecast, then Server settings in a browser; your server's web page opens in your browser.
+summary: With the admin access key, tap the menu (☰) on the forecast, then Server, then Server settings in a browser; your server's web page opens in your browser.
 keywords: web control panel, server settings in a browser, browser, server page, admin, settings
 synonyms: open the server in my browser, server web page, forecast website, control panel
 section: Your forecast server
@@ -8,7 +8,7 @@ order: 100
 image: forecast-server-tools.webp
 disclaimers: http, privacy
 ---
-1. On the forecast, tap **Server** at the top right.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**.
 2. Under **Server tools**, tap **Server settings in a browser**. Your server's web page opens in your browser at once.
 3. Sign in there as the page asks.
 

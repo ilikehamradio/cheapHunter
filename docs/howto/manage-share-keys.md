@@ -10,7 +10,7 @@ disclaimers: photos-sharing
 ---
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right, then **Share with someone**. Your keys are listed.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone**. Your keys are listed.
 2. Tap a key:
    - Change **What can they see?** or **Which places?** and tap **Save changes**. Check **Trail-camera photos**
      to give a key photos (the first time on your server, after the short note); uncheck it (or **Which days animals

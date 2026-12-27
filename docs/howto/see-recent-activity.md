@@ -1,6 +1,6 @@
 ---
 title: See the last 14 days, or any range of days
-summary: On the forecast, tap Season log. It opens on Last 14 days. Tap Last 7 days, Last 30 days, Whole season or Custom for other days. You get the animals spotted, counted in visits, then each visit newest first, with its photo in the Android app.
+summary: On the forecast, tap the menu (☰), then Season log. It opens on Last 14 days. Tap Last 7 days, Last 30 days, Whole season or Custom for other days. You get the animals spotted, counted in visits, then each visit newest first, with its photo in the Android app.
 keywords: last 14 days, last 7 days, last 30 days, whole season, custom, date range, from, to, recent activity, recent visits, sightings, visits, counts, last two weeks, activity, season log
 synonyms: what has been on camera, recent deer, how many bucks this week, camera activity, what came in last night, recent activity, photos between two dates, last month, all season, pick dates
 section: Forecast
@@ -8,7 +8,7 @@ order: 60
 image: forecast-activity.webp
 disclaimers: photos-sharing, live-locations
 ---
-1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
+1. On the forecast, tap the menu (**☰**) at the top right, then **Season log** (or **Season log** on a linked camera spot). It
    opens on **Last 14 days** every time.
 2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (a season runs
    from July 1 to June 30) or **Custom**. The list changes at once.

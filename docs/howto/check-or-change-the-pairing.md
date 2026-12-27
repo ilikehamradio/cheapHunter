@@ -1,6 +1,6 @@
 ---
 title: Test or disconnect your forecast server
-summary: Tap Server at the top right of the forecast to see the server, key and connection, test it, turn off home-network mode, or disconnect.
+summary: On the forecast, tap the menu (☰) at the top right, then Server, to see the server, key and connection, test it, turn off home-network mode, or disconnect.
 keywords: pairing, unpair, disconnect, re-check, test the connection, connection, key, admin, read-only, server, home network only, not secure
 synonyms: disconnect the server, forget server, change server, which key am i using, stop using http, unpair, turn off home-network mode
 section: Forecast
@@ -8,7 +8,7 @@ order: 90
 image: forecast-paired.webp
 disclaimers: http, privacy
 ---
-1. On the forecast, tap **Server** at the top right.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**.
 2. Under **Connected**: **Server**, **Key** (Admin or Read-only share) and **Connection**:
    - *Secure*: encrypted (https), safe at home and over the internet.
    - *Home network only*: safe on your home Wi-Fi, not over the internet. The app switches to a secure link on its own

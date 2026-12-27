@@ -8,7 +8,7 @@ order: 20
 image: forecast-pair.webp
 disclaimers: http, privacy, forecast-limits
 ---
-1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap **Server** at the top right and scroll
+1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap the menu (**☰**) at the top right, then **Server**, and scroll
    to **Connect to another server**.
 2. Under **How do you want to connect?**, pick one:
    - **Scan the code**: on your server's web page, tap **Connect your phone**. Then tap **Scan with the camera**, or

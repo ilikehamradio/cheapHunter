@@ -10,7 +10,7 @@ disclaimers: server-storage, privacy
 ---
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right, then **Photos & storage**, and scroll to **SFTP inbox**.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Photos & storage**, and scroll to **SFTP inbox**.
    **Inbox** must say **On** (turn it on in the server's web control panel).
 2. Copy the **Address**, **Port**, **User** and **Server fingerprint** with the copy button next to each.
 3. Type them into an SFTP app on your phone or computer. The password is the one set in the server's web control

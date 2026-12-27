@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "I was at a camera" (A11), opened under Activity on the Forecast page: which camera, what you did, when (Just now
+ * "I was at a camera" (A11), opened at the top of the Forecast page from its menu: which camera, what you did, when (Just now
  * picked, with This morning and Yesterday; the box is filled in and stays for other times) and a note, then Save or
  * Cancel. It sits in the page (no pop-up over it). The CheapHunter Forecast web app's Season log asks the same.
  */
@@ -27,6 +27,11 @@ const where = ref(startWhere(groups.value, props.picked));
 // with no camera to pick (the server's list didn't load, or it has none) the choice would be a dead end: left out
 const kinds = computed(() => visitKinds(!!props.takenDown && groups.value.some((g) => g.picks.some((x) => x.camera))));
 const kind = ref<VisitKind>(props.startKind && kinds.value.some((k) => k.value === props.startKind) ? props.startKind : '');
+/** Pick what was done from outside (the hint's Log it, tapped while the form is open): the rest stays as entered. */
+function pickKind(k: VisitKind) {
+  if (kinds.value.some((x) => x.value === k)) kind.value = k;
+}
+defineExpose({ pickKind });
 const picks = ref(whenPicks());
 const when = ref<string | null>('now');
 const box = ref(boxValue(picks.value[0].at));
@@ -122,7 +127,7 @@ function save() {
 
 <style scoped>
 .visit {
-  padding: 4px 16px 16px;
+  padding: 12px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -133,7 +138,7 @@ function save() {
 .q {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .lab {

@@ -21,7 +21,7 @@ Cheap Hunter always tries a secure **https://** connection first. Nothing is sen
 
 ![Send your key unencrypted? with Cancel and Use http anyway](../images/forecast-http-strong-2.webp)
 
-On the Server screen (**Server** at the top right of the forecast), the **Connection** row then says **Home network
+On the Server screen (the menu, **☰**, at the top right of the forecast, then **Server**), the **Connection** row then says **Home network
 only** (or **Not secure** outside your home network), and **Turn off home-network mode** goes back to https or
 disconnects. You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to
 http. See the server's

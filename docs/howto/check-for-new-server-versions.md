@@ -1,6 +1,6 @@
 ---
 title: Find out when your forecast server has a new version
-summary: With the admin access key, tap Server on the forecast and turn on Check for new versions; "Version X is out" shows there when there's one.
+summary: With the admin access key, tap the menu (☰) on the forecast, then Server and turn on Check for new versions; "Version X is out" shows there when there's one.
 keywords: check for new versions, update check, server update, new version, notice, admin
 synonyms: update my forecast server, is there a new version, server update notification, version is out
 section: Your forecast server
@@ -10,7 +10,8 @@ disclaimers: privacy
 ---
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. A red dot on the menu means
+   something on the Server screen needs a look.
 2. Under **Server tools**, turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
    Settings → Status), and it's off until you turn it on.
 3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**, just below **Server tools**.

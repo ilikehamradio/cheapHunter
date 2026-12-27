@@ -521,6 +521,12 @@ async function main() {
       await page.waitForTimeout(700);
     };
     const visible = (sel) => page.locator(sel).filter({ visible: true });
+    /** The forecast's menu (☰, top right): open it, and choose a row when one is named. */
+    const openMenu = async (row) => {
+      await visible('[data-test="menu-button"]').click();
+      await visible('[data-test="menu"]').waitFor();
+      if (row) await visible(`[data-test="${row}"]`).click();
+    };
     const alertBtn = (text) => page.locator('ion-alert button', { hasText: text });
     const closeOverlays = async () => {
       for (const sel of ['ion-alert', 'ion-action-sheet']) {
@@ -970,8 +976,8 @@ async function main() {
         await settle(1500);
         await open('/forecast');
       }
-      // the Server button at the top right: the server's status and tools (A12)
-      await visible('[data-test="server-button"]').click();
+      // the menu at the top right, then Server: the server's status and tools (A12)
+      await openMenu('server-button');
       await page.waitForURL(/\/forecast\/pair/);
       await visible('[data-test="server-status"]').waitFor({ timeout: 30000 });
       await settle(1500);
@@ -995,9 +1001,9 @@ async function main() {
       fc.recheck = false;
       await open('/forecast');
       await page.getByText(FORECAST_UP).first().waitFor({ timeout: 30000 });
-      // Activity on the forecast: Season log and (admin) I was at a camera
-      await scrollTo(visible('[data-test="activity-section"]'), 'center');
+      // the menu open: Season log, I was at a camera, Upload photos, Server
       await settle(1200);
+      await openMenu();
       await shot('forecast-log-visit');
       // I was at a camera open (A11): a camera and what was done picked; Cancel, so nothing is sent
       await visible('[data-test="log-visit"]').click();
@@ -1005,7 +1011,8 @@ async function main() {
       await vf.waitFor();
       await vf.locator('[data-test="visit-where-select"]').selectOption('c:creek');
       await vf.getByRole('button', { name: 'Pulled the card' }).click();
-      await scrollTo(visible('[data-test="log-visit"]'));
+      await page.evaluate(() => document.activeElement?.blur());
+      await scrollTo(visible('[data-test="visit-section"]'));
       await settle(800);
       await shot('forecast-visit-form');
       await vf.locator('[data-test="visit-cancel"]').click();
@@ -1093,8 +1100,8 @@ async function main() {
       console.log('==> Season log');
       await ensurePaired();
       await open('/forecast');
-      await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
-      await visible('[data-test="season-row"]').click();
+      await visible('[data-test="menu-button"]').waitFor({ timeout: 30000 });
+      await openMenu('season-row');
       await page.waitForURL(/\/forecast\/season/);
       // it opens on Last 14 days; Calendar is a tap away
       await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
@@ -1169,8 +1176,8 @@ async function main() {
       console.log('==> Wrong animal?');
       await ensurePhoneLook(); // Wrong animal? is only under a card's photo, and the web build shows none
       await open('/forecast');
-      await visible('[data-test="season-row"]').waitFor({ timeout: 30000 });
-      await visible('[data-test="season-row"]').click();
+      await visible('[data-test="menu-button"]').waitFor({ timeout: 30000 });
+      await openMenu('season-row');
       await page.waitForURL(/\/forecast\/season/);
       await visible('[data-test="recent"]').waitFor({ timeout: 30000 });
       await visible('[data-test="view-calendar"]').click();

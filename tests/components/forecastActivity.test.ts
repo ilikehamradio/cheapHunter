@@ -11,6 +11,7 @@ vi.mock('@ionic/vue', () => {
   return {
     onIonViewWillEnter: (f: () => void) => onMounted(f),
     onIonViewDidLeave: () => {},
+    useBackButton: () => ({ unregister: () => {} }),
     useIonRouter: () => ({ push: (p: string) => nav.pushed.push(p), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
     IonRefresher: pass('ion-refresher'),
     IonRefresherContent: pass('ion-refresher-content'),
@@ -21,7 +22,7 @@ vi.mock('@ionic/vue', () => {
 });
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
-  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
+  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.overlay?.(), slots.default?.()]) }),
 }));
 
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests } from '../../src/lib/forecastServer';
@@ -96,6 +97,7 @@ async function show(c: any) {
   for (let i = 0; i < 4; i++) await flushPromises();
   return w;
 }
+const openMenu = (w: any) => w.get('[data-test="menu-button"]').trigger('click');
 const chip = (w: any, label: string) => w.findAll('button.chip').find((b: any) => b.text() === label);
 /** The forecast screen's one Cameras picker (places and cameras): pick the option with this text. */
 const pick = async (w: any, label: string) => {
@@ -151,6 +153,7 @@ describe('activity entry on the forecast screen', () => {
     await pair(manualPairing(URL_, 'chs_forecast-only'));
     const w = await show(ForecastPage);
     expect(w.text()).toContain('4 times better than usual');
+    await openMenu(w);
     expect(w.text()).not.toContain('Season log');
     expect(w.find('[data-test="season-row"]').exists()).toBe(false);
     expect(calls.some((c) => /visits|sightings|season/.test(c))).toBe(false);
@@ -162,6 +165,7 @@ describe('activity entry on the forecast screen', () => {
     expect(calls.some((c) => /visits|sightings|season/.test(c))).toBe(false);
     await pick(w, 'All cameras at North tract');
     await flushPromises();
+    await openMenu(w);
     await w.get('[data-test="season-row"]').trigger('click');
     expect(nav.pushed).toEqual(['/forecast/season?property=1']);
   });
@@ -169,7 +173,8 @@ describe('activity entry on the forecast screen', () => {
   test('one activity screen: no Recent activity row any more, the Season log row names the last 14 days', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastPage);
-    const rows = w.get('[data-test="activity-section"]').findAll('button.row').map((b: any) => b.text());
+    await openMenu(w);
+    const rows = w.get('[data-test="menu"]').findAll('button.row').map((b: any) => b.text());
     expect(rows.some((t: string) => /Recent activity/.test(t))).toBe(false);
     expect(rows.filter((t: string) => /Season log/.test(t))).toHaveLength(1);
     expect(w.get('[data-test="season-row"]').text()).toContain('The last 14 days, or any days you pick');

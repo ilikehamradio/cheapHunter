@@ -11,7 +11,7 @@ disclaimers: photos-sharing, live-locations, forecast-limits
 Admin access key only. A share key is read-only: they see only what you check. The words are the same as on your
 server's web page (Settings, Sharing & access).
 
-1. On the forecast, tap **Server** at the top right, then **Share with someone** under **Server tools**.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone** under **Server tools**.
 2. Under **Buddy's name**, type a name.
 3. Under **What can they see?**, tap the rows you want:
    - **Best times to hunt** (when deer are moving and the next 7 days): on for you.

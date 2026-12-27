@@ -8,7 +8,7 @@ order: 80
 image: storage.webp
 disclaimers: server-storage
 ---
-1. In **Photos & storage** (on the forecast, tap **Server**, then **Photos & storage**), under **SD card import**,
+1. In **Photos & storage** (on the forecast, tap the menu (**☰**), then **Server**, then **Photos & storage**), under **SD card import**,
    check **Copy cards on their own**: **On**, **Off** (turn it on in the server's web control panel), or **Not
    available** with the reason.
 2. With it on, plug the camera's SD card into the server.

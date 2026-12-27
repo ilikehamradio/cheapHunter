@@ -26,6 +26,8 @@ defineProps<{ title: string; noPadBottom?: boolean; onBack?: () => void }>();
     <ion-content>
       <slot />
       <div v-if="!noPadBottom && !$slots.footer" class="page-bottom-space" />
+      <!-- laid over the page, under the title bar: each element in it has slot="fixed", so it must sit right in ion-content -->
+      <slot name="overlay" />
     </ion-content>
     <ion-footer v-if="$slots.footer" class="page-footer">
       <slot name="footer" />

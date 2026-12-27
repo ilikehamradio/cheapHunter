@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter, useBackButton } from '@ionic/vue';
-import { computed, nextTick, onBeforeUnmount, onUnmounted, ref, toRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
@@ -20,6 +20,7 @@ import VisitForm from '../components/VisitForm.vue';
 import WeekDayHours from '../components/WeekDayHours.vue';
 import { showAlert, toast } from '../composables/dialogs';
 import { confirmInsecure } from '../composables/insecurePrompt';
+import { useDialogFocus } from '../composables/dialogFocus';
 import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
@@ -256,6 +257,7 @@ const recordCaption = computed(() => {
 const sitSee = (w: ForecastWindow) => sitLinkAt(w.start, localIso().slice(0, 10));
 /** A sit's two hours, short ("7–9 AM"; "11 AM–1 PM" across noon), so the day and time fit one line on a phone. */
 const sitTime = (w: ForecastWindow) => fmtWindow(w).time.replace(/(\s)(AM|PM) – (\d+(?::\d+)?)\s\2$/, "–$3$1$2").replace(" – ", "–");
+const calmMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /**
  * A best-sit card tapped (as on the web app): the grid shows that sit's property (its tab, on "All properties"),
  * opens its day, outlines its two hours, shows the first one's words and brings it on screen (no smooth scroll when
@@ -271,9 +273,8 @@ async function goSit(w: ForecastWindow) {
   await nextTick();
   const cell = dayEl.value?.querySelector<HTMLElement>(`[data-ts="${first}"]`) ?? gridEl.value;
   if (!cell) return;
-  const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cell.focus?.({ preventScroll: true });
-  cell.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  cell.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });
 }
 const current = computed(() => (fc.value && animal.value ? fc.value.animals[animal.value] : undefined));
 // a day that's no longer in the grid (another place picked, a new day): back to the 7 days
@@ -283,7 +284,8 @@ watch([grid, week], ([g, w]) => {
 /** With no photos yet, the owner also reads what to do next (a guest can't do anything about it). */
 const statusNote = computed(() => {
   const s = statusMessage(fc.value?.status);
-  return s && admin.value && fc.value?.status === 'no_data' ? `${s} Tap Upload to send some, or tap Server to connect the place they are in.` : s;
+  if (!s || !admin.value || fc.value?.status !== 'no_data') return s;
+  return `${s} Tap ${wide.value ? '' : 'the menu (☰) at the top right, then '}Upload photos${wide.value ? ' at the top' : ''} to send some, or Server to connect the place they are in.`;
 });
 /** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
 const openingLoc = ref(false);
@@ -435,6 +437,7 @@ watch(
 );
 onIonViewDidLeave(() => {
   pageShown.value = false;
+  menuOpen.value = false;
   stopBlockTimer();
   leftWith = selKey();
 });
@@ -468,6 +471,7 @@ onIonViewWillEnter(async () => {
     clearPick();
     status.value = null;
     err.value = null;
+    visitOpen.value = false; // it lists the other server's cameras
   }
   // opened for one camera (a linked spot's "Open in Forecast"): that camera, once per link opened
   const q = route?.query ?? {};
@@ -534,23 +538,121 @@ function openSeason(day?: string) {
   push(`/forecast/season${s ? `?${s}` : ''}`);
 }
 
-/** "I was at a camera" (A11): the form open under Activity (in the page, no pop-up over it). */
+/**
+ * What isn't the forecast itself: Season log, I was at a camera, Upload photos and Server, each only for a key that may
+ * use it. Labeled buttons in the title bar where they all fit (`wide`), else the rows of the menu (☰) at the top right.
+ */
+interface Option { id: string; label: string; icon: string; sub?: string; go: () => unknown }
+const options = computed<Option[]>(() => {
+  const out: Option[] = [];
+  if (showActivity.value && !keyRefused.value)
+    out.push({
+      id: 'season-row', label: 'Season log', icon: 'calendar-month-outline', go: () => openSeason(),
+      sub: canSeePhotos(pairing.value) ? 'The last 14 days, or any days you pick, with their photos' : 'The last 14 days, or any days you pick, text only (no photos)',
+    });
+  // not while blocked (https broken, http answering): nothing can be sent then
+  if (admin.value && !keyRefused.value && !forecastServer.blocked)
+    out.push({ id: 'log-visit', label: 'I was at a camera', icon: 'calendar-check-outline', sub: 'A card pull, a refill, a check: people change the odds', go: () => openVisit() });
+  // only for a key that may upload (the admin access key); Back comes back here
+  if (admin.value && !keyRefused.value) out.push({ id: 'upload-shortcut', label: 'Upload photos', icon: 'upload', go: () => push('/forecast/upload') });
+  out.push({ id: 'server-button', label: 'Server', icon: 'server-network', sub: serverAttention.value ? 'Something needs a look' : undefined, go: () => push('/forecast/pair') });
+  return out;
+});
+/**
+ * The title bar has room for every option and the title on one line. Measured, not guessed from the window: the server
+ * shell's side menu takes room, and large text needs more. The words are measured on a hidden copy (measureEl), so the
+ * answer never depends on which of the two is showing. Never on a phone held upright, however few the options.
+ */
+const wide = ref(false);
+const MIN_BAR = 700;
+const barEl = ref<HTMLElement | null>(null);
+const measureEl = ref<HTMLElement | null>(null);
+function fitBar() {
+  const bar = barEl.value?.closest('ion-toolbar');
+  const title = bar?.querySelector('ion-title');
+  if (!bar || !title || !barEl.value || !measureEl.value) return;
+  const whole = bar.getBoundingClientRect().width;
+  if (!whole) return; // another screen is showing
+  const pad = getComputedStyle(title);
+  const words = title.querySelector('.page-title')?.getBoundingClientRect().width ?? 0;
+  const need = words + (parseFloat(pad.paddingLeft) || 0) + (parseFloat(pad.paddingRight) || 0) + measureEl.value.getBoundingClientRect().width;
+  const room = barEl.value.getBoundingClientRect().right - title.getBoundingClientRect().left;
+  wide.value = whole >= MIN_BAR && room >= need + 12;
+}
+let fits: ResizeObserver | null = null;
+onMounted(() => {
+  const bar = barEl.value?.closest('ion-toolbar');
+  if (typeof ResizeObserver !== 'function' || !bar || !measureEl.value) return;
+  fits = new ResizeObserver(fitBar);
+  fits.observe(bar);
+  fits.observe(measureEl.value);
+});
+onBeforeUnmount(() => fits?.disconnect());
+watch(wide, async () => {
+  const had = menuOpen.value || !!barEl.value?.contains(document.activeElement);
+  closeMenu();
+  await nextTick();
+  if (had) barEl.value?.querySelector('button')?.focus({ preventScroll: true });
+});
+/**
+ * The menu's panel. It closes on a choice, a tap outside, ☰ again, Escape, Android Back, and on leaving the screen.
+ */
+const menuOpen = ref(false);
+const menuBtn = ref<HTMLElement | null>(null);
+const menuEl = ref<HTMLElement | null>(null);
+// the focus goes to the first row, and back to ☰ on closing
+useDialogFocus(menuEl, { active: menuOpen, onEscape: closeMenu });
+function closeMenu() {
+  menuOpen.value = false;
+}
+function toggleMenu() {
+  menuBtn.value?.focus?.({ preventScroll: true }); // Safari doesn't on a tap: the focus comes back here
+  menuOpen.value = !menuOpen.value;
+}
+/** Tab past the last row (or an alert that opens meanwhile) closes it: the focus never sits behind the backdrop. */
+function menuBlur(e: FocusEvent) {
+  const to = e.relatedTarget as Node | null;
+  if (to && !menuEl.value?.contains(to) && !menuBtn.value?.contains(to)) menuOpen.value = false;
+}
+let menuBack: { unregister: () => void } | null = null;
+watch(menuOpen, (open) => {
+  menuBack?.unregister();
+  menuBack = null;
+  if (!open) return;
+  // before the opened day's (150): the menu is on top of it
+  const b = useBackButton(160, closeMenu) as unknown;
+  menuBack = b && typeof (b as { unregister?: unknown }).unregister === 'function' ? (b as { unregister: () => void }) : null;
+});
+onUnmounted(() => menuBack?.unregister());
+function choose(go: () => unknown) {
+  closeMenu();
+  void go();
+}
+
+/** "I was at a camera" (A11): the form open at the top of the page (in the page, no pop-up over it). */
 const visitOpen = ref(false);
-/** What the form opens with picked under "What did you do?" ('' from the Activity row; removed from the hint's Log it). */
+/** What the form opens with picked under "What did you do?" ('' from the menu; removed from the hint's Log it). */
 const visitStart = ref<VisitKind>('');
 const visitEl = ref<HTMLElement | null>(null);
-function toggleVisit() {
+const visitForm = ref<InstanceType<typeof VisitForm> | null>(null);
+/** The form, brought into view. Open already: it keeps what was entered (only `kind` is picked, when given). */
+async function openVisit(kind: VisitKind = '') {
   if (forecastServer.blocked) return;
-  visitStart.value = '';
-  visitOpen.value = !visitOpen.value;
-}
-/** Log it, under the server's hint: the visit form, with Took the camera down picked, brought into view. */
-async function logTakenDown() {
-  if (forecastServer.blocked) return;
-  visitStart.value = takenDown.value ? 'removed' : '';
-  visitOpen.value = true;
+  if (visitOpen.value) {
+    if (kind) visitForm.value?.pickKind(kind);
+  } else {
+    visitStart.value = kind;
+    visitOpen.value = true;
+  }
   await nextTick();
-  visitEl.value?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  visitEl.value?.focus?.({ preventScroll: true });
+  visitEl.value?.scrollIntoView?.({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
+}
+/** Log it, under the server's hint: the visit form, with Took the camera down picked. */
+const logTakenDown = () => openVisit(takenDown.value ? 'removed' : '');
+function cancelVisit() {
+  visitOpen.value = false;
+  (barEl.value?.querySelector<HTMLElement>('[data-test="log-visit"]') ?? menuBtn.value)?.focus?.({ preventScroll: true });
 }
 async function saveVisit(v: { ts: Date; note: string; propertyId?: number; camera?: string; kind: VisitKind }) {
   logging.value = true;
@@ -570,7 +672,7 @@ async function saveVisit(v: { ts: Date; note: string; propertyId?: number; camer
 const hiddenUpdate = ref<string | null>(null);
 /**
  * Something on the Server screen needs a look (admin only): a new version not yet hidden, photos waiting for a
- * camera, or no location set (no weather forecast). Shown as a dot on the Server button; the details are there.
+ * camera, or no location set (no weather forecast). Shown as a dot on ☰ (or on the wide bar's Server button) and in words on the menu's Server row; the details are on that screen.
  */
 const serverAttention = computed(
   () => admin.value && !!status.value && (!!visibleUpdateLine(updateInfo(status.value), hiddenUpdate.value) || !!waitingNote.value || status.value.location_set === false),
@@ -592,24 +694,51 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 </script>
 
 <template>
-  <AppPage title="Forecast" :class="{ 'two-actions': admin && !keyRefused }">
+  <AppPage title="Forecast">
     <template #actions>
-      <!-- Upload photos without going through Server (asked for from real use): in the title bar, so the best sits
-           stay where they are. Only for a key that may upload (the admin access key); Back comes back here -->
-      <button v-if="admin && !keyRefused" type="button" class="server-btn upload-btn" aria-label="Upload photos" data-test="upload-shortcut" @click="push('/forecast/upload')">
-        <MdiIcon name="upload" :size="18" /><span class="word">Upload</span>
-      </button>
-      <!-- a word, not a bare gear: it opens pairing and the server's tools (not the app's settings). A dot: something
-           there needs a look (a new version, photos waiting for a camera, no location set) -->
-      <button
-        type="button"
-        class="server-btn"
-        :aria-label="serverAttention ? 'Server: something needs a look' : 'Server'"
-        data-test="server-button"
-        @click="push('/forecast/pair')"
-      >
-        Server<span v-if="serverAttention" class="server-dot" data-test="server-dot" aria-hidden="true" />
-      </button>
+      <!-- where they fit, a labeled button for each option; else one button, so the title keeps its room. A dot:
+           something on the Server screen needs a look (a new version, photos waiting for a camera, no location set) -->
+      <div ref="barEl" class="bar">
+        <template v-if="wide">
+          <button
+            v-for="o in options"
+            :key="o.id"
+            type="button"
+            class="bar-btn"
+            :aria-label="o.id === 'server-button' && serverAttention ? 'Server: something needs a look' : undefined"
+            :data-test="o.id"
+            @click="choose(o.go)"
+          >
+            <MdiIcon :name="o.icon" :size="20" />{{ o.label }}<span v-if="o.id === 'server-button' && serverAttention" class="server-dot" data-test="server-dot" aria-hidden="true" />
+          </button>
+        </template>
+        <button
+          v-else
+          ref="menuBtn"
+          type="button"
+          class="menu-btn"
+          :aria-label="serverAttention ? 'Menu: the server needs a look' : 'Menu'"
+          aria-haspopup="dialog"
+          :aria-expanded="menuOpen"
+          data-test="menu-button"
+          @click="toggleMenu"
+        >
+          <MdiIcon name="menu" :size="26" /><span v-if="serverAttention" class="server-dot" data-test="server-dot" aria-hidden="true" />
+        </button>
+        <!-- the buttons' width, for fitBar: never seen, read out or tapped (the words come from the style) -->
+        <div class="measure-box" aria-hidden="true">
+          <div ref="measureEl" class="measure" data-test="bar-measure">
+            <span v-for="o in options" :key="o.id" class="bar-btn" :data-word="o.label"><MdiIcon :name="o.icon" :size="20" /></span>
+          </div>
+        </div>
+      </div>
+    </template>
+    <template #overlay>
+      <div v-if="menuOpen" slot="fixed" class="menu-layer" data-test="menu-backdrop" @click.self="closeMenu">
+        <div ref="menuEl" class="page-menu" role="dialog" aria-label="Menu" data-test="menu" @focusout="menuBlur">
+          <UiRow v-for="o in options" :key="o.id" :icon="o.icon" :label="o.label" :sub="o.sub" type="button" :data-test="o.id" @click="choose(o.go)" />
+        </div>
+      </div>
     </template>
     <ion-refresher v-if="pairing" slot="fixed" @ion-refresh="refresh">
       <ion-refresher-content />
@@ -642,6 +771,23 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         {{ errText }}
         <UiButton v-if="keyRefused" title="Pair again" kind="secondary" icon="qrcode-scan" @click="push('/forecast/pair')" />
         <UiButton v-else-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
+      </div>
+
+      <!-- I was at a camera, from the menu (or the hint's Log it): it works even while the forecast can't load -->
+      <div v-if="admin && !keyRefused && visitOpen" ref="visitEl" class="visit-box" tabindex="-1" data-test="visit-section">
+        <UiSection title="I was at a camera">
+          <VisitForm
+            ref="visitForm"
+            :taken-down="takenDown"
+            :start-kind="visitStart"
+            :properties="properties ?? []"
+            :cameras="allCameras"
+            :picked="camValue"
+            :saving="logging"
+            @save="saveVisit"
+            @cancel="cancelVisit"
+          />
+        </UiSection>
       </div>
 
       <!-- outside the forecast block: offline, a selection with no saved copy can still switch back. The page's one
@@ -861,43 +1007,6 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             <p v-if="facts && throughLine(current?.odds_through)" class="muted through" data-test="facts-through">{{ throughLine(current?.odds_through) }}</p>
           </template>
 
-          <!-- outside the forecast block: the activity pages and I was at a camera work even while the forecast can't load -->
-          <UiSection v-if="!keyRefused && (showActivity || admin)" title="Activity" data-test="activity-section">
-            <template v-if="showActivity">
-              <UiRow
-                icon="calendar-month-outline"
-                label="Season log"
-                :sub="canSeePhotos(pairing) ? 'The last 14 days, or any days you pick, with their photos' : 'The last 14 days, or any days you pick, text only (no photos)'"
-                data-test="season-row"
-                @click="openSeason()"
-              />
-            </template>
-            <UiRow
-              v-if="admin"
-              icon="calendar-check-outline"
-              label="I was at a camera"
-              sub="A card pull, a refill, a check: people change the odds"
-              data-test="log-visit"
-              :aria-expanded="visitOpen"
-              @click="toggleVisit"
-            >
-              <template #right><MdiIcon :name="visitOpen ? 'chevron-up' : 'chevron-down'" :size="20" color="var(--ch-sub)" /></template>
-            </UiRow>
-            <div v-if="admin && visitOpen" ref="visitEl">
-            <VisitForm
-              :key="visitStart"
-              :taken-down="takenDown"
-              :start-kind="visitStart"
-              :properties="properties ?? []"
-              :cameras="allCameras"
-              :picked="camValue"
-              :saving="logging"
-              @save="saveVisit"
-              @cancel="visitOpen = false"
-            />
-            </div>
-          </UiSection>
-
           <UiSection v-if="fc && notes.length" title="Notes">
             <p v-for="(n, i) in notes" :key="i" class="pad note-line">{{ n }}</p>
           </UiSection>
@@ -916,11 +1025,34 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 </template>
 
 <style scoped>
-.server-btn {
+.bar,
+.measure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar {
   position: relative;
+  margin-right: 4px;
+}
+.measure-box {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.measure {
+  width: max-content;
+}
+.measure .bar-btn::after {
+  content: attr(data-word);
+}
+.bar-btn {
+  position: relative;
+  flex: none;
   min-height: 44px;
   padding: 0 14px;
-  margin: 0 4px;
   border: 1.5px solid var(--ch-brand-ink);
   border-radius: 22px;
   background: none;
@@ -928,54 +1060,100 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   font: inherit;
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  align-self: center;
+  gap: 8px;
+  cursor: pointer;
 }
-.server-btn:active {
-  background: var(--ch-soft);
+.bar-btn:active {
+  background: var(--ch-soft-2);
 }
-/* Upload beside Server: the same look, an arrow and a word; the word gives way on the narrowest phones */
-.upload-btn {
-  gap: 6px;
-  padding: 0 12px;
-  margin-right: 4px;
+@media (hover: hover) {
+  .bar-btn:hover {
+    background: var(--ch-soft);
+  }
 }
-/* two buttons beside the title: on a phone the title gives up some of its side space, so "Forecast" is not cut */
-@media (max-width: 400px) {
-  .two-actions :deep(ion-title) {
+.bar-btn:focus-visible {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: 2px;
+}
+.bar-btn .server-dot {
+  top: 4px;
+  right: 6px;
+}
+.menu-btn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: var(--ch-brand-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.menu-btn:active,
+.menu-btn[aria-expanded='true'] {
+  background: var(--ch-soft-2);
+}
+.menu-btn:focus-visible {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: -3px;
+}
+/* the narrowest phones with large text: the title gives up side space, so "Forecast" is not cut */
+@media (max-width: 359px) {
+  :deep(ion-title) {
     padding-inline: 8px;
   }
 }
-/* large text: the title keeps its room, and Server goes under Upload when they don't fit beside it */
-.two-actions :deep(ion-buttons[slot='end']) {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  row-gap: 6px;
+/* over the page, under the title bar: a tap on it closes the menu and never reaches the page */
+.menu-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.3);
 }
-.two-actions :deep(ion-toolbar::part(content)) {
-  min-width: min-content;
+.page-menu {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  width: min(320px, calc(100% - 16px));
+  max-height: calc(100% - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--ch-card);
+  border: 1px solid var(--ch-line);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
-.two-actions :deep(ion-title) {
-  min-width: calc(min(4.4em, 28.2vw) + 16px);
+.page-menu :deep(.row) {
+  min-height: 52px;
+  line-height: 1.35;
+  cursor: pointer;
 }
-.two-actions :deep(.page-title) {
-  font-size: min(1em, 6.4vw);
+.page-menu :deep(.row:last-child) {
+  border-bottom: 0;
 }
-@media (max-width: 359px) {
-  .upload-btn {
-    padding: 0 11px;
-  }
-  .upload-btn .word {
-    display: none;
-  }
+.page-menu :deep(.row:focus-visible) {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: -3px;
+}
+.visit-box {
+  max-width: 760px;
+  scroll-margin-top: 12px;
+  outline: none;
 }
 .server-dot {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 9px;
-  height: 9px;
+  top: 9px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--ch-danger);
 }

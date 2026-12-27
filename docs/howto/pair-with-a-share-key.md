@@ -8,7 +8,7 @@ order: 30
 image: forecast-paste.webp
 disclaimers: photos-sharing, forecast-limits, http
 ---
-1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap **Server** at the top right and scroll
+1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap the menu (**☰**) at the top right, then **Server**, and scroll
    to **Connect to another server**.
 2. Tap **Someone sent me a key**, paste the whole message they sent you (words and all), then tap **Connect**. Or,
    standing together, tap **Scan the code** and scan the code they show you.

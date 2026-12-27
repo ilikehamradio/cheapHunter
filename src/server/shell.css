@@ -27,6 +27,10 @@
     --padding-start: max(12px, calc((100vw - 232px - 960px) / 2));
     --padding-end: max(12px, calc((100vw - 232px - 960px) / 2));
   }
+  /* the forecast's menu opens under its button, not at the screen's edge */
+  ion-app.has-side .shell-page .page-menu {
+    right: max(12px, calc((100vw - 232px - 960px) / 2));
+  }
   /* the bottom bar's job is done by the side menu */
   ion-app.has-side .page-footer.nav-only {
     display: none;
@@ -50,6 +54,9 @@
   ion-app.has-side .shell-page ion-toolbar {
     --padding-start: max(24px, calc((100cqw - 1560px) / 2));
     --padding-end: max(24px, calc((100cqw - 1560px) / 2));
+  }
+  ion-app.has-side .shell-page .page-menu {
+    right: max(24px, calc((100cqw - 1560px) / 2));
   }
   .cols {
     display: grid;

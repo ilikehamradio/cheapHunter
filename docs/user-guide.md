@@ -2112,7 +2112,7 @@ Your server and its photos are yours: Cheap Hunter's authors don't run it and se
 
 *Tap Forecast, then Scan the code (on your server's page, tap Connect your phone), or Type the address and access key or pairing code.*
 
-1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap **Server** at the top right and scroll
+1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap the menu (**☰**) at the top right, then **Server**, and scroll
    to **Connect to another server**.
 2. Under **How do you want to connect?**, pick one:
    - **Scan the code**: on your server's web page, tap **Connect your phone**. Then tap **Scan with the camera**, or
@@ -2149,7 +2149,7 @@ The key stays on your phone and isn't included in backups.
 
 *Tap Forecast, then Someone sent me a key, and paste the whole message they sent; or Scan the code they show you.*
 
-1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap **Server** at the top right and scroll
+1. Tap **Forecast** on the toolbar. If it's connected to a server already, tap the menu (**☰**) at the top right, then **Server**, and scroll
    to **Connect to another server**.
 2. Tap **Someone sent me a key**, paste the whole message they sent you (words and all), then tap **Connect**. Or,
    standing together, tap **Scan the code** and scan the code they show you.
@@ -2185,7 +2185,7 @@ Cheap Hunter always tries a secure **https://** connection first. Nothing is sen
 
 ![Send your key unencrypted? with Cancel and Use http anyway](images/forecast-http-strong-2.webp)
 
-On the Server screen (**Server** at the top right of the forecast), the **Connection** row then says **Home network
+On the Server screen (the menu, **☰**, at the top right of the forecast, then **Server**), the **Connection** row then says **Home network
 only** (or **Not secure** outside your home network), and **Turn off home-network mode** goes back to https or
 disconnects. You're asked once per address. Once the server has https, the app switches to it on its own and never goes back to
 http. See the server's
@@ -2259,10 +2259,11 @@ http. See the server's
      without (such as *No location set for West Fork and North ridge*) and says which property the counts below are
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
-7. **Activity** and **Notes** follow. Pull down to refresh. The server's status and tools are behind **Server** at
-   the top right (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)).
+7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, **I was at a
+   camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
+   such as a computer, they are buttons across the top instead of a menu.
 
-![Forecast: the Upload and Server buttons at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](images/forecast.webp)
+![Forecast: the menu button at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](images/forecast.webp)
 
 ![Next 7 days: a button for each property, the By day and Best first switch, and one row per day with its weather, wind and shooting light and a › to open it](images/forecast-week.webp)
 
@@ -2280,9 +2281,9 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ### See the last 14 days, or any range of days
 
-*On the forecast, tap Season log. It opens on Last 14 days. Tap Last 7 days, Last 30 days, Whole season or Custom for other days. You get the animals spotted, counted in visits, then each visit newest first, with its photo in the Android app.*
+*On the forecast, tap the menu (☰), then Season log. It opens on Last 14 days. Tap Last 7 days, Last 30 days, Whole season or Custom for other days. You get the animals spotted, counted in visits, then each visit newest first, with its photo in the Android app.*
 
-1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
+1. On the forecast, tap the menu (**☰**) at the top right, then **Season log** (or **Season log** on a linked camera spot). It
    opens on **Last 14 days** every time.
 2. For other days, tap one button at the top: **Last 7 days**, **Last 30 days**, **Whole season** (a season runs
    from July 1 to June 30) or **Custom**. The list changes at once.
@@ -2325,9 +2326,9 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ### Look back through the season log
 
-*On the forecast, tap Season log, then Calendar. Pick a month (this month to start), then tap an animal or a day. It opens on Last 14 days; photos show in the Android app only.*
+*On the forecast, tap the menu (☰), then Season log, then Calendar. Pick a month (this month to start), then tap an animal or a day. It opens on Last 14 days; photos show in the Android app only.*
 
-1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
+1. On the forecast, tap the menu (**☰**) at the top right, then **Season log** (or **Season log** on a linked camera spot). It
    opens on **Last 14 days** ([see the last 14 days, or any range](#see-the-last-14-days-or-any-range-of-days)). Tap **Calendar** at the
    top. It reads **Photos by day** (**Visits by day** in the web app, or for a key without photos).
 2. Pick the month. It opens on **this month**, marked **This month**. Tap **‹** or **›** for the month before or
@@ -2491,9 +2492,9 @@ You need your server's admin access key; a share key can't fix animals.
 
 ### Test or disconnect your forecast server
 
-*Tap Server at the top right of the forecast to see the server, key and connection, test it, turn off home-network mode, or disconnect.*
+*On the forecast, tap the menu (☰) at the top right, then Server, to see the server, key and connection, test it, turn off home-network mode, or disconnect.*
 
-1. On the forecast, tap **Server** at the top right.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**.
 2. Under **Connected**: **Server**, **Key** (Admin or Read-only share) and **Connection**:
    - *Secure*: encrypted (https), safe at home and over the internet.
    - *Home network only*: safe on your home Wi-Fi, not over the internet. The app switches to a secure link on its own
@@ -2529,11 +2530,12 @@ another server** lower on the same screen. With the admin access key, the same s
 
 ### Check your server's status and cameras
 
-*With the admin access key, tap Server on the forecast: Status shows photos up to, forecast built, the photo queue and each camera's photo count.*
+*With the admin access key, tap the menu (☰) on the forecast, then Server: Status shows photos up to, forecast built, the photo queue and each camera's photo count.*
 
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. A red dot on the menu means
+   something on the Server screen needs a look.
 2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
@@ -2570,11 +2572,12 @@ If the server can't be used, the top of the screen says why instead of **Connect
 
 ### Find out when your forecast server has a new version
 
-*With the admin access key, tap Server on the forecast and turn on Check for new versions; "Version X is out" shows there when there's one.*
+*With the admin access key, tap the menu (☰) on the forecast, then Server and turn on Check for new versions; "Version X is out" shows there when there's one.*
 
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right. A dot on it means something there needs a look.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. A red dot on the menu means
+   something on the Server screen needs a look.
 2. Under **Server tools**, turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
    Settings → Status), and it's off until you turn it on.
 3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**, just below **Server tools**.
@@ -2598,15 +2601,15 @@ Admin access key only.
 
 ### I was at a camera
 
-*With the admin access key, tap I was at a camera under Activity on the forecast, pick the camera and what you did, keep Just now or pick another time, and tap Save.*
+*With the admin access key, tap the menu (☰) on the forecast, then I was at a camera, pick the camera and what you did, keep Just now or pick another time, and tap Save.*
 
 Deer often stay away for a while after people visit, and the forecast takes that into account. Admin access key
 only.
 
-1. Tap **Forecast** and scroll down to **Activity**.
-2. Tap **I was at a camera**. The form opens right there.
+1. Tap **Forecast**, then the menu (**☰**) at the top right.
+2. Tap **I was at a camera**. The form opens at the top of the forecast.
 
-   ![The forecast's Activity: Season log and I was at a camera](images/forecast-log-visit.webp)
+   ![The forecast's menu, open at the top right: Season log, I was at a camera, Upload photos and Server](images/forecast-log-visit.webp)
 
 3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.
@@ -2618,7 +2621,7 @@ only.
    **Yesterday** (this time yesterday), or change the date and time in the box.
 6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
 
-![I was at a camera open: which camera, what you did, when with Just now picked, a note, Save and Cancel](images/forecast-visit-form.webp)
+![I was at a camera open: which camera, what you did, when with Just now picked, and a note, with Save and Cancel under it](images/forecast-visit-form.webp)
 
 On an older server, when the forecast is waiting for a camera's card, the server's own hint shows under the best sits, such as *Took
 that camera down? Log it and the check catches up.*, with a **Log it** button that opens this form with **Took
@@ -2642,7 +2645,7 @@ Baiting and feeding rules differ by state and season. Check your state's regulat
 Admin access key only. A share key is read-only: they see only what you check. The words are the same as on your
 server's web page (Settings, Sharing & access).
 
-1. On the forecast, tap **Server** at the top right, then **Share with someone** under **Server tools**.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone** under **Server tools**.
 2. Under **Buddy's name**, type a name.
 3. Under **What can they see?**, tap the rows you want:
    - **Best times to hunt** (when deer are moving and the next 7 days): on for you.
@@ -2688,7 +2691,7 @@ The full step-by-step, from the app and from the server's web page, is in
 
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right, then **Share with someone**. Your keys are listed.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone**. Your keys are listed.
 2. Tap a key:
    - Change **What can they see?** or **Which places?** and tap **Save changes**. Check **Trail-camera photos**
      to give a key photos (the first time on your server, after the short note); uncheck it (or **Which days animals
@@ -2708,12 +2711,12 @@ Revoking stops new access. It can't take back what the person already saw.
 
 ### Upload trail-camera photos to your forecast server
 
-*With the admin access key, tap Upload at the top of the forecast (or Server, then Upload photos); pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
+*With the admin access key, tap the menu (☰) at the top right of the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
 
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
-1. On the forecast, tap **Upload** at the top right, beside **Server** (on a narrow phone it is the up-arrow
-   button). It is also under **Server → Server tools → Upload photos**. Back returns to where you came from.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Upload photos**. It is also under
+   **Server → Server tools → Upload photos**. Back returns to where you came from.
 2. **Where they go** says where the server saves them.
 3. Under **Which camera are they from?**, pick the camera, or **New camera…** and type its name. Your
    **default** camera is picked already: pick another and tap **Make this the default** to change it (your server keeps
@@ -2774,14 +2777,14 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 ### See your server check photos again with a better animal model
 
-*After your server moves to a better animal model (BioCLIP 2), tap Server on the forecast; Animal model shows how far it is, with Pause and Resume, and Undo once it's done.*
+*After your server moves to a better animal model (BioCLIP 2), tap the menu (☰) on the forecast, then Server; Animal model shows how far it is, with Pause and Resume, and Undo once it's done.*
 
 Admin access key only.
 
 When your server gets a better animal model (BioCLIP 2), it reads the photos it was unsure about again, with the
 new model, in the background. New photos always come first.
 
-1. On the forecast, tap **Server** at the top right.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**.
 2. Under **Animal model**, **Now using BioCLIP 2, a better animal model** says it changed. Tap its **✕** when you've read
    it (it closes on the web page too).
 3. **Checking photos again: 40% (1,240 of 3,100 animals in 980 photos)** shows how far it is, about how long is left and how many
@@ -2810,11 +2813,11 @@ new model, in the background. New photos always come first.
 
 ### Check your server's photo drive and copies
 
-*With the admin access key, tap Server on the forecast, then Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.*
+*With the admin access key, tap the menu (☰) on the forecast, then Server, then Photos & storage: the copy in progress, recent copies, the drive's free space, the SFTP inbox and SD card import.*
 
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right, then **Photos & storage** under **Server tools**.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Photos & storage** under **Server tools**.
 2. **Copying now** shows a copy live while the screen is open: what it's doing (*Copying photos from card CAM1…*,
    *Done — safe to remove the card*), a progress bar, files copied, speed and time left.
 3. **Stop copying** stops it (the app asks first). Photos already copied stay on the drive.
@@ -2848,7 +2851,7 @@ numbers only, never photos, and isn't saved on the phone.
 
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right, then **Photos & storage**, and scroll to **SFTP inbox**.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Photos & storage**, and scroll to **SFTP inbox**.
    **Inbox** must say **On** (turn it on in the server's web control panel).
 2. Copy the **Address**, **Port**, **User** and **Server fingerprint** with the copy button next to each.
 3. Type them into an SFTP app on your phone or computer. The password is the one set in the server's web control
@@ -2868,7 +2871,7 @@ Admin access key only.
 
 *If SD card import is On, plug the card into your server; it copies the photos to its drive and Photos & storage shows the progress.*
 
-1. In **Photos & storage** (on the forecast, tap **Server**, then **Photos & storage**), under **SD card import**,
+1. In **Photos & storage** (on the forecast, tap the menu (**☰**), then **Server**, then **Photos & storage**), under **SD card import**,
    check **Copy cards on their own**: **On**, **Off** (turn it on in the server's web control panel), or **Not
    available** with the reason.
 2. With it on, plug the camera's SD card into the server.
@@ -2887,11 +2890,11 @@ Photos not yet copied stay on the card, so you can copy them later.
 
 ### Change your server's settings from the app
 
-*With the admin access key, tap Server on the forecast, then Server settings: the server's own Settings page opens, already signed in as admin.*
+*With the admin access key, tap the menu (☰) on the forecast, then Server, then Server settings: the server's own Settings page opens, already signed in as admin.*
 
 Admin access key only.
 
-1. On the forecast, tap **Server** at the top right, then **Server settings** under **Server tools**.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Server settings** under **Server tools**.
 2. The server's own **Settings** page opens, already signed in as admin. Change anything the web page can: cameras,
    location, photo source, models, backups and more.
 3. Tap **Done** or Back to leave. The sign-in is ended and its cookie cleared.
@@ -2919,9 +2922,9 @@ Admin access key only.
 
 ### Open your server's web control panel
 
-*With the admin access key, tap Server on the forecast, then Server settings in a browser; your server's web page opens in your browser.*
+*With the admin access key, tap the menu (☰) on the forecast, then Server, then Server settings in a browser; your server's web page opens in your browser.*
 
-1. On the forecast, tap **Server** at the top right.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**.
 2. Under **Server tools**, tap **Server settings in a browser**. Your server's web page opens in your browser at once.
 3. Sign in there as the page asks.
 

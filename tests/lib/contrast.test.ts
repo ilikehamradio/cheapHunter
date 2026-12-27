@@ -87,13 +87,12 @@ describe('large text (200%) on a phone', () => {
   });
 });
 
-describe('Forecast header with large text', () => {
-  it('the title keeps its room, and the buttons wrap only when they do not fit (no fixed width that wraps them early)', () => {
+describe('Forecast title bar', () => {
+  it('one round menu button of at least 44 px, whatever the text size, so the title keeps its room', () => {
     const page = readFileSync('src/views/ForecastPage.vue', 'utf8');
-    expect(page).toMatch(/\.two-actions :deep\(ion-title\) \{\s*min-width: calc\(min\(4\.4em, 28\.2vw\) \+ 16px\);/);
-    const buttons = page.match(/\.two-actions :deep\(ion-buttons\[slot='end'\]\) \{[^}]*\}/)![0];
-    expect(buttons).toContain('flex-wrap: wrap');
-    expect(buttons).not.toContain('max-width');
+    const btn = page.match(/\n\.menu-btn \{[^}]*\}/)![0];
+    for (const side of ['width', 'height']) expect(+new RegExp(`\\n  ${side}: (\\d+)px`).exec(btn)![1]).toBeGreaterThanOrEqual(44);
+    expect(page).not.toContain('two-actions');
   });
 });
 

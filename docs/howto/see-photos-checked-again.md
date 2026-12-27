@@ -1,6 +1,6 @@
 ---
 title: See your server check photos again with a better animal model
-summary: After your server moves to a better animal model (BioCLIP 2), tap Server on the forecast; Animal model shows how far it is, with Pause and Resume, and Undo once it's done.
+summary: After your server moves to a better animal model (BioCLIP 2), tap the menu (☰) on the forecast, then Server; Animal model shows how far it is, with Pause and Resume, and Undo once it's done.
 keywords: animal model, bioclip 2, checking photos again, re-check, progress, pause, resume, undo, better model, unsure photos
 synonyms: my server is checking photos again, new animal model, why did labels change, stop the re-check, pause the check, undo the check
 section: Your forecast server
@@ -13,7 +13,7 @@ Admin access key only.
 When your server gets a better animal model (BioCLIP 2), it reads the photos it was unsure about again, with the
 new model, in the background. New photos always come first.
 
-1. On the forecast, tap **Server** at the top right.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**.
 2. Under **Animal model**, **Now using BioCLIP 2, a better animal model** says it changed. Tap its **✕** when you've read
    it (it closes on the web page too).
 3. **Checking photos again: 40% (1,240 of 3,100 animals in 980 photos)** shows how far it is, about how long is left and how many

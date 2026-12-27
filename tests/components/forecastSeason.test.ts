@@ -30,7 +30,7 @@ const web = vi.hoisted(() => ({ needsApp: false }));
 vi.mock('../../src/lib/serverPhotos', async (orig) => ({ ...((await orig()) as any), photosNeedApp: () => web.needsApp }));
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('../../src/components/ui/AppPage.vue', () => ({
-  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.default?.()]) }),
+  default: defineComponent({ props: ['title'], setup: (_, { slots }) => () => h('div', [slots.actions?.(), slots.overlay?.(), slots.default?.()]) }),
 }));
 
 import { kvKeys } from '../../src/lib/db';
@@ -446,12 +446,14 @@ describe('share key without photos', () => {
   test('the forecast screen offers the Season log as text only', async () => {
     await pair(manualPairing(URL_, 'chs_text'));
     const w = await show(ForecastPage);
+    await w.get('[data-test="menu-button"]').trigger('click');
     expect(w.find('[data-test="season-row"]').text()).toContain('text only (no photos)');
   });
 
   test('a forecast-only key gets no Season log at all', async () => {
     await pair(manualPairing(URL_, 'chs_forecast'));
     const f = await show(ForecastPage);
+    await f.get('[data-test="menu-button"]').trigger('click');
     expect(f.find('[data-test="season-row"]').exists()).toBe(false);
     const w = await show(ForecastSeasonPage);
     expect(w.text()).toContain('forecast only');

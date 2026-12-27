@@ -1,6 +1,6 @@
 ---
 title: Look back through the season log
-summary: On the forecast, tap Season log, then Calendar. Pick a month (this month to start), then tap an animal or a day. It opens on Last 14 days; photos show in the Android app only.
+summary: On the forecast, tap the menu (☰), then Season log, then Calendar. Pick a month (this month to start), then tap an animal or a day. It opens on Last 14 days; photos show in the Android app only.
 keywords: season log, photos by day, calendar, last 14 days, recent activity, month, year, cameras, visits, days, photos, gallery, history, animals spotted, ai guess, model guess, confirmed
 synonyms: see old trail cam pictures, what came in on saturday, look back at the season, camera history, photos by day, photos for a date, last month's photos, pick a month, one camera's photos
 section: Forecast
@@ -8,7 +8,7 @@ order: 70
 image: forecast-season.webp
 disclaimers: photos-sharing, live-locations
 ---
-1. On the forecast, scroll to **Activity** and tap **Season log** (or **Season log** on a linked camera spot). It
+1. On the forecast, tap the menu (**☰**) at the top right, then **Season log** (or **Season log** on a linked camera spot). It
    opens on **Last 14 days** ([see the last 14 days, or any range](see-recent-activity.md)). Tap **Calendar** at the
    top. It reads **Photos by day** (**Visits by day** in the web app, or for a key without photos).
 2. Pick the month. It opens on **this month**, marked **This month**. Tap **‹** or **›** for the month before or
