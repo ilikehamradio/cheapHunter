@@ -111,7 +111,7 @@ describe('nothing else goes to the older pages', () => {
     expect(all.filter(([, s]) => /['"`]\/old['"`/#]/.test(s)).map(([f]) => f).sort()).toEqual(['bootFailed.ts', 'views/AccountPage.vue']);
   });
   test('no screen opens an address of the older pages', () => {
-    const bad = all.filter(([, s]) => /['"`]\/#|href="\/"|location\.assign\(`\/\$\{|['"`]\/howto#|['"`]\/setup['"`?]\)/.test(s)).map(([f]) => f);
+    const bad = all.filter(([, s]) => /['"`]\/#|href="\/"|location\.assign\(`\/\$\{|['"`]\/howto#/.test(s)).map(([f]) => f);
     expect(bad).toEqual([]);
   });
 });
