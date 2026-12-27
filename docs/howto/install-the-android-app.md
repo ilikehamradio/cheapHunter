@@ -13,7 +13,8 @@ you, and trail-camera photos from your own forecast server.
 
 1. On your phone, install **Obtainium** from its GitHub releases page (`app-arm64-v8a-release.apk`). Allow your
    browser to install apps when Android asks.
-2. Open Obtainium and tap **+ Add**.
+2. Open Obtainium and tap **+ Add**. (Or tap **Get it on Obtainium** on Cheap Hunter's GitHub page, which fills in the
+   address for you, and go to step 4.)
 3. In **App source URL** type `https://github.com/ilikehamradio/cheapHunter` and tap the **+** next to it.
 4. Tap **Install**. Allow Obtainium to install apps if asked, then tap **Install** again.
 5. If Google Play Protect says *App scan recommended*, tap **Scan app**, wait for *This app looks safe*, then tap
