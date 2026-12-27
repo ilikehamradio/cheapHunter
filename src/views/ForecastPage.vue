@@ -31,7 +31,7 @@ import { HttpError, InsecureRefused } from '../lib/platform/http';
 import { savedAtLabel } from '../lib/savedCopy';
 import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, parseCameraPick } from '../lib/cameraPick';
-import { chartDays, hasFacts, hourLines, lastDaylight, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
+import { chartDays, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
@@ -451,6 +451,7 @@ const route = (() => {
 
 onIonViewWillEnter(async () => {
   pageShown.value = true;
+  await loadDayOrder();
   if (!forecastServer.loaded) await loadPairing();
   const who = pairing.value ? `${pairing.value.url} ${pairing.value.token}` : '';
   if (who !== shownFor) {
@@ -791,7 +792,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               @next="factDetails.next && openDayAt(factDetails.next.date)"
             />
             <div v-if="facts" v-show="!factDay" ref="gridEl">
-              <WeekAhead :rows="week" @select="openDayAt" />
+              <WeekAhead :rows="week" :order="dayOrder" @update:order="setDayOrder" @select="openDayAt" />
             </div>
             <div v-else v-show="!openDay" ref="gridEl" class="grid" data-test="week-grid">
               <button

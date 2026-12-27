@@ -4,6 +4,8 @@
  * same rules as the web app's deertimes.js. Whatever a server sends, only a count, a time or a day that makes sense is
  * shown, and a percentage is always the plain share of the count under it, never a forecast.
  */
+import { Preferences } from '@capacitor/preferences';
+import { ref } from 'vue';
 import { weatherWords } from './plainWords';
 import { fmtWindow, localIso, parseLocal, type AnimalForecast, type FactDay, type ForecastHour, type OddsPart, type RecentDay } from './forecastServer';
 
@@ -37,7 +39,7 @@ export type ChartDay = {
   /** The row in words: "Wed, Dec 23: 3 deer visits, 1 in daylight (6:38 AM)" */
   said: string;
 };
-export type WeekLine = { date: string; day: string; light: string | null; weather: string | null; flag: string | null; /** Shooting light in clock hours (6.42 to 17.08), or null */ span: [number, number] | null };
+export type WeekLine = { date: string; day: string; light: string | null; weather: string | null; flag: string | null; /** Shooting light in clock hours (6.42 to 17.08), or null */ span: [number, number] | null; /** The server's rough order, 1 = best; null: none; left out: an older server */ rank?: number | null };
 
 const whole = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && v >= lo && v <= hi ? v : null);
@@ -221,9 +223,46 @@ export function weekLines(raw: unknown, now = new Date()): WeekLine[] {
     const a = time(d.light_start), b = time(d.light_end);
     const weather = [tempWords(d), sentence(d.sky, 24)?.toLowerCase() ?? '', windWords(d)].filter(Boolean).join(' · ');
     const lit = !!a && !!b && b > a && isoDay(a) === date && isoDay(b) === date;
-    by.set(date, { date, day: longDay(day), light: lit ? `${clock(a)} – ${clock(b)}` : null, span: lit ? [hourOf(a), hourOf(b)] : null, weather: weather || null, flag: sentence(d.flag, 80) });
+    by.set(date, { date, day: longDay(day), light: lit ? `${clock(a)} – ${clock(b)}` : null, span: lit ? [hourOf(a), hourOf(b)] : null, weather: weather || null, flag: sentence(d.flag, 80), ...('rank' in d ? { rank: whole(d.rank, 1, 99) } : {}) });
   }
   return [...by.values()].sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 7);
+}
+
+export type DayOrder = 'day' | 'best';
+/** Whether there's an order to switch to: a server that ranks the days (an older one doesn't). */
+export const canRank = (rows: WeekLine[]): boolean => rows.length > 1 && rows.some((r) => r.rank !== undefined);
+/**
+ * Best first: by the server's rank, then date, days without one last; numbered from 1 among the days shown (an old
+ * saved copy's best day may be over). null: no day stands out (no ranks, or all the same).
+ */
+export function bestFirst(rows: WeekLine[]): WeekLine[] | null {
+  const ranks = rows.flatMap((r) => r.rank ?? []);
+  if (new Set(ranks).size < 2) return null;
+  return rows
+    .map((r) => ({ ...r, rank: r.rank == null ? null : 1 + ranks.filter((x) => x < r.rank!).length }))
+    .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999) || (a.date < b.date ? -1 : 1));
+}
+
+const ORDER_KEY = 'forecastDayOrder';
+/** How the days are ordered, remembered on this phone (or browser). By day until someone picks otherwise. */
+export const dayOrder = ref<DayOrder>('day');
+let picked = false;
+export async function loadDayOrder(): Promise<void> {
+  try {
+    const v = (await Preferences.get({ key: ORDER_KEY })).value;
+    if (!picked) dayOrder.value = v === 'best' ? 'best' : 'day';
+  } catch {
+    // no storage: by day
+  }
+}
+export async function setDayOrder(o: DayOrder): Promise<void> {
+  picked = true;
+  dayOrder.value = o;
+  try {
+    await Preferences.set({ key: ORDER_KEY, value: o });
+  } catch {
+    // no storage: for this visit only
+  }
 }
 
 /** The clock hours with shooting light in them; 6 AM to 6 PM when the light isn't known. */

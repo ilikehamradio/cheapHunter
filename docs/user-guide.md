@@ -2227,6 +2227,9 @@ http. See the server's
 6. **Next 7 days**: each day's weather, wind (*wind NW 5 mph* blows from the northwest) and shooting light, so you can
    pick your day and your stand. There's no percent on a day: your photos can tell morning from evening, not one day
    from the next. **Tap a day** (the whole row) to open it.
+   - **Best first** at the top numbers the days, 1 on top. It's a rough guess from the weather, moon and time of year, so
+     don't skip a day you can hunt because of it. *No day stands out* means the server sees no difference. **By day** puts
+     them back in order. Your pick is remembered. No switch? Update the server.
 
    An opened day shows:
    - its shooting light, weather and moon;

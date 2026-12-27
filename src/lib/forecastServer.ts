@@ -153,6 +153,8 @@ export type FactDay = {
   wind_mph?: number | null;
   wind_dir?: string | number | null;
   flag?: string | null;
+  /** 1 = best by the server's own model: only for the "Best first" order. Absent on older servers. */
+  rank?: number | null;
 };
 /** What the cameras saw, and the week's weather (newer servers; older ones send no `odds`). */
 export type ForecastFacts = {

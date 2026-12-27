@@ -1,5 +1,6 @@
 /** What the cameras saw, as plain counts: junk never becomes a number, a time or "no camera". */
-import { chartDays, chartSummary, hasFacts, hourLines, lastDaylight, middayLine, moonOf, movingTitle, noCounts, nothingSeen, partLines, throughLine, timesTitle, weatherLines, weekLines } from '../../src/lib/deerTimes';
+import { Preferences } from '@capacitor/preferences';
+import { bestFirst, canRank, chartDays, chartSummary, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, nothingSeen, partLines, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../../src/lib/deerTimes';
 import { normalizeForecast } from '../../src/lib/forecastServer';
 
 const plain = (s: string | null | undefined) => s?.replace(/\s/g, ' ');
@@ -95,4 +96,23 @@ test('an opened day’s weather by hour and moon, from the hours the server send
   expect(weatherLines(hours, '2026-12-27', [6.4, 9]).map((w) => [w.label, w.temp, w.sky, w.wind])).toEqual([['6 AM', '30°F', 'cloudy', 'NW 5 mph'], ['7 AM', '30°F', 'cloudy', '5 mph']]);
   expect([moonOf(hours, '2026-12-27'), moonOf(hours, '2026-12-30'), moonOf([at('06', { moon: 0.5 })], '2026-12-27'), moonOf('x', 'y')]).toEqual(['waning gibbous', null, null, null]);
   expect(weatherLines(undefined, '2026-12-27', null)).toEqual([]);
+});
+
+test('best first: by rank, then date, days without one last; junk ranks are none; nothing apart: no day stands out', () => {
+  const now = new Date(2026, 11, 27, 9);
+  const days = (...ranks: unknown[]) => weekLines(ranks.map((rank, i) => ({ date: `2026-12-${27 + i}`, ...(rank === undefined ? {} : { rank }) })), now);
+  const order = (...ranks: unknown[]) => bestFirst(days(...ranks))?.map((r) => [r.date.slice(8), r.rank]) ?? null;
+  expect(order(3, 1, 1, null, 4)).toEqual([['28', 1], ['29', 1], ['27', 3], ['31', 4], ['30', null]]);
+  expect(order('1', 2, -1, 5, 1.5)).toEqual([['28', 1], ['30', 2], ['27', null], ['29', null], ['31', null]]); // the best day over or junk: from 1 again
+  for (const r of [[null, null], [2, 2, 2], ['x', {}, NaN], [1, null, null], []]) expect(order(...r)).toBeNull();
+  expect([canRank(days(1, 2)), canRank(days(null, null)), canRank(days(undefined, undefined)), canRank(days(1))]).toEqual([true, true, false, false]);
+});
+
+test('the order is remembered; anything else saved means by day', async () => {
+  await Preferences.set({ key: 'forecastDayOrder', value: 'banana' });
+  await loadDayOrder();
+  expect(dayOrder.value).toBe('day');
+  await setDayOrder('best');
+  expect((await Preferences.get({ key: 'forecastDayOrder' })).value).toBe('best');
+  await setDayOrder('day');
 });

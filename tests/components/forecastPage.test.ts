@@ -1531,6 +1531,30 @@ describe('what the cameras saw, as plain counts (a server that sends odds)', () 
     });
   });
 
+  test('By day or Best first: the switch only when the server ranks the days, numbers only in best first, remembered', async () => {
+    const ranked = (...ranks: unknown[]) => facts({ days: (facts() as any).days.map((d: object, i: number) => ({ ...d, rank: ranks[i] })) });
+    await withFacts(facts(), 'test-token', (w) => expect(w.find('[data-test="order-best"]').exists()).toBe(false));
+    await withFacts(ranked(2, 1), 'test-token', async (w) => {
+      const dates = () => w.findAll('[data-test="week-row"]').map((x) => x.attributes('data-date'));
+      const byDay = dates();
+      expect(w.get('[data-test="order-day"]').attributes('aria-pressed')).toBe('true');
+      expect(w.find('[data-test="week-rank"]').exists() || w.find('[data-test="week-note"]').exists()).toBe(false);
+      await w.get('[data-test="order-best"]').trigger('click');
+      expect(dates()).toEqual([...byDay].reverse());
+      expect(w.findAll('[data-test="week-rank"]').map((x) => x.text())).toEqual(['Number 1', 'Number 2']);
+      expect(w.get('[data-test="week-note"]').text()).toBe('A rough guess from the weather, moon and time of year.');
+      expect(w.get('[data-test="week-ahead"]').text()).not.toContain('%');
+      await flushPromises();
+      expect((await Preferences.get({ key: 'forecastDayOrder' })).value).toBe('best');
+    });
+    await withFacts(ranked(null, null), 'test-token', async (w) => {
+      expect(w.get('[data-test="week-note"]').text()).toBe('No day stands out'); // still best first, as picked
+      expect(w.find('[data-test="week-rank"]').exists()).toBe(false);
+      await w.get('[data-test="order-day"]').trigger('click');
+      expect(w.find('[data-test="week-note"]').exists()).toBe(false);
+    });
+  });
+
   test('when animals came is never saved on the phone: the saved forecast keeps the counts only', async () => {
     await withFacts(facts(), 'test-token', async (w) => {
       expect(w.find('[data-test="deer-times"]').exists()).toBe(true);

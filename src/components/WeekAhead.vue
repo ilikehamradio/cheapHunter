@@ -1,18 +1,32 @@
 <script setup lang="ts">
 /**
- * The coming days in order (Forecast, and the server's own pages): weather, wind and shooting light, no percentages
- * and no ranking. A row is one button that opens that day.
+ * The coming days (Forecast, and the server's own pages): weather, wind and shooting light, no percentages. The switch
+ * (servers that rank the days) picks day order, or best first with each day's number. A row is one button that opens
+ * that day.
  */
-import type { WeekLine } from '../lib/deerTimes';
+import { computed } from 'vue';
+import { bestFirst, canRank, type DayOrder, type WeekLine } from '../lib/deerTimes';
 
-defineProps<{ rows: WeekLine[] }>();
-const emit = defineEmits<{ select: [date: string] }>();
+const props = withDefaults(defineProps<{ rows: WeekLine[]; order?: DayOrder }>(), { order: 'day' });
+const emit = defineEmits<{ select: [date: string]; 'update:order': [order: DayOrder] }>();
+const ORDERS: { id: DayOrder; label: string }[] = [
+  { id: 'day', label: 'By day' },
+  { id: 'best', label: 'Best first' },
+];
+const best = computed(() => props.order === 'best' && canRank(props.rows));
+const ranked = computed(() => (best.value ? bestFirst(props.rows) : null));
+const shown = computed(() => ranked.value ?? props.rows);
 </script>
 
 <template>
   <div class="wa" data-test="week-ahead">
+    <div v-if="canRank(rows)" class="wa-order" role="group" aria-label="Order of the days">
+      <button v-for="o in ORDERS" :key="o.id" type="button" :aria-pressed="order === o.id" :data-test="`order-${o.id}`" @click="emit('update:order', o.id)">{{ o.label }}</button>
+    </div>
+    <p v-if="best" class="wa-note" role="status" data-test="week-note">{{ ranked ? 'A rough guess from the weather, moon and time of year.' : 'No day stands out' }}</p>
     <p v-if="rows.some((r) => r.light)" class="wa-head" aria-hidden="true">Shooting light</p>
-    <button v-for="r in rows" :key="r.date" type="button" class="wa-row" :data-date="r.date" data-test="week-row" @click="emit('select', r.date)">
+    <button v-for="r in shown" :key="r.date" type="button" class="wa-row" :data-date="r.date" data-test="week-row" @click="emit('select', r.date)">
+      <span v-if="ranked && r.rank" class="wa-rank" data-test="week-rank"><span class="wa-sr">Number </span>{{ r.rank }}</span>
       <span class="wa-body">
         <span class="wa-top"><b>{{ r.day }}</b> <span v-if="r.light" class="wa-light"><span class="wa-sr">Shooting light </span>{{ r.light }}</span></span>
         <span v-if="r.weather" class="wa-sub">{{ r.weather }}</span>
@@ -24,6 +38,52 @@ const emit = defineEmits<{ select: [date: string] }>();
 </template>
 
 <style scoped>
+.wa-order {
+  display: flex;
+  margin: 12px 12px 0;
+  border: 1px solid var(--ch-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.wa-order button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wa-order button + button {
+  border-left: 1px solid var(--ch-line);
+}
+.wa-order button[aria-pressed='true'] {
+  background: var(--ch-brand);
+  color: #fff;
+}
+.wa-order button:focus-visible {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: -3px;
+}
+.wa-note {
+  margin: 0;
+  padding: 10px 12px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ch-sub);
+}
+.wa-rank {
+  flex: none;
+  min-width: 1em;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ch-sub);
+}
 .wa-head {
   margin: 0;
   padding: 10px 34px 8px 12px;
