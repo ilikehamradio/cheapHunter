@@ -153,5 +153,7 @@ export function createSpeciesClient(base: string, http = { getJson, postJson, pu
     undo: async (job: string) => count(obj(await http.postJson(at('/api/v1/recheck/undo'), { job }, opts(120000))).photos),
     dismiss: async () => void (await http.postJson(at('/api/v1/recheck/notice/dismiss'), {}, opts())),
     cropUrl: (det: number) => at(`/web/api/teach/crop/${det}?view=small`),
+    /** The whole photo, that animal outlined. */
+    wholeUrl: (det: number) => at(`/web/api/teach/crop/${det}?view=photo`),
   };
 }

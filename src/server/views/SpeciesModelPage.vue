@@ -14,6 +14,7 @@ import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
+import CropThumb from '../parts/CropThumb.vue';
 import { BELOW, belowLabel, createSpeciesClient, modelFileProblem, runLine, type Change, type Labels, type Recheck } from '../species';
 
 const api = createSpeciesClient(origin());
@@ -216,7 +217,7 @@ async function show(job: string) {
                 <template v-if="lists[r.job]">
                   <ul class="changes" data-test="recheck-changes">
                     <li v-for="c in lists[r.job].items" :key="c.det">
-                      <img loading="lazy" alt="" :src="api.cropUrl(c.det)" />
+                      <CropThumb :small="api.cropUrl(c.det)" :whole="api.wholeUrl(c.det)" :label="`See the whole photo: ${c.was} to ${c.now}`" data-test="recheck-photo" />
                       <span><s>{{ c.was }}</s> → <b>{{ c.now }}</b><small v-if="c.note">{{ c.note }}</small></span>
                     </li>
                   </ul>
@@ -339,14 +340,6 @@ async function show(job: string) {
   align-items: center;
   gap: 12px;
   padding: 6px 0;
-}
-.changes img {
-  flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: var(--ch-control);
 }
 .changes small {
   display: block;

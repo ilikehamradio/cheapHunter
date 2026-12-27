@@ -303,13 +303,24 @@ describe('Backup & restore', () => {
     test('back only after the server went away and answers again; too quick a restart to see: after 30 seconds', async () => {
       const c = clock();
       const up = [true, true, false, false, true];
-      expect(await serverBack(async () => up.shift()!, c.wait, c.now)).toBe(true);
+      expect(await serverBack('', async () => up.shift()!, c.wait, c.now)).toBe(true);
       expect(up).toHaveLength(0);
       const d = clock();
-      expect(await serverBack(async () => true, d.wait, d.now)).toBe(true);
+      expect(await serverBack('', async () => true, d.wait, d.now)).toBe(true);
       expect(d.at()).toBeGreaterThan(30000);
+      // a server that says which run it is: back at once when it's another one, still 30 seconds when it's the same
+      const f = clock();
+      const runs = ['a1', 'a1', 'b2'];
+      expect(await serverBack('a1', async () => runs.shift()!, f.wait, f.now)).toBe(true);
+      expect(f.at()).toBe(4500);
+      const g = clock();
+      expect(await serverBack('a1', async () => 'a1', g.wait, g.now)).toBe(true);
+      expect(g.at()).toBeGreaterThan(30000);
+      const h = clock(); // one side doesn't say: nothing to go by
+      expect(await serverBack('', async () => 'b2', h.wait, h.now)).toBe(true);
+      expect(h.at()).toBeGreaterThan(30000);
       const e = clock();
-      expect(await serverBack(async () => false, e.wait, e.now)).toBe(false);
+      expect(await serverBack('', async () => false, e.wait, e.now)).toBe(false);
     });
     const restore = async (body: object, alive: boolean[]) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });

@@ -50,7 +50,7 @@ function addStyle(doc) {
 
 /**
  * Open a picture full screen. Options: `history` (the website): Back closes it (a history entry is added while it's
- * open); `onClose`: called once when it closes. Returns { el, close, show, state } (state: the current scale and pan).
+ * open); `onClose`: called once when it closes. Returns { el, close, show, say, state } (state: the current scale and pan).
  */
 export function openImageZoom(src, alt = '', { history = false, onClose } = {}) {
   const doc = document;
@@ -73,7 +73,9 @@ export function openImageZoom(src, alt = '', { history = false, onClose } = {}) 
   x.textContent = '✕';
   const hint = doc.createElement('p');
   hint.className = 'hz-hint';
-  hint.textContent = 'Pinch or double-tap to zoom · drag to look around';
+  hint.setAttribute('role', 'status');
+  const HOW = 'Pinch or double-tap to zoom · drag to look around';
+  hint.textContent = HOW;
   el.append(img, x, hint);
   doc.body.appendChild(el);
   const overflow = doc.documentElement.style.overflow;
@@ -179,7 +181,11 @@ export function openImageZoom(src, alt = '', { history = false, onClose } = {}) 
     zoomTo(st.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), p.x, p.y);
   }
   function key(e) {
-    if (e.key === 'Escape') {
+    if (e.key === 'Tab') {
+      // the ✕ is all there is to reach: the page behind stays behind
+      e.preventDefault();
+      x.focus();
+    } else if (e.key === 'Escape') {
       e.preventDefault();
       close();
     } else if (e.key === '+' || e.key === '=') zoomTo(st.s * 1.5, view().w / 2, view().h / 2);
@@ -226,8 +232,12 @@ export function openImageZoom(src, alt = '', { history = false, onClose } = {}) 
   const show = (to) => {
     img.src = to;
   };
+  /** Say something at the bottom (still loading, can't be opened); '' puts the hint on zooming back. */
+  const say = (words) => {
+    hint.textContent = words || HOW;
+  };
   x.focus();
-  return { el, close, show, state: () => ({ ...st }), isOpen: () => open };
+  return { el, close, show, say, state: () => ({ ...st }), isOpen: () => open };
 }
 
 /** Pictures worth zooming: not ones inside a link (the link wins), nor tiny icons. */

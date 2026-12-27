@@ -11,6 +11,8 @@ import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { clearSame, undoClear, type SameOffer, type SamePhoto } from '../../lib/sameThing';
+import { openWholePhoto } from '../wholePhoto';
+import CropThumb from './CropThumb.vue';
 import { plural, type ThingCamera, createCamToolsClient } from '../camtools';
 
 const props = defineProps<{ api: ReturnType<typeof createCamToolsClient> }>();
@@ -65,6 +67,11 @@ async function see(id: number) {
     busy.value = '';
   }
 }
+/** "Whole photo" under one of the photos that may show the same thing. */
+function openOffered(i: number) {
+  const det = offer.value?.same.photos[i]?.det_id;
+  if (det) openWholePhoto(props.api.cropUrl(det), props.api.wholeUrl(det));
+}
 async function clear(xs: SamePhoto[]) {
   offer.value = null;
   const r = await clearSame(xs);
@@ -108,7 +115,7 @@ async function takeBack() {
       </div>
       <template v-for="(t, i) in c.things" :key="t.id">
         <div class="thing" data-test="thing">
-          <img v-if="t.det" :src="api.cropUrl(t.det)" alt="" loading="lazy" />
+          <CropThumb v-if="t.det" :small="api.cropUrl(t.det)" :whole="api.wholeUrl(t.det)" :label="`See the whole photo of thing ${i + 1}`" data-test="thing-photo" />
           <span v-else class="nopic" />
           <div class="body">
             <div class="top">
@@ -124,7 +131,7 @@ async function takeBack() {
             </div>
           </div>
         </div>
-        <div v-if="offer?.thing === t.id" class="offer"><SameOfferPanel :offer="offer.same" @close="offer = null" @clear="clear" /></div>
+        <div v-if="offer?.thing === t.id" class="offer"><SameOfferPanel :offer="offer.same" can-open @open="openOffered" @close="offer = null" @clear="clear" /></div>
       </template>
     </template>
   </UiSection>
@@ -168,13 +175,11 @@ async function takeBack() {
   gap: 12px;
   padding: 10px 14px;
 }
-.thing img,
 .nopic {
   flex: none;
   width: 64px;
   height: 64px;
   border-radius: 8px;
-  object-fit: cover;
   background: var(--ch-control);
 }
 .body {

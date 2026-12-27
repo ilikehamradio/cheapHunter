@@ -166,6 +166,24 @@ test('the hint sits on a dark chip (white text), readable over a light picture',
   expect(rule).toContain('border-radius');
 });
 
+test('say: words at the bottom while it loads or when it can’t be opened, then the hint again; Tab stays on the ✕', () => {
+  document.body.innerHTML = '<button id="behind">b</button>';
+  const v = openImageZoom('/small.jpg', 'A');
+  const hint = viewer()!.querySelector('.hz-hint')!;
+  const how = hint.textContent;
+  v.say('Can’t be opened');
+  expect(hint.textContent).toBe('Can’t be opened');
+  expect(hint.getAttribute('role')).toBe('status');
+  v.say('');
+  expect(hint.textContent).toBe(how);
+  document.getElementById('behind')!.focus();
+  const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+  document.dispatchEvent(tab);
+  expect(tab.defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(viewer()!.querySelector('.hz-x'));
+  v.close();
+});
+
 test('show: another picture takes its place, fitted again; the viewer stays open', () => {
   const v = openImageZoom('/small.jpg', 'A');
   const img = viewer()!.querySelector('img')!;

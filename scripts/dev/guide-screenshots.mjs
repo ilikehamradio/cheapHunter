@@ -941,7 +941,7 @@ async function main() {
       // the server's own "message to send to your phone" (plain.js pairingText), pasted whole
       const payload =
         "To connect my phone to my CheapHunter Forecast server: open CheapHunter, tap Forecast (if it's connected to a server already, tap " +
-        'Server at the top right), then Someone sent me a key, and paste this whole message. It holds the admin access key: never send it ' +
+        'Server at the top right or in the ☰ menu there), then Someone sent me a key, and paste this whole message. It holds the admin access key: never send it ' +
         'to anyone else.\n\n' +
         JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: FC_HOME, token: FC_TOKEN, role: 'admin' });
       await visible('textarea').fill(payload);

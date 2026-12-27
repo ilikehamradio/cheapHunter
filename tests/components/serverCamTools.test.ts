@@ -1,6 +1,6 @@
 // Cameras & properties in the server shell, the tools around a camera: the default camera, "Same spot as", Delete
 // copies and the things that aren't animals, against a fake server (fetch faked; every name here is made up).
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
 vi.mock('@ionic/vue', () => ({ onIonViewWillEnter: (f: () => void) => onMounted(f), onIonViewDidLeave: () => {}, useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn() }) }));
@@ -201,9 +201,22 @@ describe('the Cameras screen', () => {
     expect(rows[0].text()).toMatch(/Thing 1 \(at night\).*Nov 1 to Nov 9.*12.*photos left out/);
     expect(rows[1].text()).toContain('the camera was moved');
     expect(rows[1].find('[data-test="thing-see"]').exists()).toBe(false);
+    // the small picture opens the whole photo; a thing without one has nothing to open
+    await rows[0].get('button[data-test="thing-photo"]').trigger('click');
+    expect(document.querySelector('.hz-viewer img')!.getAttribute('src')).toMatch(/crop\/31\?view=small$/);
+    (document.querySelector('.hz-viewer .hz-x') as HTMLElement).click();
+    expect(rows[1].find('[data-test="thing-photo"]').exists()).toBe(false);
     await rows[0].get('[data-test="thing-see"]').trigger('click');
     await flushPromises();
     expect(of('POST', '/objects/offer')[0].body).toEqual({ object_id: 3 });
+    // "Whole photo" under one of them opens it here too; one that isn't there opens nothing
+    const panel = w.findComponent('[data-test="same-fake"]') as VueWrapper;
+    expect(panel.attributes()).toHaveProperty('can-open');
+    panel.vm.$emit('open', 99);
+    expect(document.querySelector('.hz-viewer')).toBeNull();
+    panel.vm.$emit('open', 0);
+    expect(document.querySelector('.hz-viewer img')!.getAttribute('src')).toMatch(/crop\/\d+\?view=small$/);
+    (document.querySelector('.hz-viewer .hz-x') as HTMLElement).click();
     await w.get('[data-test="same-fake"]').trigger('click');
     await flushPromises();
     expect(same.clearSame).toHaveBeenCalledTimes(1);

@@ -185,6 +185,8 @@ export function createCamToolsClient(base: string, http = { getJson, postJson, p
     removeThing: async (thing: number) => void (await http.deleteJson(at(`/api/v1/objects/${thing}`), opts())),
     cameraMoved: async (camera: string) => void (await http.postJson(at(`/api/v1/objects/camera/${enc(camera)}/moved`), {}, opts())),
     cropUrl: (det: number) => at(`/web/api/teach/crop/${det}?view=small`),
+    /** The whole photo, that thing outlined. */
+    wholeUrl: (det: number) => at(`/web/api/teach/crop/${det}?view=photo`),
     fixesSeen: async (ids: number[]) => normalizeNotices({ fixes_to_check: obj(await http.postJson(at('/api/v1/status/fixes-to-check/seen'), { photo_ids: ids }, opts())).fixes_to_check }).fixes,
     oddSeen: async () => void (await http.postJson(at('/api/v1/status/odd-times/seen'), {}, opts())),
   };

@@ -65,9 +65,11 @@ const restored = ref('');
 /** The server is restarting with the backup: '' (not), 'wait', or 'late' (it hasn't come back in time). */
 const coming = ref<'' | 'wait' | 'late'>('');
 let sayKey = '';
+/** Which run of the server took the backup: another one answers after the restart. */
+let tookIt = '';
 async function waitForServer() {
   coming.value = 'wait';
-  if (await serverBack()) reopen.go(sayKey);
+  if (await serverBack(tookIt)) reopen.go(sayKey);
   else coming.value = 'late';
 }
 /** Opened from first-run setup: only the restore, and the way back to setup. */
@@ -97,6 +99,7 @@ async function restore() {
     restored.value = r.restarting
       ? `The backup checks out. The server is restarting with it, and this page opens again by itself in a moment.${key}`
       : `The backup checks out. Restart the server to finish (in Portainer: Containers, cheaphunter-forecast, Restart).${key}`;
+    tookIt = r.run;
     if (r.restarting) void waitForServer();
   } catch (e) {
     sure.value = false;

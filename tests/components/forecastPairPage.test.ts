@@ -205,12 +205,12 @@ test('a guest pastes the whole message from the Share sheet and pairs read-only'
 // The exact messages the forecast server now sends (webapp/app.js shareMessage and plain.js pairingText), made-up keys.
 const SERVER_SHARE_MESSAGE =
   "Here's a read-only key for my CheapHunter Forecast server. In the CheapHunter app, tap Forecast (if it's connected to a server already, " +
-  'tap Server at the top right), then Someone sent me a key, and paste this whole message. Or open https://forecast.example.com in a web ' +
+  'tap Server at the top right or in the ☰ menu there), then Someone sent me a key, and paste this whole message. Or open https://forecast.example.com in a web ' +
   'browser and sign in with the key (the part starting with chs_). Keep it to yourself: anyone who has it can read what I shared.\n\n' +
   '{"v":1,"kind":"cheaphunter-forecast","url":"https://forecast.example.com","token":"chs_made-up-buddy-key","role":"share"}';
 const SERVER_PAIRING_TEXT =
   "To connect my phone to my CheapHunter Forecast server: open CheapHunter, tap Forecast (if it's connected to a server already, tap " +
-  'Server at the top right), then Someone sent me a key, and paste this whole message. It holds the admin access key: never send it to ' +
+  'Server at the top right or in the ☰ menu there), then Someone sent me a key, and paste this whole message. It holds the admin access key: never send it to ' +
   'anyone else.\n\n{"v":1,"kind":"cheaphunter-forecast","url":"https://forecast.example.com","token":"test-token","role":"admin","fp":"made-up-fingerprint"}';
 
 test("A10: the forecast server's buddy message, pasted whole, connects read-only", async () => {

@@ -97,6 +97,8 @@ export function b64(s: string): string {
 
 export type Restored = {
   restarting: boolean;
+  /** Which run of the server took the backup ('' from an older one): another one answers after the restart. */
+  run: string;
   /** Whether the backup has another access key than this server's (then this browser is signed out); null: an older server didn't say. */
   keyChanges: boolean | null;
 };
@@ -104,11 +106,20 @@ export type Restored = {
 export const RESTORE_KEY = 'Sign in with the admin access key of the server the backup came from: the one you saved when you set it up.';
 
 /**
- * After a restore: true once the server has gone away and answers again (or still answers after 30 seconds: a restart
+ * After a restore: true once the server has gone away and answers again, or answers as another run than `run` (the one
+ * that took the backup; an older server doesn't say), or still answers after 30 seconds (a restart
  * too quick to see), false when it hasn't come back in 3 minutes.
  */
 export async function serverBack(
-  alive: () => Promise<boolean> = () => fetch('/api/v1/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false),
+  run = '',
+  alive: () => Promise<boolean | string> = async () => {
+    try {
+      const r = await fetch('/api/v1/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      return r.ok && (text(obj(await r.json().catch(() => null)).run) || true);
+    } catch {
+      return false;
+    }
+  },
   wait: (ms: number) => Promise<unknown> = (ms) => new Promise((r) => setTimeout(r, ms)),
   now: () => number = Date.now,
 ): Promise<boolean> {
@@ -116,8 +127,9 @@ export async function serverBack(
   let down = false;
   while (now() - from < 180000) {
     await wait(1500);
-    if (!(await alive())) down = true;
-    else if (down || now() - from > 30000) return true;
+    const up = await alive();
+    if (!up) down = true;
+    else if (down || (run && typeof up === 'string' && up !== run) || now() - from > 30000) return true;
   }
   return false;
 }
@@ -209,7 +221,7 @@ export function createAccessClient(base: string, http = { getJson, postJson, put
       }
       if (!r.ok || obj(body).ok !== true) throw new Error(restoreProblem(r.status, body));
       const b = obj(body);
-      return { restarting: b.restarting === true, keyChanges: typeof b.token_changes === 'boolean' ? b.token_changes : null };
+      return { restarting: b.restarting === true, run: text(b.run), keyChanges: typeof b.token_changes === 'boolean' ? b.token_changes : null };
     },
   };
 }

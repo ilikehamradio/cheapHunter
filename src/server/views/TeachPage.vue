@@ -406,7 +406,7 @@ function whole(photo: Photo, close = false) {
   viewer = v;
   const im = new Image();
   im.onload = () => v.isOpen() && v.show(im.src);
-  im.onerror = () => v.isOpen() && (note.value = `${close ? 'The close-up' : 'The whole photo'} can’t be opened right now.`);
+  im.onerror = () => v.isOpen() && v.say(`${close ? 'The close-up' : 'The whole photo'} can’t be opened right now.`);
   im.src = close ? api.nearUrl(id, true) : api.wholeUrl(id);
 }
 

@@ -1569,7 +1569,7 @@ export function sharePairing(k: Pick<NewShareKey, 'token' | 'pairing'>, serverUr
 export function shareMessage(p: PairingPayload): string {
   return (
     "Here's a read-only key for my CheapHunter Forecast server. In the CheapHunter app, tap Forecast " +
-    "(if it's connected to a server already, tap Server at the top right), then Someone sent me a key, " +
+    "(if it's connected to a server already, tap Server at the top right or in the ☰ menu there), then Someone sent me a key, " +
     'and paste this whole message. Or open ' +
     (p.url || "the server's address") +
     ' in a web browser and sign in with the key (the part starting with chs_). ' +

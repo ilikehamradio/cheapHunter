@@ -147,6 +147,14 @@ describe('Species model and re-check', () => {
     expect(list.text()).toContain('Raccoon (41% sure) → Opossum (90% sure)');
     expect(list.text()).toContain('You fixed it since');
     expect(list.find('img').attributes('src')).toMatch(/\/web\/api\/teach\/crop\/11\?view=small$/);
+    // the small picture opens the whole photo
+    const pics = list.findAll('button[data-test="recheck-photo"]');
+    expect(pics).toHaveLength(2);
+    expect(pics[0].attributes('aria-label')).toBe('See the whole photo: Raccoon (41% sure) to Opossum (90% sure)');
+    await pics[0].trigger('click');
+    expect(document.querySelector('.hz-viewer img')!.getAttribute('src')).toMatch(/crop\/11\?view=small$/);
+    (document.querySelector('.hz-viewer .hz-x') as HTMLElement).click();
+    expect(document.querySelector('.hz-viewer')).toBeNull();
     expect(w.text()).toContain('Showing the newest 2 of 9.');
     await t(w, 'recheck-undo').trigger('click');
     expect(of('POST', '/recheck/undo')).toHaveLength(0);
