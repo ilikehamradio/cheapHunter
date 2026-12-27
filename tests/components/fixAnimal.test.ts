@@ -60,7 +60,7 @@ let LOG = startLog();
 /** What the server sends each key: photo ids only with photos, and never one with a person (13 here, for guests). */
 function seasonFor(who: any) {
   const ids = who.role === 'admin' ? (id: number) => id : who.scopes.includes('photos') ? (id: number) => (id === 13 ? null : id) : () => null;
-  const log = Object.fromEntries(Object.entries(LOG).map(([g, vs]) => [g, vs.map((v) => [v[0], v[1], v[2], v[3], data.noPhoto.includes(g) ? null : ids(v[4]), v[5], v[6], v[7]])]));
+  const log = Object.fromEntries(Object.entries(LOG).map(([g, vs]) => [g, vs.map((v) => [v[0], v[1], v[2], v[3], data.noPhoto.includes(g) ? null : ids(v[4]), v[5], v[6], v[7], ...(v.length > 8 ? [v[8]] : [])])]));
   return {
     tz: 'UTC',
     first: data.first,
@@ -85,7 +85,7 @@ let calls: { url: string; init: any }[] = [];
 let offline = false;
 /** hold: POSTs wait until released (to look at the screen while a fix is being saved); fail: they answer 500. */
 /** look: what the server says a fix would change (null: a server without it); choices: its picker; status, detail: how a POST fails. */
-const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], same: null as any, offers: null as null | any[], cleared: [] as any[], fail: false, hold: null as null | Promise<void> };
+const fix = { old: false, look: null as null | ((target: any) => any), choices: null as null | any[], status: 500, detail: 'disk full', saved: [] as any[], same: null as any, offers: null as null | any[], cleared: [] as any[], /** the photos of a visit (null: the server's list fails); after: the log once a fix is saved */ sightings: undefined as undefined | null | any, after: null as null | (() => void), fail: false, hold: null as null | Promise<void> };
 let release = () => {};
 const holdPosts = () => (fix.hold = new Promise<void>((r) => (release = r)));
 const CHOICES = ['buck', 'doe', 'deer', 'fawn', 'raccoon', 'turkey', 'coyote', 'none', 'other', 'person', 'vehicle'].map((l) => ({ label: l, name: l === 'none' ? 'No animal' : l === 'other' ? 'Something else' : l === 'deer' ? 'Deer (not sure if buck or doe)' : l[0].toUpperCase() + l.slice(1), group: ['buck', 'doe', 'deer', 'fawn'].includes(l) ? 'deer' : 'animal' }));
@@ -135,6 +135,8 @@ beforeEach(async () => {
   fix.detail = 'disk full';
   fix.fail = false;
   fix.hold = null;
+  fix.sightings = undefined;
+  fix.after = null;
   nav.toasts.length = 0;
   _forgetChoices();
   nav.pushed.length = 0;
@@ -179,6 +181,10 @@ beforeEach(async () => {
         fix.saved.push(body);
         if (fix.hold) await fix.hold;
         if (fix.fail) return res(fix.status, { detail: fix.detail });
+        if (fix.after) {
+          fix.after();
+          return res(201, { correction_id: fix.saved.length, label: body.label, name: body.label, photos: 1, boxes: 1 });
+        }
         const t = body.target.card ?? { group: body.target.from };
         const at = (v: any[]) => (body.target.photo_id ? v[4] === body.target.photo_id : v[0] === t.start);
         const i = t.group ? (LOG[t.group] ?? []).findIndex(at) : -1;
@@ -200,6 +206,7 @@ beforeEach(async () => {
     }
     if (u.pathname.startsWith('/web/api/teach/crop/')) return u.pathname.endsWith('/903') ? res(404, {}) : res(200, 'img');
     if (u.pathname === '/api/v1/visits') return res(200, [{ visit_id: 7, property_id: 1, start_ts: '2026-11-15T01:28:00', end_ts: '2026-11-15T01:36:00', photos: 3, animals_max: { raccoon: 2 }, bucks: 0, does: 0, cameras: ['cam-a'] }, { visit_id: 8, property_id: 1, start_ts: '2026-11-15T05:00:00', end_ts: '2026-11-15T05:10:00', photos: 2, animals_max: { raccoon: 1, doe: 1 }, bucks: 0, does: 1, cameras: ['cam-a'] }]);
+    if (u.pathname === '/api/v1/sightings' && fix.sightings !== undefined) return fix.sightings === null ? res(500, {}) : res(200, fix.sightings);
     if (u.pathname === '/api/v1/sightings') return res(200, [{ label: 'raccoon' }]);
     if (u.pathname.startsWith('/web/api/photos/')) {
       if (who.role !== 'admin' && !who.scopes.includes('photos')) return res(403, { detail: "this share key doesn't include 'photos'" });
@@ -861,5 +868,209 @@ describe('Last 14 days', () => {
     const w = await show(ForecastSeasonPage);
     expect(w.findAll('[data-test="recent"] [data-test="shot"]').length).toBeGreaterThan(0);
     expect(w.find('[data-test="fix-open"]').exists()).toBe(false);
+  });
+});
+
+describe('every photo of a visit', () => {
+  // the owner's night: four does at once from 12:15 AM, and a buck at 12:24 AM that the model took for a doe
+  const at = (m: number) => `2026-11-14T00:${m}:00`;
+  const row = (id: number, m: number, count = 1, label = 'doe') => ({ photo_id: id, visit_id: 9, ts: at(m), camera: 'cam-a', label, count, confidence: 0.7, id_source: 'model' });
+  const NIGHT = () => [row(35, 24), row(34, 21), row(33, 19, 4), row(32, 17, 2), row(31, 15)]; // newest first, as the server lists them
+  const night = (n: number | undefined = 5) => {
+    LOG.doe = [[at(15), at(24), 4, 'cam-a', 33, 0.7, 'model', 40, n], ['2026-11-14T17:10:00', '2026-11-14T17:10:00', 3, 'cam-a', 12, 0.95, 'model', 41, 1]];
+    delete LOG.buck;
+    LOG.turkey[0][8] = 1;
+    fix.sightings = NIGHT();
+  };
+  const settle = async (n = 8) => {
+    for (let i = 0; i < n; i++) await flushPromises();
+  };
+  const $ = (sel: string) => document.querySelector(sel) as HTMLElement | null;
+  const tap = async (sel: string) => {
+    $(sel)!.click();
+    await settle();
+  };
+  const openNight = async (key = 'test-token') => {
+    await pair(manualPairing(URL_, key));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    await w.findAll('[data-test="shot"]')[0].trigger('click');
+    await settle();
+    return w;
+  };
+  const cardText = (w: any, i = 0) => w.findAll('.gallery .cardbox')[i].text();
+  const count = () => $('[data-test="viewer-count"]')?.textContent;
+  const listCalls = () => calls.filter((c) => c.url.includes('/api/v1/sightings'));
+
+  test('the card says how many; it opens on its best photo and goes through that visit only, oldest first', async () => {
+    night();
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    expect(w.findAll('[data-test="shot-photos"]').map((x: any) => x.text())).toEqual(['5 photos']); // not on single-photo visits
+    expect(listCalls()).toHaveLength(0); // nothing asked for before a card is opened
+    await w.findAll('[data-test="shot"]')[0].trigger('click');
+    await settle();
+    expect(listCalls().map((c) => new URL(c.url).search)).toEqual(['?from=2026-11-14T00%3A15%3A00&to=2026-11-14T00%3A24%3A01&cameras=cam-a&limit=10000']);
+    expect(count()).toBe('Photo 3 of 5');
+    expect($('[data-test="viewer-words"]')!.textContent).toBe('Probably doe · 4 does at once');
+    expect($('[data-test="viewer"]')!.textContent).toContain('12:19 AM');
+    expect($('[data-test="viewer-visits"]')!.textContent).toContain('Visit 1 of 3');
+    await tap('[data-test="viewer-next"]');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await settle();
+    expect(count()).toBe('Photo 5 of 5');
+    expect($('[data-test="viewer-next"]')).toBeNull(); // the visit ends here; another visit is its own button
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await settle();
+    expect(count()).toBe('Photo 5 of 5');
+    await tap('[data-test="viewer-next-visit"]');
+    expect($('[data-test="viewer-visits"]')!.textContent).toContain('Visit 2 of 3');
+    expect(count()).toBeUndefined(); // one photo: no "1 of 1", no arrows
+    expect($('[data-test="viewer-next"]')).toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    await settle();
+    expect(count()).toBe('Photo 3 of 5'); // back on its best photo, not asked for again
+    expect(listCalls()).toHaveLength(1);
+    // the strip: tap a small picture
+    ($('[data-test="viewer-strip"]')!.querySelectorAll('button')[0] as HTMLElement).click();
+    await settle();
+    expect(count()).toBe('Photo 1 of 5');
+  });
+
+  test('Buck on the 12:24 photo: only that photo; the card is Buck + Doe at once, the counts follow, the photo stays', async () => {
+    night();
+    fix.look = (t) => ({ photos: 1, start: at(24), end: at(24), boxes: 1, most: 1, labels: [{ label: 'doe', name: 'Doe' }], now: 'doe', others: [], t });
+    fix.after = () => {
+      LOG.buck = [[at(24), at(24), 1, 'cam-a', 35, 1, 'checked', 40, 1]];
+      LOG.doe[0] = [at(15), at(21), 4, 'cam-a', 33, 0.7, 'model', 40, 4];
+    };
+    const w = await openNight();
+    await tap('[data-test="viewer-strip"] button:last-child');
+    expect(count()).toBe('Photo 5 of 5');
+    expect($('[data-test="viewer-only"]')!.textContent).toBe('Changes only this photo');
+    await tap('[data-test="viewer-wrong"]');
+    expect($('[data-test="fix-scope"]')!.textContent).toContain('This changes the doe in this photo only.');
+    expect($('[data-test="fix-scope-pick"]')).toBeNull();
+    holdPosts();
+    await tap('[data-test="viewer-fix"] [data-label="buck"]');
+    // before the server has answered
+    expect(cardText(w)).toContain('Buck + Doe · 12:15 AM–12:24 AM');
+    expect(cardText(w)).toContain('5 photos');
+    expect(chips(w).map((b: any) => b.text())).toEqual(['All 3', 'Doe 2', 'Turkey 1', 'Buck 1']);
+    expect(count()).toBe('Photo 5 of 5');
+    expect($('[data-test="viewer-words"]')!.textContent).toBe('Checked by you: buck');
+    expect($('[data-test="viewer-saving"]')).not.toBeNull();
+    release();
+    await settle();
+    expect(fix.saved).toEqual([{ target: { photo_id: 35, from: 'doe' }, label: 'buck' }]);
+    expect(count()).toBe('Photo 5 of 5');
+    expect($('[data-test="viewer-saving"]')).toBeNull();
+    // the other photos are still does
+    await tap('[data-test="viewer-strip"] button:first-child');
+    expect($('[data-test="viewer-words"]')!.textContent).toBe('Probably doe');
+  });
+
+  test('not saved: the card and the photo go back, said on that photo only, with Try again', async () => {
+    night();
+    const w = await openNight();
+    await tap('[data-test="viewer-strip"] button:last-child');
+    await tap('[data-test="viewer-wrong"]');
+    fix.fail = true;
+    await tap('[data-test="viewer-fix"] [data-label="buck"]');
+    expect(cardText(w)).toContain('Doe · 12:15 AM–12:24 AM');
+    expect(cardText(w)).not.toContain('Buck +');
+    expect($('[data-test="viewer-words"]')!.textContent).toBe('Probably doe');
+    expect($('[data-test="viewer-failed"]')!.textContent).toContain('Not saved: Buck.');
+    await tap('[data-test="viewer-strip"] button:first-child');
+    expect($('[data-test="viewer-failed"]')).toBeNull();
+    await tap('[data-test="viewer-strip"] button:last-child');
+    fix.fail = false;
+    holdPosts();
+    await tap('[data-test="viewer-retry"]');
+    expect(cardText(w)).toContain('Buck + Doe');
+    expect($('[data-test="viewer-words"]')!.textContent).toBe('Checked by you: buck');
+    release();
+  });
+
+  test('Only this photo in the card’s own picker: the visit is Buck + Doe, not a buck', async () => {
+    night();
+    fix.look = (t) => ({ photos: t.photo_id ? 1 : 5, start: at(15), end: at(24), boxes: 5, most: 4, labels: [{ label: 'doe', name: 'Doe' }], now: 'doe', others: [] });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    await w.findAll('[data-test="fix-open"]')[0].trigger('click');
+    await settle();
+    await w.get('[data-only="1"]').trigger('click');
+    await settle();
+    holdPosts();
+    await w.get('[data-test="fix-sheet"] [data-label="buck"]').trigger('click');
+    await settle();
+    expect(cardText(w)).toContain('Buck + Doe · 12:15 AM–12:24 AM');
+    expect(w.findAll('[data-test="fix-saving"]')).toHaveLength(1);
+    release();
+  });
+
+  test.each([['fails', null], ['is junk', 'x'], ['is empty', []], ['has not the card’s own photo', [row(99, 16)]]])('the visit’s list %s: the card’s photo, which can be fixed, and Try again', async (_n, list) => {
+    night();
+    fix.sightings = list;
+    const w = await openNight();
+    expect($('[data-test="viewer-img"]')).not.toBeNull();
+    expect($('[data-test="viewer-partial"]')!.textContent).toContain('other photos couldn’t be loaded');
+    expect(($('[data-test="viewer-wrong"]') as HTMLButtonElement).disabled).toBe(false);
+    fix.sightings = [null, 7, { photo_id: 'x' }, { ...row(36, 16), ts: 'soon' }, { ...row(37, 16), label: null }, { ...row(38, 16), count: -2, confidence: 'high' }, row(33, 19, 1, 'raccoon'), ...NIGHT()];
+    await tap('[data-test="viewer-visit-retry"]');
+    expect(count()).toBe('Photo 4 of 6'); // the junk rows are left out, the one with odd numbers isn't
+    expect($('[data-test="viewer-partial"]')).toBeNull();
+    expect(w.exists()).toBe(true);
+  });
+
+  test('a share key with photos: only the photos the server gave an id; no Wrong animal?', async () => {
+    night(4);
+    fix.sightings = NIGHT().map((r) => (r.photo_id === 34 ? { ...r, photo_id: null } : r));
+    await openNight('chs_photos');
+    expect(count()).toBe('Photo 3 of 4');
+    expect($('[data-test="viewer-wrong"]')).toBeNull();
+    expect($('[data-test="viewer-only"]')).toBeNull();
+    expect(calls.some((c) => c.url.endsWith('/photos/34') || c.url.endsWith('/photos/34/thumb'))).toBe(false);
+    expect(listCalls().every((c) => c.init.headers.Authorization === 'Bearer chs_photos' && !c.url.includes('chs_'))).toBe(true);
+  });
+
+  test('a share key without photos never asks for the list', async () => {
+    night();
+    await pair(manualPairing(URL_, 'chs_text'));
+    const w = await show(ForecastSeasonPage);
+    await tapDay(w, '2026-11-14');
+    expect(w.findAll('[data-test="shot"]')).toHaveLength(0);
+    expect(listCalls()).toHaveLength(0);
+  });
+
+  test('an older server (no count): swiping goes through the day’s cards as before, and nothing new is asked for', async () => {
+    night();
+    for (const vs of Object.values(LOG)) for (const v of vs) v.length = 8;
+    const w = await openNight();
+    expect(w.findAll('[data-test="shot-photos"]')).toHaveLength(0);
+    expect($('[data-test="viewer"]')!.textContent).toContain('1 / 3');
+    await tap('[data-test="viewer-next"]');
+    expect($('[data-test="viewer"]')!.textContent).toContain('2 / 3');
+    expect(listCalls()).toHaveLength(0);
+    expect($('[data-test="viewer-visits"]')).toBeNull();
+  });
+
+  test('a visit of 1,200 photos: one list, a few small pictures, two large ones', async () => {
+    night(1200);
+    fix.sightings = Array.from({ length: 1200 }, (_, i) => ({ ...row(5000 + i, 15), ts: `2026-11-14T00:${15 + Math.floor(i / 150)}:${String(Math.floor((i % 150) / 2.5)).padStart(2, '0')}` }));
+    LOG.doe[0][4] = 5600;
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-11-16T15:00:00Z'));
+    await openNight();
+    calls = calls.filter((c) => !c.url.includes('/thumb'));
+    await vi.advanceTimersByTimeAsync(500);
+    await settle(20);
+    expect(count()).toBe('Photo 601 of 1,200');
+    expect($('[data-test="viewer-strip"]')!.querySelectorAll('button').length).toBeLessThan(20);
+    expect(calls.filter((c) => c.url.endsWith('/thumb')).length).toBeLessThan(20);
+    expect(calls.filter((c) => /\/photos\/\d+$/.test(c.url)).length).toBe(3); // this one, the next and the one before
+    expect(listCalls()).toHaveLength(1);
   });
 });

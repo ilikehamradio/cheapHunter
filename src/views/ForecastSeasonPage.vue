@@ -15,7 +15,7 @@
 // shows a page of cards at a time and adds the next as the list nears its end. "Wrong animal?" is only under a card
 // with a photo to judge.
 import { IonRefresher, IonRefresherContent, onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import PhotoViewer, { type ViewerItem } from '../components/PhotoViewer.vue';
 import AnimalChips from '../components/AnimalChips.vue';
@@ -25,7 +25,8 @@ import FixAnimalSheet from '../components/FixAnimalSheet.vue';
 import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick } from '../lib/fixAnimal';
 import SameOfferPanel from '../components/SameOffer.vue';
 import { presentToast, toast } from '../composables/dialogs';
-import { useSeasonFixes } from '../composables/seasonFixes';
+import { useSeasonFixes, type FixHooks } from '../composables/seasonFixes';
+import { applyPhotoFix, fixedLabels, getVisitPhotos, hasAllDeer, type CardVisit, type PhotoLabel } from '../lib/visitPhotos';
 import { clearSame, undoClear, waitForSame, type SameOffer, type SamePhoto } from '../lib/sameThing';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -96,7 +97,7 @@ const fixing = ref<{ key: string; card: DayCard } | null>(null);
  * After "Not an animal": more photos of the same thing, offered where its card was (after: the card before it) or, inside,
  * under the photo in the viewer (key: that photo's card).
  */
-const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean } | null>(null);
+const offer = ref<{ same: SameOffer; key: string; after: string | null; inside: boolean; photo?: number } | null>(null);
 /** Counts up when the owner goes to another day, range or camera, or leaves: an offer still on its way isn't shown. */
 let moved = 0;
 function closeSheets() {
@@ -473,26 +474,92 @@ function closeViewer() {
  * A fix is saved: when the server has found more photos of the same thing, offer them, if the owner is still on the
  * list they fixed it in and isn't fixing the next one.
  */
-async function offerSame(r: Correction, at: number, key: string, after: string | null, inside: () => boolean) {
+async function offerSame(r: Correction, at: number, key: string, after: string | null, inside: () => boolean, photo?: number) {
   const same = await waitForSame(r, () => at === moved);
-  if (same && !fixing.value) offer.value = { same, key, after, inside: inside() };
+  if (same && !fixing.value) offer.value = { same, key, after, inside: inside(), photo };
 }
 /** Picked in the picker under card c: shown on it at once, saved in the background. */
 function picked(c: DayCard, p: FixPick) {
   fixing.value = null;
   const after = before(c.key);
   const at = moved;
+  if ('photo_id' in p.target && (c.photos ?? 1) > 1) {
+    // "Only this photo" of a longer visit: the rest of it stays what it was, which takes the visit's own photos
+    const visit = reactive(visitOf(c)) as CardVisit;
+    fixPhoto(c.key, visit, p.target.photo_id, p, { saved: (r) => void offerSame(r, at, c.key, after, () => false) });
+    void getVisitPhotos(c).then((ps) => {
+      if (!fixes.saving.has(c.key)) return; // saved by now: the server's own log is on its way
+      visit.photos = ps;
+      fixes.redraw();
+    }, () => {});
+    return;
+  }
   fixes.fix(c.key, { group: pickedGroup(p, c.group), start: c.start, cameras: c.cameras }, p, {
     saved: (r) => void offerSame(r, at, c.key, after, () => false),
   });
+}
+/** A card's visit, for the viewer (its photos come when it's opened). */
+const visitOf = (c: DayCard): CardVisit => ({ card: c, photos: null, partial: false, allDeer: !!season.value && hasAllDeer(season.value, c) });
+/**
+ * One photo of a visit fixed: only its own animals change (visit.photos), and the card with them: a doe visit with a
+ * buck in it now is "Buck + Doe" at once.
+ */
+function fixPhoto(key: string, visit: CardVisit, id: number, p: FixPick, more: FixHooks) {
+  const photo = () => visit.photos?.find((x) => x.id === id);
+  const from = 'from' in p.target ? p.target.from : undefined;
+  let was: { labels: PhotoLabel[]; now?: string; correction?: number } | null = null;
+  const show = () => {
+    const x = photo();
+    if (!x || x.saving) return;
+    was = { labels: x.labels, now: x.now, correction: x.correction };
+    const kind = x.labels.length > 1 && x.labels.some((l) => l.label === from) ? from! : null;
+    Object.assign(x, { labels: fixedLabels(x.labels, kind, p), now: p.name, correction: undefined, saving: true });
+  };
+  const c = visit.card;
+  fixes.fix(key, { group: c.group, start: c.start, cameras: c.cameras }, p, {
+    show,
+    back: () => {
+      const x = photo();
+      if (x && was) Object.assign(x, was, { saving: false });
+    },
+    saved: (r) => {
+      const x = photo();
+      if (x) Object.assign(x, { saving: false, ...(p.looked && x.labels.length < 2 ? { correction: r.correction_id } : {}) });
+      more.saved?.(r);
+    },
+  }, {
+    photo: id,
+    apply: (s) => {
+      if (!was) show(); // the visit's photos came in after the fix was picked
+      return was ? applyPhotoFix(s, visit, id, was.labels, key) : s;
+    },
+  });
+}
+/** The card of this visit as it's on screen now (its start can move when its first photo is fixed). */
+function cardOf(item: ViewerItem): DayCard | undefined {
+  const c = item.visit!.card,
+    deer = (x: DayCard) => !!x.kinds;
+  return (
+    listCards.value.find((x) => x.key === item.key) ??
+    listCards.value.find((x) => (deer(c) ? deer(x) : x.group === c.group) && x.start <= c.end && x.end >= c.start && x.cameras.some((k) => c.cameras.includes(k)))
+  );
 }
 /**
  * Picked in the photo viewer: the same, on that photo's own card (another animal in the same photo has a card of its
  * own), and the viewer's caption follows. Once saved, "Wrong animal?" again fixes exactly that fix again.
  */
-function pickedInViewer(item: ViewerItem, p: FixPick) {
+function pickedInViewer(item: ViewerItem, p: FixPick, photo?: number) {
   const f = item.fix;
   if (!f) return;
+  if (photo !== undefined && item.visit) {
+    item.key = cardOf(item)?.key ?? item.key;
+    const [after, at] = [before(item.key), moved];
+    offer.value = null;
+    fixPhoto(item.key, item.visit, photo, p, {
+      saved: (r) => void offerSame(r, at, item.key, after, () => !!viewer.value?.items.some((x) => x.key === item.key), photo),
+    });
+    return;
+  }
   const same = (x: DayCard) => x.photo === item.id && x.group === f.at.group;
   const c = listCards.value.find((x) => x.key === item.key && same(x)) ?? listCards.value.find(same);
   if (c) (item.key = c.key), (f.at = { group: c.group, start: c.start, cameras: c.cameras });
@@ -526,6 +593,8 @@ function open(c: DayCard) {
     fix: fixable.value
       ? { target: { photo_id: x.photo as number, from: x.group }, from: fixFrom(x), was: fixWas(x), at: { group: x.group, start: x.start, cameras: x.cameras } }
       : undefined,
+    // a server that says how many photos each visit has: all of them can be looked at (an older one: the card's own)
+    ...(x.photos !== undefined ? { visit: visitOf(x) } : {}),
   }));
   const start = withPhotos.value.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
@@ -929,7 +998,7 @@ async function refresh(ev: CustomEvent) {
       </template>
     </template>
 
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" @clear="clearPicked" @offer-close="offer = null" @close="closeViewer" @fix="pickedInViewer" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" :names="season?.names" :cameras="season?.cameras" :thumbs="urls" @clear="clearPicked" @offer-close="offer = null" @close="closeViewer" @fix="pickedInViewer" />
   </AppPage>
 </template>
 

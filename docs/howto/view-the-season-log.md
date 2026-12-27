@@ -32,7 +32,11 @@ disclaimers: photos-sharing, live-locations
 7. Each visit is a card with its time and camera, and "7 raccoons at once" when several came together. Its badge
    says how sure the computer is: **Very likely buck**, **Probably buck** or **Maybe buck** (or the animal it saw), or
    **Checked by you** when you checked or [fixed](fix-a-wrong-animal.md) it. A screen reader also reads the percent. Android app: tap a photo to see
-   it full size; pinch to zoom, swipe for that day's others.
+   it full size; pinch to zoom.
+   A card that says **5 photos** stands for a visit of 5: photos taken close together. It opens on the best one. Swipe,
+   tap **‹** or **›**, or tap one of the small pictures to go through all 5, oldest first. **Photo 2 of 5** says where
+   you are, with that photo's own time and what the server took it for. **‹ Visit 3 of 24 ›** at the top goes to the
+   next card, and **✕** closes it.
 8. Wrong animal? Tap **Wrong animal?** under the card's photo (or under the photo, full size) and tap what it really
    is ([fix a wrong animal](fix-a-wrong-animal.md)). The card changes at once; tap it again to change it again. A
    card with no photo has no **Wrong animal?**: there's nothing to judge the animal from.

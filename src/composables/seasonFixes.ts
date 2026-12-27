@@ -12,12 +12,13 @@ import type { Season } from '../lib/serverPhotos';
 import { cancelSame } from '../lib/sameThing';
 import { toast } from './dialogs';
 
-type Waiting = { key: string; at: FixPlace; pick: FixPick };
+/** apply: the log with this fix in it (one visit, or one photo of it: lib/visitPhotos.ts applyPhotoFix). */
+type Waiting = { apply: (s: Season) => Season };
 
 /** What else shows the fix (the photo viewer's caption): show it now, put it back, or note that it's saved. */
 export type FixHooks = { show?: () => void; back?: () => void; saved?: (r: Correction) => void };
-/** A fix that wasn't saved, said on its card. */
-export type FixFailure = { text: string; retry: () => void };
+/** A fix that wasn't saved, said on its card. photo: it was about this photo only. */
+export type FixFailure = { text: string; retry: () => void; photo?: number };
 
 /** onScreen: whether the card (by key) is there to say a failure on. */
 export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise<Season | null>, onScreen: (key: string) => boolean = () => true) {
@@ -31,22 +32,22 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
   /** Bumped when the screen starts over: answers for an older log are ignored. */
   let era = 0;
 
-  const shown = () => (season.value = waiting.reduce((s, w) => applyFixLocally(s, w.at, w.pick, w.key), base!));
+  const shown = () => (season.value = waiting.reduce((s, w) => w.apply(s), base!));
   const mark = (key: string, d: number) => {
     const n = (saving.get(key) ?? 0) + d;
     if (n > 0) saving.set(key, n);
     else saving.delete(key);
   };
 
-  function fix(key: string, at: FixPlace, pick: FixPick, hooks?: FixHooks) {
+  function fix(key: string, at: FixPlace, pick: FixPick, hooks?: FixHooks, one?: { photo: number; apply: (s: Season) => Season }) {
     if (!season.value) return;
     cancelSame();
     if (!waiting.length) base = season.value;
-    const w: Waiting = { key, at, pick };
+    const w: Waiting = { apply: one?.apply ?? ((s) => applyFixLocally(s, at, pick, key)) };
     waiting.push(w);
     failed.delete(key);
-    season.value = applyFixLocally(season.value, at, pick, key);
     hooks?.show?.();
+    season.value = w.apply(season.value);
     mark(key, 1);
     const mine = era;
     void queueFix(pick).then(
@@ -55,7 +56,7 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
         mark(key, -1);
         hooks?.saved?.(r);
         waiting = waiting.filter((x) => x !== w);
-        base = applyFixLocally(base!, at, pick, key);
+        base = w.apply(base!);
         if (waiting.length) return;
         // all saved: the server's own log, quietly (no loading state; the cards and their photos stay)
         const fresh = await reload().catch(() => null);
@@ -69,9 +70,9 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
         if (mine !== era) return void toast(text, 4000); // the screen moved on: still say it
         mark(key, -1);
         waiting = waiting.filter((x) => x !== w);
-        shown();
         hooks?.back?.();
-        if (canRetryFix(e) && onScreen(key)) failed.set(key, { text, retry: () => fix(key, at, pick, hooks) });
+        shown();
+        if (canRetryFix(e) && onScreen(key)) failed.set(key, { text, retry: () => fix(key, at, pick, hooks, one), ...(one ? { photo: one.photo } : {}) });
         else void toast(text, 4000);
       },
     );
@@ -87,5 +88,8 @@ export function useSeasonFixes(season: Ref<Season | null>, reload: () => Promise
     failed.clear();
   }
 
-  return { saving, failed, fix, reset };
+  /** What a fix on its way needs came in later (the visit's photos): show it now. */
+  const redraw = () => void (waiting.length && base && shown());
+
+  return { saving, failed, fix, reset, redraw };
 }

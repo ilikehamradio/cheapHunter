@@ -18,7 +18,8 @@ disclaimers: photos-sharing, live-locations
    same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
    calendar; **All** brings every animal back.
 5. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
-   camera and how sure the computer is. In the Android app, tap a photo to see it full size. A long range shows more
+   camera and how sure the computer is. In the Android app, tap a photo to see it full size, and swipe
+   for the visit's other photos. A long range shows more
    cards as you scroll.
 6. **See this day** next to a day's name opens that day on the calendar. **Calendar** at the top opens the month view.
 7. A visit labeled wrong? Tap **Wrong animal?** under its photo ([fix a wrong animal](fix-a-wrong-animal.md)); with

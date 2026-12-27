@@ -767,7 +767,7 @@ async function unlessBlocked(p: ServerPairing) {
   }
 }
 
-async function apiGet<T>(path: string, p?: ServerPairing, timeoutMs = TIMEOUT): Promise<T> {
+export async function apiGet<T>(path: string, p?: ServerPairing, timeoutMs = TIMEOUT): Promise<T> {
   const pr = p ?? (await current());
   await unlessBlocked(pr);
   return getJson(apiBase(pr.url) + path, { headers: authHeaders(pr.token), timeoutMs });
