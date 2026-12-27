@@ -128,7 +128,7 @@ describe('normalize', () => {
     const p = normalizePatterns(raw);
     expect(p.rows).toEqual([]);
     expect(p.groups).toEqual([]);
-    expect(p.tiles).toEqual({ photos: 0, visits: 0, cameraDays: 0, deer: 0, buck: 0, doe: 0 });
+    expect(p.tiles).toEqual({ photos: null, visits: 0, cameraDays: 0, deer: 0, buck: 0, doe: 0 });
     expect(p.first).toBeNull();
     expect(p.last).toBeNull();
   });
@@ -152,6 +152,9 @@ describe('normalize', () => {
       last: 'Feb 30',
     });
     expect(p.tiles).toEqual({ photos: 120, visits: 0, cameraDays: 0, deer: 0, buck: 1e9, doe: 2 });
+    // a key that may not see photos gets no total: not "0 photos"
+    expect(normalizePatterns({ tiles: { visits: 7 } }).tiles).toMatchObject({ photos: null, visits: 7 });
+    expect(normalizePatterns({ tiles: { photos: 0 } }).tiles.photos).toBe(0);
     expect(p.groups).toEqual(['doe']);
     expect(Object.keys(p.tod).sort()).toEqual(['doe', 'fawn']);
     expect(p.tod.fawn.every((v) => v === 0)).toBe(true);

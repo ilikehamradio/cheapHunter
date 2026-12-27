@@ -83,7 +83,7 @@ const tiles = computed(() => {
   const t = pat.value?.tiles;
   if (!t) return [];
   return [
-    { v: t.photos, k: 'photos' },
+    ...(t.photos === null ? [] : [{ v: t.photos, k: 'photos' }]),
     { v: t.visits, k: 'animal visits' },
     { v: t.cameraDays, k: 'days the cameras were on' },
     ...(t.deer ? [{ v: t.deer, k: 'deer visits' }] : []),
@@ -121,7 +121,7 @@ const trendWords = (t: { recent: number; season: number }) => {
   const word = r > 1.25 ? 'busier than' : r < 0.8 ? 'quieter than' : 'about the same as';
   return `Last 2 weeks: ${perDay(t.recent)}, ${word} the whole season (${perDay(t.season)}).`;
 };
-const empty = computed(() => !!pat.value && !pat.value.tiles.photos);
+const empty = computed(() => !!pat.value && !pat.value.first && !pat.value.tiles.photos);
 </script>
 
 <template>

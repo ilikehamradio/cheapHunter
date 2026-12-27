@@ -132,7 +132,8 @@ export type PatternRow = {
 };
 
 export type Patterns = {
-  tiles: { photos: number; visits: number; cameraDays: number; deer: number; buck: number; doe: number };
+  /** photos: null for a key that may not see photos (the server doesn't say how many there are). */
+  tiles: { photos: number | null; visits: number; cameraDays: number; deer: number; buck: number; doe: number };
   rows: PatternRow[];
   /** Animal groups with a time-of-day row, most important first. */
   groups: string[];
@@ -179,7 +180,7 @@ export function normalizePatterns(raw: unknown): Patterns {
   const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : null);
   return {
     tiles: {
-      photos: count(t.photos),
+      photos: t.photos == null ? null : count(t.photos),
       visits: count(t.visits),
       cameraDays: count(t.camera_days),
       deer: count(t.deer_all),
