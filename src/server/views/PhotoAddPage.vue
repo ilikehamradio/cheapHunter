@@ -12,9 +12,11 @@ import { useRoute } from 'vue-router';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
+import { leftCount } from '../cols';
 import { origin } from '../host';
 import { choiceGroups, createPhotosClient, formValues, lookedLine, plainHost, specFor, type Choice, type LinkLook, type Listing, type Looked, type Sources } from '../photos';
 
@@ -32,6 +34,8 @@ let localBase = '';
 
 const why = (e: unknown) => (e instanceof HttpError && e.detail ? `${e.detail[0].toUpperCase()}${e.detail.slice(1)}${/[.!?]$/.test(e.detail) ? '' : '.'}` : explainError(e));
 const groups = computed(() => (src.value ? choiceGroups(src.value) : []));
+/** How many of the groups go under Simple in the left column. */
+const half = computed(() => Math.max(0, leftCount([2, ...groups.value.map((g) => g.choices.length)]) - 1));
 
 // ---- changing a saved connection (?change=NAME): the same steps, kept under its name so the photos stay
 const change = ref('');
@@ -362,181 +366,190 @@ async function finish(how: 'add' | 'use') {
       <!-- 1: what kind of place -->
       <template v-if="step === 'choose'">
         <p class="lead">Where are the photos? The server only lists and reads them.</p>
-        <UiSection title="Simple">
-          <UiRow v-if="src.localBase" label="A folder on this server" sub="Photos already copied into the server’s photo folder" icon="folder-outline" data-test="add-local" @click="openFolder('local', '')" />
-          <UiRow v-if="src.disclaimer" label="A share link" sub="A link to a shared folder (Nextcloud, ownCloud)" icon="link-variant" data-test="add-link" @click="((step = 'link'), reset())" />
-        </UiSection>
-        <UiSection v-for="g in groups" :key="g.group" :title="g.group">
-          <UiRow v-for="c in g.choices" :key="`${c.kind}:${c.key}`" :label="c.label" :sub="c.blurb" :icon="c.kind === 'oauth' ? 'cloud-sync-outline' : c.kind === 'here' ? 'harddisk' : 'server-network'" :data-test="`add-${c.kind}-${c.key}`" @click="pick(c)" />
-        </UiSection>
+        <UiCols>
+          <UiSection title="Simple">
+            <UiRow v-if="src.localBase" label="A folder on this server" sub="Photos already copied into the server’s photo folder" icon="folder-outline" data-test="add-local" @click="openFolder('local', '')" />
+            <UiRow v-if="src.disclaimer" label="A share link" sub="A link to a shared folder (Nextcloud, ownCloud)" icon="link-variant" data-test="add-link" @click="((step = 'link'), reset())" />
+          </UiSection>
+          <UiSection v-for="g in groups.slice(0, half)" :key="g.group" :title="g.group">
+            <UiRow v-for="c in g.choices" :key="`${c.kind}:${c.key}`" :label="c.label" :sub="c.blurb" :icon="c.kind === 'oauth' ? 'cloud-sync-outline' : c.kind === 'here' ? 'harddisk' : 'server-network'" :data-test="`add-${c.kind}-${c.key}`" @click="pick(c)" />
+          </UiSection>
+          <template #more>
+            <UiSection v-for="g in groups.slice(half)" :key="g.group" :title="g.group">
+              <UiRow v-for="c in g.choices" :key="`${c.kind}:${c.key}`" :label="c.label" :sub="c.blurb" :icon="c.kind === 'oauth' ? 'cloud-sync-outline' : c.kind === 'here' ? 'harddisk' : 'server-network'" :data-test="`add-${c.kind}-${c.key}`" @click="pick(c)" />
+            </UiSection>
+          </template>
+        </UiCols>
       </template>
 
-      <!-- 2a: your own server: the fields the server asks for -->
-      <form v-else-if="step === 'form' && spec" class="card" data-test="add-form" @submit.prevent="connect">
-        <h2>{{ change ? `Change: ${spec.label}` : spec.label }}</h2>
-        <p v-if="change" class="hint first" data-test="change-note">Change what’s different, such as a new password. A saved password or key stays unless you type a new one. The server tests the connection before keeping it; if the test fails, the saved settings stay.</p>
-        <p v-else-if="spec.note" class="hint first">{{ spec.note }}</p>
-        <template v-for="f in spec.fields" :key="f.name">
-          <label v-if="f.kind === 'check'" class="check"><input v-model="typed[f.name]" type="checkbox" true-value="true" false-value="" :data-test="`field-${f.name}`" /> {{ f.label }}</label>
-          <label v-else class="q">
-            <span class="lab">{{ f.label }}<span v-if="!f.required" class="dim"> (optional)</span></span>
-            <select v-if="f.kind === 'select'" v-model="typed[f.name]" class="wide" :data-test="`field-${f.name}`">
-              <option v-for="o in f.choices" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
-            <textarea v-else-if="f.kind === 'textarea'" v-model="typed[f.name]" class="ch-input mono" rows="4" spellcheck="false" autocapitalize="off" :placeholder="saved.includes(f.name) ? 'Saved: leave empty to keep it' : f.placeholder" :data-test="`field-${f.name}`" />
-            <input v-else v-model="typed[f.name]" class="ch-input" :type="f.kind === 'password' ? 'password' : 'text'" :autocomplete="f.kind === 'password' ? 'new-password' : 'off'" autocapitalize="off" spellcheck="false" :placeholder="saved.includes(f.name) ? 'Saved: leave empty to keep it' : f.placeholder" :data-test="`field-${f.name}`" @input="hostKey = null" />
-            <span v-if="f.help" class="hint">{{ f.help }}</span>
-          </label>
-          <label v-if="f.kind !== 'check' && f.secret && saved.includes(f.name) && !f.required" class="check"><input v-model="clear[f.name]" type="checkbox" :data-test="`clear-${f.name}`" /> Remove the saved {{ f.label.toLowerCase() }}</label>
-        </template>
-        <div v-if="plainText" class="box bad" data-test="add-plain">
-          <p>{{ plainText }}</p>
-          <label class="check"><input v-model="plainOk" type="checkbox" data-test="add-plain-ok" /> Send it unencrypted</label>
-        </div>
-        <div v-if="hostKey" class="box" data-test="add-hostkey">
-          <p>The server at <b>{{ hostKey.host }}:{{ hostKey.port }}</b> identifies itself with this {{ hostKey.type }} key:</p>
-          <p class="mono fp">{{ hostKey.fingerprint }}</p>
-          <p class="hint">Compare it with the fingerprint your server or NAS shows in its SSH settings. If it matches, this server trusts that key from now on and refuses a different one. If it doesn’t match, stop here.</p>
-          <label class="check"><input v-model="trust" type="checkbox" data-test="add-trust" /> It matches: trust this server</label>
-        </div>
-        <p v-if="spec.tip" class="hint">{{ spec.tip }}</p>
-        <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
-        <div class="btns">
-          <UiButton :title="change ? (hostKey ? 'Trust, test and save' : 'Test and save') : hostKey ? 'Trust and connect' : 'Connect'" :loading="busy === 'connect'" data-test="add-connect" />
-          <UiButton title="Back" kind="ghost" type="button" @click="back" />
-        </div>
-      </form>
-
-      <!-- 2b: a cloud service: its own sign-in page, opened by you -->
-      <div v-else-if="step === 'signin' && cloud" class="card" data-test="add-signin">
-        <h2>{{ change ? `Sign in again: ${cloud.label}` : cloud.label }}</h2>
-        <template v-if="!signInUrl">
-          <p v-if="change" class="hint first" data-test="change-note">For a new account, a password change or your own app: sign in again. The connection keeps its place, so your photos and results stay; the old sign-in is replaced once the new one works.</p>
-          <p>You sign in on {{ cloud.label }}’s own page, so your password never reaches this server. The server asks only to read: it can’t change or delete anything.</p>
-          <p v-if="src.revoke[cloud.key]" class="hint">{{ src.revoke[cloud.key] }}</p>
-          <div class="adv">
-            <UiButton :title="advanced ? 'Use the standard sign-in app' : 'Advanced: use your own sign-in app'" kind="ghost" icon="cog-outline" data-test="signin-advanced" @click="advanced = !advanced" />
-            <template v-if="advanced">
-              <p class="hint">Only if you made your own app with {{ cloud.label }} (an “OAuth client”, type Desktop app). The steps are in the photo sources guide. Leave this closed to use the standard app.</p>
-              <p v-if="cloud.key === 'drive'" class="hint" data-test="signin-drive-note">The standard shared Google sign-in app is being retired during 2026. For a connection that keeps working, use your own app here.</p>
-              <label class="q"><span class="lab">Client ID</span><input v-model="own.id" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="300" data-test="signin-client-id" /></label>
-              <label class="q"><span class="lab">Client secret <span class="dim">(if your app has one)</span></span><input v-model="own.secret" class="ch-input" type="password" autocomplete="new-password" maxlength="300" data-test="signin-client-secret" /><span class="hint">Sent to this server once and kept there, never shown again.</span></label>
-            </template>
+      <UiCols v-else>
+        <!-- 2a: your own server: the fields the server asks for -->
+        <form v-if="step === 'form' && spec" class="card" data-test="add-form" @submit.prevent="connect">
+          <h2>{{ change ? `Change: ${spec.label}` : spec.label }}</h2>
+          <p v-if="change" class="hint first" data-test="change-note">Change what’s different, such as a new password. A saved password or key stays unless you type a new one. The server tests the connection before keeping it; if the test fails, the saved settings stay.</p>
+          <p v-else-if="spec.note" class="hint first">{{ spec.note }}</p>
+          <template v-for="f in spec.fields" :key="f.name">
+            <label v-if="f.kind === 'check'" class="check"><input v-model="typed[f.name]" type="checkbox" true-value="true" false-value="" :data-test="`field-${f.name}`" /> {{ f.label }}</label>
+            <label v-else class="q">
+              <span class="lab">{{ f.label }}<span v-if="!f.required" class="dim"> (optional)</span></span>
+              <select v-if="f.kind === 'select'" v-model="typed[f.name]" class="wide" :data-test="`field-${f.name}`">
+                <option v-for="o in f.choices" :key="o.value" :value="o.value">{{ o.label }}</option>
+              </select>
+              <textarea v-else-if="f.kind === 'textarea'" v-model="typed[f.name]" class="ch-input mono" rows="4" spellcheck="false" autocapitalize="off" :placeholder="saved.includes(f.name) ? 'Saved: leave empty to keep it' : f.placeholder" :data-test="`field-${f.name}`" />
+              <input v-else v-model="typed[f.name]" class="ch-input" :type="f.kind === 'password' ? 'password' : 'text'" :autocomplete="f.kind === 'password' ? 'new-password' : 'off'" autocapitalize="off" spellcheck="false" :placeholder="saved.includes(f.name) ? 'Saved: leave empty to keep it' : f.placeholder" :data-test="`field-${f.name}`" @input="hostKey = null" />
+              <span v-if="f.help" class="hint">{{ f.help }}</span>
+            </label>
+            <label v-if="f.kind !== 'check' && f.secret && saved.includes(f.name) && !f.required" class="check"><input v-model="clear[f.name]" type="checkbox" :data-test="`clear-${f.name}`" /> Remove the saved {{ f.label.toLowerCase() }}</label>
+          </template>
+          <div v-if="plainText" class="box bad" data-test="add-plain">
+            <p>{{ plainText }}</p>
+            <label class="check"><input v-model="plainOk" type="checkbox" data-test="add-plain-ok" /> Send it unencrypted</label>
           </div>
+          <div v-if="hostKey" class="box" data-test="add-hostkey">
+            <p>The server at <b>{{ hostKey.host }}:{{ hostKey.port }}</b> identifies itself with this {{ hostKey.type }} key:</p>
+            <p class="mono fp">{{ hostKey.fingerprint }}</p>
+            <p class="hint">Compare it with the fingerprint your server or NAS shows in its SSH settings. If it matches, this server trusts that key from now on and refuses a different one. If it doesn’t match, stop here.</p>
+            <label class="check"><input v-model="trust" type="checkbox" data-test="add-trust" /> It matches: trust this server</label>
+          </div>
+          <p v-if="spec.tip" class="hint">{{ spec.tip }}</p>
           <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
           <div class="btns">
-            <UiButton title="Get the sign-in link" :loading="busy === 'signin'" data-test="signin-start" @click="startSignIn" />
-            <UiButton title="Back" kind="ghost" @click="back" />
+            <UiButton :title="change ? (hostKey ? 'Trust, test and save' : 'Test and save') : hostKey ? 'Trust and connect' : 'Connect'" :loading="busy === 'connect'" data-test="add-connect" />
+            <UiButton title="Back" kind="ghost" type="button" @click="back" />
           </div>
-        </template>
-        <template v-else>
-          <ol class="steps">
-            <li>Open the sign-in page and sign in. <a class="linkbtn" :href="signInUrl" target="_blank" rel="noopener noreferrer" data-test="signin-link">Open the {{ cloud.label }} sign-in page</a></li>
-            <li>At the end your browser shows a page that can’t be opened (its address starts with http://localhost). That’s expected: copy that whole address.</li>
-            <li>Paste it here.</li>
-          </ol>
-          <input v-model="pasted" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="The address the sign-in ended on" placeholder="http://localhost:53682/?state=…" data-test="signin-pasted" />
-          <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
-          <div class="btns top">
-            <UiButton title="Finish" :loading="busy === 'finish'" data-test="signin-finish" @click="finishSignIn" />
-            <UiButton title="Cancel the sign-in" kind="ghost" data-test="signin-cancel" @click="cancelSignIn" />
-          </div>
-        </template>
-      </div>
+        </form>
 
-      <!-- 2c: a share link, with its warning -->
-      <div v-else-if="step === 'link'" class="card" data-test="add-linkstep">
-        <h2>Paste a share link</h2>
-        <p class="hint first">A Nextcloud or ownCloud link to a shared folder of your trail-camera photos. Nothing is read until you confirm below.</p>
-        <input v-model="link" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Share link" placeholder="https://cloud.example.com/s/…" data-test="link-url" @input="linkLook = null" />
-        <template v-if="linkLook && !linkLook.ok">
-          <p class="bad" data-test="link-no"><b>{{ linkLook.service ? `${linkLook.service}: ` : '' }}this link can’t be read here.</b> {{ linkLook.message }}</p>
-        </template>
-        <template v-else-if="linkLook && src.disclaimer">
-          <p data-test="link-ok"><b>{{ linkLook.label }}</b> on <b>{{ linkLook.host }}</b>. The server can read it without signing in.</p>
-          <label v-if="linkLook.password" class="q"><span class="lab">Link password <span class="dim">(if it has one)</span></span><input v-model="linkPassword" class="ch-input" type="password" autocomplete="new-password" data-test="link-password" /><span class="hint">Kept on this server only, never shown again.</span></label>
-          <div v-if="plainText" class="box bad">
-            <p>{{ plainText }}</p>
-            <label class="check"><input v-model="plainOk" type="checkbox" /> Send it unencrypted</label>
-          </div>
-          <div class="box bad" data-test="link-warning">
-            <h3>{{ src.disclaimer.title }}</h3>
-            <ul>
-              <li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li>
-            </ul>
-            <label class="check"><input v-model="accepted" type="checkbox" data-test="link-accept" /> {{ src.disclaimer.accept }}</label>
-          </div>
-        </template>
-        <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
-        <div class="btns top">
-          <UiButton v-if="linkLook?.ok" title="Connect" :disabled="!accepted" :loading="busy === 'link'" data-test="link-connect" @click="addLink" />
-          <UiButton v-else title="Check the link" :loading="busy === 'check'" data-test="link-check" @click="checkLink" />
-          <UiButton title="Back" kind="ghost" @click="back" />
-        </div>
-      </div>
-
-<!-- a saved share link: a new link or its password -->
-      <form v-else-if="step === 'relink' && changing" class="card" data-test="add-relink" @submit.prevent="saveLink">
-        <h2>Change the share link</h2>
-        <p class="hint first">Paste a new link if the share was made again, or type its password if that changed. The server tests it before keeping it; if the test fails, the saved link stays. “{{ changing.label }}” keeps its place, so your photos and results stay.</p>
-        <label class="q"><span class="lab">New link <span class="dim">(leave empty to keep the saved one)</span></span><input v-model="link" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="https://cloud.example.com/s/…" data-test="relink-url" /></label>
-        <label class="q"><span class="lab">Link password <span class="dim">({{ changing.hasPassword ? 'one is saved: leave empty to keep it' : 'none saved' }})</span></span><input v-model="linkPassword" class="ch-input" type="password" autocomplete="new-password" data-test="relink-password" /></label>
-        <template v-if="newLink">
-          <label v-if="/^http:\/\//i.test(link.trim())" class="check"><input v-model="plainOk" type="checkbox" data-test="relink-plain" /> Send it unencrypted (this link starts with http://, so anyone on the way can read it)</label>
-          <div v-if="src.disclaimer" class="box bad" data-test="link-warning">
-            <h3>{{ src.disclaimer.title }}</h3>
-            <ul>
-              <li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li>
-            </ul>
-            <label class="check"><input v-model="accepted" type="checkbox" data-test="link-accept" /> {{ src.disclaimer.accept }}</label>
-          </div>
-        </template>
-        <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
-        <div class="btns top">
-          <UiButton title="Test and save" :disabled="newLink && !accepted" :loading="busy === 'relink'" data-test="relink-save" />
-          <UiButton title="Back" kind="ghost" type="button" @click="back" />
-        </div>
-      </form>
-
-            <!-- 3: which folder, then what's in it -->
-      <template v-else-if="step === 'folder'">
-        <template v-if="!looked">
-          <p class="lead">Open folders until you’re in the one that holds a folder per camera, then use it.</p>
-          <UiSection :title="`You’re in: ${here}`">
-            <UiRow v-if="parts.length" label="Up one folder" icon="chevron-up" data-test="folder-up" @click="openFolder(remote, parts.slice(0, -1).join('/'))" />
-            <UiRow v-for="d in listing?.dirs ?? []" :key="d" :label="d" icon="folder-outline" :data-test="`folder-${d}`" @click="openFolder(remote, sub(d))" />
-            <p v-if="listing && !listing.dirs.length" class="pad">No folders inside this one.</p>
-            <p v-if="!listing && !problem" class="pad" role="status">Listing…</p>
-            <div class="acts">
-              <p v-if="listing" class="hint flat">{{ listing.photos.toLocaleString('en-US') }} {{ listing.photos === 1 ? 'photo' : 'photos' }} right in this folder.</p>
-              <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
-              <div class="btns top">
-                <UiButton v-if="listing" :title="`Use this folder`" icon="check" :loading="busy === 'look'" data-test="folder-use" @click="look" />
-                <UiButton title="Back" kind="ghost" @click="back" />
-              </div>
-              <p v-if="busy === 'look'" class="hint" role="status">Looking at the photos. On a big cloud folder this can take a minute.</p>
+        <!-- 2b: a cloud service: its own sign-in page, opened by you -->
+        <div v-else-if="step === 'signin' && cloud" class="card" data-test="add-signin">
+          <h2>{{ change ? `Sign in again: ${cloud.label}` : cloud.label }}</h2>
+          <template v-if="!signInUrl">
+            <p v-if="change" class="hint first" data-test="change-note">For a new account, a password change or your own app: sign in again. The connection keeps its place, so your photos and results stay; the old sign-in is replaced once the new one works.</p>
+            <p>You sign in on {{ cloud.label }}’s own page, so your password never reaches this server. The server asks only to read: it can’t change or delete anything.</p>
+            <p v-if="src.revoke[cloud.key]" class="hint">{{ src.revoke[cloud.key] }}</p>
+            <div class="adv">
+              <UiButton :title="advanced ? 'Use the standard sign-in app' : 'Advanced: use your own sign-in app'" kind="ghost" icon="cog-outline" data-test="signin-advanced" @click="advanced = !advanced" />
+              <template v-if="advanced">
+                <p class="hint">Only if you made your own app with {{ cloud.label }} (an “OAuth client”, type Desktop app). The steps are in the photo sources guide. Leave this closed to use the standard app.</p>
+                <p v-if="cloud.key === 'drive'" class="hint" data-test="signin-drive-note">The standard shared Google sign-in app is being retired during 2026. For a connection that keeps working, use your own app here.</p>
+                <label class="q"><span class="lab">Client ID</span><input v-model="own.id" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="300" data-test="signin-client-id" /></label>
+                <label class="q"><span class="lab">Client secret <span class="dim">(if your app has one)</span></span><input v-model="own.secret" class="ch-input" type="password" autocomplete="new-password" maxlength="300" data-test="signin-client-secret" /><span class="hint">Sent to this server once and kept there, never shown again.</span></label>
+              </template>
             </div>
-          </UiSection>
-        </template>
-        <div v-else class="card" data-test="add-looked">
-          <h2>{{ here }}</h2>
-          <p data-test="looked-line">{{ lookedLine(looked) }}</p>
-          <p class="hint">Each folder inside it is one camera. You can change which camera a folder is on the next screen.</p>
-          <p v-if="looked.wrapper" class="hint">Everything here is inside one folder, “{{ looked.wrapper }}”. If that folder holds your camera folders, go back and open it.</p>
-          <p v-if="already" class="hint" data-test="looked-already">The server reads this folder already.</p>
+            <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+            <div class="btns">
+              <UiButton title="Get the sign-in link" :loading="busy === 'signin'" data-test="signin-start" @click="startSignIn" />
+              <UiButton title="Back" kind="ghost" @click="back" />
+            </div>
+          </template>
           <template v-else>
-            <label v-if="looked.canKeep" class="check"><input v-model="keepResults" type="checkbox" data-test="looked-keep" /> If I use it instead: keep the results of the {{ looked.canKeep.toLocaleString('en-US') }} photos the server knows that are here too</label>
-            <p v-if="looked.missing" class="hint warn">{{ looked.missing.toLocaleString('en-US') }} photos the server knows aren’t in this folder.</p>
+            <ol class="steps">
+              <li>Open the sign-in page and sign in. <a class="linkbtn" :href="signInUrl" target="_blank" rel="noopener noreferrer" data-test="signin-link">Open the {{ cloud.label }} sign-in page</a></li>
+              <li>At the end your browser shows a page that can’t be opened (its address starts with http://localhost). That’s expected: copy that whole address.</li>
+              <li>Paste it here.</li>
+            </ol>
+            <input v-model="pasted" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="The address the sign-in ended on" placeholder="http://localhost:53682/?state=…" data-test="signin-pasted" />
             <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
             <div class="btns top">
-              <UiButton title="Read this folder too" :loading="busy === 'add'" data-test="looked-add" @click="finish('add')" />
-              <UiButton title="Use it instead of the main one" kind="secondary" :loading="busy === 'use'" data-test="looked-use" @click="finish('use')" />
+              <UiButton title="Finish" :loading="busy === 'finish'" data-test="signin-finish" @click="finishSignIn" />
+              <UiButton title="Cancel the sign-in" kind="ghost" data-test="signin-cancel" @click="cancelSignIn" />
             </div>
-            <p class="hint">“Too” keeps reading your other places. “Instead” moves the main place, where uploads go, to this folder.</p>
           </template>
-          <div class="btns top"><UiButton title="Back" kind="ghost" @click="back" /></div>
         </div>
-      </template>
+
+        <!-- 2c: a share link, with its warning -->
+        <div v-else-if="step === 'link'" class="card" data-test="add-linkstep">
+          <h2>Paste a share link</h2>
+          <p class="hint first">A Nextcloud or ownCloud link to a shared folder of your trail-camera photos. Nothing is read until you confirm below.</p>
+          <input v-model="link" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Share link" placeholder="https://cloud.example.com/s/…" data-test="link-url" @input="linkLook = null" />
+          <template v-if="linkLook && !linkLook.ok">
+            <p class="bad" data-test="link-no"><b>{{ linkLook.service ? `${linkLook.service}: ` : '' }}this link can’t be read here.</b> {{ linkLook.message }}</p>
+          </template>
+          <template v-else-if="linkLook && src.disclaimer">
+            <p data-test="link-ok"><b>{{ linkLook.label }}</b> on <b>{{ linkLook.host }}</b>. The server can read it without signing in.</p>
+            <label v-if="linkLook.password" class="q"><span class="lab">Link password <span class="dim">(if it has one)</span></span><input v-model="linkPassword" class="ch-input" type="password" autocomplete="new-password" data-test="link-password" /><span class="hint">Kept on this server only, never shown again.</span></label>
+            <div v-if="plainText" class="box bad">
+              <p>{{ plainText }}</p>
+              <label class="check"><input v-model="plainOk" type="checkbox" /> Send it unencrypted</label>
+            </div>
+            <div class="box bad" data-test="link-warning">
+              <h3>{{ src.disclaimer.title }}</h3>
+              <ul>
+                <li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li>
+              </ul>
+              <label class="check"><input v-model="accepted" type="checkbox" data-test="link-accept" /> {{ src.disclaimer.accept }}</label>
+            </div>
+          </template>
+          <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+          <div class="btns top">
+            <UiButton v-if="linkLook?.ok" title="Connect" :disabled="!accepted" :loading="busy === 'link'" data-test="link-connect" @click="addLink" />
+            <UiButton v-else title="Check the link" :loading="busy === 'check'" data-test="link-check" @click="checkLink" />
+            <UiButton title="Back" kind="ghost" @click="back" />
+          </div>
+        </div>
+
+  <!-- a saved share link: a new link or its password -->
+        <form v-else-if="step === 'relink' && changing" class="card" data-test="add-relink" @submit.prevent="saveLink">
+          <h2>Change the share link</h2>
+          <p class="hint first">Paste a new link if the share was made again, or type its password if that changed. The server tests it before keeping it; if the test fails, the saved link stays. “{{ changing.label }}” keeps its place, so your photos and results stay.</p>
+          <label class="q"><span class="lab">New link <span class="dim">(leave empty to keep the saved one)</span></span><input v-model="link" class="ch-input" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="https://cloud.example.com/s/…" data-test="relink-url" /></label>
+          <label class="q"><span class="lab">Link password <span class="dim">({{ changing.hasPassword ? 'one is saved: leave empty to keep it' : 'none saved' }})</span></span><input v-model="linkPassword" class="ch-input" type="password" autocomplete="new-password" data-test="relink-password" /></label>
+          <template v-if="newLink">
+            <label v-if="/^http:\/\//i.test(link.trim())" class="check"><input v-model="plainOk" type="checkbox" data-test="relink-plain" /> Send it unencrypted (this link starts with http://, so anyone on the way can read it)</label>
+            <div v-if="src.disclaimer" class="box bad" data-test="link-warning">
+              <h3>{{ src.disclaimer.title }}</h3>
+              <ul>
+                <li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li>
+              </ul>
+              <label class="check"><input v-model="accepted" type="checkbox" data-test="link-accept" /> {{ src.disclaimer.accept }}</label>
+            </div>
+          </template>
+          <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+          <div class="btns top">
+            <UiButton title="Test and save" :disabled="newLink && !accepted" :loading="busy === 'relink'" data-test="relink-save" />
+            <UiButton title="Back" kind="ghost" type="button" @click="back" />
+          </div>
+        </form>
+
+              <!-- 3: which folder, then what's in it -->
+        <template v-else-if="step === 'folder'">
+          <template v-if="!looked">
+            <p class="lead">Open folders until you’re in the one that holds a folder per camera, then use it.</p>
+            <UiSection :title="`You’re in: ${here}`">
+              <UiRow v-if="parts.length" label="Up one folder" icon="chevron-up" data-test="folder-up" @click="openFolder(remote, parts.slice(0, -1).join('/'))" />
+              <UiRow v-for="d in listing?.dirs ?? []" :key="d" :label="d" icon="folder-outline" :data-test="`folder-${d}`" @click="openFolder(remote, sub(d))" />
+              <p v-if="listing && !listing.dirs.length" class="pad">No folders inside this one.</p>
+              <p v-if="!listing && !problem" class="pad" role="status">Listing…</p>
+              <div class="acts">
+                <p v-if="listing" class="hint flat">{{ listing.photos.toLocaleString('en-US') }} {{ listing.photos === 1 ? 'photo' : 'photos' }} right in this folder.</p>
+                <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+                <div class="btns top">
+                  <UiButton v-if="listing" :title="`Use this folder`" icon="check" :loading="busy === 'look'" data-test="folder-use" @click="look" />
+                  <UiButton title="Back" kind="ghost" @click="back" />
+                </div>
+                <p v-if="busy === 'look'" class="hint" role="status">Looking at the photos. On a big cloud folder this can take a minute.</p>
+              </div>
+            </UiSection>
+          </template>
+          <div v-else class="card" data-test="add-looked">
+            <h2>{{ here }}</h2>
+            <p data-test="looked-line">{{ lookedLine(looked) }}</p>
+            <p class="hint">Each folder inside it is one camera. You can change which camera a folder is on the next screen.</p>
+            <p v-if="looked.wrapper" class="hint">Everything here is inside one folder, “{{ looked.wrapper }}”. If that folder holds your camera folders, go back and open it.</p>
+            <p v-if="already" class="hint" data-test="looked-already">The server reads this folder already.</p>
+            <template v-else>
+              <label v-if="looked.canKeep" class="check"><input v-model="keepResults" type="checkbox" data-test="looked-keep" /> If I use it instead: keep the results of the {{ looked.canKeep.toLocaleString('en-US') }} photos the server knows that are here too</label>
+              <p v-if="looked.missing" class="hint warn">{{ looked.missing.toLocaleString('en-US') }} photos the server knows aren’t in this folder.</p>
+              <p v-if="problem" class="bad" role="alert" data-test="add-problem">{{ problem }}</p>
+              <div class="btns top">
+                <UiButton title="Read this folder too" :loading="busy === 'add'" data-test="looked-add" @click="finish('add')" />
+                <UiButton title="Use it instead of the main one" kind="secondary" :loading="busy === 'use'" data-test="looked-use" @click="finish('use')" />
+              </div>
+              <p class="hint">“Too” keeps reading your other places. “Instead” moves the main place, where uploads go, to this folder.</p>
+            </template>
+            <div class="btns top"><UiButton title="Back" kind="ghost" @click="back" /></div>
+          </div>
+        </template>
+      </UiCols>
     </template>
   </AppPage>
 </template>

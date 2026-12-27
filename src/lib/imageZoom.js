@@ -50,7 +50,7 @@ function addStyle(doc) {
 
 /**
  * Open a picture full screen. Options: `history` (the website): Back closes it (a history entry is added while it's
- * open); `onClose`: called once when it closes. Returns { el, close, state } (state: the current scale and pan).
+ * open); `onClose`: called once when it closes. Returns { el, close, show, state } (state: the current scale and pan).
  */
 export function openImageZoom(src, alt = '', { history = false, onClose } = {}) {
   const doc = document;
@@ -105,7 +105,7 @@ export function openImageZoom(src, alt = '', { history = false, onClose } = {}) 
     apply();
   };
   if (img.complete && img.naturalWidth) fit();
-  else img.addEventListener('load', fit, { once: true });
+  img.addEventListener('load', fit); // each picture shown (see show())
   fit();
 
   // pointers: one drags (when zoomed in), two pinch; a quick second tap zooms in (or back out)
@@ -222,8 +222,12 @@ export function openImageZoom(src, alt = '', { history = false, onClose } = {}) 
     if (before && typeof before.focus === 'function') before.focus();
     onClose?.();
   }
+  /** Another picture in its place, fitted to the view: a sharper one that took longer to come. */
+  const show = (to) => {
+    img.src = to;
+  };
   x.focus();
-  return { el, close, state: () => ({ ...st }), isOpen: () => open };
+  return { el, close, show, state: () => ({ ...st }), isOpen: () => open };
 }
 
 /** Pictures worth zooming: not ones inside a link (the link wins), nor tiny icons. */

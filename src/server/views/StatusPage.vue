@@ -10,6 +10,7 @@ import { computed, ref, shallowRef } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
@@ -115,44 +116,48 @@ const open = (hash: string) => {
     <p v-if="error" class="err" role="alert" data-test="status-error">{{ error }}</p>
     <OwnerNotices />
     <template v-if="st">
-      <UiSection v-if="now" title="Right now">
-        <p class="now" :class="{ bad: now.problem }" role="status" data-test="status-now">{{ now.line }}</p>
-        <div v-for="j in now.jobs" :key="j.key" class="job" data-test="status-job">
-          <div class="jobtop">
-            <div class="jobname">{{ j.label }}<small v-if="j.sub">{{ j.sub }}</small></div>
-            <b>{{ j.value }}</b>
+      <UiCols>
+        <UiSection v-if="now" title="Right now">
+          <p class="now" :class="{ bad: now.problem }" role="status" data-test="status-now">{{ now.line }}</p>
+          <div v-for="j in now.jobs" :key="j.key" class="job" data-test="status-job">
+            <div class="jobtop">
+              <div class="jobname">{{ j.label }}<small v-if="j.sub">{{ j.sub }}</small></div>
+              <b>{{ j.value }}</b>
+            </div>
+            <progress v-if="j.percent !== null" max="100" :value="j.percent" :aria-label="j.label" />
+            <progress v-else :aria-label="j.label" />
+            <UiButton v-if="j.cancel" class="stop" title="Cancel" kind="secondary" :loading="stopping === j.key" data-test="status-job-cancel" @click="stop(j)" />
           </div>
-          <progress v-if="j.percent !== null" max="100" :value="j.percent" :aria-label="j.label" />
-          <progress v-else :aria-label="j.label" />
-          <UiButton v-if="j.cancel" class="stop" title="Cancel" kind="secondary" :loading="stopping === j.key" data-test="status-job-cancel" @click="stop(j)" />
-        </div>
-        <p v-if="stopError" class="now bad" role="alert">{{ stopError }}</p>
-        <div v-if="now.models" class="job"><UiButton title="Get the animal models" data-test="status-get-models" @click="open('#models')" /></div>
-      </UiSection>
-      <UiSection title="Photos">
-        <template v-for="r in rows" :key="r.key">
-          <UiRow v-if="r.fix" :label="r.label" :sub="r.sub" :value="r.value" :icon="r.icon" :icon-color="r.warn ? 'var(--ch-accent)' : undefined" :data-test="`status-${r.key}`" @click="open(r.fix)" />
-          <UiRow v-else :label="r.label" :sub="r.sub" :value="r.value" :icon="r.icon" :icon-color="r.warn ? 'var(--ch-accent)' : undefined" :data-test="`status-${r.key}`" />
+          <p v-if="stopError" class="now bad" role="alert">{{ stopError }}</p>
+          <div v-if="now.models" class="job"><UiButton title="Get the animal models" data-test="status-get-models" @click="open('#models')" /></div>
+        </UiSection>
+        <UiSection title="Photos">
+          <template v-for="r in rows" :key="r.key">
+            <UiRow v-if="r.fix" :label="r.label" :sub="r.sub" :value="r.value" :icon="r.icon" :icon-color="r.warn ? 'var(--ch-accent)' : undefined" :data-test="`status-${r.key}`" @click="open(r.fix)" />
+            <UiRow v-else :label="r.label" :sub="r.sub" :value="r.value" :icon="r.icon" :icon-color="r.warn ? 'var(--ch-accent)' : undefined" :data-test="`status-${r.key}`" />
+          </template>
+          <UiRow v-if="waiting" label="Waiting for a camera" :sub="waiting" icon="alert-outline" icon-color="var(--ch-accent)" data-test="status-waiting" @click="open('#settings/photos')" />
+        </UiSection>
+        <template #more>
+          <UiSection title="This server">
+            <UiRow label="Version" :value="st.version ?? '?'" icon="server-network" data-test="status-version" />
+          </UiSection>
+          <UiSection title="Updates">
+            <SettingRow v-if="upd.enabled !== null" :label="UPDATE_CHECK_LABEL" :sub="`${UPDATE_CHECK_SUB} Off by default.`" :busy="saving" tappable data-test="status-update-check" @tap="setCheck(!upd.enabled)">
+              <UiSwitch :model-value="upd.enabled === true" :label="UPDATE_CHECK_LABEL" @update:model-value="setCheck" />
+            </SettingRow>
+            <div class="upd">
+              <p v-if="updError" class="bad" role="alert" data-test="status-update-error">{{ updError }}</p>
+              <p v-if="out" class="out" data-test="status-update-out"><b>{{ out }}.</b></p>
+              <p v-else-if="found" class="quiet" data-test="status-update-none">{{ found }}</p>
+              <div class="btns">
+                <UiButton title="How to update" :kind="out ? 'primary' : 'secondary'" data-test="status-update-howto" @click="howTo" />
+                <UiButton v-if="out" title="Release notes" kind="secondary" icon="open-in-new" data-test="status-update-notes" @click="notes" />
+              </div>
+            </div>
+          </UiSection>
         </template>
-        <UiRow v-if="waiting" label="Waiting for a camera" :sub="waiting" icon="alert-outline" icon-color="var(--ch-accent)" data-test="status-waiting" @click="open('#settings/photos')" />
-      </UiSection>
-      <UiSection title="This server">
-        <UiRow label="Version" :value="st.version ?? '?'" icon="server-network" data-test="status-version" />
-      </UiSection>
-      <UiSection title="Updates">
-        <SettingRow v-if="upd.enabled !== null" :label="UPDATE_CHECK_LABEL" :sub="`${UPDATE_CHECK_SUB} Off by default.`" :busy="saving" tappable data-test="status-update-check" @tap="setCheck(!upd.enabled)">
-          <UiSwitch :model-value="upd.enabled === true" :label="UPDATE_CHECK_LABEL" @update:model-value="setCheck" />
-        </SettingRow>
-        <div class="upd">
-          <p v-if="updError" class="bad" role="alert" data-test="status-update-error">{{ updError }}</p>
-          <p v-if="out" class="out" data-test="status-update-out"><b>{{ out }}.</b></p>
-          <p v-else-if="found" class="quiet" data-test="status-update-none">{{ found }}</p>
-          <div class="btns">
-            <UiButton title="How to update" :kind="out ? 'primary' : 'secondary'" data-test="status-update-howto" @click="howTo" />
-            <UiButton v-if="out" title="Release notes" kind="secondary" icon="open-in-new" data-test="status-update-notes" @click="notes" />
-          </div>
-        </div>
-      </UiSection>
+      </UiCols>
     </template>
   </AppPage>
 </template>

@@ -26,6 +26,7 @@ export const SHIMS: Record<string, string> = {
   'lib/db': 'server/shims/db.ts',
   'lib/platform/serverPage': 'server/shims/serverPage.ts',
   'components/ui/AppPage': 'server/shims/AppPage.vue',
+  'components/ui/UiCols': 'server/shims/UiCols.vue',
   'components/BestSitCard': 'server/shims/BestSitCard.vue',
 };
 

@@ -8,6 +8,7 @@ import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
 import { computed, reactive, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError } from '../../lib/forecastServer';
@@ -103,44 +104,48 @@ async function save() {
     </template>
     <p v-if="error" class="err" role="alert" data-test="loc-error">{{ error }}</p>
     <form v-if="was" data-test="loc-form" @submit.prevent="save">
-      <UiSection title="Where your cameras are">
-        <div class="block">
-          <div v-if="!was.spot" class="need" data-test="loc-missing">No location saved yet. The weather and sun times need one.</div>
-          <div class="line">
-            <input v-model="f.spot" class="ch-input" aria-label="Latitude, longitude" placeholder="33.30, -108.45" data-test="loc-spot" />
-            <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="loc-locate" @click="useMyLocation" />
+      <UiCols>
+        <UiSection title="Where your cameras are">
+          <div class="block">
+            <div v-if="!was.spot" class="need" data-test="loc-missing">No location saved yet. The weather and sun times need one.</div>
+            <div class="line">
+              <input v-model="f.spot" class="ch-input" aria-label="Latitude, longitude" placeholder="33.30, -108.45" data-test="loc-spot" />
+              <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="loc-locate" @click="useMyLocation" />
+            </div>
+            <p class="hint">{{ SPOT_HINT }} Each property can have its own under Cameras &amp; properties.</p>
           </div>
-          <p class="hint">{{ SPOT_HINT }} Each property can have its own under Cameras &amp; properties.</p>
-        </div>
-        <SettingRow label="Time zone" sub="Where the cameras are">
-          <select v-model="f.tz" aria-label="Time zone" data-test="loc-tz">
-            <option v-if="!f.tz" value="" disabled>Choose…</option>
-            <optgroup v-for="g in groups" :key="g.label" :label="g.label">
-              <option v-for="z in g.zones" :key="z.value" :value="z.value">{{ z.label }}</option>
-            </optgroup>
-          </select>
-        </SettingRow>
-        <SettingRow label="Clock for new cameras" sub="Each camera can be changed later">
-          <select v-model="f.cameraClock" aria-label="Clock for new cameras" data-test="loc-clock">
-            <option v-for="c in CAMERA_CLOCKS" :key="c.value" :value="c.value">{{ c.label }}</option>
-          </select>
-        </SettingRow>
-      </UiSection>
-      <UiSection title="Weather">
-        <SettingRow label="Use the weather forecast" sub="Makes the forecast much better. Sends only a rough location (about 10 km) to Open-Meteo." :tappable="f.weather !== null" data-test="loc-weather" @tap="f.weather = !f.weather">
-          <UiSwitch v-if="f.weather !== null" :model-value="f.weather" label="Use the weather forecast" @update:model-value="(on) => (f.weather = on)" />
-          <span v-else class="dim">Not known</span>
-        </SettingRow>
-      </UiSection>
-      <UiSection title="Season dates (optional)">
-        <SettingRow label="Deer season opens" sub="Leave it Not set if you’re not sure" data-test="loc-opener">
-          <MonthDay v-model="f.seasonOpener" label="Deer season opens" />
-        </SettingRow>
-        <SettingRow label="Peak of the rut" sub="Only for a property with no rut date of its own" data-test="loc-rut">
-          <MonthDay v-model="f.rutPeak" label="Peak of the rut" />
-        </SettingRow>
-      </UiSection>
-      <p class="hint out">The forecast uses these dates only if its check against your photos finds they help. They are not legal dates: check your state’s regulations.</p>
+          <SettingRow label="Time zone" sub="Where the cameras are">
+            <select v-model="f.tz" aria-label="Time zone" data-test="loc-tz">
+              <option v-if="!f.tz" value="" disabled>Choose…</option>
+              <optgroup v-for="g in groups" :key="g.label" :label="g.label">
+                <option v-for="z in g.zones" :key="z.value" :value="z.value">{{ z.label }}</option>
+              </optgroup>
+            </select>
+          </SettingRow>
+          <SettingRow label="Clock for new cameras" sub="Each camera can be changed later">
+            <select v-model="f.cameraClock" aria-label="Clock for new cameras" data-test="loc-clock">
+              <option v-for="c in CAMERA_CLOCKS" :key="c.value" :value="c.value">{{ c.label }}</option>
+            </select>
+          </SettingRow>
+        </UiSection>
+        <template #more>
+          <UiSection title="Weather">
+            <SettingRow label="Use the weather forecast" sub="Makes the forecast much better. Sends only a rough location (about 10 km) to Open-Meteo." :tappable="f.weather !== null" data-test="loc-weather" @tap="f.weather = !f.weather">
+              <UiSwitch v-if="f.weather !== null" :model-value="f.weather" label="Use the weather forecast" @update:model-value="(on) => (f.weather = on)" />
+              <span v-else class="dim">Not known</span>
+            </SettingRow>
+          </UiSection>
+          <UiSection title="Season dates (optional)">
+            <SettingRow label="Deer season opens" sub="Leave it Not set if you’re not sure" data-test="loc-opener">
+              <MonthDay v-model="f.seasonOpener" label="Deer season opens" />
+            </SettingRow>
+            <SettingRow label="Peak of the rut" sub="Only for a property with no rut date of its own" data-test="loc-rut">
+              <MonthDay v-model="f.rutPeak" label="Peak of the rut" />
+            </SettingRow>
+          </UiSection>
+          <p class="hint out">The forecast uses these dates only if its check against your photos finds they help. They are not legal dates: check your state’s regulations.</p>
+        </template>
+      </UiCols>
       <p v-if="problem" class="err" role="alert" data-test="loc-problem">{{ problem }}</p>
       <div class="save">
         <UiButton title="Save" :loading="saving" data-test="loc-save" />

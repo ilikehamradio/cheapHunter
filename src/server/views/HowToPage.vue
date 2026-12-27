@@ -9,9 +9,11 @@ import { useRoute, useRouter } from 'vue-router';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { markZoomable, openImageZoom, type ImageZoom } from '../../lib/imageZoom.js';
+import { leftCount } from '../cols';
 import { origin } from '../host';
 import { cleanHtml, findHowtos, loadHowtos, type Howtos } from '../howto';
 
@@ -25,6 +27,8 @@ const current = computed(() => (slug.value ? data.value?.list.find((h) => h.slug
 const query = ref(typeof route.query.q === 'string' ? route.query.q.slice(0, 200) : '');
 const hits = computed(() => (data.value && query.value.trim() ? findHowtos(data.value, query.value) : []));
 const groups = computed(() => (data.value?.sections ?? []).map((name) => ({ name, list: data.value!.list.filter((h) => h.section === name) })));
+/** How many of them go in the left column on a wide screen. */
+const half = computed(() => leftCount(groups.value.map((g) => g.list.length)));
 const BASE = import.meta.env.BASE_URL;
 const body = computed(() => (current.value ? cleanHtml(current.value.html, BASE) : ''));
 const notes = computed(() =>
@@ -131,15 +135,24 @@ const onSubmit = () => hits.value[0] && openHowto(hits.value[0].slug);
         <p class="pad muted" aria-live="polite" data-test="howto-count">
           {{ hits.length ? `${hits.length} how-to${hits.length === 1 ? '' : 's'}` : 'Nothing found. Try other words, or clear the box to see every how-to.' }}
         </p>
-        <UiSection v-if="hits.length">
-          <UiRow v-for="h in hits" :key="h.slug" :label="h.title" :sub="h.summary" data-test="howto-result" @click="openHowto(h.slug)" />
-        </UiSection>
+        <UiCols v-if="hits.length">
+          <UiSection>
+            <UiRow v-for="h in hits" :key="h.slug" :label="h.title" :sub="h.summary" data-test="howto-result" @click="openHowto(h.slug)" />
+          </UiSection>
+        </UiCols>
       </template>
       <template v-else>
         <p class="pad muted">Type what you want to do, like “share with a buddy” or “add a camera”. It works without internet.</p>
-        <UiSection v-for="g in groups" :key="g.name" :title="g.name">
-          <UiRow v-for="h in g.list" :key="h.slug" :label="h.title" data-test="howto-row" @click="openHowto(h.slug)" />
-        </UiSection>
+        <UiCols>
+          <UiSection v-for="g in groups.slice(0, half)" :key="g.name" :title="g.name">
+            <UiRow v-for="h in g.list" :key="h.slug" :label="h.title" data-test="howto-row" @click="openHowto(h.slug)" />
+          </UiSection>
+          <template #more>
+            <UiSection v-for="g in groups.slice(half)" :key="g.name" :title="g.name">
+              <UiRow v-for="h in g.list" :key="h.slug" :label="h.title" data-test="howto-row" @click="openHowto(h.slug)" />
+            </UiSection>
+          </template>
+        </UiCols>
       </template>
       <p class="pad muted foot">The forecast is a guide, not a promise, and not legal advice: always check your state’s regulations.</p>
       <p v-if="data.site" class="pad muted">The same how-tos are on the <a :href="data.site" target="_blank" rel="noopener noreferrer" data-test="howto-site">help website</a>.</p>
@@ -157,6 +170,7 @@ const onSubmit = () => hits.value[0] && openHowto(hits.value[0].slug);
 }
 .find input {
   width: 100%;
+  max-width: 760px;
   padding: 12px 14px;
   font: inherit;
   font-size: 17px;

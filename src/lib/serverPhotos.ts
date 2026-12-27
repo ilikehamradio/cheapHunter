@@ -645,7 +645,7 @@ function sameOrigin(): boolean {
  */
 export async function fetchPhoto(id: number, kind: PhotoKind, signal?: AbortSignal): Promise<string> {
   if (!Number.isInteger(id) || id <= 0) throw new PhotoUnavailable('No such photo.');
-  const r = await webRequest(kind === 'crop' ? `/teach/crop/${id}` : `/photos/${id}${kind === 'thumb' ? '/thumb' : ''}`);
+  const r = await webRequest(kind === 'crop' ? `/teach/crop/${id}?view=small` : `/photos/${id}${kind === 'thumb' ? '/thumb' : ''}`);
   const img = await getImage(r.url, { headers: r.headers, signal, noStore: r.role !== 'admin', timeoutMs: kind === 'full' ? 60000 : 30000 });
   if (img.headers[UNAVAILABLE_HEADER] === 'unavailable') throw new PhotoUnavailable('Photo not available');
   return URL.createObjectURL(img.blob);

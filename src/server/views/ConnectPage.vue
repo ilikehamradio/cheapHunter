@@ -11,6 +11,7 @@ import { computed, reactive, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
@@ -149,47 +150,50 @@ const address = computed(() => code.value?.url || origin());
     </p>
     <p v-if="error" class="err" role="alert" data-test="connect-error">{{ error }}</p>
 
-    <div v-if="code" class="code card" data-test="connect-code">
-      <div v-if="code.qr" class="qr"><img :src="code.qr" alt="QR code to scan with the CheapHunter app" width="180" height="180" /></div>
-      <div class="code-side">
-        <div class="code-top">
-          <code class="num" data-test="connect-num">{{ code.code }}</code>
-          <div class="left" role="timer" data-test="connect-left">
-            <b>{{ minSec(left) }}</b>
-            <span>left, works once</span>
+    <UiCols>
+      <div v-if="code" class="code card" data-test="connect-code">
+        <div v-if="code.qr" class="qr"><img :src="code.qr" alt="QR code to scan with the CheapHunter app" width="180" height="180" /></div>
+        <div class="code-side">
+          <div class="code-top">
+            <code class="num" data-test="connect-num">{{ code.code }}</code>
+            <div class="left" role="timer" data-test="connect-left">
+              <b>{{ minSec(left) }}</b>
+              <span>left, works once</span>
+            </div>
+          </div>
+          <ol class="steps">
+            <li v-if="code.qr">Open CheapHunter, tap <b>Forecast</b>, then <b>Scan the code</b>.</li>
+            <li v-else data-test="connect-noqr">Open CheapHunter, tap <b>Forecast</b>, then <b>Type the address</b>. Enter <b class="addr">{{ address }}</b> and the code above.</li>
+            <li>No app? In a browser, open <b class="addr">{{ address }}</b> and type the code to sign in.</li>
+          </ol>
+          <div class="code-btns">
+            <UiButton title="New code" kind="secondary" icon="refresh" :loading="making" data-test="connect-again" @click="newCode" />
+            <UiButton title="Stop code" kind="ghost" icon="close" data-test="connect-cancel" @click="cancel" />
           </div>
         </div>
-        <ol class="steps">
-          <li v-if="code.qr">Open CheapHunter, tap <b>Forecast</b>, then <b>Scan the code</b>.</li>
-          <li v-else data-test="connect-noqr">Open CheapHunter, tap <b>Forecast</b>, then <b>Type the address</b>. Enter <b class="addr">{{ address }}</b> and the code above.</li>
-          <li>No app? In a browser, open <b class="addr">{{ address }}</b> and type the code to sign in.</li>
-        </ol>
-        <div class="code-btns">
-          <UiButton title="New code" kind="secondary" icon="refresh" :loading="making" data-test="connect-again" @click="newCode" />
-          <UiButton title="Stop code" kind="ghost" icon="close" data-test="connect-cancel" @click="cancel" />
-        </div>
       </div>
-    </div>
-    <div v-else class="go">
-      <UiButton title="Connect a phone or tablet" icon="qrcode-scan" :loading="making" data-test="connect-go" @click="newCode" />
-      <p v-if="note" class="note" role="status" data-test="connect-note">{{ note }}</p>
-    </div>
-
-    <UiSection v-if="devices" title="Added devices">
-      <div v-for="d in devices" :key="d.id" class="dev" :data-test="`device-${d.id}`">
-        <div class="dev-body">
-          <div class="dev-name">{{ d.label }}<span v-if="d.thisOne" class="this"> (this one)</span></div>
-          <div class="dev-sub">{{ deviceLine(d, day) }}</div>
-        </div>
-        <button v-if="!d.thisOne" class="rm" type="button" :aria-label="`Remove ${d.label}`" :data-test="`device-remove-${d.id}`" @click="remove(d)">Remove</button>
+      <div v-else class="go">
+        <UiButton title="Connect a phone or tablet" icon="qrcode-scan" :loading="making" data-test="connect-go" @click="newCode" />
+        <p v-if="note" class="note" role="status" data-test="connect-note">{{ note }}</p>
       </div>
-      <p v-if="!devices.length" class="none" data-test="connect-none">None yet. A phone or tablet you connect shows up here.</p>
-    </UiSection>
 
-    <UiSection title="More">
-      <UiRow label="Share with a hunting buddy" sub="A read-only key: they can look, not change anything" icon="share-variant-outline" data-test="connect-share" @click="router.push('/forecast/share')" />
-      <UiRow label="The server’s address and access key" sub="Sharing &amp; access" icon="key-outline" data-test="connect-usual" @click="router.push('/settings/sharing')" />
-    </UiSection>
+      <UiSection v-if="devices" title="Added devices">
+        <div v-for="d in devices" :key="d.id" class="dev" :data-test="`device-${d.id}`">
+          <div class="dev-body">
+            <div class="dev-name">{{ d.label }}<span v-if="d.thisOne" class="this"> (this one)</span></div>
+            <div class="dev-sub">{{ deviceLine(d, day) }}</div>
+          </div>
+          <button v-if="!d.thisOne" class="rm" type="button" :aria-label="`Remove ${d.label}`" :data-test="`device-remove-${d.id}`" @click="remove(d)">Remove</button>
+        </div>
+        <p v-if="!devices.length" class="none" data-test="connect-none">None yet. A phone or tablet you connect shows up here.</p>
+      </UiSection>
+      <template #more>
+        <UiSection title="More">
+          <UiRow label="Share with a hunting buddy" sub="A read-only key: they can look, not change anything" icon="share-variant-outline" data-test="connect-share" @click="router.push('/forecast/share')" />
+          <UiRow label="The server’s address and access key" sub="Sharing &amp; access" icon="key-outline" data-test="connect-usual" @click="router.push('/settings/sharing')" />
+        </UiSection>
+      </template>
+    </UiCols>
   </AppPage>
 </template>
 

@@ -10,12 +10,12 @@ import { computed, reactive, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
-import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError } from '../../lib/forecastServer';
-import { ADVANCED_FIELDS, choicesFor, createAdminClient, recountLine, type Advanced, type AdvancedField, type AdvancedKey } from '../admin';
+import { ADVANCED_FIELDS, createAdminClient, recountLine, type Advanced, type AdvancedField, type AdvancedKey } from '../admin';
 import { origin } from '../host';
-import SettingRow from '../parts/SettingRow.vue';
+import AdvancedGroup from '../parts/AdvancedGroup.vue';
 import { when } from '../status';
 
 const POLL_MS = 4000;
@@ -116,35 +116,25 @@ const router = useIonRouter();
     <p class="lead">How photos are checked and counted. The usual settings suit most people. Changes save by themselves.</p>
     <p v-if="error" class="err" role="alert" data-test="adv-error">{{ error }}</p>
     <template v-if="data">
-      <UiSection v-for="group in [{ title: 'Checking and counting', fields: usual }, { title: 'For a slow NAS or cloud storage', fields: expert }, { title: 'These pages', fields: pages }]" :key="group.title" :title="group.title">
-        <div class="grid">
-          <template v-for="f in group.fields" :key="f.key">
-            <SettingRow v-if="f.kind === 'switch'" :label="f.label" :sub="f.help" :busy="busy.has(f.key)" :tappable="data.values[f.key] !== null" :data-test="`adv-${f.key}`" @tap="set(f, !data.values[f.key])">
-              <UiSwitch v-if="data.values[f.key] !== null" :model-value="data.values[f.key] === true" :label="f.label" @update:model-value="(on) => set(f, on)" />
-              <span v-else class="unknown">Not known</span>
-            </SettingRow>
-            <SettingRow v-else :label="f.label" :sub="f.help" :busy="busy.has(f.key)" :data-test="`adv-${f.key}`">
-              <select :aria-label="f.label" :value="data.values[f.key] ?? ''" :disabled="busy.has(f.key)" @change="set(f, Number(($event.target as HTMLSelectElement).value))">
-                <option v-if="data.values[f.key] === null" value="" disabled>Choose…</option>
-                <option v-for="c in choicesFor(f, data.values[f.key] as number | null)" :key="c.value" :value="c.value">{{ c.label }}</option>
-              </select>
-            </SettingRow>
-          </template>
-        </div>
-      </UiSection>
-      <UiSection title="Recount">
-        <div class="recount">
-          <div class="rc-text">
-            <div class="rc-what">Counts sightings and visits again from what’s stored.</div>
-            <div class="rc-last" role="status" data-test="adv-recount-line">{{ recountText }}</div>
-          </div>
-          <UiButton title="Recount now" kind="secondary" icon="refresh" :loading="recounting" :disabled="data.recount.pending" data-test="adv-recount" @click="recount" />
-        </div>
-      </UiSection>
-      <UiSection title="More">
-        <UiRow label="Detection models" sub="Download or update the animal models" icon="paw" data-test="adv-models" @click="router.push('/settings/models')" />
-        <UiRow label="Sync photos with storage" sub="Match the server’s list to your folders" icon="refresh" data-test="adv-sync" @click="router.push('/settings/sync')" />
-      </UiSection>
+      <UiCols>
+        <AdvancedGroup v-for="g in [{ title: 'Checking and counting', fields: usual }, { title: 'For a slow NAS or cloud storage', fields: expert }]" :key="g.title" v-bind="g" :values="data.values" :busy="busy" @set="set" />
+        <template #more>
+          <AdvancedGroup title="These pages" :fields="pages" :values="data.values" :busy="busy" @set="set" />
+          <UiSection title="Recount">
+            <div class="recount">
+              <div class="rc-text">
+                <div class="rc-what">Counts sightings and visits again from what’s stored.</div>
+                <div class="rc-last" role="status" data-test="adv-recount-line">{{ recountText }}</div>
+              </div>
+              <UiButton title="Recount now" kind="secondary" icon="refresh" :loading="recounting" :disabled="data.recount.pending" data-test="adv-recount" @click="recount" />
+            </div>
+          </UiSection>
+          <UiSection title="More">
+            <UiRow label="Detection models" sub="Download or update the animal models" icon="paw" data-test="adv-models" @click="router.push('/settings/models')" />
+            <UiRow label="Sync photos with storage" sub="Match the server’s list to your folders" icon="refresh" data-test="adv-sync" @click="router.push('/settings/sync')" />
+          </UiSection>
+        </template>
+      </UiCols>
     </template>
   </AppPage>
 </template>
@@ -158,10 +148,6 @@ const router = useIonRouter();
 .err {
   color: var(--ch-danger);
   margin: 12px 20px 0;
-}
-.unknown {
-  color: var(--ch-sub);
-  font-size: 14px;
 }
 .recount {
   display: flex;
@@ -183,19 +169,6 @@ const router = useIonRouter();
 }
 .recount .ui-btn {
   flex: none;
-}
-@media (min-width: 720px) {
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .grid > :nth-child(odd) {
-    border-right: 1px solid var(--ch-line);
-  }
-  .grid > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-    border-right: 0;
-  }
 }
 .spin {
   width: 18px;

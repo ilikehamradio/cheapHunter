@@ -1,6 +1,6 @@
 // The server shell's Detection models, Sync photos, Teach, How it works, Bring in results, the Updates rows on
 // Status, camera facing and the feeder, against a fake server (fetch faked; every name and number here is made up).
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
 const push = vi.fn();
@@ -48,6 +48,7 @@ beforeEach(() => {
       const c = { method: init.method ?? 'GET', path: u.pathname + u.search, body };
       calls.push(c);
       const a = answer(c);
+      if (c.path.includes('/teach/crop/') && !a?.status) return new Response(new Blob(['jpeg'], { type: 'image/jpeg' }), { headers: { 'Content-Type': 'image/jpeg' } });
       return new Response(JSON.stringify(a?.body ?? {}), { status: a?.status ?? 200, headers: { 'Content-Type': 'application/json' } });
     }),
   );
@@ -255,14 +256,22 @@ describe('Sync photos with storage', () => {
 const teach = (o: object = {}) => ({ counts: { buck: 12, doe: 31, fawn: 0, skip: 4, turkey: 2 }, recommend_per_class: 30, good_per_class: 100, min_per_class: 5, ready: false, good: false, can_train: true, head: 'starter', classes: ['buck', 'doe', 'fawn', 'deer', 'none', 'turkey', 'coyote', 'Bad Key!'], species_off: ['coyote'], embedded: 500, to_embed: 0, model: 'BioCLIP 2', trained: null, ...o });
 const crop = (id: number) => ({ det_id: id, guess: 'doe', guess_prob: 0.62, camera: 'Ridge', ts: '2026-11-03T06:41:00', label: null });
 describe('Teach', () => {
+  beforeEach(() => void vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:made-up'));
+  afterEach(() => void vi.restoreAllMocks());
+  /** The picture on screen has loaded (nothing is painted in tests). */
+  const see = async (w: VueWrapper) => {
+    await w.get('[data-test=teach-crop]').trigger('load');
+    await flushPromises();
+  };
+  const asked = () => calls.filter((c) => c.path.includes('/teach/crop/')).map((c) => Number(/crop\/(\d+)/.exec(c.path)![1]));
   test.each(JUNK)('junk %j: nothing to show, no crash', (raw) => {
     expect(normalizeTeach(raw)?.species ?? []).toEqual([]);
     expect(normalizeCrops(raw)).toEqual([]);
   });
   test('crops are cleaned: no id, a repeat, a junk guess', () => {
     expect(normalizeCrops({ crops: [crop(1), crop(1), { det_id: 'x' }, { det_id: 2, guess_prob: 7, ts: 'yesterday', label: 'DROP TABLE' }] })).toEqual([
-      { id: 1, guess: 'doe', sure: 62, camera: 'Ridge', ts: '2026-11-03T06:41', label: '' },
-      { id: 2, guess: '', sure: null, camera: '', ts: '', label: '' },
+      { id: 1, guess: 'doe', sure: 62, camera: 'Ridge', ts: '2026-11-03T06:41', label: '', photo: 0 },
+      { id: 2, guess: '', sure: null, camera: '', ts: '', label: '', photo: 0 },
     ]);
   });
   test('the advice, the other animals and where species come from', () => {
@@ -285,16 +294,21 @@ describe('Teach', () => {
     const w = mount(TeachPage);
     await flushPromises();
     expect(w.get('[data-test=teach-count-doe]').text()).toMatch(/31$/);
-    expect(w.get('[data-test=teach-crop]').attributes('src')).toMatch(/\/web\/api\/teach\/crop\/1$/);
+    expect(asked()[0]).toBe(1);
+    await see(w);
     expect(w.get('[data-test=teach-guess]').text()).toMatch(/Its guess: Doe \(62%\) · Ridge/);
     await w.get('[data-test=teach-buck]').trigger('click');
     await flushPromises();
     expect(of('POST', '/teach/label')[0].body).toEqual({ det_id: 1, label: 'buck' });
-    expect(w.get('[data-test=teach-crop]').attributes('src')).toMatch(/crop\/2$/);
+    expect(asked()).toContain(2);
+    await see(w);
     await w.get('[data-test=teach-undo]').trigger('click');
     await flushPromises();
     expect(of('DELETE', '/teach/label/1')).toHaveLength(1);
-    expect(w.get('[data-test=teach-crop]').attributes('src')).toMatch(/crop\/1$/);
+    await see(w);
+    await w.get('[data-test=teach-doe]').trigger('click');
+    await flushPromises();
+    expect(of('POST', '/teach/label')[1].body).toEqual({ det_id: 1, label: 'doe' }); // back on the first one
     await w.get('[data-test=teach-train]').trigger('click');
     await flushPromises();
     expect(w.get('[data-test=teach-train-note]').text()).toMatch(/^Trained/);
@@ -304,10 +318,12 @@ describe('Teach', () => {
     answer = (c) => (c.path.includes('/teach/next') ? { body: { crops: [crop(5)] } } : c.method === 'POST' ? { status: 500, body: {} } : { body: teach() });
     const w = mount(TeachPage);
     await flushPromises();
+    await see(w);
     await w.get('[data-test=teach-doe]').trigger('click');
     await flushPromises();
     expect(w.get('[data-test=teach-note]').text()).toMatch(/^Not saved/);
-    expect(w.get('[data-test=teach-crop]').attributes('src')).toMatch(/crop\/5$/);
+    expect(w.find('[data-test=teach-crop]').exists()).toBe(true);
+    expect(asked()).toEqual([5]);
     w.unmount();
     answer = (c) => (c.path.includes('/teach/next') ? { body: 'junk' } : { body: teach({ can_train: false }) });
     const e = mount(TeachPage);

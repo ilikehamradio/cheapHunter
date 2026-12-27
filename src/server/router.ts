@@ -38,8 +38,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/setup', component: () => import('./views/SetupPage.vue'), meta: { open: true } },
   { path: '/teach', component: () => import('./views/TeachPage.vue'), meta: { admin: true } },
   { path: '/how-it-works', component: () => import('./views/MethodPage.vue') },
-  { path: '/howto', component: () => import('./views/HowToPage.vue'), meta: { open: true } },
-  { path: '/howto/:slug', component: () => import('./views/HowToPage.vue'), meta: { open: true } },
+  { path: '/howto', component: () => import('./views/HowToPage.vue'), meta: { open: true, menu: true } },
+  { path: '/howto/:slug', component: () => import('./views/HowToPage.vue'), meta: { open: true, menu: true } },
   { path: '/:pathMatch(.*)*', redirect: '/forecast' },
 ];
 

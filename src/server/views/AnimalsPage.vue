@@ -176,6 +176,20 @@ const relabel = computed(() => (data.value ? relabelLine(data.value) : ''));
     border-right: 0;
   }
 }
+/* the server's wide pages: three */
+@container page (min-width: 68.75em) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .grid > :nth-child(n),
+  .grid > :last-child:nth-child(odd) {
+    grid-column: auto;
+    border-right: 1px solid var(--ch-line);
+  }
+  .grid > :nth-child(3n) {
+    border-right: 0;
+  }
+}
 .spin {
   width: 18px;
   height: 18px;

@@ -7,6 +7,7 @@ import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref, shallowRef } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError } from '../../lib/forecastServer';
@@ -106,55 +107,57 @@ async function forget() {
   <AppPage title="Bring in results">
     <p class="lead">Already went through the same photos on another CheapHunter Forecast server, or an earlier install? Bring in what it found, so this server doesn’t check them all again. Only the results come in: this server keeps its own settings, access key, share keys and photo source.</p>
 
-    <UiSection v-if="job?.state === 'running'" title="Bringing in the results">
-      <div class="block" data-test="merge-running">
-        <div class="headline">
-          <b>Working…</b>
-          <span v-if="job.total" class="num">{{ job.done.toLocaleString('en-US') }} of {{ job.total.toLocaleString('en-US') }}</span>
-        </div>
-        <progress v-if="job.total" :max="job.total" :value="job.done" aria-label="Progress" />
-        <progress v-else aria-label="Working" />
-        <p class="hint">You can leave this page: it keeps going on the server.</p>
-      </div>
-    </UiSection>
-
-    <template v-else>
-      <UiSection v-if="p" title="What would come in">
-        <div class="block" data-test="merge-preview">
-          <div class="headline"><b class="good">{{ previewHead(p) }}</b></div>
-          <p class="say">{{ p.match ? 'They get their results from the file (animals, species and times) and aren’t checked here again.' : 'Nothing in this file is waiting to be checked here.' }} The file has {{ p.inFile.toLocaleString('en-US') }} {{ p.inFile === 1 ? 'photo' : 'photos' }}.</p>
-          <ul v-if="previewLines(p).length" class="fx">
-            <li v-for="l in previewLines(p)" :key="l">{{ l }}</li>
-          </ul>
-        </div>
-        <SettingRow v-if="p.unseen" label="Also add the photos this server hasn’t found yet" :sub="`${p.unseen.toLocaleString('en-US')} ${p.unseen === 1 ? 'photo' : 'photos'}, added as already checked. Only if your photo source holds the very same files.`" tappable data-test="merge-unseen" @tap="unseen = !unseen">
-          <UiSwitch :model-value="unseen" label="Also add the photos this server hasn’t found yet" @update:model-value="(on) => (unseen = on)" />
-        </SettingRow>
-        <div class="block">
-          <p class="hint top0">Running this twice changes nothing the second time.</p>
-          <p v-if="problem" class="bad" role="alert" data-test="merge-problem">{{ problem }}</p>
-          <div class="btns">
-            <UiButton title="Bring in the results" :disabled="!canBring" :loading="busy === 'bring'" data-test="merge-bring" @click="bring" />
-            <UiButton title="Cancel" kind="ghost" :loading="busy === 'forget'" data-test="merge-cancel" @click="forget" />
+    <UiCols>
+      <UiSection v-if="job?.state === 'running'" title="Bringing in the results">
+        <div class="block" data-test="merge-running">
+          <div class="headline">
+            <b>Working…</b>
+            <span v-if="job.total" class="num">{{ job.done.toLocaleString('en-US') }} of {{ job.total.toLocaleString('en-US') }}</span>
           </div>
+          <progress v-if="job.total" :max="job.total" :value="job.done" aria-label="Progress" />
+          <progress v-else aria-label="Working" />
+          <p class="hint">You can leave this page: it keeps going on the server.</p>
         </div>
       </UiSection>
 
-      <UiSection v-else title="The other server’s backup">
-        <div class="block">
-          <p v-if="job?.state === 'done'" class="say done" role="status" data-test="merge-done">{{ doneLine(job) }}</p>
-          <p v-if="job?.state === 'failed'" class="bad" role="alert" data-test="merge-failed">{{ job.error ? `${job.error[0].toUpperCase()}${job.error.slice(1)}` : 'Couldn’t bring the results in.' }}</p>
-          <input class="file" type="file" aria-label="That server’s backup file" :disabled="!!busy" data-test="merge-file" @change="picked" />
-          <input v-model="pass" class="ch-input gap" type="password" autocomplete="off" maxlength="1024" aria-label="Backup password" placeholder="Backup password (if it has one)" data-test="merge-pass" />
-          <p v-if="problem" class="bad" role="alert" data-test="merge-problem">{{ problem }}</p>
-          <div class="btns">
-            <UiButton title="Check the file" icon="upload" :loading="busy === 'check'" data-test="merge-check" @click="check" />
-            <span v-if="busy === 'check'" class="hint" role="status">Uploading and comparing… this can take a minute.</span>
+      <template v-else>
+        <UiSection v-if="p" title="What would come in">
+          <div class="block" data-test="merge-preview">
+            <div class="headline"><b class="good">{{ previewHead(p) }}</b></div>
+            <p class="say">{{ p.match ? 'They get their results from the file (animals, species and times) and aren’t checked here again.' : 'Nothing in this file is waiting to be checked here.' }} The file has {{ p.inFile.toLocaleString('en-US') }} {{ p.inFile === 1 ? 'photo' : 'photos' }}.</p>
+            <ul v-if="previewLines(p).length" class="fx">
+              <li v-for="l in previewLines(p)" :key="l">{{ l }}</li>
+            </ul>
           </div>
-          <p class="hint">Checking changes nothing. You see what would come in before anything does.</p>
-        </div>
-      </UiSection>
-    </template>
+          <SettingRow v-if="p.unseen" label="Also add the photos this server hasn’t found yet" :sub="`${p.unseen.toLocaleString('en-US')} ${p.unseen === 1 ? 'photo' : 'photos'}, added as already checked. Only if your photo source holds the very same files.`" tappable data-test="merge-unseen" @tap="unseen = !unseen">
+            <UiSwitch :model-value="unseen" label="Also add the photos this server hasn’t found yet" @update:model-value="(on) => (unseen = on)" />
+          </SettingRow>
+          <div class="block">
+            <p class="hint top0">Running this twice changes nothing the second time.</p>
+            <p v-if="problem" class="bad" role="alert" data-test="merge-problem">{{ problem }}</p>
+            <div class="btns">
+              <UiButton title="Bring in the results" :disabled="!canBring" :loading="busy === 'bring'" data-test="merge-bring" @click="bring" />
+              <UiButton title="Cancel" kind="ghost" :loading="busy === 'forget'" data-test="merge-cancel" @click="forget" />
+            </div>
+          </div>
+        </UiSection>
+
+        <UiSection v-else title="The other server’s backup">
+          <div class="block">
+            <p v-if="job?.state === 'done'" class="say done" role="status" data-test="merge-done">{{ doneLine(job) }}</p>
+            <p v-if="job?.state === 'failed'" class="bad" role="alert" data-test="merge-failed">{{ job.error ? `${job.error[0].toUpperCase()}${job.error.slice(1)}` : 'Couldn’t bring the results in.' }}</p>
+            <input class="file" type="file" aria-label="That server’s backup file" :disabled="!!busy" data-test="merge-file" @change="picked" />
+            <input v-model="pass" class="ch-input gap" type="password" autocomplete="off" maxlength="1024" aria-label="Backup password" placeholder="Backup password (if it has one)" data-test="merge-pass" />
+            <p v-if="problem" class="bad" role="alert" data-test="merge-problem">{{ problem }}</p>
+            <div class="btns">
+              <UiButton title="Check the file" icon="upload" :loading="busy === 'check'" data-test="merge-check" @click="check" />
+              <span v-if="busy === 'check'" class="hint" role="status">Uploading and comparing… this can take a minute.</span>
+            </div>
+            <p class="hint">Checking changes nothing. You see what would come in before anything does.</p>
+          </div>
+        </UiSection>
+      </template>
+    </UiCols>
   </AppPage>
 </template>
 

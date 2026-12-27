@@ -9,6 +9,7 @@ import { ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
@@ -125,46 +126,49 @@ async function newKey() {
       <span v-if="loading" class="spin" aria-label="Loading" />
     </template>
     <p v-if="error" class="err" role="alert" data-test="sharing-error">{{ error }}</p>
-    <UiSection title="For a hunting buddy">
-      <UiRow label="Share your forecast" sub="Read-only keys: they can look, not change anything" icon="share-variant-outline" data-test="sharing-keys" @click="router.push('/forecast/share')" />
-    </UiSection>
-    <UiSection title="For your own phones">
-      <UiRow label="Connect a phone or tablet" sub="A one-time code; each device gets its own key" icon="qrcode-scan" data-test="sharing-connect" @click="router.push('/settings/phone')" />
-    </UiSection>
+    <UiCols>
+      <UiSection title="For a hunting buddy">
+        <UiRow label="Share your forecast" sub="Read-only keys: they can look, not change anything" icon="share-variant-outline" data-test="sharing-keys" @click="router.push('/forecast/share')" />
+      </UiSection>
+      <UiSection title="For your own phones">
+        <UiRow label="Connect a phone or tablet" sub="A one-time code; each device gets its own key" icon="qrcode-scan" data-test="sharing-connect" @click="router.push('/settings/phone')" />
+      </UiSection>
 
-    <UiSection v-if="address" title="This server’s address">
-      <form class="block" data-test="address-form" @submit.prevent="saveUrl">
-        <div class="line">
-          <input v-model="typed" class="ch-input" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="This server’s address" placeholder="https://forecast.example.com" data-test="address" />
-          <UiButton title="Save" :loading="savingUrl" data-test="address-save" />
-        </div>
-        <p class="hint">The address your phone uses to reach this server. It goes into the QR code. Use https://.</p>
-        <p v-if="address.warning" class="warn" data-test="address-warning">{{ address.warning }}</p>
-        <p v-if="urlProblem" class="err in" role="alert" data-test="address-problem">{{ urlProblem }}</p>
-        <p v-if="urlNote" class="hint ok" role="status" data-test="address-note">{{ urlNote }}</p>
-      </form>
-    </UiSection>
-
-    <UiSection title="Your admin access key">
-      <div class="block">
-        <p class="say">It can change everything on this server. Never send it to anyone: for a buddy, share your forecast instead.</p>
-        <code v-if="key" class="key" data-test="key">{{ key }}</code>
-        <div class="btns">
-          <UiButton :title="key ? 'Hide' : 'Show'" kind="secondary" :icon="key ? 'eye-off-outline' : 'eye'" :loading="keyBusy" data-test="key-show" @click="showKey" />
-          <UiButton v-if="key" title="Copy" kind="secondary" icon="content-copy" data-test="key-copy" @click="copyKey" />
-          <span class="grow" />
-          <UiButton v-if="!asking" title="New key" kind="ghost" icon="refresh" data-test="key-new" @click="asking = true" />
-        </div>
-        <div v-if="asking" class="ask" data-test="key-ask">
-          <p>A new access key signs out every phone and browser that uses the old one. Share keys and added devices keep working.</p>
-          <div class="btns">
-            <UiButton title="Make a new key" kind="danger" :loading="rotating" data-test="key-new-yes" @click="newKey" />
-            <UiButton title="Cancel" kind="ghost" data-test="key-new-no" @click="asking = false" />
+      <UiSection v-if="address" title="This server’s address">
+        <form class="block" data-test="address-form" @submit.prevent="saveUrl">
+          <div class="line">
+            <input v-model="typed" class="ch-input" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="This server’s address" placeholder="https://forecast.example.com" data-test="address" />
+            <UiButton title="Save" :loading="savingUrl" data-test="address-save" />
           </div>
-        </div>
-        <p v-if="keyNote" class="hint ok" role="status" data-test="key-note">{{ keyNote }}</p>
-      </div>
-    </UiSection>
+          <p class="hint">The address your phone uses to reach this server. It goes into the QR code. Use https://.</p>
+          <p v-if="address.warning" class="warn" data-test="address-warning">{{ address.warning }}</p>
+          <p v-if="urlProblem" class="err in" role="alert" data-test="address-problem">{{ urlProblem }}</p>
+          <p v-if="urlNote" class="hint ok" role="status" data-test="address-note">{{ urlNote }}</p>
+        </form>
+      </UiSection>
+      <template #more>
+        <UiSection title="Your admin access key">
+          <div class="block">
+            <p class="say">It can change everything on this server. Never send it to anyone: for a buddy, share your forecast instead.</p>
+            <code v-if="key" class="key" data-test="key">{{ key }}</code>
+            <div class="btns">
+              <UiButton :title="key ? 'Hide' : 'Show'" kind="secondary" :icon="key ? 'eye-off-outline' : 'eye'" :loading="keyBusy" data-test="key-show" @click="showKey" />
+              <UiButton v-if="key" title="Copy" kind="secondary" icon="content-copy" data-test="key-copy" @click="copyKey" />
+              <span class="grow" />
+              <UiButton v-if="!asking" title="New key" kind="ghost" icon="refresh" data-test="key-new" @click="asking = true" />
+            </div>
+            <div v-if="asking" class="ask" data-test="key-ask">
+              <p>A new access key signs out every phone and browser that uses the old one. Share keys and added devices keep working.</p>
+              <div class="btns">
+                <UiButton title="Make a new key" kind="danger" :loading="rotating" data-test="key-new-yes" @click="newKey" />
+                <UiButton title="Cancel" kind="ghost" data-test="key-new-no" @click="asking = false" />
+              </div>
+            </div>
+            <p v-if="keyNote" class="hint ok" role="status" data-test="key-note">{{ keyNote }}</p>
+          </div>
+        </UiSection>
+      </template>
+    </UiCols>
   </AppPage>
 </template>
 

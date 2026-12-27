@@ -268,6 +268,7 @@ const teach = () => router.push('/teach');
 .top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   margin: 14px 16px 0;
 }

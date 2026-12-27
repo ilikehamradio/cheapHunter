@@ -9,6 +9,7 @@ import ShareKeyForm, { type ShareForm } from '../components/ShareKeyForm.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
+import UiCols from '../components/ui/UiCols.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import {
@@ -283,68 +284,71 @@ const keySub = (k: ShareKey) =>
     </template>
 
     <template v-else>
-      <UiSection v-if="created && shown" title="Send this key">
-        <div class="pad once">
-          <h3 class="made">{{ createdHeading }}</h3>
-          <p class="warn" role="alert">
-            <b>This key is shown only now.</b> Once you tap Done or leave this screen, it can't be shown again. Anyone who has it can read what you checked
-            ({{ scopeWords }}), so send it only to {{ created.label }}.
-          </p>
-          <img v-if="qr" class="qr" :src="qr" alt="QR code with the share key" />
-          <p v-else class="muted small">
-            No QR code: the server's public address isn't set (on its web page: Settings, Connect your phone, Change the server's address). Use Share or Copy instead; the message
-            uses the address this phone reaches the server at.
-          </p>
-          <p v-if="created.pairing_warning" class="muted small">{{ httpWarning(created.pairing_warning) }}</p>
-          <p class="muted small">
-            Standing together? In their CheapHunter app they tap Forecast, then Scan the code. Far away? Tap Share and pick how to send it (a text, an email): nothing is sent until you
-            choose.
-          </p>
-          <UiButton title="Share…" icon="share-variant" @click="shareIt" />
-          <UiButton title="Copy" kind="secondary" icon="content-copy" @click="copyIt" />
-          <UiButton title="Done" kind="ghost" icon="check" @click="done" />
-        </div>
-      </UiSection>
-
       <p v-if="!created" class="pad t">
         Give a hunting buddy read-only access: they see only what you check, never your settings, and no photos unless you turn on Trail-camera photos
         for them. You can change it or revoke it any time.
       </p>
 
-      <UiSection v-if="!created" title="Share with a buddy">
-        <div class="pad stack">
-          <ShareKeyForm v-model="form" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" id-prefix="new"
-            :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" />
-          <UiButton class="big" title="Make a key to send" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (!form.forecast && !form.activity)" @click="make" />
-        </div>
-      </UiSection>
+      <UiCols>
+        <UiSection v-if="created && shown" title="Send this key">
+          <div class="pad once">
+            <h3 class="made">{{ createdHeading }}</h3>
+            <p class="warn" role="alert">
+              <b>This key is shown only now.</b> Once you tap Done or leave this screen, it can't be shown again. Anyone who has it can read what you checked
+              ({{ scopeWords }}), so send it only to {{ created.label }}.
+            </p>
+            <img v-if="qr" class="qr" :src="qr" alt="QR code with the share key" />
+            <p v-else class="muted small">
+              No QR code: the server's public address isn't set (on its web page: Settings, Connect your phone, Change the server's address). Use Share or Copy instead; the message
+              uses the address this phone reaches the server at.
+            </p>
+            <p v-if="created.pairing_warning" class="muted small">{{ httpWarning(created.pairing_warning) }}</p>
+            <p class="muted small">
+              Standing together? In their CheapHunter app they tap Forecast, then Scan the code. Far away? Tap Share and pick how to send it (a text, an email): nothing is sent until you
+              choose.
+            </p>
+            <UiButton title="Share…" icon="share-variant" @click="shareIt" />
+            <UiButton title="Copy" kind="secondary" icon="content-copy" @click="copyIt" />
+            <UiButton title="Done" kind="ghost" icon="check" @click="done" />
+          </div>
+        </UiSection>
 
-      <UiSection title="Your share keys">
-        <p v-if="loadError" class="pad t bad">{{ loadError }}</p>
-        <p v-else-if="keys && !keys.length" class="pad t muted">You aren't sharing with anyone yet.</p>
-        <template v-for="k in keys ?? []" :key="k.key_id">
-          <UiRow
-            :icon="k.revoked_at ? 'cancel' : 'shield-account-outline'"
-            :label="k.label"
-            :sub="keySub(k)"
-            :class="['keyrow', { revoked: !!k.revoked_at }]"
-            @click="edit(k)"
-          />
-          <div v-if="editing === k.key_id && k.revoked_at" class="pad stack edit">
-            <p class="muted small">Revoked: this key no longer works. Restore it to let the same key work again, or delete it.</p>
-            <UiButton title="Restore" icon="history" :loading="busy === 'restore'" :disabled="!!busy" @click="restore(k)" />
-            <UiButton title="Delete" kind="danger" icon="trash-can-outline" :loading="busy === 'delete'" :disabled="!!busy" @click="remove(k)" />
-          </div>
-          <div v-else-if="editing === k.key_id" class="pad stack edit">
-            <ShareKeyForm v-model="editForm" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" :id-prefix="`k${k.key_id}`"
+        <UiSection v-if="!created" title="Share with a buddy">
+          <div class="pad stack">
+            <ShareKeyForm v-model="form" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" id-prefix="new"
               :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" />
-            <UiButton title="Save changes" icon="content-save-outline" :loading="busy === 'save'" :disabled="!!busy" @click="save(k)" />
-            <UiButton title="Make a new key" kind="secondary" icon="key-outline" :loading="busy === 'rotate'" :disabled="!!busy || !!created" @click="rotate(k)" />
-            <p class="muted small">Lost the key? Make a new one: same name and access, and the old key stops working at once.</p>
-            <UiButton title="Revoke key" kind="danger" icon="cancel" :loading="busy === 'revoke'" :disabled="!!busy" @click="revoke(k)" />
+            <UiButton class="big" title="Make a key to send" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (!form.forecast && !form.activity)" @click="make" />
           </div>
+        </UiSection>
+        <template #more>
+          <UiSection title="Your share keys">
+            <p v-if="loadError" class="pad t bad">{{ loadError }}</p>
+            <p v-else-if="keys && !keys.length" class="pad t muted">You aren't sharing with anyone yet.</p>
+            <template v-for="k in keys ?? []" :key="k.key_id">
+              <UiRow
+                :icon="k.revoked_at ? 'cancel' : 'shield-account-outline'"
+                :label="k.label"
+                :sub="keySub(k)"
+                :class="['keyrow', { revoked: !!k.revoked_at }]"
+                @click="edit(k)"
+              />
+              <div v-if="editing === k.key_id && k.revoked_at" class="pad stack edit">
+                <p class="muted small">Revoked: this key no longer works. Restore it to let the same key work again, or delete it.</p>
+                <UiButton title="Restore" icon="history" :loading="busy === 'restore'" :disabled="!!busy" @click="restore(k)" />
+                <UiButton title="Delete" kind="danger" icon="trash-can-outline" :loading="busy === 'delete'" :disabled="!!busy" @click="remove(k)" />
+              </div>
+              <div v-else-if="editing === k.key_id" class="pad stack edit">
+                <ShareKeyForm v-model="editForm" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" :id-prefix="`k${k.key_id}`"
+                  :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" />
+                <UiButton title="Save changes" icon="content-save-outline" :loading="busy === 'save'" :disabled="!!busy" @click="save(k)" />
+                <UiButton title="Make a new key" kind="secondary" icon="key-outline" :loading="busy === 'rotate'" :disabled="!!busy || !!created" @click="rotate(k)" />
+                <p class="muted small">Lost the key? Make a new one: same name and access, and the old key stops working at once.</p>
+                <UiButton title="Revoke key" kind="danger" icon="cancel" :loading="busy === 'revoke'" :disabled="!!busy" @click="revoke(k)" />
+              </div>
+            </template>
+          </UiSection>
         </template>
-      </UiSection>
+      </UiCols>
     </template>
 
     <p class="muted note">

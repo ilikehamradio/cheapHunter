@@ -35,3 +35,42 @@
     display: none;
   }
 }
+
+/* Two columns (shims/UiCols.vue) from 1100 px of room for the page itself: what counts is the width beside the side
+   menu, and with large text (em) it takes more. Narrower: one column, in the same order. The title bar's name and
+   buttons line up with the frame's edges; only the pages with the side menu get the wide frame (sign-in and first-run
+   setup stay narrow). */
+.shell-page {
+  container: page / inline-size;
+}
+@container page (min-width: 68.75em) {
+  ion-app.has-side .shell-page .shell-col {
+    max-width: min(1560px, calc(100% - 48px));
+  }
+  ion-app.has-side .shell-page ion-toolbar {
+    --padding-start: max(24px, calc((100cqw - 1560px) / 2));
+    --padding-end: max(24px, calc((100cqw - 1560px) / 2));
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+  }
+  /* sections in one group only: one column, no wider than is easy to read */
+  .cols > :empty {
+    display: none;
+  }
+  .cols:has(> :empty) {
+    grid-template-columns: minmax(0, 760px);
+  }
+  /* lines of text: no longer than is easy to read */
+  .shell-page .shell-col p {
+    max-width: 90ch;
+  }
+  /* the Season log's opened day beside its month: no line above it */
+  .shell-page .cols-b > .panel {
+    margin-top: 0;
+    border-top: 0;
+  }
+}

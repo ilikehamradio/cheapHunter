@@ -8,6 +8,7 @@ import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError } from '../../lib/forecastServer';
@@ -102,94 +103,98 @@ function syncNow() {
   <AppPage title="Sync photos with storage">
     <p v-if="error" class="err" role="alert" data-test="sync-error">{{ error }}</p>
     <template v-if="c">
-      <UiSection title="Check your storage">
-        <div class="block">
-          <p class="say">Moved, renamed or deleted photos in your storage? The server compares its list with what’s there now. Your storage is only read, never changed.</p>
-          <template v-if="c.state === 'running'">
-            <div class="headline">
-              <b data-test="sync-doing">{{ c.doing }}</b>
-              <span v-if="c.percent !== null" class="num">{{ c.percent }}%</span>
-            </div>
-            <progress v-if="c.percent !== null" max="100" :value="c.percent" aria-label="Progress" />
-            <progress v-else aria-label="Working" />
-            <div v-if="c.canStop" class="btns">
-              <UiButton title="Stop" kind="secondary" :loading="busy === 'stop'" data-test="sync-stop" @click="run('stop')" />
-            </div>
-          </template>
-          <template v-else>
-            <p v-if="lastLine(c)" class="last" :class="{ bad: c.state === 'failed' }" role="status" data-test="sync-last">{{ lastLine(c) }}</p>
-            <p v-if="checkedName && c.state !== 'idle'" class="which" data-test="sync-checked">Checked: {{ checkedName }}</p>
-            <label v-if="places.length > 1" class="place">Which place to check
-              <select v-model="place" data-test="sync-place">
-                <option v-for="p in places" :key="p.id" :value="String(p.id)">{{ p.name }}{{ p.isDefault ? ' (uploads go here)' : '' }}</option>
-              </select>
-            </label>
-            <label class="tick"><input v-model="thumbs" type="checkbox" data-test="sync-thumbs" /><span>Also make small pictures of the newest photos now</span></label>
-            <div class="btns">
-              <UiButton :title="c.state === 'idle' ? 'Check my storage' : 'Check again'" :kind="c.canSync ? 'secondary' : 'primary'" icon="refresh" :loading="busy === 'start'" data-test="sync-check" @click="run('start')" />
-            </div>
-          </template>
-          <p v-if="note" class="last bad" role="alert" data-test="sync-note">{{ note }}</p>
-        </div>
-      </UiSection>
-
-      <template v-if="c.state === 'done'">
-        <UiSection title="What the check found">
-          <div v-for="r in found(c)" :key="r.label" class="fact" data-test="sync-fact">
-            <span>{{ r.label }}</span>
-            <b>{{ r.value }}</b>
-          </div>
-          <div v-if="c.missingPaths.length || c.changedPaths.length" class="lists">
-            <div class="btns">
-              <UiButton v-if="c.missingPaths.length" :title="listOpen === 'missing' ? 'Hide the list' : 'Which are no longer in storage?'" kind="ghost" data-test="sync-list-missing" @click="listOpen = listOpen === 'missing' ? '' : 'missing'" />
-              <UiButton v-if="c.changedPaths.length" :title="listOpen === 'changed' ? 'Hide the list' : 'Which changed size?'" kind="ghost" data-test="sync-list-changed" @click="listOpen = listOpen === 'changed' ? '' : 'changed'" />
-            </div>
-            <template v-if="listOpen">
-              <ul class="paths" data-test="sync-paths">
-                <li v-for="p in listOpen === 'missing' ? c.missingPaths : c.changedPaths" :key="p">{{ p }}</li>
-              </ul>
-              <p v-if="(listOpen === 'missing' ? c.missing : c.changed) > (listOpen === 'missing' ? c.missingPaths : c.changedPaths).length" class="hint">The first {{ (listOpen === 'missing' ? c.missingPaths : c.changedPaths).length.toLocaleString('en-US') }} are listed.</p>
+      <UiCols>
+        <UiSection title="Check your storage">
+          <div class="block">
+            <p class="say">Moved, renamed or deleted photos in your storage? The server compares its list with what’s there now. Your storage is only read, never changed.</p>
+            <template v-if="c.state === 'running'">
+              <div class="headline">
+                <b data-test="sync-doing">{{ c.doing }}</b>
+                <span v-if="c.percent !== null" class="num">{{ c.percent }}%</span>
+              </div>
+              <progress v-if="c.percent !== null" max="100" :value="c.percent" aria-label="Progress" />
+              <progress v-else aria-label="Working" />
+              <div v-if="c.canStop" class="btns">
+                <UiButton title="Stop" kind="secondary" :loading="busy === 'stop'" data-test="sync-stop" @click="run('stop')" />
+              </div>
             </template>
+            <template v-else>
+              <p v-if="lastLine(c)" class="last" :class="{ bad: c.state === 'failed' }" role="status" data-test="sync-last">{{ lastLine(c) }}</p>
+              <p v-if="checkedName && c.state !== 'idle'" class="which" data-test="sync-checked">Checked: {{ checkedName }}</p>
+              <label v-if="places.length > 1" class="place">Which place to check
+                <select v-model="place" data-test="sync-place">
+                  <option v-for="p in places" :key="p.id" :value="String(p.id)">{{ p.name }}{{ p.isDefault ? ' (uploads go here)' : '' }}</option>
+                </select>
+              </label>
+              <label class="tick"><input v-model="thumbs" type="checkbox" data-test="sync-thumbs" /><span>Also make small pictures of the newest photos now</span></label>
+              <div class="btns">
+                <UiButton :title="c.state === 'idle' ? 'Check my storage' : 'Check again'" :kind="c.canSync ? 'secondary' : 'primary'" icon="refresh" :loading="busy === 'start'" data-test="sync-check" @click="run('start')" />
+              </div>
+            </template>
+            <p v-if="note" class="last bad" role="alert" data-test="sync-note">{{ note }}</p>
           </div>
-          <p v-if="c.error" class="pad bad">Couldn’t sync: {{ c.error }}</p>
-          <p v-if="!c.canSync" class="pad hint" data-test="sync-old">This check is too old to sync from, or the photo source changed since. Check again.</p>
         </UiSection>
 
-        <template v-if="c.canSync">
-          <UiSection v-if="c.folders.length" title="Which camera is each folder?">
-            <SettingRow v-for="f in c.folders" :key="f.folder" :label="f.name" :sub="`${f.files.toLocaleString('en-US')} photos, ${f.new.toLocaleString('en-US')} new`" data-test="sync-folder">
-              <select v-model="picks[f.folder]" class="ch-select pick" :aria-label="`Camera for ${f.name}`" @change="asking = false">
-                <option v-for="o in folderChoices(c, f)" :key="o.value" :value="o.value">{{ o.label }}</option>
-              </select>
-            </SettingRow>
-            <p class="pad hint">Each folder at the top of your storage is one camera. Pick a camera that’s here already to keep its settings and results.<template v-if="c.foldersMore"> {{ c.foldersMore.toLocaleString('en-US') }} more folders aren’t listed; they keep the camera named like the folder.</template></p>
-          </UiSection>
-
-          <UiSection title="Sync now will do this">
-            <div class="block">
-              <ul v-if="lines.length" class="fx" data-test="sync-effects">
-                <li v-for="l in lines" :key="l">{{ l }}</li>
-              </ul>
-              <p v-else class="say flush" data-test="sync-nothing">Everything already matches: Sync now changes nothing.</p>
+        <template v-if="c.state === 'done'">
+          <UiSection title="What the check found">
+            <div v-for="r in found(c)" :key="r.label" class="fact" data-test="sync-fact">
+              <span>{{ r.label }}</span>
+              <b>{{ r.value }}</b>
             </div>
-            <SettingRow v-if="all" label="Remove them all" :sub="`Your storage has none of the ${c.missing.toLocaleString('en-US')} photos the server knows. Check first that the photo source is the right folder.`" tappable data-test="sync-all" @tap="yesAll = !yesAll">
-              <UiSwitch :model-value="yesAll" label="Remove them all" @update:model-value="(on) => (yesAll = on)" />
-            </SettingRow>
-            <div class="block">
-              <div v-if="asking" class="ask" data-test="sync-ask">
-                <p>This removes photos or cameras from the server’s list, with their sightings. Your storage isn’t changed.</p>
-                <div class="btns">
-                  <UiButton title="Yes, sync now" kind="danger" :loading="busy === 'sync'" data-test="sync-yes" @click="run('sync')" />
-                  <UiButton title="Cancel" kind="ghost" data-test="sync-no" @click="asking = false" />
-                </div>
+            <div v-if="c.missingPaths.length || c.changedPaths.length" class="lists">
+              <div class="btns">
+                <UiButton v-if="c.missingPaths.length" :title="listOpen === 'missing' ? 'Hide the list' : 'Which are no longer in storage?'" kind="ghost" data-test="sync-list-missing" @click="listOpen = listOpen === 'missing' ? '' : 'missing'" />
+                <UiButton v-if="c.changedPaths.length" :title="listOpen === 'changed' ? 'Hide the list' : 'Which changed size?'" kind="ghost" data-test="sync-list-changed" @click="listOpen = listOpen === 'changed' ? '' : 'changed'" />
               </div>
-              <div v-else class="btns">
-                <UiButton title="Sync now" :disabled="all && !yesAll" :loading="busy === 'sync'" data-test="sync-go" @click="syncNow" />
-              </div>
+              <template v-if="listOpen">
+                <ul class="paths" data-test="sync-paths">
+                  <li v-for="p in listOpen === 'missing' ? c.missingPaths : c.changedPaths" :key="p">{{ p }}</li>
+                </ul>
+                <p v-if="(listOpen === 'missing' ? c.missing : c.changed) > (listOpen === 'missing' ? c.missingPaths : c.changedPaths).length" class="hint">The first {{ (listOpen === 'missing' ? c.missingPaths : c.changedPaths).length.toLocaleString('en-US') }} are listed.</p>
+              </template>
             </div>
+            <p v-if="c.error" class="pad bad">Couldn’t sync: {{ c.error }}</p>
+            <p v-if="!c.canSync" class="pad hint" data-test="sync-old">This check is too old to sync from, or the photo source changed since. Check again.</p>
           </UiSection>
         </template>
-      </template>
+
+        <template #more>
+          <template v-if="c.state === 'done' && c.canSync">
+            <UiSection v-if="c.folders.length" title="Which camera is each folder?">
+              <SettingRow v-for="f in c.folders" :key="f.folder" :label="f.name" :sub="`${f.files.toLocaleString('en-US')} photos, ${f.new.toLocaleString('en-US')} new`" data-test="sync-folder">
+                <select v-model="picks[f.folder]" class="ch-select pick" :aria-label="`Camera for ${f.name}`" @change="asking = false">
+                  <option v-for="o in folderChoices(c, f)" :key="o.value" :value="o.value">{{ o.label }}</option>
+                </select>
+              </SettingRow>
+              <p class="pad hint">Each folder at the top of your storage is one camera. Pick a camera that’s here already to keep its settings and results.<template v-if="c.foldersMore"> {{ c.foldersMore.toLocaleString('en-US') }} more folders aren’t listed; they keep the camera named like the folder.</template></p>
+            </UiSection>
+
+            <UiSection title="Sync now will do this">
+              <div class="block">
+                <ul v-if="lines.length" class="fx" data-test="sync-effects">
+                  <li v-for="l in lines" :key="l">{{ l }}</li>
+                </ul>
+                <p v-else class="say flush" data-test="sync-nothing">Everything already matches: Sync now changes nothing.</p>
+              </div>
+              <SettingRow v-if="all" label="Remove them all" :sub="`Your storage has none of the ${c.missing.toLocaleString('en-US')} photos the server knows. Check first that the photo source is the right folder.`" tappable data-test="sync-all" @tap="yesAll = !yesAll">
+                <UiSwitch :model-value="yesAll" label="Remove them all" @update:model-value="(on) => (yesAll = on)" />
+              </SettingRow>
+              <div class="block">
+                <div v-if="asking" class="ask" data-test="sync-ask">
+                  <p>This removes photos or cameras from the server’s list, with their sightings. Your storage isn’t changed.</p>
+                  <div class="btns">
+                    <UiButton title="Yes, sync now" kind="danger" :loading="busy === 'sync'" data-test="sync-yes" @click="run('sync')" />
+                    <UiButton title="Cancel" kind="ghost" data-test="sync-no" @click="asking = false" />
+                  </div>
+                </div>
+                <div v-else class="btns">
+                  <UiButton title="Sync now" :disabled="all && !yesAll" :loading="busy === 'sync'" data-test="sync-go" @click="syncNow" />
+                </div>
+              </div>
+            </UiSection>
+          </template>
+        </template>
+      </UiCols>
     </template>
   </AppPage>
 </template>

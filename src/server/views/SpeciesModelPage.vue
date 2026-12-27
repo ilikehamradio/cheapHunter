@@ -9,6 +9,7 @@ import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';
 import { reactive, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
@@ -144,86 +145,89 @@ async function show(job: string) {
         <div class="btns"><UiButton title="OK, got it" kind="secondary" :loading="busy === 'dismiss'" data-test="recheck-dismiss" @click="dismiss" /></div>
       </div>
 
-      <UiSection title="Species model">
-        <div class="row" data-test="species-inuse">
-          <span class="lab">In use</span>
-          <b class="val">{{ labels.inUse }}</b>
-        </div>
-        <div class="acts">
-          <p v-if="labels.idle" class="warn" data-test="species-idle">{{ labels.idle }}</p>
-          <p v-if="labels.relabeling" class="hint" role="status" data-test="species-relabeling">Updating animal labels in the background…</p>
-          <input ref="picker" type="file" accept=".json,application/json" hidden tabindex="-1" data-test="species-file" @change="chosen" />
-          <div class="btns"><UiButton title="Install your own model" kind="secondary" icon="upload" :loading="busy === 'install'" data-test="species-install" @click="picker?.click()" /></div>
-          <p class="hint">A classifier.json you made with the export tools, for this server’s models. The one it replaces is kept, and your photos are labeled again with the new one. It stays on your server. You’re responsible for the model you install.</p>
-        </div>
-      </UiSection>
-
-      <div v-if="labels.otherPhotos" class="card" data-test="species-other">
-        <p>{{ labels.otherPhotos.toLocaleString('en-US') }} {{ labels.otherPhotos === 1 ? 'photo was' : 'photos were' }} labeled by a different species model than this server has. Install that model above to keep them the same, or relabel them all with this server’s model.</p>
-        <div v-if="asking === 'relabel'" class="ask">
-          <p>Relabel every one of them with this server’s model? Labels that came from the other model are replaced. Your own fixes stay.</p>
-          <div class="btns">
-            <UiButton title="Relabel them" :loading="busy === 'relabel'" data-test="species-relabel-yes" @click="relabel" />
-            <UiButton title="Cancel" kind="ghost" @click="asking = ''" />
+      <UiCols>
+        <UiSection title="Species model">
+          <div class="row" data-test="species-inuse">
+            <span class="lab">In use</span>
+            <b class="val">{{ labels.inUse }}</b>
           </div>
-        </div>
-        <div v-else class="btns"><UiButton title="Relabel with this server’s model" kind="secondary" data-test="species-relabel" @click="asking = 'relabel'" /></div>
-      </div>
-
-      <template v-if="rc">
-        <UiSection v-if="rc.job" title="Checking photos again">
-          <div class="acts" data-test="recheck-job">
-            <p><b>{{ rc.job.title }}</b></p>
-            <div class="prog">
-              <div class="bar" role="progressbar" aria-label="Re-check progress" :aria-valuenow="rc.job.percent" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: `${rc.job.percent}%` }" /></div>
-              <b class="pct">{{ rc.job.percent }}%</b>
-            </div>
-            <p class="hint">{{ rc.job.line }}</p>
-            <p class="hint">It runs in the background, after any new photos. Your own fixes are never changed.</p>
-            <div class="btns"><UiButton :title="rc.job.paused ? 'Resume' : 'Pause'" kind="secondary" :loading="busy === 'pause'" data-test="recheck-pause" @click="pause(!rc.job.paused)" /></div>
-          </div>
-        </UiSection>
-
-        <UiSection v-if="rc.job?.expert || rc.notice" title="Which photos are checked again">
           <div class="acts">
-            <p class="hint first">Animals the old model was less sure of than this are read again with the new one. Higher checks more photos and takes longer.</p>
-            <select v-model.number="below" class="pick" aria-label="Which photos are checked again" data-test="recheck-below" @change="look">
-              <option v-for="v in BELOW" :key="v" :value="v">{{ belowLabel(v) }}</option>
-            </select>
-            <p v-if="estimate" class="hint" aria-live="polite" data-test="recheck-estimate">{{ estimate }}</p>
-            <div class="btns"><UiButton title="Use this" kind="secondary" :disabled="below === rc.below" :loading="busy === 'below'" data-test="recheck-use" @click="useBelow" /></div>
+            <p v-if="labels.idle" class="warn" data-test="species-idle">{{ labels.idle }}</p>
+            <p v-if="labels.relabeling" class="hint" role="status" data-test="species-relabeling">Updating animal labels in the background…</p>
+            <input ref="picker" type="file" accept=".json,application/json" hidden tabindex="-1" data-test="species-file" @change="chosen" />
+            <div class="btns"><UiButton title="Install your own model" kind="secondary" icon="upload" :loading="busy === 'install'" data-test="species-install" @click="picker?.click()" /></div>
+            <p class="hint">A classifier.json you made with the export tools, for this server’s models. The one it replaces is kept, and your photos are labeled again with the new one. It stays on your server. You’re responsible for the model you install.</p>
           </div>
         </UiSection>
 
-        <UiSection v-if="rc.runs.length" title="What changed">
-          <div v-for="r in rc.runs" :key="r.job" class="acts run" data-test="recheck-run">
-            <p><b>{{ r.when }}</b></p>
-            <p>{{ runLine(r) }}</p>
-            <div v-if="asking === `undo:${r.job}`" class="ask">
-              <p>Put back the labels this check changed? Your own fixes stay as they are.</p>
-              <div class="btns">
-                <UiButton title="Put them back" kind="danger" :loading="busy === `undo:${r.job}`" data-test="recheck-undo-yes" @click="undo(r.job)" />
-                <UiButton title="Cancel" kind="ghost" @click="asking = ''" />
-              </div>
+        <div v-if="labels.otherPhotos" class="card" data-test="species-other">
+          <p>{{ labels.otherPhotos.toLocaleString('en-US') }} {{ labels.otherPhotos === 1 ? 'photo was' : 'photos were' }} labeled by a different species model than this server has. Install that model above to keep them the same, or relabel them all with this server’s model.</p>
+          <div v-if="asking === 'relabel'" class="ask">
+            <p>Relabel every one of them with this server’s model? Labels that came from the other model are replaced. Your own fixes stay.</p>
+            <div class="btns">
+              <UiButton title="Relabel them" :loading="busy === 'relabel'" data-test="species-relabel-yes" @click="relabel" />
+              <UiButton title="Cancel" kind="ghost" @click="asking = ''" />
             </div>
-            <div v-else class="btns">
-              <UiButton :title="lists[r.job] ? 'Hide them' : 'Show them'" kind="secondary" :loading="busy === `list:${r.job}`" data-test="recheck-show" @click="show(r.job)" />
-              <UiButton v-if="!r.undone" title="Undo this check" kind="ghost" data-test="recheck-undo" @click="asking = `undo:${r.job}`" />
-            </div>
-            <template v-if="lists[r.job]">
-              <ul class="changes" data-test="recheck-changes">
-                <li v-for="c in lists[r.job].items" :key="c.det">
-                  <img loading="lazy" alt="" :src="api.cropUrl(c.det)" />
-                  <span><s>{{ c.was }}</s> → <b>{{ c.now }}</b><small v-if="c.note">{{ c.note }}</small></span>
-                </li>
-              </ul>
-              <p v-if="!lists[r.job].items.length" class="hint">Nothing to show for this check.</p>
-              <p v-if="lists[r.job].total > lists[r.job].items.length" class="hint">Showing the newest {{ lists[r.job].items.length }} of {{ lists[r.job].total.toLocaleString('en-US') }}.</p>
-            </template>
           </div>
-        </UiSection>
-        <p v-if="!rc.job && !rc.notice && !rc.runs.length" class="lead" data-test="recheck-none">No photos are being checked again. That starts by itself when the species model changes.</p>
-      </template>
+          <div v-else class="btns"><UiButton title="Relabel with this server’s model" kind="secondary" data-test="species-relabel" @click="asking = 'relabel'" /></div>
+        </div>
+        <p v-if="rc && !rc.job && !rc.notice && !rc.runs.length" class="lead" data-test="recheck-none">No photos are being checked again. That starts by itself when the species model changes.</p>
+        <template #more>
+          <template v-if="rc">
+            <UiSection v-if="rc.job" title="Checking photos again">
+              <div class="acts" data-test="recheck-job">
+                <p><b>{{ rc.job.title }}</b></p>
+                <div class="prog">
+                  <div class="bar" role="progressbar" aria-label="Re-check progress" :aria-valuenow="rc.job.percent" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: `${rc.job.percent}%` }" /></div>
+                  <b class="pct">{{ rc.job.percent }}%</b>
+                </div>
+                <p class="hint">{{ rc.job.line }}</p>
+                <p class="hint">It runs in the background, after any new photos. Your own fixes are never changed.</p>
+                <div class="btns"><UiButton :title="rc.job.paused ? 'Resume' : 'Pause'" kind="secondary" :loading="busy === 'pause'" data-test="recheck-pause" @click="pause(!rc.job.paused)" /></div>
+              </div>
+            </UiSection>
+
+            <UiSection v-if="rc.job?.expert || rc.notice" title="Which photos are checked again">
+              <div class="acts">
+                <p class="hint first">Animals the old model was less sure of than this are read again with the new one. Higher checks more photos and takes longer.</p>
+                <select v-model.number="below" class="pick" aria-label="Which photos are checked again" data-test="recheck-below" @change="look">
+                  <option v-for="v in BELOW" :key="v" :value="v">{{ belowLabel(v) }}</option>
+                </select>
+                <p v-if="estimate" class="hint" aria-live="polite" data-test="recheck-estimate">{{ estimate }}</p>
+                <div class="btns"><UiButton title="Use this" kind="secondary" :disabled="below === rc.below" :loading="busy === 'below'" data-test="recheck-use" @click="useBelow" /></div>
+              </div>
+            </UiSection>
+
+            <UiSection v-if="rc.runs.length" title="What changed">
+              <div v-for="r in rc.runs" :key="r.job" class="acts run" data-test="recheck-run">
+                <p><b>{{ r.when }}</b></p>
+                <p>{{ runLine(r) }}</p>
+                <div v-if="asking === `undo:${r.job}`" class="ask">
+                  <p>Put back the labels this check changed? Your own fixes stay as they are.</p>
+                  <div class="btns">
+                    <UiButton title="Put them back" kind="danger" :loading="busy === `undo:${r.job}`" data-test="recheck-undo-yes" @click="undo(r.job)" />
+                    <UiButton title="Cancel" kind="ghost" @click="asking = ''" />
+                  </div>
+                </div>
+                <div v-else class="btns">
+                  <UiButton :title="lists[r.job] ? 'Hide them' : 'Show them'" kind="secondary" :loading="busy === `list:${r.job}`" data-test="recheck-show" @click="show(r.job)" />
+                  <UiButton v-if="!r.undone" title="Undo this check" kind="ghost" data-test="recheck-undo" @click="asking = `undo:${r.job}`" />
+                </div>
+                <template v-if="lists[r.job]">
+                  <ul class="changes" data-test="recheck-changes">
+                    <li v-for="c in lists[r.job].items" :key="c.det">
+                      <img loading="lazy" alt="" :src="api.cropUrl(c.det)" />
+                      <span><s>{{ c.was }}</s> → <b>{{ c.now }}</b><small v-if="c.note">{{ c.note }}</small></span>
+                    </li>
+                  </ul>
+                  <p v-if="!lists[r.job].items.length" class="hint">Nothing to show for this check.</p>
+                  <p v-if="lists[r.job].total > lists[r.job].items.length" class="hint">Showing the newest {{ lists[r.job].items.length }} of {{ lists[r.job].total.toLocaleString('en-US') }}.</p>
+                </template>
+              </div>
+            </UiSection>
+          </template>
+        </template>
+      </UiCols>
     </template>
   </AppPage>
 </template>

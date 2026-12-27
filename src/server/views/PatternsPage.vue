@@ -312,6 +312,12 @@ const empty = computed(() => !!pat.value && !pat.value.first && !pat.value.tiles
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+/* the server's wide pages: a third card to a row */
+@container page (min-width: 81.25em) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .card {
   background: var(--ch-card);
   border: 1px solid var(--ch-line);

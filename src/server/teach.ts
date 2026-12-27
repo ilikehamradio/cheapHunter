@@ -3,12 +3,14 @@
  * of), then train on the server. The crops come from this server and stay on it. Owner only.
  * Everything the server sends is treated as untrusted: wrong types and junk become safe defaults.
  */
-import { deleteJson, getJson, postJson } from '../lib/platform/http';
-import { authHeaders, COOKIE_SESSION } from '../lib/chf/transport';
+import { deleteJson, getImage, getJson, HttpError, postJson } from '../lib/platform/http';
+import { authHeaders, COOKIE_SESSION, keyHeaders } from '../lib/chf/transport';
+import { areaOf, type Area } from './teachPhoto';
 
 export const TEACH_ROUTES = [
   'GET /web/api/teach',
   'GET /web/api/teach/next',
+  'GET /web/api/teach/photo/{photo_id}',
   'GET /web/api/teach/crop/{det_id}',
   'POST /web/api/teach/label',
   'DELETE /web/api/teach/label/{det_id}',
@@ -26,7 +28,8 @@ export const nameOf = (k: string) => NAMES[k] ?? k.replace(/_/g, ' ').replace(/^
 /** The buttons, in order; the first two are the ones that matter most. */
 export const BUTTONS = ['buck', 'doe', 'fawn', 'deer', 'notdeer', 'none', 'skip'] as const;
 
-export type Crop = { id: number; guess: string; sure: number | null; camera: string; ts: string; label: string };
+/** photo: the photo it is in (0: an older server didn't say). */
+export type Crop = { id: number; photo: number; guess: string; sure: number | null; camera: string; ts: string; label: string };
 export type Teach = {
   counts: Record<string, number>;
   need: number;
@@ -82,12 +85,34 @@ export function normalizeCrops(raw: unknown): Crop[] {
     .slice(0, 50)
     .map((c: Record<string, any>) => ({
       id: c.det_id,
+      photo: count(c.photo_id),
       guess: text(c.guess, 40),
       sure: typeof c.guess_prob === 'number' && c.guess_prob >= 0 && c.guess_prob <= 1 ? Math.round(c.guess_prob * 100) : null,
       camera: text(c.camera, 80),
       ts: /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(text(c.ts)) ? text(c.ts).slice(0, 16) : '',
       label: KEY.test(text(c.label)) ? text(c.label) : '',
     }));
+}
+
+/**
+ * One photo's boxes. asked: the server had animals to ask about; boxes: the usable ones, with their place in the photo
+ * (none from an older server, which sends no places).
+ */
+export function normalizeBoxes(raw: unknown): { asked: boolean; boxes: { crop: Crop; box: Area; same: number[] }[] } {
+  const list = obj(raw).crops;
+  const by = new Map((Array.isArray(list) ? list : []).map((c: unknown) => [obj(c).det_id, obj(c)]));
+  const crops = normalizeCrops(raw);
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+  return {
+    asked: crops.length > 0,
+    boxes: crops
+      .map((crop) => {
+        const c = by.get(crop.id) ?? {};
+        const same = (Array.isArray(c.same) ? c.same : []).filter((x: unknown) => count(x));
+        return { crop, box: { x: num(c.x), y: num(c.y), w: num(c.w), h: num(c.h) }, same };
+      })
+      .filter(({ box: b }) => b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= 1.001 && b.y + b.h <= 1.001),
+  };
 }
 
 /** One line of advice under the counts. */
@@ -108,9 +133,9 @@ export const otherCounts = (t: Teach): string =>
     .join(', ');
 export const barWidth = (t: Teach, k: string) => Math.min(100, Math.round((100 * (t.counts[k] ?? 0)) / t.good));
 
-export type TeachHttp = { getJson: typeof getJson; postJson: typeof postJson; deleteJson: typeof deleteJson };
+export type TeachHttp = { getJson: typeof getJson; postJson: typeof postJson; deleteJson: typeof deleteJson; getImage: typeof getImage };
 
-export function createTeachClient(base: string, http: TeachHttp = { getJson, postJson, deleteJson }) {
+export function createTeachClient(base: string, http: TeachHttp = { getJson, postJson, deleteJson, getImage }) {
   const root = base.replace(/\/+$/, '') + '/web/api/teach';
   const opts = (timeoutMs = 30000) => ({ headers: authHeaders(COOKIE_SESSION), timeoutMs });
   const read = (raw: unknown) => {
@@ -119,9 +144,21 @@ export function createTeachClient(base: string, http: TeachHttp = { getJson, pos
     return t;
   };
   return {
-    cropUrl: (id: number) => `${root}/crop/${id}`,
+    /** The whole photo, large, with the animal outlined by the server (an older one sends its close-up). */
+    wholeUrl: (id: number) => `${root}/crop/${id}?view=photo`,
+    /**
+     * An animal's picture in memory. `clean`: every animal of its photo in view and no outline drawn (the page draws
+     * them); else the close-up, outlined by the server. An answer that isn't a picture is an error.
+     */
+    picture: async (id: number, clean: boolean) => {
+      const r = await http.getImage(`${root}/crop/${id}${clean ? '?view=all&outline=0' : ''}`, { headers: keyHeaders(COOKIE_SESSION), timeoutMs: 60000 });
+      if (!r.blob.size || !/^image\//.test(r.blob.type)) throw new HttpError(503, 'The answer wasn\u2019t a picture.');
+      return { blob: r.blob, area: areaOf(r.headers['x-chf-area']) };
+    },
+    boxes: async (photo: number) => normalizeBoxes(await http.getJson(`${root}/photo/${photo}`, opts())),
     get: async () => read(await http.getJson(root, opts())),
-    next: async () => normalizeCrops(await http.getJson(`${root}/next?limit=12`, opts())),
+    /** Photos to ask about, one animal of each; skip: photos done with, passed over or not opened on this visit. */
+    next: async (limit: number, skip: number[]) => normalizeCrops(await http.getJson(`${root}/next?limit=${limit}${skip.length ? `&skip_photos=${skip.slice(-500).join(',')}` : ''}`, opts())),
     label: async (id: number, label: string) => read(await http.postJson(`${root}/label`, { det_id: id, label }, opts())),
     unlabel: async (id: number) => read(await http.deleteJson(`${root}/label/${id}`, opts())),
     train: async () => read(await http.postJson(`${root}/train`, {}, opts(600000))),

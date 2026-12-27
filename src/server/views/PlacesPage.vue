@@ -11,6 +11,7 @@ import { computed, reactive, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import VisitForm from '../../components/VisitForm.vue';
@@ -335,225 +336,228 @@ async function deleteTrip(t: Trip) {
     <p v-if="error" class="err" role="alert" data-test="places-error">{{ error }}</p>
     <p v-if="note" class="ok" role="status" data-test="places-note">{{ note }}</p>
     <template v-if="props">
-      <UiSection title="Properties">
-        <template v-for="p in props" :key="p.id">
-          <UiRow :label="p.name" :sub="p.note || (p.cameras === 1 ? '1 camera' : `${p.cameras} cameras`)" :icon="p.spot ? 'map-marker-outline' : 'alert-outline'" :icon-color="p.spot ? undefined : 'var(--ch-accent)'" :data-test="`prop-${p.id}`" @click="editProperty(p)">
-            <template #right>
-              <span v-if="busyRow.has(`p:${p.id}`)" class="spin small" role="status" aria-label="Saving" />
-              <span class="val" :class="{ warn: propertyValue(p).warn }">{{ propertyValue(p).text }}</span>
-            </template>
-          </UiRow>
-          <form v-if="editing === `p:${p.id}`" class="form" :data-test="`prop-form-${p.id}`" @submit.prevent="saveProperty(p)">
-            <label class="q"><span class="lab">Name</span><input v-model="pf.name" class="ch-input" maxlength="80" data-test="prop-name" /></label>
-            <label class="q"><span class="lab">Note <span class="dim">(optional)</span></span><input v-model="pf.note" class="ch-input" maxlength="500" data-test="prop-note" /><span class="hint tight block">Your own notes only: don’t enter landowners’ names, addresses or other details about people.</span></label>
+      <UiCols>
+        <UiSection title="Properties">
+          <template v-for="p in props" :key="p.id">
+            <UiRow :label="p.name" :sub="p.note || (p.cameras === 1 ? '1 camera' : `${p.cameras} cameras`)" :icon="p.spot ? 'map-marker-outline' : 'alert-outline'" :icon-color="p.spot ? undefined : 'var(--ch-accent)'" :data-test="`prop-${p.id}`" @click="editProperty(p)">
+              <template #right>
+                <span v-if="busyRow.has(`p:${p.id}`)" class="spin small" role="status" aria-label="Saving" />
+                <span class="val" :class="{ warn: propertyValue(p).warn }">{{ propertyValue(p).text }}</span>
+              </template>
+            </UiRow>
+            <form v-if="editing === `p:${p.id}`" class="form" :data-test="`prop-form-${p.id}`" @submit.prevent="saveProperty(p)">
+              <label class="q"><span class="lab">Name</span><input v-model="pf.name" class="ch-input" maxlength="80" data-test="prop-name" /></label>
+              <label class="q"><span class="lab">Note <span class="dim">(optional)</span></span><input v-model="pf.note" class="ch-input" maxlength="500" data-test="prop-note" /><span class="hint tight block">Your own notes only: don’t enter landowners’ names, addresses or other details about people.</span></label>
+              <div class="q">
+                <label class="lab" :for="`spot-${p.id}`">Location</label>
+                <div class="line">
+                  <input :id="`spot-${p.id}`" v-model="pf.spot" class="ch-input" inputmode="text" placeholder="33.30, -108.45" data-test="prop-spot" />
+                  <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
+                </div>
+                <p class="hint">{{ SPOT_HINT }}</p>
+              </div>
+              <div class="q">
+                <div class="pair">
+                  <div class="pair-text">
+                    <div class="lab">Rut peak</div>
+                    <div class="hint tight" data-test="prop-rut-words">{{ rutWords(p) }}</div>
+                  </div>
+                  <div class="md">
+                    <select aria-label="Month of the rut peak" :value="pf.month" data-test="prop-rut-month" @change="pickMonth(Number(($event.target as HTMLSelectElement).value))">
+                      <option :value="0">None</option>
+                      <option v-for="(m, i) in MONTHS" :key="m" :value="i + 1">{{ m.slice(0, 3) }}</option>
+                    </select>
+                    <select aria-label="Day of the rut peak" :value="pf.day" :disabled="!pf.month" data-test="prop-rut-day" @change="pf.day = Number(($event.target as HTMLSelectElement).value)">
+                      <option v-if="!pf.month" :value="0">Day</option>
+                      <option v-for="d in daysIn(pf.month)" :key="d" :value="d">{{ d }}</option>
+                    </select>
+                  </div>
+                </div>
+                <p v-if="p.rut.advice" class="hint">{{ p.rut.advice }}</p>
+                <button v-if="p.rut.typical && rutPicked !== p.rut.typical" class="link" type="button" data-test="prop-rut-typical" @click="typical(p)">Use the typical date ({{ mdText(p.rut.typical) }})</button>
+                <p class="hint">The rut date is an estimate. Check your state’s regulations for season dates.</p>
+              </div>
+              <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
+              <div class="btns">
+                <UiButton title="Save" :loading="saving" data-test="prop-save" />
+                <UiButton title="Cancel" kind="ghost" type="button" data-test="prop-cancel" @click="close" />
+                <span class="grow" />
+                <UiButton v-if="!p.keep" title="Delete" kind="ghost" icon="trash-can-outline" type="button" data-test="prop-delete" @click="deleteProperty(p)" />
+              </div>
+              <p v-if="p.keep" class="hint" data-test="prop-keep">Can’t be deleted: {{ p.keep }}</p>
+            </form>
+          </template>
+          <form v-if="editing === 'new'" class="form" data-test="prop-new-form" @submit.prevent="addProperty">
+            <label class="q"><span class="lab">Name</span><input v-model="pf.name" class="ch-input" maxlength="80" placeholder="River farm" data-test="prop-name" /></label>
             <div class="q">
-              <label class="lab" :for="`spot-${p.id}`">Location</label>
+              <label class="lab" for="spot-new">Location</label>
               <div class="line">
-                <input :id="`spot-${p.id}`" v-model="pf.spot" class="ch-input" inputmode="text" placeholder="33.30, -108.45" data-test="prop-spot" />
+                <input id="spot-new" v-model="pf.spot" class="ch-input" placeholder="33.30, -108.45" data-test="prop-spot" />
                 <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
               </div>
-              <p class="hint">{{ SPOT_HINT }}</p>
+              <p class="hint">{{ SPOT_HINT }} Sunrise, sunset, the weather and the typical rut date come from it.</p>
             </div>
-            <div class="q">
-              <div class="pair">
-                <div class="pair-text">
-                  <div class="lab">Rut peak</div>
-                  <div class="hint tight" data-test="prop-rut-words">{{ rutWords(p) }}</div>
-                </div>
-                <div class="md">
-                  <select aria-label="Month of the rut peak" :value="pf.month" data-test="prop-rut-month" @change="pickMonth(Number(($event.target as HTMLSelectElement).value))">
-                    <option :value="0">None</option>
-                    <option v-for="(m, i) in MONTHS" :key="m" :value="i + 1">{{ m.slice(0, 3) }}</option>
-                  </select>
-                  <select aria-label="Day of the rut peak" :value="pf.day" :disabled="!pf.month" data-test="prop-rut-day" @change="pf.day = Number(($event.target as HTMLSelectElement).value)">
-                    <option v-if="!pf.month" :value="0">Day</option>
-                    <option v-for="d in daysIn(pf.month)" :key="d" :value="d">{{ d }}</option>
-                  </select>
-                </div>
-              </div>
-              <p v-if="p.rut.advice" class="hint">{{ p.rut.advice }}</p>
-              <button v-if="p.rut.typical && rutPicked !== p.rut.typical" class="link" type="button" data-test="prop-rut-typical" @click="typical(p)">Use the typical date ({{ mdText(p.rut.typical) }})</button>
-              <p class="hint">The rut date is an estimate. Check your state’s regulations for season dates.</p>
-            </div>
+            <p class="hint">A property is only your own label, note and location. Don’t enter landowners’ names, addresses or other details about people.</p>
             <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
             <div class="btns">
-              <UiButton title="Save" :loading="saving" data-test="prop-save" />
-              <UiButton title="Cancel" kind="ghost" type="button" data-test="prop-cancel" @click="close" />
-              <span class="grow" />
-              <UiButton v-if="!p.keep" title="Delete" kind="ghost" icon="trash-can-outline" type="button" data-test="prop-delete" @click="deleteProperty(p)" />
-            </div>
-            <p v-if="p.keep" class="hint" data-test="prop-keep">Can’t be deleted: {{ p.keep }}</p>
-          </form>
-        </template>
-        <form v-if="editing === 'new'" class="form" data-test="prop-new-form" @submit.prevent="addProperty">
-          <label class="q"><span class="lab">Name</span><input v-model="pf.name" class="ch-input" maxlength="80" placeholder="River farm" data-test="prop-name" /></label>
-          <div class="q">
-            <label class="lab" for="spot-new">Location</label>
-            <div class="line">
-              <input id="spot-new" v-model="pf.spot" class="ch-input" placeholder="33.30, -108.45" data-test="prop-spot" />
-              <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
-            </div>
-            <p class="hint">{{ SPOT_HINT }} Sunrise, sunset, the weather and the typical rut date come from it.</p>
-          </div>
-          <p class="hint">A property is only your own label, note and location. Don’t enter landowners’ names, addresses or other details about people.</p>
-          <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
-          <div class="btns">
-            <UiButton title="Add" :loading="saving" data-test="prop-add-save" />
-            <UiButton title="Cancel" kind="ghost" type="button" @click="close" />
-          </div>
-        </form>
-        <UiRow v-else label="Add a property" icon="plus" data-test="prop-add" @click="newProperty" />
-      </UiSection>
-
-      <UiSection title="Cameras">
-        <template v-for="c in cams" :key="c.id">
-          <UiRow :label="c.name" :sub="camSub(c)" icon="cctv" :data-test="`cam-${c.id}`" @click="editCamera(c)">
-            <template #right>
-              <span v-if="busyRow.has(`c:${c.id}`)" class="spin small" role="status" aria-label="Saving" />
-              <span class="val">{{ c.isDefault ? 'Default' : '' }}{{ c.isDefault && propName(c.propertyId) ? ' · ' : '' }}{{ propName(c.propertyId) }}</span>
-            </template>
-          </UiRow>
-          <div v-if="copies[c.id] && copying !== c.id && editing !== `c:${c.id}`" class="copyline" :data-test="`cam-copies-${c.id}`">
-            <span>{{ plural(copies[c.id].copies, 'file is a copy', 'files are copies') }} of a photo counted already.</span>
-            <UiButton v-if="copies[c.id].deletable" title="Delete copies…" kind="secondary" data-test="cam-copies-open" @click="copying = c.id" />
-            <span v-else class="hint tight">The server can only read that storage, so it can’t delete them.</span>
-          </div>
-          <CopiesPanel v-if="copying === c.id" :camera="c.id" :name="c.name" :api="tools" @close="closeCopies" />
-          <form v-if="editing === `c:${c.id}`" class="form" :data-test="`cam-form-${c.id}`" @submit.prevent="saveCamera(c)">
-            <label class="q"><span class="lab">Name</span><input v-model="cf.name" class="ch-input" maxlength="80" data-test="cam-name" /></label>
-            <label class="q"><span class="lab">Note <span class="dim">(optional)</span></span><input v-model="cf.note" class="ch-input" maxlength="500" data-test="cam-note" /></label>
-            <label v-if="props.length > 1" class="q pair">
-              <span class="lab pair-text">Property</span>
-              <select v-model.number="cf.propertyId" data-test="cam-property">
-                <option v-for="p in props" :key="p.id" :value="p.id">{{ p.name }}</option>
-              </select>
-            </label>
-            <label class="q pair">
-              <span class="pair-text"><span class="lab">Its clock</span><span class="hint tight block">Most cameras follow daylight saving.</span></span>
-              <select v-model="cf.clock" data-test="cam-clock">
-                <option v-for="k in CLOCKS" :key="k.value" :value="k.value">{{ k.label }}</option>
-              </select>
-            </label>
-            <label class="q pair">
-              <span class="pair-text"><span class="lab">Photo times wrong?</span><span class="hint tight block">If its clock was set wrong: a photo says 6:00 but it was 7:00, add 1 hour.</span></span>
-              <select v-model="cf.offset" data-test="cam-offset">
-                <option v-for="o in offsetChoices(c.offset)" :key="o.value" :value="o.value">{{ o.label }}</option>
-              </select>
-            </label>
-            <label class="ck" data-test="cam-default-row"><input v-model="cf.isDefault" type="checkbox" data-test="cam-default" /> <span><b>Default camera</b><br /><span class="hint tight">Use this camera for new uploads.</span></span></label>
-            <div class="q">
-              <label class="lab" :for="`cspot-${c.id}`">Where it is <span class="dim">(optional)</span></label>
-              <div class="line">
-                <input :id="`cspot-${c.id}`" v-model="cf.spot" class="ch-input" placeholder="33.30, -108.45" data-test="cam-spot" />
-                <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="cam-locate" @click="useMyLocation(true)" />
-              </div>
-              <p class="hint">Paste “latitude, longitude” from a maps app, or stand at the camera and tap Use mine. It stays on your server.</p>
-            </div>
-            <div class="facing">
-              <FacingCompass :facing="cf.facing" :fov="cf.fov" />
-              <div class="facing-picks">
-                <label class="q stack">
-                  <span class="lab">It faces</span>
-                  <select v-model="cf.facing" data-test="cam-facing">
-                    <option :value="null">Not set</option>
-                    <option v-for="d in withOwn(DIRECTIONS, c.facing)" :key="d.value" :value="d.value">{{ d.label }}</option>
-                  </select>
-                </label>
-                <label class="q stack">
-                  <span class="lab">How wide it sees</span>
-                  <select v-model="cf.fov" data-test="cam-fov">
-                    <option :value="null">Not set</option>
-                    <option v-for="w in withOwn(WIDTHS, c.fov)" :key="w.value" :value="w.value">{{ w.label }}</option>
-                  </select>
-                </label>
-                <label class="q stack">
-                  <span class="lab">How far it sees</span>
-                  <select v-model="cf.range" data-test="cam-range">
-                    <option :value="null">Usual ({{ USUAL_RANGE }} m)</option>
-                    <option v-for="r in withOwn(RANGES, c.range, (m) => `${m} m`)" :key="r.value" :value="r.value">{{ r.label }}</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-            <SameSpot v-if="cams.length > 1" v-model:view="cf.view" v-model:mates="cf.mates" :name="c.id" :others="cams.filter((x) => x.id !== c.id).map((x) => ({ id: x.id, name: x.name, sub: (props?.length ?? 0) > 1 && x.propertyId !== c.propertyId ? propName(x.propertyId) : '' }))" />
-            <p class="hint" data-test="cam-facing-words">{{ facingWords(cf.facing, cf.fov) }}. All three are optional. Most trail cameras see about 40 to 60 degrees wide.</p>
-            <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
-            <div class="btns">
-              <UiButton title="Save" :loading="saving" data-test="cam-save" />
+              <UiButton title="Add" :loading="saving" data-test="prop-add-save" />
               <UiButton title="Cancel" kind="ghost" type="button" @click="close" />
             </div>
           </form>
-        </template>
-        <p v-if="!cams.length" class="none" data-test="cams-none">No cameras yet. They show up here when their first photos arrive.</p>
-      </UiSection>
+          <UiRow v-else label="Add a property" icon="plus" data-test="prop-add" @click="newProperty" />
+        </UiSection>
 
-      <UiSection title="Trips to your cameras">
-        <div v-if="editing === 'trip'" class="form" data-test="trip-form">
-          <VisitForm :properties="formProps" :cameras="formCams" picked="all" :saving="saving" taken-down @save="saveTrip" @cancel="close" />
-          <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
-        </div>
-        <UiRow v-else label="I was at a camera" sub="Pulled a card, filled a feeder, took a camera down" icon="plus" data-test="trip-add" @click="start('trip')" />
-        <div v-for="t in shownTrips" :key="t.id" class="trip" :data-test="`trip-${t.id}`">
-          <div class="trip-body">
-            <div class="trip-top">{{ tripWhere(t) }}</div>
-            <div class="trip-sub">{{ tripWhat(t) || 'A trip' }}</div>
-          </div>
-          <div class="val">{{ day(t.ts) }}</div>
-          <button class="rm" type="button" :aria-label="`Delete the trip on ${day(t.ts)}`" :data-test="`trip-delete-${t.id}`" @click="deleteTrip(t)">Delete</button>
-        </div>
-        <p v-if="trips.length > shownTrips.length" class="none">Showing the newest 20 of {{ trips.length }}.</p>
-      </UiSection>
-
-      <UiSection title="Feeder">
-        <template v-for="p in props" :key="p.id">
-          <UiRow :label="props.length > 1 ? p.name : 'Automatic feeder'" :sub="feeders.get(p.id)?.enabled && feeders.get(p.id)?.since ? `Since ${feeders.get(p.id)?.since}` : undefined" icon="history" :data-test="`feeder-${p.id}`" @click="editFeeder(p)">
-            <template #right>
-              <span v-if="busyRow.has(`f:${p.id}`)" class="spin small" role="status" aria-label="Saving" />
-              <span class="val">{{ feeders.has(p.id) ? feederLine(feeders.get(p.id)) : '…' }}</span>
-            </template>
-          </UiRow>
-          <form v-if="editing === `f:${p.id}`" class="form" :data-test="`feeder-form-${p.id}`" @submit.prevent="saveFeeder(p)">
-            <SettingRow label="Automatic feeder in use" sub="Its drop times show in the Season log, on each day of the calendar." tappable class="flush" data-test="feeder-on" @tap="ff.enabled = !ff.enabled">
-              <UiSwitch :model-value="ff.enabled" label="Automatic feeder in use" @update:model-value="(on) => (ff.enabled = on)" />
-            </SettingRow>
-            <template v-if="ff.enabled">
-              <label class="q pair">
-                <span class="lab pair-text">In use since <span class="dim">(optional)</span></span>
-                <input v-model="ff.since" type="date" class="ch-input date" data-test="feeder-since" />
-              </label>
-              <div class="q">
-                <span class="lab">When it feeds</span>
-                <div v-if="ff.times.length" class="chips" data-test="feeder-times">
-                  <button v-for="t in ff.times" :key="t" type="button" class="chip" :aria-label="`Remove ${clockText(t)}`" @click="ff.times = ff.times.filter((x) => x !== t)">{{ clockText(t) }} <span aria-hidden="true">✕</span></button>
-                </div>
-                <div class="line">
-                  <input v-model="ff.adding" type="time" class="ch-input" aria-label="New feeding time" data-test="feeder-time" />
-                  <UiButton title="Add" kind="secondary" icon="plus" type="button" data-test="feeder-add" @click="addTime" />
-                </div>
-              </div>
-              <label class="q pair">
-                <span class="lab pair-text">How long it spins</span>
-                <select v-model="ff.seconds" data-test="feeder-seconds">
-                  <option :value="null">Not set</option>
-                  <option v-for="s in spinChoices(feeders.get(p.id)?.seconds ?? null)" :key="s.value" :value="s.value">{{ s.label }}</option>
+        <UiSection title="Cameras">
+          <template v-for="c in cams" :key="c.id">
+            <UiRow :label="c.name" :sub="camSub(c)" icon="cctv" :data-test="`cam-${c.id}`" @click="editCamera(c)">
+              <template #right>
+                <span v-if="busyRow.has(`c:${c.id}`)" class="spin small" role="status" aria-label="Saving" />
+                <span class="val">{{ c.isDefault ? 'Default' : '' }}{{ c.isDefault && propName(c.propertyId) ? ' · ' : '' }}{{ propName(c.propertyId) }}</span>
+              </template>
+            </UiRow>
+            <div v-if="copies[c.id] && copying !== c.id && editing !== `c:${c.id}`" class="copyline" :data-test="`cam-copies-${c.id}`">
+              <span>{{ plural(copies[c.id].copies, 'file is a copy', 'files are copies') }} of a photo counted already.</span>
+              <UiButton v-if="copies[c.id].deletable" title="Delete copies…" kind="secondary" data-test="cam-copies-open" @click="copying = c.id" />
+              <span v-else class="hint tight">The server can only read that storage, so it can’t delete them.</span>
+            </div>
+            <CopiesPanel v-if="copying === c.id" :camera="c.id" :name="c.name" :api="tools" @close="closeCopies" />
+            <form v-if="editing === `c:${c.id}`" class="form" :data-test="`cam-form-${c.id}`" @submit.prevent="saveCamera(c)">
+              <label class="q"><span class="lab">Name</span><input v-model="cf.name" class="ch-input" maxlength="80" data-test="cam-name" /></label>
+              <label class="q"><span class="lab">Note <span class="dim">(optional)</span></span><input v-model="cf.note" class="ch-input" maxlength="500" data-test="cam-note" /></label>
+              <label v-if="props.length > 1" class="q pair">
+                <span class="lab pair-text">Property</span>
+                <select v-model.number="cf.propertyId" data-test="cam-property">
+                  <option v-for="p in props" :key="p.id" :value="p.id">{{ p.name }}</option>
                 </select>
               </label>
-            </template>
-            <p class="hint">Record keeping only: check your state’s baiting rules.</p>
-            <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
-            <div class="btns">
-              <UiButton title="Save" :loading="saving" data-test="feeder-save" />
-              <UiButton title="Cancel" kind="ghost" type="button" @click="close" />
+              <label class="q pair">
+                <span class="pair-text"><span class="lab">Its clock</span><span class="hint tight block">Most cameras follow daylight saving.</span></span>
+                <select v-model="cf.clock" data-test="cam-clock">
+                  <option v-for="k in CLOCKS" :key="k.value" :value="k.value">{{ k.label }}</option>
+                </select>
+              </label>
+              <label class="q pair">
+                <span class="pair-text"><span class="lab">Photo times wrong?</span><span class="hint tight block">If its clock was set wrong: a photo says 6:00 but it was 7:00, add 1 hour.</span></span>
+                <select v-model="cf.offset" data-test="cam-offset">
+                  <option v-for="o in offsetChoices(c.offset)" :key="o.value" :value="o.value">{{ o.label }}</option>
+                </select>
+              </label>
+              <label class="ck" data-test="cam-default-row"><input v-model="cf.isDefault" type="checkbox" data-test="cam-default" /> <span><b>Default camera</b><br /><span class="hint tight">Use this camera for new uploads.</span></span></label>
+              <div class="q">
+                <label class="lab" :for="`cspot-${c.id}`">Where it is <span class="dim">(optional)</span></label>
+                <div class="line">
+                  <input :id="`cspot-${c.id}`" v-model="cf.spot" class="ch-input" placeholder="33.30, -108.45" data-test="cam-spot" />
+                  <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="cam-locate" @click="useMyLocation(true)" />
+                </div>
+                <p class="hint">Paste “latitude, longitude” from a maps app, or stand at the camera and tap Use mine. It stays on your server.</p>
+              </div>
+              <div class="facing">
+                <FacingCompass :facing="cf.facing" :fov="cf.fov" />
+                <div class="facing-picks">
+                  <label class="q stack">
+                    <span class="lab">It faces</span>
+                    <select v-model="cf.facing" data-test="cam-facing">
+                      <option :value="null">Not set</option>
+                      <option v-for="d in withOwn(DIRECTIONS, c.facing)" :key="d.value" :value="d.value">{{ d.label }}</option>
+                    </select>
+                  </label>
+                  <label class="q stack">
+                    <span class="lab">How wide it sees</span>
+                    <select v-model="cf.fov" data-test="cam-fov">
+                      <option :value="null">Not set</option>
+                      <option v-for="w in withOwn(WIDTHS, c.fov)" :key="w.value" :value="w.value">{{ w.label }}</option>
+                    </select>
+                  </label>
+                  <label class="q stack">
+                    <span class="lab">How far it sees</span>
+                    <select v-model="cf.range" data-test="cam-range">
+                      <option :value="null">Usual ({{ USUAL_RANGE }} m)</option>
+                      <option v-for="r in withOwn(RANGES, c.range, (m) => `${m} m`)" :key="r.value" :value="r.value">{{ r.label }}</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <SameSpot v-if="cams.length > 1" v-model:view="cf.view" v-model:mates="cf.mates" :name="c.id" :others="cams.filter((x) => x.id !== c.id).map((x) => ({ id: x.id, name: x.name, sub: (props?.length ?? 0) > 1 && x.propertyId !== c.propertyId ? propName(x.propertyId) : '' }))" />
+              <p class="hint" data-test="cam-facing-words">{{ facingWords(cf.facing, cf.fov) }}. All three are optional. Most trail cameras see about 40 to 60 degrees wide.</p>
+              <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
+              <div class="btns">
+                <UiButton title="Save" :loading="saving" data-test="cam-save" />
+                <UiButton title="Cancel" kind="ghost" type="button" @click="close" />
+              </div>
+            </form>
+          </template>
+          <p v-if="!cams.length" class="none" data-test="cams-none">No cameras yet. They show up here when their first photos arrive.</p>
+        </UiSection>
+        <template #more>
+          <UiSection title="Trips to your cameras">
+            <div v-if="editing === 'trip'" class="form" data-test="trip-form">
+              <VisitForm :properties="formProps" :cameras="formCams" picked="all" :saving="saving" taken-down @save="saveTrip" @cancel="close" />
+              <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
             </div>
-          </form>
+            <UiRow v-else label="I was at a camera" sub="Pulled a card, filled a feeder, took a camera down" icon="plus" data-test="trip-add" @click="start('trip')" />
+            <div v-for="t in shownTrips" :key="t.id" class="trip" :data-test="`trip-${t.id}`">
+              <div class="trip-body">
+                <div class="trip-top">{{ tripWhere(t) }}</div>
+                <div class="trip-sub">{{ tripWhat(t) || 'A trip' }}</div>
+              </div>
+              <div class="val">{{ day(t.ts) }}</div>
+              <button class="rm" type="button" :aria-label="`Delete the trip on ${day(t.ts)}`" :data-test="`trip-delete-${t.id}`" @click="deleteTrip(t)">Delete</button>
+            </div>
+            <p v-if="trips.length > shownTrips.length" class="none">Showing the newest 20 of {{ trips.length }}.</p>
+          </UiSection>
+
+          <UiSection title="Feeder">
+            <template v-for="p in props" :key="p.id">
+              <UiRow :label="props.length > 1 ? p.name : 'Automatic feeder'" :sub="feeders.get(p.id)?.enabled && feeders.get(p.id)?.since ? `Since ${feeders.get(p.id)?.since}` : undefined" icon="history" :data-test="`feeder-${p.id}`" @click="editFeeder(p)">
+                <template #right>
+                  <span v-if="busyRow.has(`f:${p.id}`)" class="spin small" role="status" aria-label="Saving" />
+                  <span class="val">{{ feeders.has(p.id) ? feederLine(feeders.get(p.id)) : '…' }}</span>
+                </template>
+              </UiRow>
+              <form v-if="editing === `f:${p.id}`" class="form" :data-test="`feeder-form-${p.id}`" @submit.prevent="saveFeeder(p)">
+                <SettingRow label="Automatic feeder in use" sub="Its drop times show in the Season log, on each day of the calendar." tappable class="flush" data-test="feeder-on" @tap="ff.enabled = !ff.enabled">
+                  <UiSwitch :model-value="ff.enabled" label="Automatic feeder in use" @update:model-value="(on) => (ff.enabled = on)" />
+                </SettingRow>
+                <template v-if="ff.enabled">
+                  <label class="q pair">
+                    <span class="lab pair-text">In use since <span class="dim">(optional)</span></span>
+                    <input v-model="ff.since" type="date" class="ch-input date" data-test="feeder-since" />
+                  </label>
+                  <div class="q">
+                    <span class="lab">When it feeds</span>
+                    <div v-if="ff.times.length" class="chips" data-test="feeder-times">
+                      <button v-for="t in ff.times" :key="t" type="button" class="chip" :aria-label="`Remove ${clockText(t)}`" @click="ff.times = ff.times.filter((x) => x !== t)">{{ clockText(t) }} <span aria-hidden="true">✕</span></button>
+                    </div>
+                    <div class="line">
+                      <input v-model="ff.adding" type="time" class="ch-input" aria-label="New feeding time" data-test="feeder-time" />
+                      <UiButton title="Add" kind="secondary" icon="plus" type="button" data-test="feeder-add" @click="addTime" />
+                    </div>
+                  </div>
+                  <label class="q pair">
+                    <span class="lab pair-text">How long it spins</span>
+                    <select v-model="ff.seconds" data-test="feeder-seconds">
+                      <option :value="null">Not set</option>
+                      <option v-for="s in spinChoices(feeders.get(p.id)?.seconds ?? null)" :key="s.value" :value="s.value">{{ s.label }}</option>
+                    </select>
+                  </label>
+                </template>
+                <p class="hint">Record keeping only: check your state’s baiting rules.</p>
+                <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
+                <div class="btns">
+                  <UiButton title="Save" :loading="saving" data-test="feeder-save" />
+                  <UiButton title="Cancel" kind="ghost" type="button" @click="close" />
+                </div>
+              </form>
+            </template>
+          </UiSection>
+
+          <UiSection v-if="views?.lines.length" title="Cameras that count as one">
+            <p v-for="l in views.lines" :key="l" class="none" data-test="views-line">{{ l }}.</p>
+          </UiSection>
+
+          <ThingsList ref="things" :api="tools" />
         </template>
-      </UiSection>
-
-      <UiSection v-if="views?.lines.length" title="Cameras that count as one">
-        <p v-for="l in views.lines" :key="l" class="none" data-test="views-line">{{ l }}.</p>
-      </UiSection>
-
-      <ThingsList ref="things" :api="tools" />
+      </UiCols>
 
     </template>
   </AppPage>

@@ -10,7 +10,8 @@ import { forecastServer } from '../lib/forecastServer';
 import ShellNav from './ShellNav.vue';
 
 const route = useRoute();
-const side = computed(() => !!forecastServer.pairing && !route.meta.open);
+// `menu`: open to anyone, with the menu for a signed-in browser (the how-tos)
+const side = computed(() => !!forecastServer.pairing && (!route.meta.open || !!route.meta.menu));
 </script>
 
 <template>

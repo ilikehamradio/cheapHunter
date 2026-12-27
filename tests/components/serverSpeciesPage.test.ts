@@ -146,7 +146,7 @@ describe('Species model and re-check', () => {
     expect(list.findAll('li')).toHaveLength(2);
     expect(list.text()).toContain('Raccoon (41% sure) → Opossum (90% sure)');
     expect(list.text()).toContain('You fixed it since');
-    expect(list.find('img').attributes('src')).toMatch(/\/web\/api\/teach\/crop\/11$/);
+    expect(list.find('img').attributes('src')).toMatch(/\/web\/api\/teach\/crop\/11\?view=small$/);
     expect(w.text()).toContain('Showing the newest 2 of 9.');
     await t(w, 'recheck-undo').trigger('click');
     expect(of('POST', '/recheck/undo')).toHaveLength(0);

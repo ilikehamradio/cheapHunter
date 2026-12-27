@@ -7,6 +7,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
+import UiCols from '../components/ui/UiCols.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
 import { useImportWatcher } from '../composables/importWatch';
@@ -103,101 +104,104 @@ async function cancel() {
         <div v-if="state.phase === 'offline'" class="banner bad" data-test="offline">{{ state.error }}</div>
         <div v-if="state.phase === 'loading' && !storage" class="loading"><span class="spinner" /> Asking your server…</div>
 
-        <UiSection>
-          <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="push('/forecast/upload')" />
-        </UiSection>
+        <UiCols>
+          <UiSection>
+            <UiRow icon="upload" label="Upload photos" sub="Send trail-camera photos from this phone to your server" data-test="upload-row" @click="push('/forecast/upload')" />
+          </UiSection>
 
-        <UiSection title="Copying now">
-          <template #right>
-            <span v-if="state.phase === 'live'" class="live" data-test="live"><span class="dot" /> Live</span>
-            <span v-else-if="state.phase === 'polling'" class="live muted">Updates every few seconds</span>
+          <UiSection title="Copying now">
+            <template #right>
+              <span v-if="state.phase === 'live'" class="live" data-test="live"><span class="dot" /> Live</span>
+              <span v-else-if="state.phase === 'polling'" class="live muted">Updates every few seconds</span>
+            </template>
+            <div v-if="active" class="pad transfer" data-test="active">
+              <div class="state">{{ stateText(active) }}</div>
+              <div class="muted small">{{ source(active) }}</div>
+              <div class="bar" role="progressbar" :aria-valuenow="activeShare === null ? undefined : Math.floor(activeShare * 100)" aria-valuemin="0" aria-valuemax="100">
+                <div class="fill" :class="{ unknown: activeShare === null }" :style="{ width: activeShare === null ? '30%' : `${activeShare * 100}%` }" />
+              </div>
+              <div class="numbers">
+                <span>{{ filesText(active) }}</span>
+                <span v-if="percent(active)">{{ percent(active) }}</span>
+              </div>
+              <div v-if="active.bytes_total" class="muted small">{{ fmtBytes(active.bytes_done) }} of {{ fmtBytes(active.bytes_total) }}</div>
+              <div v-if="speedText(active)" class="muted small" data-test="speed">{{ speedText(active) }}</div>
+              <p v-if="active.source === 'sd'" class="muted small">Leave the card in until it says it's safe to remove.</p>
+              <UiButton v-if="canCancel(active)" title="Stop copying" kind="secondary" icon="cancel" :loading="canceling" @click="cancel" />
+            </div>
+            <div v-else-if="state.phase === 'offline'" class="pad muted small" data-test="idle-unknown">
+              Can't check copies until the server is back.
+            </div>
+            <div v-else-if="state.phase !== 'loading' || storage" class="pad muted small" data-test="idle">
+              Nothing copying right now. Plug a camera's SD card into the server, or send photos to its SFTP inbox.
+            </div>
+          </UiSection>
+
+          <UiSection v-if="state.recent.length" title="Recent copies">
+            <UiRow
+              v-for="i in state.recent"
+              :key="i.id"
+              :icon="i.state === 'failed' ? 'alert-outline' : i.state === 'done' ? 'check' : 'cancel'"
+              :icon-color="i.state === 'failed' ? 'var(--ch-danger)' : undefined"
+              :label="stateText(i)"
+              :sub="recentSub(i)"
+            />
+          </UiSection>
+          <template #more>
+            <template v-if="storage">
+              <UiSection title="Drive">
+                <template v-if="drive?.present">
+                  <UiRow icon="harddisk" :label="drive.label ?? 'External drive'" :value="drive.fs ?? undefined" />
+                  <div v-if="used !== null" class="pad">
+                    <div class="bar" role="meter" aria-label="Drive space used" :aria-valuenow="Math.round(used * 100)" aria-valuemin="0" aria-valuemax="100">
+                      <div class="fill" :class="{ low: drive.low_space }" :style="{ width: `${used * 100}%` }" />
+                    </div>
+                    <div class="numbers">
+                      <span>{{ fmtBytes(drive.free_bytes) }} free</span>
+                      <span class="muted">of {{ fmtBytes(drive.total_bytes) }}</span>
+                    </div>
+                  </div>
+                  <div v-if="drive.low_space" class="banner warn inset" data-test="low-space">
+                    The drive is almost full. New photos may not fit: free up space on it, or plug in a bigger one.
+                  </div>
+                </template>
+                <UiRow v-else icon="harddisk" label="No drive plugged in" sub="Plug a USB flash drive or hard drive into the server to keep photos on it." />
+              </UiSection>
+
+              <UiSection title="SFTP inbox">
+                <UiRow icon="folder-network-outline" label="Inbox" :value="sftp?.enabled ? 'On' : 'Off'" :sub="sftp?.enabled ? 'Copy photos to the server from a phone or computer with an SFTP app.' : 'A folder on the server you can copy photos into over the network with an SFTP (file transfer) app. Turn it on in the server\'s web control panel.'" />
+                <template v-if="sftp?.enabled">
+                  <UiRow v-if="host" label="Address" :value="host" selectable>
+                    <template #right><button class="copy" aria-label="Copy the address" @click="copy('Address', host)"><MdiIcon name="content-copy" :size="18" /></button></template>
+                  </UiRow>
+                  <UiRow label="Port" :value="sftp.port" selectable>
+                    <template #right><button class="copy" aria-label="Copy the port" @click="copy('Port', sftp.port)"><MdiIcon name="content-copy" :size="18" /></button></template>
+                  </UiRow>
+                  <UiRow v-if="sftp.user" label="User" :value="sftp.user" selectable>
+                    <template #right><button class="copy" aria-label="Copy the user" @click="copy('User', sftp.user)"><MdiIcon name="content-copy" :size="18" /></button></template>
+                  </UiRow>
+                  <div v-if="sftp.fingerprint" class="row-fp">
+                    <MdiIcon name="key-outline" :size="20" color="var(--ch-sub)" />
+                    <div class="body">
+                      <div class="label">Server fingerprint</div>
+                      <div class="fp" data-test="fingerprint">{{ sftp.fingerprint }}</div>
+                    </div>
+                    <button class="copy" aria-label="Copy the fingerprint" @click="copy('Fingerprint', sftp.fingerprint)"><MdiIcon name="content-copy" :size="18" /></button>
+                  </div>
+                  <p class="pad muted small">
+                    The password is the one set in the server's web control panel; the app never sees it. The first time you connect, check
+                    that your SFTP app shows this same fingerprint.
+                  </p>
+                </template>
+              </UiSection>
+
+              <UiSection title="SD card import">
+                <UiRow v-if="auto" icon="sd" label="Copy cards on their own" :value="auto.value" :sub="auto.sub" />
+                <UiRow v-if="storage.hardware.model" icon="chip" label="Server" :value="storage.hardware.model" />
+              </UiSection>
+            </template>
           </template>
-          <div v-if="active" class="pad transfer" data-test="active">
-            <div class="state">{{ stateText(active) }}</div>
-            <div class="muted small">{{ source(active) }}</div>
-            <div class="bar" role="progressbar" :aria-valuenow="activeShare === null ? undefined : Math.floor(activeShare * 100)" aria-valuemin="0" aria-valuemax="100">
-              <div class="fill" :class="{ unknown: activeShare === null }" :style="{ width: activeShare === null ? '30%' : `${activeShare * 100}%` }" />
-            </div>
-            <div class="numbers">
-              <span>{{ filesText(active) }}</span>
-              <span v-if="percent(active)">{{ percent(active) }}</span>
-            </div>
-            <div v-if="active.bytes_total" class="muted small">{{ fmtBytes(active.bytes_done) }} of {{ fmtBytes(active.bytes_total) }}</div>
-            <div v-if="speedText(active)" class="muted small" data-test="speed">{{ speedText(active) }}</div>
-            <p v-if="active.source === 'sd'" class="muted small">Leave the card in until it says it's safe to remove.</p>
-            <UiButton v-if="canCancel(active)" title="Stop copying" kind="secondary" icon="cancel" :loading="canceling" @click="cancel" />
-          </div>
-          <div v-else-if="state.phase === 'offline'" class="pad muted small" data-test="idle-unknown">
-            Can't check copies until the server is back.
-          </div>
-          <div v-else-if="state.phase !== 'loading' || storage" class="pad muted small" data-test="idle">
-            Nothing copying right now. Plug a camera's SD card into the server, or send photos to its SFTP inbox.
-          </div>
-        </UiSection>
-
-        <UiSection v-if="state.recent.length" title="Recent copies">
-          <UiRow
-            v-for="i in state.recent"
-            :key="i.id"
-            :icon="i.state === 'failed' ? 'alert-outline' : i.state === 'done' ? 'check' : 'cancel'"
-            :icon-color="i.state === 'failed' ? 'var(--ch-danger)' : undefined"
-            :label="stateText(i)"
-            :sub="recentSub(i)"
-          />
-        </UiSection>
-
-        <template v-if="storage">
-          <UiSection title="Drive">
-            <template v-if="drive?.present">
-              <UiRow icon="harddisk" :label="drive.label ?? 'External drive'" :value="drive.fs ?? undefined" />
-              <div v-if="used !== null" class="pad">
-                <div class="bar" role="meter" aria-label="Drive space used" :aria-valuenow="Math.round(used * 100)" aria-valuemin="0" aria-valuemax="100">
-                  <div class="fill" :class="{ low: drive.low_space }" :style="{ width: `${used * 100}%` }" />
-                </div>
-                <div class="numbers">
-                  <span>{{ fmtBytes(drive.free_bytes) }} free</span>
-                  <span class="muted">of {{ fmtBytes(drive.total_bytes) }}</span>
-                </div>
-              </div>
-              <div v-if="drive.low_space" class="banner warn inset" data-test="low-space">
-                The drive is almost full. New photos may not fit: free up space on it, or plug in a bigger one.
-              </div>
-            </template>
-            <UiRow v-else icon="harddisk" label="No drive plugged in" sub="Plug a USB flash drive or hard drive into the server to keep photos on it." />
-          </UiSection>
-
-          <UiSection title="SFTP inbox">
-            <UiRow icon="folder-network-outline" label="Inbox" :value="sftp?.enabled ? 'On' : 'Off'" :sub="sftp?.enabled ? 'Copy photos to the server from a phone or computer with an SFTP app.' : 'A folder on the server you can copy photos into over the network with an SFTP (file transfer) app. Turn it on in the server\'s web control panel.'" />
-            <template v-if="sftp?.enabled">
-              <UiRow v-if="host" label="Address" :value="host" selectable>
-                <template #right><button class="copy" aria-label="Copy the address" @click="copy('Address', host)"><MdiIcon name="content-copy" :size="18" /></button></template>
-              </UiRow>
-              <UiRow label="Port" :value="sftp.port" selectable>
-                <template #right><button class="copy" aria-label="Copy the port" @click="copy('Port', sftp.port)"><MdiIcon name="content-copy" :size="18" /></button></template>
-              </UiRow>
-              <UiRow v-if="sftp.user" label="User" :value="sftp.user" selectable>
-                <template #right><button class="copy" aria-label="Copy the user" @click="copy('User', sftp.user)"><MdiIcon name="content-copy" :size="18" /></button></template>
-              </UiRow>
-              <div v-if="sftp.fingerprint" class="row-fp">
-                <MdiIcon name="key-outline" :size="20" color="var(--ch-sub)" />
-                <div class="body">
-                  <div class="label">Server fingerprint</div>
-                  <div class="fp" data-test="fingerprint">{{ sftp.fingerprint }}</div>
-                </div>
-                <button class="copy" aria-label="Copy the fingerprint" @click="copy('Fingerprint', sftp.fingerprint)"><MdiIcon name="content-copy" :size="18" /></button>
-              </div>
-              <p class="pad muted small">
-                The password is the one set in the server's web control panel; the app never sees it. The first time you connect, check
-                that your SFTP app shows this same fingerprint.
-              </p>
-            </template>
-          </UiSection>
-
-          <UiSection title="SD card import">
-            <UiRow v-if="auto" icon="sd" label="Copy cards on their own" :value="auto.value" :sub="auto.sub" />
-            <UiRow v-if="storage.hardware.model" icon="chip" label="Server" :value="storage.hardware.model" />
-          </UiSection>
-        </template>
+        </UiCols>
       </template>
 
       <p class="muted foot">

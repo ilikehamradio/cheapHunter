@@ -101,19 +101,21 @@ async function save() {
       <p v-if="data.fingerprints" class="lead" data-test="folders-fingerprints">Fingerprinting older photos so moved ones are recognized: {{ data.fingerprints.done.toLocaleString('en-US') }} of {{ data.fingerprints.total.toLocaleString('en-US') }}.</p>
       <UiSection v-for="s in data.storages" :key="s.id" :title="s.name">
         <p v-if="s.error" class="pad bad">{{ s.error }}</p>
-        <div v-for="f in s.folders" :key="f.folder" class="frow" :class="{ off: !picks[folderKey(f)]?.read }" :data-test="`folder-row-${f.folder}`">
-          <div class="top">
-            <div class="body">
-              <div class="name">{{ f.name }}</div>
-              <div class="sub">{{ f.photos.toLocaleString('en-US') }} {{ f.photos === 1 ? 'photo' : 'photos' }}<template v-if="f.waiting"> · waiting for its camera</template></div>
+        <div class="frows">
+          <div v-for="f in s.folders" :key="f.folder" class="frow" :class="{ off: !picks[folderKey(f)]?.read }" :data-test="`folder-row-${f.folder}`">
+            <div class="top">
+              <div class="body">
+                <div class="name">{{ f.name }}</div>
+                <div class="sub">{{ f.photos.toLocaleString('en-US') }} {{ f.photos === 1 ? 'photo' : 'photos' }}<template v-if="f.waiting"> · waiting for its camera</template></div>
+              </div>
+              <UiSwitch :model-value="picks[folderKey(f)].read" :label="`Read ${f.name}`" @update:model-value="(on) => (picks[folderKey(f)].read = on)" />
             </div>
-            <UiSwitch :model-value="picks[folderKey(f)].read" :label="`Read ${f.name}`" @update:model-value="(on) => (picks[folderKey(f)].read = on)" />
+            <select v-if="picks[folderKey(f)].read" v-model="picks[folderKey(f)].camera" class="pick" :aria-label="`Camera for ${f.name}`" data-test="folder-camera">
+              <option :value="NEW_CAMERA">New camera “{{ picks[folderKey(f)].name.trim() || f.newName || f.name }}”</option>
+              <option v-for="c in data.cameras" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <input v-if="picks[folderKey(f)].read && picks[folderKey(f)].camera === NEW_CAMERA" v-model="picks[folderKey(f)].name" class="pick" type="text" maxlength="64" autocomplete="off" :placeholder="`Name it: ${f.newName || f.name}`" :aria-label="`Name of the new camera for ${f.name}`" data-test="folder-new-name" />
           </div>
-          <select v-if="picks[folderKey(f)].read" v-model="picks[folderKey(f)].camera" class="pick" :aria-label="`Camera for ${f.name}`" data-test="folder-camera">
-            <option :value="NEW_CAMERA">New camera “{{ picks[folderKey(f)].name.trim() || f.newName || f.name }}”</option>
-            <option v-for="c in data.cameras" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-          <input v-if="picks[folderKey(f)].read && picks[folderKey(f)].camera === NEW_CAMERA" v-model="picks[folderKey(f)].name" class="pick" type="text" maxlength="64" autocomplete="off" :placeholder="`Name it: ${f.newName || f.name}`" :aria-label="`Name of the new camera for ${f.name}`" data-test="folder-new-name" />
         </div>
         <p v-if="!s.folders.length && !s.error" class="pad">No folders with photos here yet.</p>
         <p v-if="s.more" class="pad">{{ s.more.toLocaleString('en-US') }} more folders aren’t listed; they keep the camera named like the folder.</p>
@@ -153,6 +155,16 @@ async function save() {
 }
 .card p {
   margin: 0 0 10px;
+}
+.frows {
+  display: grid;
+  align-items: start;
+}
+/* the server's wide pages: two folders to a row (a page this wide would else be one long column) */
+@container page (min-width: 68.75em) {
+  .frows:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 .frow {
   padding: 10px 14px;

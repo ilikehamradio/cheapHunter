@@ -8,6 +8,7 @@ import { computed, ref, shallowRef } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
 import { canSeePhotos } from '../../lib/serverPhotos';
@@ -74,54 +75,60 @@ async function out() {
 
 <template>
   <AppPage title="Settings">
-    <template v-if="admin">
-      <OwnerNotices />
-      <UiSection v-if="needs.length" title="Needs a look">
-        <UiRow v-for="n in needs" :key="n.test" :label="n.label" :sub="n.sub" icon="alert-outline" icon-color="var(--ch-accent)" :data-test="n.test" @click="open(n.hash)" />
+    <UiCols>
+      <template v-if="admin">
+        <OwnerNotices />
+        <UiSection v-if="needs.length" title="Needs a look">
+          <UiRow v-for="n in needs" :key="n.test" :label="n.label" :sub="n.sub" icon="alert-outline" icon-color="var(--ch-accent)" :data-test="n.test" @click="open(n.hash)" />
+        </UiSection>
+        <UiSection title="Your forecast">
+          <UiRow label="Share your forecast" sub="Read-only keys for a hunting buddy" icon="share-variant-outline" data-test="set-share" @click="router.push('/forecast/share')" />
+          <UiRow label="Upload photos" sub="From this computer or phone" icon="upload" data-test="set-upload" @click="router.push('/forecast/upload')" />
+          <UiRow label="Storage and imports" sub="How full it is, SD cards being copied" icon="harddisk" data-test="set-storage" @click="router.push('/forecast/storage')" />
+        </UiSection>
+        <UiSection title="Photos and help">
+          <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="router.push('/teach')" />
+          <UiRow label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="set-photos" @click="router.push('/photos')" />
+          <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="router.push('/howto')" />
+          <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="set-method" @click="router.push('/how-it-works')" />
+        </UiSection>
+      </template>
+      <UiSection v-else title="Signed in">
+        <UiRow label="Shared by the owner" :sub="p?.label ? `Key: ${p.label}` : undefined" icon="key-outline" />
+        <UiRow v-if="photos" label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="guest-photos" @click="router.push('/photos')" />
+        <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="guest-howto" @click="router.push('/howto')" />
+        <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="guest-method" @click="router.push('/how-it-works')" />
+        <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
       </UiSection>
-      <UiSection title="Your forecast">
-        <UiRow label="Share your forecast" sub="Read-only keys for a hunting buddy" icon="share-variant-outline" data-test="set-share" @click="router.push('/forecast/share')" />
-        <UiRow label="Upload photos" sub="From this computer or phone" icon="upload" data-test="set-upload" @click="router.push('/forecast/upload')" />
-        <UiRow label="Storage and imports" sub="How full it is, SD cards being copied" icon="harddisk" data-test="set-storage" @click="router.push('/forecast/storage')" />
+      <UiSection title="This browser">
+        <SettingRow label="Light or dark" sub="Automatic follows this device" data-test="set-look">
+          <select class="ch-select" aria-label="Light or dark" :value="settings.appearance ?? 'system'" data-test="set-look-pick" @change="setLook(($event.target as HTMLSelectElement).value)">
+            <option v-for="l in LOOKS" :key="l.value" :value="l.value">{{ l.label }}</option>
+          </select>
+        </SettingRow>
       </UiSection>
-      <UiSection title="On this server">
-        <UiRow
-          v-for="s in SERVER_SECTIONS"
-          :key="s.id"
-          :label="s.label"
-          :sub="s.sub"
-          :icon="s.icon"
-          :data-test="`set-${s.id}`"
-          @click="s.to ? router.push(s.to) : open(`#settings/${s.id}`)"
-        />
-      </UiSection>
-      <UiSection title="Photos and help">
-        <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="router.push('/teach')" />
-        <UiRow label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="set-photos" @click="router.push('/photos')" />
-        <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="router.push('/howto')" />
-        <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="set-method" @click="router.push('/how-it-works')" />
-      </UiSection>
-      <UiSection title="The older pages">
-        <UiRow label="Open the older pages" sub="The pages this server had before. You stay signed in." icon="open-in-new" data-test="set-old" @click="older" />
-      </UiSection>
-    </template>
-    <UiSection v-else title="Signed in">
-      <UiRow label="Shared by the owner" :sub="p?.label ? `Key: ${p.label}` : undefined" icon="key-outline" />
-      <UiRow v-if="photos" label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="guest-photos" @click="router.push('/photos')" />
-      <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="guest-howto" @click="router.push('/howto')" />
-      <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="guest-method" @click="router.push('/how-it-works')" />
-      <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
-    </UiSection>
-    <UiSection title="This browser">
-      <SettingRow label="Light or dark" sub="Automatic follows this device" data-test="set-look">
-        <select class="ch-select" aria-label="Light or dark" :value="settings.appearance ?? 'system'" data-test="set-look-pick" @change="setLook(($event.target as HTMLSelectElement).value)">
-          <option v-for="l in LOOKS" :key="l.value" :value="l.value">{{ l.label }}</option>
-        </select>
-      </SettingRow>
-    </UiSection>
-    <div class="out">
-      <UiButton title="Sign out" kind="secondary" icon="key-outline" :loading="busy" data-test="sign-out" @click="out" />
-    </div>
+      <template #more>
+        <template v-if="admin">
+          <UiSection title="On this server">
+            <UiRow
+              v-for="s in SERVER_SECTIONS"
+              :key="s.id"
+              :label="s.label"
+              :sub="s.sub"
+              :icon="s.icon"
+              :data-test="`set-${s.id}`"
+              @click="s.to ? router.push(s.to) : open(`#settings/${s.id}`)"
+            />
+          </UiSection>
+          <UiSection title="The older pages">
+            <UiRow label="Open the older pages" sub="The pages this server had before. You stay signed in." icon="open-in-new" data-test="set-old" @click="older" />
+          </UiSection>
+        </template>
+        <div class="out">
+          <UiButton title="Sign out" kind="secondary" icon="key-outline" :loading="busy" data-test="sign-out" @click="out" />
+        </div>
+      </template>
+    </UiCols>
   </AppPage>
 </template>
 

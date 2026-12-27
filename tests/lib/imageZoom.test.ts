@@ -165,3 +165,18 @@ test('the hint sits on a dark chip (white text), readable over a light picture',
   expect(rule).toMatch(/background: rgba\(0, 0, 0, 0\.[7-9]\d*\)/);
   expect(rule).toContain('border-radius');
 });
+
+test('show: another picture takes its place, fitted again; the viewer stays open', () => {
+  const v = openImageZoom('/small.jpg', 'A');
+  const img = viewer()!.querySelector('img')!;
+  Object.defineProperty(img, 'naturalWidth', { value: 4000, configurable: true });
+  Object.defineProperty(img, 'naturalHeight', { value: 2000, configurable: true });
+  v.show('/large.jpg');
+  img.dispatchEvent(new Event('load'));
+  expect(img.getAttribute('src')).toBe('/large.jpg');
+  expect(document.querySelectorAll('.hz-viewer')).toHaveLength(1);
+  expect(v.state().s).toBe(1);
+  expect(img.style.width).toBe(`${Math.min(VW, VH * 2)}px`);
+  v.close();
+  expect(viewer()).toBeNull();
+});

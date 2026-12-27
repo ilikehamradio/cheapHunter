@@ -9,6 +9,7 @@ import { computed, ref } from 'vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
+import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
@@ -80,51 +81,54 @@ const speciesPage = () => router.push('/settings/models/species');
   <AppPage title="Detection models">
     <p v-if="error" class="err" role="alert" data-test="models-error">{{ error }}</p>
     <template v-if="data && sum">
-      <UiSection title="Animal-spotting models">
-        <div class="block">
-          <template v-if="running">
-            <div class="headline">
-              <b>Downloading…</b>
-              <span class="num" data-test="models-pct">{{ percent(data) }}%</span>
+      <UiCols>
+        <UiSection title="Animal-spotting models">
+          <div class="block">
+            <template v-if="running">
+              <div class="headline">
+                <b>Downloading…</b>
+                <span class="num" data-test="models-pct">{{ percent(data) }}%</span>
+              </div>
+              <progress max="100" :value="percent(data)" aria-label="Download progress" />
+              <p class="hint" data-test="models-left">{{ mb(data.job.done) }} of {{ mb(data.job.total) }} · {{ left }}</p>
+              <p class="hint">You can leave this page: the server keeps downloading, and starts using the models by itself.</p>
+            </template>
+            <template v-else>
+              <div class="headline">
+                <b :class="{ good: sum.ok }" data-test="models-state">{{ sum.title }}</b>
+              </div>
+              <p class="say" data-test="models-body">{{ sum.body }}</p>
+              <p v-if="data.job.state === 'error' || data.job.state === 'cancelled'" class="bad" role="alert" data-test="models-failed">{{ friendly(data.job.error) }}</p>
+              <p v-else-if="data.job.state === 'done' && data.species" class="hint">Downloaded and checked. New photos are being looked at now.</p>
+            </template>
+            <div v-if="running || sum.button" class="btns">
+              <UiButton v-if="running" title="Stop" kind="secondary" :loading="busy === 'stop'" data-test="models-stop" @click="act('stop')" />
+              <UiButton v-else :title="sum.button" icon="download" :loading="busy === 'download'" data-test="models-download" @click="act('download')" />
             </div>
-            <progress max="100" :value="percent(data)" aria-label="Download progress" />
-            <p class="hint" data-test="models-left">{{ mb(data.job.done) }} of {{ mb(data.job.total) }} · {{ left }}</p>
-            <p class="hint">You can leave this page: the server keeps downloading, and starts using the models by itself.</p>
-          </template>
-          <template v-else>
-            <div class="headline">
-              <b :class="{ good: sum.ok }" data-test="models-state">{{ sum.title }}</b>
+            <p v-if="note" class="hint ok" role="status" data-test="models-note">{{ note }}</p>
+          </div>
+        </UiSection>
+        <template #more>
+          <UiSection title="The files">
+            <div v-for="f in data.files" :key="f.name" class="file" data-test="models-file">
+              <div class="body">
+                <div class="name">{{ f.what || f.name }}</div>
+                <div class="sub">{{ f.name }} · {{ mb(f.size) }}</div>
+              </div>
+              <span class="state" :class="f.state">{{ FILE_WORDS[f.state] }}</span>
             </div>
-            <p class="say" data-test="models-body">{{ sum.body }}</p>
-            <p v-if="data.job.state === 'error' || data.job.state === 'cancelled'" class="bad" role="alert" data-test="models-failed">{{ friendly(data.job.error) }}</p>
-            <p v-else-if="data.job.state === 'done' && data.species" class="hint">Downloaded and checked. New photos are being looked at now.</p>
-          </template>
-          <div v-if="running || sum.button" class="btns">
-            <UiButton v-if="running" title="Stop" kind="secondary" :loading="busy === 'stop'" data-test="models-stop" @click="act('stop')" />
-            <UiButton v-else :title="sum.button" icon="download" :loading="busy === 'download'" data-test="models-download" @click="act('download')" />
-          </div>
-          <p v-if="note" class="hint ok" role="status" data-test="models-note">{{ note }}</p>
-        </div>
-      </UiSection>
-
-      <UiSection title="The files">
-        <div v-for="f in data.files" :key="f.name" class="file" data-test="models-file">
-          <div class="body">
-            <div class="name">{{ f.what || f.name }}</div>
-            <div class="sub">{{ f.name }} · {{ mb(f.size) }}</div>
-          </div>
-          <span class="state" :class="f.state">{{ FILE_WORDS[f.state] }}</span>
-        </div>
-        <div v-if="!running" class="block">
-          <UiButton title="Check the files" kind="secondary" :loading="busy === 'check'" data-test="models-check" @click="act('check')" />
-        </div>
-      </UiSection>
-      <p class="foot">
-        Made by Microsoft AI for Good Lab (MegaDetector, Apache-2.0) and the Imageomics Institute (BioCLIP 2, MIT)<template v-if="data.embedder">. Telling species apart with: {{ data.embedder }}</template>. The server downloads them from this project’s GitHub releases and checks every file before using it. Nothing about you, your location or your photos is sent.
-      </p>
-      <UiSection title="More">
-        <UiRow label="Species model and re-check" sub="Your own species model, and checking photos again" icon="cog-outline" data-test="models-species" @click="speciesPage" />
-      </UiSection>
+            <div v-if="!running" class="block">
+              <UiButton title="Check the files" kind="secondary" :loading="busy === 'check'" data-test="models-check" @click="act('check')" />
+            </div>
+          </UiSection>
+          <p class="foot">
+            Made by Microsoft AI for Good Lab (MegaDetector, Apache-2.0) and the Imageomics Institute (BioCLIP 2, MIT)<template v-if="data.embedder">. Telling species apart with: {{ data.embedder }}</template>. The server downloads them from this project’s GitHub releases and checks every file before using it. Nothing about you, your location or your photos is sent.
+          </p>
+          <UiSection title="More">
+            <UiRow label="Species model and re-check" sub="Your own species model, and checking photos again" icon="cog-outline" data-test="models-species" @click="speciesPage" />
+          </UiSection>
+        </template>
+      </UiCols>
     </template>
   </AppPage>
 </template>

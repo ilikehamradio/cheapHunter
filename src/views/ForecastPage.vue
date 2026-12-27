@@ -14,6 +14,7 @@ import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiRow from '../components/ui/UiRow.vue';
+import UiCols from '../components/ui/UiCols.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import VisitForm from '../components/VisitForm.vue';
 import WeekDayHours from '../components/WeekDayHours.vue';
@@ -682,7 +683,11 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         </div>
         <div v-if="statusNote" class="banner">{{ statusNote }}</div>
 
-        <template v-if="animals.length">
+      </template>
+
+      <!-- side by side on the server's wide pages: the deer times on the left, the days ahead on the right -->
+      <UiCols>
+        <template v-if="fc && animals.length">
           <!-- newer servers: what the cameras saw, as plain counts; older ones: the best-sit cards -->
           <template v-if="facts">
             <UiSection :title="movingTitle(current?.name)">
@@ -749,149 +754,153 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <UiButton title="Log it" kind="secondary" icon="calendar-check-outline" data-test="fit-hint-log" @click="logTakenDown" />
             </div>
           </UiSection>
+        </template>
 
-          <UiSection v-if="facts ? week.length : grid.length" :title="facts ? 'Next 7 days' : `Next ${grid.length} days`">
-            <!-- one property at a time: on "All properties" a tab for each (only the grid follows them); on one property
-                 or camera a plain heading naming it, as on the web app. The Cameras picker at the top rules the rest -->
-            <div v-if="gridTabs" class="pad grid-tabs" role="group" aria-label="Property the grid shows" data-test="grid-tabs">
-              <button
-                v-for="b in fc.properties!"
-                :key="b.property_id"
-                type="button"
-                class="grid-tab"
-                :aria-pressed="b.property_id === gridPropertyId"
-                @click="pickGridTab(b.property_id)"
-              >
-                {{ b.name }}
-              </button>
-            </div>
-            <h3 v-else-if="gridHeading" class="pad grid-title" data-test="grid-heading">
-              {{ gridHeading }}<span class="grid-how"> · to see another place, change Cameras at the top</span>
-            </h3>
-            <div v-if="!facts" v-show="!openDay" class="pad muted small grid-head" data-test="grid-which">
-              <span><b>Tap a day</b> to see its hours.</span>
-            </div>
-            <!-- a day opened from its row: its hours as big blocks, in the grid's place (no overlay); ✕ Close or
-                 Android Back goes back to the 7 days -->
-            <div v-if="openDay" ref="dayEl">
-              <WeekDayHours
-                :day="openDay"
-                :title="dayTitle(openDay.date)"
-                :prev-label="neighbor(-1)"
-                :next-label="neighbor(1)"
-                :picked="openPicked"
-                :go="gridGo"
-                :says="openSays"
-                :colors="blockColors(openDay.best)"
-                :live="hourLive"
-                :usual="current?.usual"
-                :show-pct="current?.show_pct !== false"
+        <template #more>
+          <template v-if="fc && animals.length">
+            <UiSection v-if="facts ? week.length : grid.length" :title="facts ? 'Next 7 days' : `Next ${grid.length} days`">
+              <!-- one property at a time: on "All properties" a tab for each (only the grid follows them); on one property
+                   or camera a plain heading naming it, as on the web app. The Cameras picker at the top rules the rest -->
+              <div v-if="gridTabs" class="pad grid-tabs" role="group" aria-label="Property the grid shows" data-test="grid-tabs">
+                <button
+                  v-for="b in fc.properties!"
+                  :key="b.property_id"
+                  type="button"
+                  class="grid-tab"
+                  :aria-pressed="b.property_id === gridPropertyId"
+                  @click="pickGridTab(b.property_id)"
+                >
+                  {{ b.name }}
+                </button>
+              </div>
+              <h3 v-else-if="gridHeading" class="pad grid-title" data-test="grid-heading">
+                {{ gridHeading }}<span class="grid-how"> · to see another place, change Cameras at the top</span>
+              </h3>
+              <div v-if="!facts" v-show="!openDay" class="pad muted small grid-head" data-test="grid-which">
+                <span><b>Tap a day</b> to see its hours.</span>
+              </div>
+              <!-- a day opened from its row: its hours as big blocks, in the grid's place (no overlay); ✕ Close or
+                   Android Back goes back to the 7 days -->
+              <div v-if="openDay" ref="dayEl">
+                <WeekDayHours
+                  :day="openDay"
+                  :title="dayTitle(openDay.date)"
+                  :prev-label="neighbor(-1)"
+                  :next-label="neighbor(1)"
+                  :picked="openPicked"
+                  :go="gridGo"
+                  :says="openSays"
+                  :colors="blockColors(openDay.best)"
+                  :live="hourLive"
+                  :usual="current?.usual"
+                  :show-pct="current?.show_pct !== false"
+                  @close="closeDay"
+                  @prev="stepDay(-1)"
+                  @next="stepDay(1)"
+                  @pick="pickHour"
+                />
+              </div>
+              <!-- the 7 days at a glance: each day's row is one big target (its squares are too small to tap one by one) -->
+              <DayFacts
+                v-if="factDay && factDetails"
+                :day="factDay"
+                :prev-label="factDetails.prev?.day"
+                :next-label="factDetails.next?.day"
+                :moon="factDetails.moon"
+                :weather="factDetails.weather"
+                :hours="factDetails.hours"
+                :name="current?.name"
                 @close="closeDay"
-                @prev="stepDay(-1)"
-                @next="stepDay(1)"
-                @pick="pickHour"
+                @prev="factDetails.prev && openDayAt(factDetails.prev.date)"
+                @next="factDetails.next && openDayAt(factDetails.next.date)"
               />
-            </div>
-            <!-- the 7 days at a glance: each day's row is one big target (its squares are too small to tap one by one) -->
-            <DayFacts
-              v-if="factDay && factDetails"
-              :day="factDay"
-              :prev-label="factDetails.prev?.day"
-              :next-label="factDetails.next?.day"
-              :moon="factDetails.moon"
-              :weather="factDetails.weather"
-              :hours="factDetails.hours"
-              :name="current?.name"
-              @close="closeDay"
-              @prev="factDetails.prev && openDayAt(factDetails.prev.date)"
-              @next="factDetails.next && openDayAt(factDetails.next.date)"
-            />
-            <div v-if="facts" v-show="!factDay" ref="gridEl">
-              <WeekAhead :rows="week" :order="dayOrder" @update:order="setDayOrder" @select="openDayAt" />
-            </div>
-            <div v-else v-show="!openDay" ref="gridEl" class="grid" data-test="week-grid">
-              <button
-                v-for="d in grid"
-                :key="d.date"
-                type="button"
-                class="grid-row day-btn"
-                :data-date="d.date"
-                :aria-label="`${dayTitle(d.date)}: see its hours`"
-                data-test="grid-day"
-                @click="openDayAt(d.date)"
-              >
-                <span class="grid-day">{{ d.label }}</span>
-                <span class="cells" aria-hidden="true">
-                  <span
-                    v-for="h in d.hours"
-                    :key="h.hour"
-                    class="cell"
-                    :class="{ past: h.past, go: gridGo.includes(hourKey(h.ts)) }"
-                    :data-ts="hourKey(h.ts) || undefined"
-                    :style="{ background: cellColor(h, d.best), gridColumn: h.hour + 1 }"
-                  />
-                </span>
-                <span class="chev" aria-hidden="true">›</span>
-              </button>
-              <div class="grid-row axis">
-                <span class="grid-day" />
-                <div class="cells">
-                  <span v-for="h in [0, 6, 12, 18]" :key="h" class="tick" :style="{ gridColumn: `${h + 1} / span 6` }">{{ h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p` }}</span>
+              <div v-if="facts" v-show="!factDay" ref="gridEl">
+                <WeekAhead :rows="week" :order="dayOrder" @update:order="setDayOrder" @select="openDayAt" />
+              </div>
+              <div v-else v-show="!openDay" ref="gridEl" class="grid" data-test="week-grid">
+                <button
+                  v-for="d in grid"
+                  :key="d.date"
+                  type="button"
+                  class="grid-row day-btn"
+                  :data-date="d.date"
+                  :aria-label="`${dayTitle(d.date)}: see its hours`"
+                  data-test="grid-day"
+                  @click="openDayAt(d.date)"
+                >
+                  <span class="grid-day">{{ d.label }}</span>
+                  <span class="cells" aria-hidden="true">
+                    <span
+                      v-for="h in d.hours"
+                      :key="h.hour"
+                      class="cell"
+                      :class="{ past: h.past, go: gridGo.includes(hourKey(h.ts)) }"
+                      :data-ts="hourKey(h.ts) || undefined"
+                      :style="{ background: cellColor(h, d.best), gridColumn: h.hour + 1 }"
+                    />
+                  </span>
+                  <span class="chev" aria-hidden="true">›</span>
+                </button>
+                <div class="grid-row axis">
+                  <span class="grid-day" />
+                  <div class="cells">
+                    <span v-for="h in [0, 6, 12, 18]" :key="h" class="tick" :style="{ gridColumn: `${h + 1} / span 6` }">{{ h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p` }}</span>
+                  </div>
+                  <span class="chev" />
                 </div>
-                <span class="chev" />
+                <div class="legend muted small">
+                  <span><i :style="{ background: HEAT.cold }" /> quiet</span>
+                  <span><i :style="{ background: HEAT.usual }" /> usual</span>
+                  <span><i :style="{ background: HEAT.warm }" /> busy</span>
+                  <span><i :style="{ background: HEAT.hot }" /> best</span>
+                </div>
               </div>
-              <div class="legend muted small">
-                <span><i :style="{ background: HEAT.cold }" /> quiet</span>
-                <span><i :style="{ background: HEAT.usual }" /> usual</span>
-                <span><i :style="{ background: HEAT.warm }" /> busy</span>
-                <span><i :style="{ background: HEAT.hot }" /> best</span>
-              </div>
+            </UiSection>
+            <p v-if="facts && throughLine(current?.odds_through)" class="muted through" data-test="facts-through">{{ throughLine(current?.odds_through) }}</p>
+          </template>
+
+          <!-- outside the forecast block: the activity pages and I was at a camera work even while the forecast can't load -->
+          <UiSection v-if="!keyRefused && (showActivity || admin)" title="Activity" data-test="activity-section">
+            <template v-if="showActivity">
+              <UiRow
+                icon="calendar-month-outline"
+                label="Season log"
+                :sub="canSeePhotos(pairing) ? 'The last 14 days, or any days you pick, with their photos' : 'The last 14 days, or any days you pick, text only (no photos)'"
+                data-test="season-row"
+                @click="openSeason()"
+              />
+            </template>
+            <UiRow
+              v-if="admin"
+              icon="calendar-check-outline"
+              label="I was at a camera"
+              sub="A card pull, a refill, a check: people change the odds"
+              data-test="log-visit"
+              :aria-expanded="visitOpen"
+              @click="toggleVisit"
+            >
+              <template #right><MdiIcon :name="visitOpen ? 'chevron-up' : 'chevron-down'" :size="20" color="var(--ch-sub)" /></template>
+            </UiRow>
+            <div v-if="admin && visitOpen" ref="visitEl">
+            <VisitForm
+              :key="visitStart"
+              :taken-down="takenDown"
+              :start-kind="visitStart"
+              :properties="properties ?? []"
+              :cameras="allCameras"
+              :picked="camValue"
+              :saving="logging"
+              @save="saveVisit"
+              @cancel="visitOpen = false"
+            />
             </div>
           </UiSection>
-          <p v-if="facts && throughLine(current?.odds_through)" class="muted through" data-test="facts-through">{{ throughLine(current?.odds_through) }}</p>
-        </template>
-      </template>
 
-      <!-- outside the forecast block: the activity pages and I was at a camera work even while the forecast can't load -->
-      <UiSection v-if="!keyRefused && (showActivity || admin)" title="Activity" data-test="activity-section">
-        <template v-if="showActivity">
-          <UiRow
-            icon="calendar-month-outline"
-            label="Season log"
-            :sub="canSeePhotos(pairing) ? 'The last 14 days, or any days you pick, with their photos' : 'The last 14 days, or any days you pick, text only (no photos)'"
-            data-test="season-row"
-            @click="openSeason()"
-          />
+          <UiSection v-if="fc && notes.length" title="Notes">
+            <p v-for="(n, i) in notes" :key="i" class="pad note-line">{{ n }}</p>
+          </UiSection>
         </template>
-        <UiRow
-          v-if="admin"
-          icon="calendar-check-outline"
-          label="I was at a camera"
-          sub="A card pull, a refill, a check: people change the odds"
-          data-test="log-visit"
-          :aria-expanded="visitOpen"
-          @click="toggleVisit"
-        >
-          <template #right><MdiIcon :name="visitOpen ? 'chevron-up' : 'chevron-down'" :size="20" color="var(--ch-sub)" /></template>
-        </UiRow>
-        <div v-if="admin && visitOpen" ref="visitEl">
-        <VisitForm
-          :key="visitStart"
-          :taken-down="takenDown"
-          :start-kind="visitStart"
-          :properties="properties ?? []"
-          :cameras="allCameras"
-          :picked="camValue"
-          :saving="logging"
-          @save="saveVisit"
-          @cancel="visitOpen = false"
-        />
-        </div>
-      </UiSection>
-
-      <UiSection v-if="fc && notes.length" title="Notes">
-        <p v-for="(n, i) in notes" :key="i" class="pad note-line">{{ n }}</p>
-      </UiSection>
+      </UiCols>
 
       <p class="muted foot">
         <template v-if="facts">Counted by your CheapHunter Forecast server ({{ pairing.url }}) from your own camera photos, with the weather forecast. A guide, not a promise.</template>

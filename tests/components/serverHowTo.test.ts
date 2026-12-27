@@ -88,7 +88,7 @@ describe('the how-to file is cleaned', () => {
   });
   test('the routes it reads, and its screens open without a sign-in like the usual How-to page', () => {
     expect(HOWTO_ROUTES).toEqual(['GET /static/{name}', 'GET /static/howto/{name}']);
-    expect(routes.filter((r) => r.path.startsWith('/howto')).map((r) => [r.path, r.meta])).toEqual([['/howto', { open: true }], ['/howto/:slug', { open: true }]]);
+    expect(routes.filter((r) => r.path.startsWith('/howto')).map((r) => [r.path, r.meta])).toEqual([['/howto', { open: true, menu: true }], ['/howto/:slug', { open: true, menu: true }]]);
   });
 });
 

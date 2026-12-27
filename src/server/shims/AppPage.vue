@@ -3,7 +3,8 @@
  * The server shell's page frame, in place of components/ui/AppPage.vue (same props and slots, so the app's own
  * screens work unchanged). The four main screens get the shell's navigation bar instead of a back arrow; any other
  * screen (Share, Upload, Storage) keeps the back arrow, which returns to This week when there's no history.
- * Phones: the bar sits at the bottom, in thumb reach. Wide screens: the content is a centered column.
+ * Phones: the bar sits at the bottom, in thumb reach. Wide screens: the content is a centered frame, in two columns on a
+ * page with several sections (components/ui/UiCols, ../shell.css).
  */
 import { IonBackButton, IonButtons, IonContent, IonFooter, IonHeader, IonPage, IonTitle, IonToolbar } from '@ionic/vue';
 import { computed } from 'vue';
@@ -18,7 +19,7 @@ const top = computed(() => isTopLevel(route.path));
 </script>
 
 <template>
-  <ion-page>
+  <ion-page class="shell-page">
     <ion-header>
       <ion-toolbar>
         <ion-buttons v-if="!top || onBack" slot="start">

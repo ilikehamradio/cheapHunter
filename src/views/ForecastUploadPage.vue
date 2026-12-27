@@ -9,6 +9,7 @@ import { onIonViewDidEnter, onIonViewWillLeave } from '@ionic/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
+import UiCols from '../components/ui/UiCols.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
@@ -324,148 +325,151 @@ function again() {
           </span>
           <UiButton title="OK" kind="secondary" data-test="cut-off-ok" @click="cutOff = null" />
         </div>
-        <UiSection title="Where they go">
-          <div class="pad col">
-            <template v-if="saveTo">
-              <label class="label" for="savestore">Save to</label>
-              <select id="savestore" class="field" :value="store ?? undefined" data-test="save-to" :disabled="busy" @change="pickStore">
-                <option v-for="x in info.storages" :key="x.id" :value="x.id" :disabled="!x.ok">{{ storeNames.get(x.id) }}</option>
+        <UiCols>
+          <UiSection title="Where they go">
+            <div class="pad col">
+              <template v-if="saveTo">
+                <label class="label" for="savestore">Save to</label>
+                <select id="savestore" class="field" :value="store ?? undefined" data-test="save-to" :disabled="busy" @change="pickStore">
+                  <option v-for="x in info.storages" :key="x.id" :value="x.id" :disabled="!x.ok">{{ storeNames.get(x.id) }}</option>
+                </select>
+                <p class="muted small">Each camera's photos go to the storage that already has them, unless you pick another here.</p>
+              </template>
+              <p class="where" data-test="where">Saved to <b>{{ info.where }}</b>, in a folder for each camera. Nothing there is ever overwritten or deleted.</p>
+              <p v-if="info.becomesSource" class="muted small">Nothing is set up to hold photos yet, so they're kept on the server, and it reads photos from there from now on.</p>
+              <p class="muted small" data-test="reminder">
+                {{ info.accepted ? 'You accepted the warning about the server writing here. Keep your own backup.' : info.reminder }}
+              </p>
+            </div>
+          </UiSection>
+
+          <UiSection title="Which camera are they from?">
+            <div class="pad col">
+              <select ref="cameraEl" v-model="camera" class="field" :class="{ needed: needCamera }" aria-label="Camera" data-test="camera" :disabled="busy" :aria-invalid="needCamera || undefined">
+                <option v-if="!camera" value="" disabled>Pick a camera…</option>
+                <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}{{ c.default ? ' · Default' : '' }}</option>
+                <option :value="NEW">New camera…</option>
               </select>
-              <p class="muted small">Each camera's photos go to the storage that already has them, unless you pick another here.</p>
-            </template>
-            <p class="where" data-test="where">Saved to <b>{{ info.where }}</b>, in a folder for each camera. Nothing there is ever overwritten or deleted.</p>
-            <p v-if="info.becomesSource" class="muted small">Nothing is set up to hold photos yet, so they're kept on the server, and it reads photos from there from now on.</p>
-            <p class="muted small" data-test="reminder">
-              {{ info.accepted ? 'You accepted the warning about the server writing here. Keep your own backup.' : info.reminder }}
-            </p>
-          </div>
-        </UiSection>
+              <button v-if="canDefault" type="button" class="mkdefault" data-test="make-default" @click="makeDefault">Make this the default</button>
+              <p v-if="defaultError" class="err small" role="alert" data-test="default-error">{{ defaultError }}</p>
+              <p v-if="needCamera" class="err small" role="alert" data-test="camera-needed">Pick the camera these photos are from.</p>
+              <input
+                v-if="camera === NEW"
+                v-model="newName"
+                class="field"
+                type="text"
+                maxlength="64"
+                placeholder="New camera's name, e.g. North feeder"
+                aria-label="New camera's name"
+                data-test="new-camera"
+                :disabled="busy"
+              />
+            </div>
+          </UiSection>
+          <template #more>
+            <UiSection title="Photos">
+              <div class="pad col">
+                <!-- the spinner is on at once and stays until Android's picker is up; no second tap meanwhile -->
+                <UiButton
+                  title="Choose photos (one or many)"
+                  icon="image-multiple-outline"
+                  kind="secondary"
+                  :disabled="busy || (waiting(CHOOSE) && !opening(CHOOSE))"
+                  :loading="opening(CHOOSE)"
+                  data-test="choose"
+                  @click="choose"
+                />
+                <!-- back from the picker with a large selection: its names and sizes are still being read -->
+                <div v-if="reading(CHOOSE)" class="reading" role="status" data-test="reading">
+                  <span class="spin" aria-hidden="true" />
+                  <span v-if="readProgress">Reading your selection: {{ readProgress.done.toLocaleString() }} of {{ readProgress.total.toLocaleString() }} photos…</span>
+                  <span v-else>Reading your selection…</span>
+                  <div
+                    v-if="readProgress"
+                    class="bar thin"
+                    role="progressbar"
+                    aria-label="Photos read"
+                    :aria-valuenow="Math.round((readProgress.done / readProgress.total) * 100)"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
+                    <div class="fill" :style="{ width: `${(readProgress.done / readProgress.total) * 100}%` }" />
+                  </div>
+                </div>
+                <p class="muted small" data-test="pick-hint">
+                  Pick as many photos as you like, or a whole camera folder: open the folder (often called DCIM), then tap ⋮ and Select all.
+                  Camera photos (.JPG files), up to {{ fmtBytes(info.limits.maxFileBytes) }} each.
+                </p>
+                <p v-if="picked.length || leftOut.notPhoto || leftOut.tooBig" data-test="picked">
+                  <template v-if="picked.length"><b>{{ picked.length.toLocaleString() }} {{ picked.length === 1 ? 'photo' : 'photos' }}</b> picked ({{ fmtBytes(pickedBytes) }}).</template>
+                  <template v-else>No JPEG photos in what you picked.</template>
+                  <template v-if="leftOut.notPhoto">{{ ' ' }}{{ leftOut.notPhoto }} {{ leftOut.notPhoto === 1 ? "file isn't a JPEG photo" : "files aren't JPEG photos" }} (left out: only JPEG photos are sent).</template>
+                  <template v-if="leftOut.tooBig"> {{ leftOut.tooBig }} too big (left out).</template>
+                </p>
 
-        <UiSection title="Which camera are they from?">
-          <div class="pad col">
-            <select ref="cameraEl" v-model="camera" class="field" :class="{ needed: needCamera }" aria-label="Camera" data-test="camera" :disabled="busy" :aria-invalid="needCamera || undefined">
-              <option v-if="!camera" value="" disabled>Pick a camera…</option>
-              <option v-for="c in info.cameras" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}{{ c.default ? ' · Default' : '' }}</option>
-              <option :value="NEW">New camera…</option>
-            </select>
-            <button v-if="canDefault" type="button" class="mkdefault" data-test="make-default" @click="makeDefault">Make this the default</button>
-            <p v-if="defaultError" class="err small" role="alert" data-test="default-error">{{ defaultError }}</p>
-            <p v-if="needCamera" class="err small" role="alert" data-test="camera-needed">Pick the camera these photos are from.</p>
-            <input
-              v-if="camera === NEW"
-              v-model="newName"
-              class="field"
-              type="text"
-              maxlength="64"
-              placeholder="New camera's name, e.g. North feeder"
-              aria-label="New camera's name"
-              data-test="new-camera"
-              :disabled="busy"
-            />
-          </div>
-        </UiSection>
+                <div v-if="askWarning && info.warning" class="warning" role="group" aria-labelledby="wtitle" data-test="warning">
+                  <h3 id="wtitle">{{ info.warning.title }}</h3>
+                  <ul>
+                    <li v-for="(p, n) in info.warning.points" :key="n">{{ p }}</li>
+                  </ul>
+                  <label class="accept"><input v-model="ticked" type="checkbox" data-test="accept" /> {{ info.warning.accept }}</label>
+                </div>
 
-        <UiSection title="Photos">
-          <div class="pad col">
-            <!-- the spinner is on at once and stays until Android's picker is up; no second tap meanwhile -->
-            <UiButton
-              title="Choose photos (one or many)"
-              icon="image-multiple-outline"
-              kind="secondary"
-              :disabled="busy || (waiting(CHOOSE) && !opening(CHOOSE))"
-              :loading="opening(CHOOSE)"
-              data-test="choose"
-              @click="choose"
-            />
-            <!-- back from the picker with a large selection: its names and sizes are still being read -->
-            <div v-if="reading(CHOOSE)" class="reading" role="status" data-test="reading">
-              <span class="spin" aria-hidden="true" />
-              <span v-if="readProgress">Reading your selection: {{ readProgress.done.toLocaleString() }} of {{ readProgress.total.toLocaleString() }} photos…</span>
-              <span v-else>Reading your selection…</span>
-              <div
-                v-if="readProgress"
-                class="bar thin"
-                role="progressbar"
-                aria-label="Photos read"
-                :aria-valuenow="Math.round((readProgress.done / readProgress.total) * 100)"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <div class="fill" :style="{ width: `${(readProgress.done / readProgress.total) * 100}%` }" />
+                <UiButton
+                  v-if="picked.length && !run"
+                  :title="`Upload ${picked.length.toLocaleString()} ${picked.length === 1 ? 'photo' : 'photos'}`"
+                  icon="upload"
+                  :disabled="busy || (askWarning && !ticked)"
+                  :loading="busy && !run"
+                  data-test="upload"
+                  @click="upload"
+                />
+                <UiButton v-if="askWarning" title="Cancel" kind="ghost" data-test="cancel-warning" @click="askWarning = false" />
+                <p v-if="message" class="err small" data-test="message">{{ message }}</p>
               </div>
-            </div>
-            <p class="muted small" data-test="pick-hint">
-              Pick as many photos as you like, or a whole camera folder: open the folder (often called DCIM), then tap ⋮ and Select all.
-              Camera photos (.JPG files), up to {{ fmtBytes(info.limits.maxFileBytes) }} each.
-            </p>
-            <p v-if="picked.length || leftOut.notPhoto || leftOut.tooBig" data-test="picked">
-              <template v-if="picked.length"><b>{{ picked.length.toLocaleString() }} {{ picked.length === 1 ? 'photo' : 'photos' }}</b> picked ({{ fmtBytes(pickedBytes) }}).</template>
-              <template v-else>No JPEG photos in what you picked.</template>
-              <template v-if="leftOut.notPhoto">{{ ' ' }}{{ leftOut.notPhoto }} {{ leftOut.notPhoto === 1 ? "file isn't a JPEG photo" : "files aren't JPEG photos" }} (left out: only JPEG photos are sent).</template>
-              <template v-if="leftOut.tooBig"> {{ leftOut.tooBig }} too big (left out).</template>
-            </p>
+            </UiSection>
 
-            <div v-if="askWarning && info.warning" class="warning" role="group" aria-labelledby="wtitle" data-test="warning">
-              <h3 id="wtitle">{{ info.warning.title }}</h3>
-              <ul>
-                <li v-for="(p, n) in info.warning.points" :key="n">{{ p }}</li>
-              </ul>
-              <label class="accept"><input v-model="ticked" type="checkbox" data-test="accept" /> {{ info.warning.accept }}</label>
-            </div>
-
-            <UiButton
-              v-if="picked.length && !run"
-              :title="`Upload ${picked.length.toLocaleString()} ${picked.length === 1 ? 'photo' : 'photos'}`"
-              icon="upload"
-              :disabled="busy || (askWarning && !ticked)"
-              :loading="busy && !run"
-              data-test="upload"
-              @click="upload"
-            />
-            <UiButton v-if="askWarning" title="Cancel" kind="ghost" data-test="cancel-warning" @click="askWarning = false" />
-            <p v-if="message" class="err small" data-test="message">{{ message }}</p>
-          </div>
-        </UiSection>
-
-        <UiSection v-if="run" title="Uploading">
-          <div class="pad col" data-test="running">
-            <div>{{ run.done.toLocaleString() }} of {{ run.total.toLocaleString() }} · {{ summaryText(run.counts) }}</div>
-            <div class="bar" role="progressbar" aria-label="All photos" :aria-valuenow="Math.round(share * 100)" aria-valuemin="0" aria-valuemax="100">
-              <div class="fill" :style="{ width: `${share * 100}%` }" />
-            </div>
-            <div v-for="a in run.active" :key="a.name" class="file">
-              <div class="small name">{{ a.name }}</div>
-              <div class="bar thin" role="progressbar" :aria-label="a.name" :aria-valuenow="Math.round(a.share * 100)" aria-valuemin="0" aria-valuemax="100">
-                <div class="fill" :style="{ width: `${a.share * 100}%` }" />
+            <UiSection v-if="run" title="Uploading">
+              <div class="pad col" data-test="running">
+                <div>{{ run.done.toLocaleString() }} of {{ run.total.toLocaleString() }} · {{ summaryText(run.counts) }}</div>
+                <div class="bar" role="progressbar" aria-label="All photos" :aria-valuenow="Math.round(share * 100)" aria-valuemin="0" aria-valuemax="100">
+                  <div class="fill" :style="{ width: `${share * 100}%` }" />
+                </div>
+                <div v-for="a in run.active" :key="a.name" class="file">
+                  <div class="small name">{{ a.name }}</div>
+                  <div class="bar thin" role="progressbar" :aria-label="a.name" :aria-valuenow="Math.round(a.share * 100)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="fill" :style="{ width: `${a.share * 100}%` }" />
+                  </div>
+                </div>
+                <p class="muted small">Keep this screen open: it stays on until the upload ends. If the signal drops, each photo is tried again.</p>
+                <UiButton title="Stop" kind="secondary" icon="cancel" data-test="stop" @click="stop" />
               </div>
-            </div>
-            <p class="muted small">Keep this screen open: it stays on until the upload ends. If the signal drops, each photo is tried again.</p>
-            <UiButton title="Stop" kind="secondary" icon="cancel" data-test="stop" @click="stop" />
-          </div>
-        </UiSection>
+            </UiSection>
 
-        <UiSection v-if="last" title="Done">
-          <div class="pad col" data-test="summary">
-            <b>{{ summaryText(last.counts) }}.</b>
-            <span v-if="last.left.length" class="small">{{ last.left.length.toLocaleString() }} {{ last.left.length === 1 ? "photo wasn't" : "photos weren't" }} sent.</span>
-            <span v-if="last.fatal" class="err small" data-test="fatal">{{ last.fatal }}</span>
-            <span v-if="last.counts.added && !last.fatal" class="muted small" data-test="next">{{
-              info.waitsForModels
-                ? 'The new photos are saved. They wait in line until the animal models are downloaded on the server (Settings, Detection models).'
-                : 'The new photos are being checked for animals now.'
-            }}</span>
-            <!-- which ones, and why: one bad photo among hundreds can't be found otherwise -->
-            <span v-for="(x, n) in last.failed.slice(0, 20)" :key="n" class="small why" data-test="why">{{ x.file.name }}{{ x.why ? `: ${x.why}` : '' }}</span>
-            <UiButton
-              v-if="retryList(last).length"
-              :title="retryList(last).length === 1 ? 'Try it again' : `Try those ${retryList(last).length.toLocaleString()} again`"
-              icon="refresh"
-              kind="secondary"
-              data-test="again"
-              @click="again"
-            />
-          </div>
-        </UiSection>
+            <UiSection v-if="last" title="Done">
+              <div class="pad col" data-test="summary">
+                <b>{{ summaryText(last.counts) }}.</b>
+                <span v-if="last.left.length" class="small">{{ last.left.length.toLocaleString() }} {{ last.left.length === 1 ? "photo wasn't" : "photos weren't" }} sent.</span>
+                <span v-if="last.fatal" class="err small" data-test="fatal">{{ last.fatal }}</span>
+                <span v-if="last.counts.added && !last.fatal" class="muted small" data-test="next">{{
+                  info.waitsForModels
+                    ? 'The new photos are saved. They wait in line until the animal models are downloaded on the server (Settings, Detection models).'
+                    : 'The new photos are being checked for animals now.'
+                }}</span>
+                <!-- which ones, and why: one bad photo among hundreds can't be found otherwise -->
+                <span v-for="(x, n) in last.failed.slice(0, 20)" :key="n" class="small why" data-test="why">{{ x.file.name }}{{ x.why ? `: ${x.why}` : '' }}</span>
+                <UiButton
+                  v-if="retryList(last).length"
+                  :title="retryList(last).length === 1 ? 'Try it again' : `Try those ${retryList(last).length.toLocaleString()} again`"
+                  icon="refresh"
+                  kind="secondary"
+                  data-test="again"
+                  @click="again"
+                />
+              </div>
+            </UiSection>
+          </template>
+        </UiCols>
       </template>
 
       <p class="muted foot" data-test="foot">

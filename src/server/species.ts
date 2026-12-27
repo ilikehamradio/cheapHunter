@@ -152,6 +152,6 @@ export function createSpeciesClient(base: string, http = { getJson, postJson, pu
     changes: async (job: string) => normalizeChanges(await http.getJson(at(`/api/v1/recheck/changes?job=${encodeURIComponent(job)}&limit=100`), opts())),
     undo: async (job: string) => count(obj(await http.postJson(at('/api/v1/recheck/undo'), { job }, opts(120000))).photos),
     dismiss: async () => void (await http.postJson(at('/api/v1/recheck/notice/dismiss'), {}, opts())),
-    cropUrl: (det: number) => at(`/web/api/teach/crop/${det}`),
+    cropUrl: (det: number) => at(`/web/api/teach/crop/${det}?view=small`),
   };
 }

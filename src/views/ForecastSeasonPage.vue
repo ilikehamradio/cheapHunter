@@ -33,6 +33,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiChip from '../components/ui/UiChip.vue';
+import UiCols from '../components/ui/UiCols.vue';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import { useNav } from '../composables/nav';
 import { ACTIVITY_NOTICE, clearPick, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, pickedSelection, refreshRole } from '../lib/forecastServer';
@@ -852,136 +853,139 @@ async function refresh(ev: CustomEvent) {
           No photos yet. {{ guest ? '' : 'Add photos to your server and they show up here, a square for each day.' }}
         </div>
         <template v-else-if="view === 'calendar'">
-          <!-- the month: month and year pickers, then ‹ and ›, with "This month" or the way back to it between them -->
-          <div class="calnav" role="group" aria-label="Month to show" data-test="month-nav">
-            <div class="navrow">
-              <label class="pick month">
-                <span class="cap">Month</span>
-                <select :value="calMonth" aria-label="Month" data-test="pick-month" @change="goMonth(Number(($event.target as HTMLSelectElement).value))">
-                  <option v-for="o in monthOptions" :key="o.k" :value="o.k" :disabled="o.disabled">{{ o.label }}</option>
-                </select>
-              </label>
-              <label class="pick year">
-                <span class="cap">Year</span>
-                <select :value="year" aria-label="Year" data-test="pick-year" @change="pickYear(Number(($event.target as HTMLSelectElement).value))">
-                  <option v-for="y in years" :key="y" :value="y">{{ y }}{{ yearHas(y) ? '' : ' (none)' }}</option>
-                </select>
-              </label>
-            </div>
-            <div class="navrow2">
-              <button type="button" class="step" aria-label="Previous month" :disabled="calMonth <= range.min" data-test="month-prev" @click="goMonth(calMonth - 1)">
-                <MdiIcon name="chevron-left" :size="24" />
-              </button>
-              <span v-if="calMonth === thisMonth" class="now-tag" data-test="this-month">This month</span>
-              <UiButton v-else title="Back to this month" kind="secondary" icon="calendar-month-outline" data-test="back-to-this-month" @click="goMonth(thisMonth)" />
-              <button type="button" class="step" aria-label="Next month" :disabled="calMonth >= range.max" data-test="month-next" @click="goMonth(calMonth + 1)">
-                <MdiIcon name="chevron-right" :size="24" />
-              </button>
-            </div>
-          </div>
-
-          <!-- right under the month: everything below it is about the animal picked here -->
-          <AnimalChips v-if="monthAll || group !== 'all'" :items="monthSpotted" :all="monthAll" :picked="group" :period="monthName(calMonth)" test="pills" @pick="pickGroup" />
-
-          <h3 class="calhead" data-test="cal-head">Tap a day to see its {{ what }}</h3>
-          <p v-if="monthLine" class="note pad-x" data-test="month-line">{{ monthLine }}</p>
-          <SeasonCalendar
-            :month="calMonth"
-            :today="today"
-            :selected="day"
-            :visits="counts.visits"
-            :photos="photos ? counts.photos : {}"
-            :any="anyCounts.visits"
-            :covered="season.covered"
-            :animal="word"
-            :most="most"
-            :what="what"
-            :people="peopleDays"
-            @pick="pickDay"
-            @month="(k) => goMonth(calMonth! + k)"
-          />
-          <!-- the key: the color scale, and one line for the gray days (no camera, today or day-shown keys: the count
-               says there are photos, and the card below names the day it shows), like the server's web page (F8) -->
-          <div class="legend" aria-label="Color key" data-test="legend">
-            <span class="lrow"><span>Visits that day (red = busiest):</span><i v-for="l in legend" :key="l.q" :class="`q${l.q}`">{{ l.label }}</i></span>
-            <span class="lrow">
-              <span><i class="gapkey" /> Gray = no photos those days</span><span data-test="zero-key"><b class="zerokey">0</b> = camera on, no {{ group === 'all' ? 'animals' : word }}</span>
-              <span v-if="peopleShown" data-test="legend-people"><MdiIcon name="walk" :size="15" /> = someone was at a camera</span>
-            </span>
-          </div>
-
-          <div ref="panel" class="panel" data-test="day-panel">
-            <template v-if="day && caption">
-              <h3 class="paneltitle" data-test="day-title">{{ caption.title }}</h3>
-              <SeasonDayFacts class="dayfacts" :day="day" :season="season" :starts="cards.map((c) => c.start)" />
-              <div class="daycap">
-                <h4 data-test="caption">{{ caption.head }}</h4>
-                <p v-if="caption.note" class="note" data-test="caption-note">{{ caption.note }}</p>
-                <UiButton v-if="group !== 'all' && !cards.length" class="allbtn" title="All animals" kind="secondary" icon="paw" data-test="day-all-animals" @click="pickGroup('all')" />
-                <p v-if="photos && !withPhotos.length && cards.length" class="note">
-                  {{ guest ? 'No photos from this day are shared with this key.' : 'No photos of these visits on the server.' }}
-                </p>
+          <UiCols>
+            <!-- the month: month and year pickers, then ‹ and ›, with "This month" or the way back to it between them -->
+            <div class="calnav" role="group" aria-label="Month to show" data-test="month-nav">
+              <div class="navrow">
+                <label class="pick month">
+                  <span class="cap">Month</span>
+                  <select :value="calMonth" aria-label="Month" data-test="pick-month" @change="goMonth(Number(($event.target as HTMLSelectElement).value))">
+                    <option v-for="o in monthOptions" :key="o.k" :value="o.k" :disabled="o.disabled">{{ o.label }}</option>
+                  </select>
+                </label>
+                <label class="pick year">
+                  <span class="cap">Year</span>
+                  <select :value="year" aria-label="Year" data-test="pick-year" @change="pickYear(Number(($event.target as HTMLSelectElement).value))">
+                    <option v-for="y in years" :key="y" :value="y">{{ y }}{{ yearHas(y) ? '' : ' (none)' }}</option>
+                  </select>
+                </label>
               </div>
+              <div class="navrow2">
+                <button type="button" class="step" aria-label="Previous month" :disabled="calMonth <= range.min" data-test="month-prev" @click="goMonth(calMonth - 1)">
+                  <MdiIcon name="chevron-left" :size="24" />
+                </button>
+                <span v-if="calMonth === thisMonth" class="now-tag" data-test="this-month">This month</span>
+                <UiButton v-else title="Back to this month" kind="secondary" icon="calendar-month-outline" data-test="back-to-this-month" @click="goMonth(thisMonth)" />
+                <button type="button" class="step" aria-label="Next month" :disabled="calMonth >= range.max" data-test="month-next" @click="goMonth(calMonth + 1)">
+                  <MdiIcon name="chevron-right" :size="24" />
+                </button>
+              </div>
+            </div>
 
-              <div class="gallery" :key="gen">
-                <SameOfferPanel v-if="offerTop" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
-                <FixAnimalSheet
-                  v-if="fixing && fixTop"
-                  :target="{ card: { group: fixing.card.group, start: fixing.card.start, end: fixing.card.end, cameras: fixing.card.cameras } }"
-                  :from="fixFrom(fixing.card)"
-                  :was="fixWas(fixing.card)"
-                  :most="fixing.card.most"
-                  :kinds="fixing.card.kinds"
-                  :photo="photos ? fixing.card.photo : null"
-                  what="This visit"
-                  @close="fixing = null"
-                  @pick="(p) => picked(fixing!.card, p)"
-                />
-                <template v-for="c in visible" :key="c.key">
-                  <SeasonShot
-                    :card="photos ? c : { ...c, photo: null }"
-                    :urls="urls"
-                    :named="group === 'all'"
-                    :cameras="camNames(c)"
-                    :guest="guest"
-                    :fixable="fixable"
-                    :fixing="fixing?.key === c.key"
-                    :saving="fixes.saving.has(c.key)"
-                    :failed="fixes.failed.get(c.key)?.text"
-                    @retry="fixes.failed.get(c.key)?.retry()"
-                    @open="open(c)"
-                    @fix="toggleFix(c)"
-                  />
-                  <FixAnimalSheet
-                    v-if="fixing && fixing.key === c.key"
-                    :target="{ card: { group: c.group, start: c.start, end: c.end, cameras: c.cameras } }"
-                    :from="fixFrom(c)"
-                    :was="fixWas(c)"
-                    :most="c.most"
-                    :kinds="c.kinds"
-                    :photo="photos ? c.photo : null"
-                    what="This visit"
-                    @close="fixing = null"
-                    @pick="(p) => picked(c, p)"
-                  />
-                  <SameOfferPanel v-if="offer && !offer.inside && offer.after === c.key" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
+            <!-- right under the month: everything below it is about the animal picked here -->
+            <AnimalChips v-if="monthAll || group !== 'all'" :items="monthSpotted" :all="monthAll" :picked="group" :period="monthName(calMonth)" test="pills" @pick="pickGroup" />
+
+            <h3 class="calhead" data-test="cal-head">Tap a day to see its {{ what }}</h3>
+            <p v-if="monthLine" class="note pad-x" data-test="month-line">{{ monthLine }}</p>
+            <SeasonCalendar
+              :month="calMonth"
+              :today="today"
+              :selected="day"
+              :visits="counts.visits"
+              :photos="photos ? counts.photos : {}"
+              :any="anyCounts.visits"
+              :covered="season.covered"
+              :animal="word"
+              :most="most"
+              :what="what"
+              :people="peopleDays"
+              @pick="pickDay"
+              @month="(k) => goMonth(calMonth! + k)"
+            />
+            <!-- the key: the color scale, and one line for the gray days (no camera, today or day-shown keys: the count
+                 says there are photos, and the card below names the day it shows), like the server's web page (F8) -->
+            <div class="legend" aria-label="Color key" data-test="legend">
+              <span class="lrow"><span>Visits that day (red = busiest):</span><i v-for="l in legend" :key="l.q" :class="`q${l.q}`">{{ l.label }}</i></span>
+              <span class="lrow">
+                <span><i class="gapkey" /> Gray = no photos those days</span><span data-test="zero-key"><b class="zerokey">0</b> = camera on, no {{ group === 'all' ? 'animals' : word }}</span>
+                <span v-if="peopleShown" data-test="legend-people"><MdiIcon name="walk" :size="15" /> = someone was at a camera</span>
+              </span>
+            </div>
+            <template #more>
+              <div ref="panel" class="panel" data-test="day-panel">
+                <template v-if="day && caption">
+                  <h3 class="paneltitle" data-test="day-title">{{ caption.title }}</h3>
+                  <SeasonDayFacts class="dayfacts" :day="day" :season="season" :starts="cards.map((c) => c.start)" />
+                  <div class="daycap">
+                    <h4 data-test="caption">{{ caption.head }}</h4>
+                    <p v-if="caption.note" class="note" data-test="caption-note">{{ caption.note }}</p>
+                    <UiButton v-if="group !== 'all' && !cards.length" class="allbtn" title="All animals" kind="secondary" icon="paw" data-test="day-all-animals" @click="pickGroup('all')" />
+                    <p v-if="photos && !withPhotos.length && cards.length" class="note">
+                      {{ guest ? 'No photos from this day are shared with this key.' : 'No photos of these visits on the server.' }}
+                    </p>
+                  </div>
+
+                  <div class="gallery" :key="gen">
+                    <SameOfferPanel v-if="offerTop" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
+                    <FixAnimalSheet
+                      v-if="fixing && fixTop"
+                      :target="{ card: { group: fixing.card.group, start: fixing.card.start, end: fixing.card.end, cameras: fixing.card.cameras } }"
+                      :from="fixFrom(fixing.card)"
+                      :was="fixWas(fixing.card)"
+                      :most="fixing.card.most"
+                      :kinds="fixing.card.kinds"
+                      :photo="photos ? fixing.card.photo : null"
+                      what="This visit"
+                      @close="fixing = null"
+                      @pick="(p) => picked(fixing!.card, p)"
+                    />
+                    <template v-for="c in visible" :key="c.key">
+                      <SeasonShot
+                        :card="photos ? c : { ...c, photo: null }"
+                        :urls="urls"
+                        :named="group === 'all'"
+                        :cameras="camNames(c)"
+                        :guest="guest"
+                        :fixable="fixable"
+                        :fixing="fixing?.key === c.key"
+                        :saving="fixes.saving.has(c.key)"
+                        :failed="fixes.failed.get(c.key)?.text"
+                        @retry="fixes.failed.get(c.key)?.retry()"
+                        @open="open(c)"
+                        @fix="toggleFix(c)"
+                      />
+                      <FixAnimalSheet
+                        v-if="fixing && fixing.key === c.key"
+                        :target="{ card: { group: c.group, start: c.start, end: c.end, cameras: c.cameras } }"
+                        :from="fixFrom(c)"
+                        :was="fixWas(c)"
+                        :most="c.most"
+                        :kinds="c.kinds"
+                        :photo="photos ? c.photo : null"
+                        what="This visit"
+                        @close="fixing = null"
+                        @pick="(p) => picked(c, p)"
+                      />
+                      <SameOfferPanel v-if="offer && !offer.inside && offer.after === c.key" :offer="offer!.same" can-open @close="offer = null" @open="openSame" @clear="clearPicked" />
+                    </template>
+                  </div>
+                  <div v-if="cards.length > visible.length" ref="moreAt" class="more">
+                    <UiButton :title="`Show ${Math.min(PAGE, cards.length - visible.length)} more (${cards.length - visible.length} left)`" kind="secondary" data-test="more" @click="showMore" />
+                  </div>
+                </template>
+                <template v-else>
+                  <h3 class="paneltitle" data-test="no-month">No photos found in {{ monthName(calMonth) }}</h3>
+                  <p class="note">
+                    No photos came in this month, or they haven’t been added to the server yet.
+                  </p>
+                  <div class="acts near">
+                    <UiButton v-if="nearMonths.prev !== null" :title="`‹ ${monthName(nearMonths.prev)}`" kind="secondary" data-test="near-prev" @click="goMonth(nearMonths.prev)" />
+                    <UiButton v-if="nearMonths.next !== null" :title="`${monthName(nearMonths.next)} ›`" kind="secondary" data-test="near-next" @click="goMonth(nearMonths.next)" />
+                  </div>
                 </template>
               </div>
-              <div v-if="cards.length > visible.length" ref="moreAt" class="more">
-                <UiButton :title="`Show ${Math.min(PAGE, cards.length - visible.length)} more (${cards.length - visible.length} left)`" kind="secondary" data-test="more" @click="showMore" />
-              </div>
             </template>
-            <template v-else>
-              <h3 class="paneltitle" data-test="no-month">No photos found in {{ monthName(calMonth) }}</h3>
-              <p class="note">
-                No photos came in this month, or they haven’t been added to the server yet.
-              </p>
-              <div class="acts near">
-                <UiButton v-if="nearMonths.prev !== null" :title="`‹ ${monthName(nearMonths.prev)}`" kind="secondary" data-test="near-prev" @click="goMonth(nearMonths.prev)" />
-                <UiButton v-if="nearMonths.next !== null" :title="`${monthName(nearMonths.next)} ›`" kind="secondary" data-test="near-next" @click="goMonth(nearMonths.next)" />
-              </div>
-            </template>
-          </div>
+          </UiCols>
         </template>
         <p class="muted foot">
           From your CheapHunter Forecast server, loaded when you open this screen. Nothing here is saved on the phone<template v-if="photos">: photos are shown, never stored</template>.
