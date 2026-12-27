@@ -61,8 +61,11 @@ describe('plain words and checks', () => {
     expect(i).toEqual({
       ok: true, where: "the photo library on this server's own disk", problem: null, becomesSource: true, accepted: false, acceptedAt: null,
       warning: WARNING, reminder: 'Uploads write to this storage.', limits: { maxFileBytes: 64_000_000, maxFiles: 5000 },
-      cameras: [{ camera: 'creek', name: 'Creek' }], storages: [], defaultStorage: null, cameraStorage: {},
+      cameras: [{ camera: 'creek', name: 'Creek' }], storages: [], defaultStorage: null, cameraStorage: {}, waitsForModels: false,
     });
+    // only a server that says it has no models: an older one, which doesn't say, never shows the note
+    expect(normalizeInfo({ target: { ok: true }, detector_installed: false }).waitsForModels).toBe(true);
+    expect(normalizeInfo({ target: { ok: true }, detector_installed: 'junk' }).waitsForModels).toBe(false);
     expect(normalizeInfo({ target: { ok: false } }).problem).toMatch(/can't be saved/);
     expect(normalizeInfo({ target: { ok: false, problem: 'Your photo storage is read-only.' } }).problem).toBe('Your photo storage is read-only.');
     expect(normalizeWarning({ version: 1, points: [], accept: 'x' })).toBeNull();
