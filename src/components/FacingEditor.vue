@@ -265,7 +265,7 @@ onUnmounted(stopPoint);
 /* the spot page: eight word buttons round the question, glove-sized, three across (fits a 320 px phone) */
 .rose {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -280,7 +280,9 @@ onUnmounted(stopPoint);
   /* "Northwest" on one line in a third of a 320 px phone */
   font-size: clamp(13px, 4vw, 15px);
   font-weight: 700;
-  white-space: nowrap;
+  /* large text: "North-west" on two lines, never cut off at the card's edge */
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .dir.on {
   border-color: var(--ch-brand);

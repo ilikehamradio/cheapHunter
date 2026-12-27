@@ -40,8 +40,9 @@ defineEmits<{ click: [] }>();
   background: var(--ch-brand);
   color: #fff;
 }
+/* one red in light and dark: white on the lighter dark-mode red is only 3.6:1 */
 .danger {
-  background: var(--ch-danger);
+  background: #c62828;
   color: #fff;
 }
 .secondary {

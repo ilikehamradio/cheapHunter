@@ -489,7 +489,7 @@ function again() {
 }
 .bad {
   background: var(--ch-danger-soft);
-  color: var(--ch-danger);
+  color: var(--ch-danger-ink);
 }
 .loading {
   display: flex;
@@ -551,7 +551,7 @@ function again() {
   font-size: 16px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-bg, transparent);
   color: inherit;
   width: 100%;

@@ -17,6 +17,7 @@ import FixAnimalSheet from './FixAnimalSheet.vue';
 import VisitStrip from './VisitStrip.vue';
 import { cardPhoto, getVisitPhotos, groupLabels, photoWords, type CardVisit } from '../lib/visitPhotos';
 import SameOfferPanel from './SameOffer.vue';
+import { useDialogFocus } from '../composables/dialogFocus';
 import type { SameOffer, SamePhoto } from '../lib/sameThing';
 import type { FixFailure } from '../composables/seasonFixes';
 import type { FixPick, FixPlace, FixTarget } from '../lib/fixAnimal';
@@ -34,6 +35,10 @@ const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean; 
 /** fix: picked in "Wrong animal?" for this photo (the screen shows it and saves it; the picker has closed). */
 const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick, photo?: number]; clear: [xs: SamePhoto[]]; offerClose: [] }>();
 const fixing = ref(false);
+// the keyboard starts on Close and stays in the viewer (the page behind is covered; on the card there, Enter would open
+// it again), then goes back to the card; Esc is handled by key() below
+const box = ref<HTMLElement | null>(null);
+useDialogFocus(box, { trap: true, first: () => box.value?.querySelector<HTMLElement>('[data-test="viewer-close"]') });
 function closeFix() {
   fixing.value = false;
 }
@@ -238,12 +243,7 @@ function key(e: KeyboardEvent) {
   else if (e.key === 'Escape') leave();
 }
 let back: { unregister: () => void } | null = null;
-/** The keyboard is on Close while the viewer is open (on the card behind it, Enter would open it again), then back on the card. */
-const closeBtn = ref<HTMLElement | null>(null);
-let from: Element | null = null;
 onMounted(() => {
-  from = document.activeElement;
-  closeBtn.value?.focus({ preventScroll: true });
   show();
   void loadVisit();
   window.addEventListener('keydown', key);
@@ -251,7 +251,6 @@ onMounted(() => {
   back = b && typeof (b as any).unregister === 'function' ? (b as any) : null;
 });
 onBeforeUnmount(() => {
-  if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
   window.removeEventListener('keydown', key);
   back?.unregister();
   urls.clear();
@@ -263,7 +262,7 @@ defineExpose({ urls });
 
 <template>
   <Teleport to="body">
-    <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="viewer">
+    <div ref="box" class="viewer" role="dialog" aria-modal="true" aria-label="Photo" data-test="viewer">
       <div
         class="stage"
         :class="{ fixing: fixing || offering }"
@@ -298,7 +297,7 @@ defineExpose({ urls });
           <button type="button" aria-label="Next visit in the list" data-test="viewer-next-visit" :disabled="index === items.length - 1" @click="goVisit(1)"><MdiIcon name="chevron-right" :size="24" color="#fff" /></button>
         </span>
         <span v-else />
-        <button ref="closeBtn" type="button" class="x" aria-label="Close" data-test="viewer-close" @click="emit('close')"><MdiIcon name="close" :size="26" color="#fff" /></button>
+        <button type="button" class="x" aria-label="Close" data-test="viewer-close" @click="emit('close')"><MdiIcon name="close" :size="26" color="#fff" /></button>
       </div>
       <button v-if="steps.i > 0 && !fixing && !offering" type="button" class="nav prev" aria-label="Previous photo" @click="go(-1)"><MdiIcon name="chevron-left" :size="30" color="#fff" /></button>
       <button v-if="steps.i < steps.n - 1 && !fixing && !offering" type="button" class="nav next" aria-label="Next photo" data-test="viewer-next" @click="go(1)">

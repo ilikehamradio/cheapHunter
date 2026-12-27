@@ -129,6 +129,7 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
   flex-direction: column;
   gap: 3px;
   margin: 8px 12px 0;
+  container-type: inline-size;
 }
 .row {
   display: grid;
@@ -140,12 +141,18 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
   font-size: 12px;
   color: var(--ch-sub);
 }
+@container (max-width: 24ch) {
+  .dow {
+    font-size: 0.62em;
+  }
+}
 .out {
   min-height: 48px;
 }
 .cd {
   position: relative;
-  min-height: 48px;
+  /* taller with large text, so the date and the count never sit on each other */
+  min-height: max(48px, 5ch);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -197,7 +204,7 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
   top: 3px;
   left: 4px;
   font-size: 12px;
-  line-height: 18px;
+  line-height: 1.5;
   min-width: 18px;
   text-align: center;
 }

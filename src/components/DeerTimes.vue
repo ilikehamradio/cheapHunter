@@ -61,17 +61,24 @@ const HOURS = [{ at: 0, t: '12a' }, { at: 25, t: '6a' }, { at: 50, t: 'noon' }, 
 }
 .dt-plot {
   padding: 12px;
+  container-type: inline-size;
 }
 .dt-axis {
   position: relative;
-  height: 18px;
-  margin: 0 6px 0 52px;
+  height: 1.5em;
+  margin: 0 6px 0 max(52px, 7.2ch);
   font-size: 12px;
   color: var(--ch-sub);
 }
 .dt-axis span {
   position: absolute;
   transform: translateX(-50%);
+}
+/* large text on a phone (ch follows the text size): only 12a, noon and 12a, so the hours don't run together */
+@container (max-width: 24ch) {
+  .dt-axis span:nth-child(even) {
+    display: none;
+  }
 }
 .dt-axis .first {
   transform: none;
@@ -104,7 +111,7 @@ const HOURS = [{ at: 0, t: '12a' }, { at: 25, t: '6a' }, { at: 50, t: 'noon' }, 
 .dt-day {
   flex: none;
   align-self: center;
-  width: 52px;
+  width: max(52px, 7.2ch);
   font-size: 12px;
   white-space: nowrap;
 }

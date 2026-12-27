@@ -194,12 +194,12 @@ function scentCone() {
   color: #fff;
 }
 .place {
-  color: #d7e6d9;
+  color: #eef5ef;
   font-size: 14px;
   font-weight: 600;
 }
 .place-near {
-  color: #d7e6d9;
+  color: #eef5ef;
   font-size: 13px;
   margin-top: 2px;
 }
@@ -268,7 +268,7 @@ function scentCone() {
   line-height: 1.4;
 }
 .stars {
-  color: #f9a825;
+  color: var(--ch-star);
   font-size: 15px;
 }
 </style>

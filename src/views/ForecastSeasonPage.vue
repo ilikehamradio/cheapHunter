@@ -807,7 +807,7 @@ async function refresh(ev: CustomEvent) {
               <section v-for="g in recentShown" :key="g.day" class="rday" data-test="recent-day">
                 <div class="rdayhead">
                   <h4>{{ fmtDay(g.day) }}{{ g.day === today ? ' (today)' : '' }}</h4>
-                  <button type="button" class="link" data-test="recent-see-day" :aria-label="`See ${fmtDay(g.day)} on the calendar`" @click="showDay(g.day)">See this day</button>
+                  <button type="button" class="link" data-test="recent-see-day" :aria-label="`See this day, ${fmtDay(g.day)}, on the calendar`" @click="showDay(g.day)">See this day</button>
                 </div>
                 <div class="gallery">
                   <template v-for="c in g.cards" :key="c.key">
@@ -1022,7 +1022,7 @@ async function refresh(ev: CustomEvent) {
 }
 .bad {
   background: var(--ch-danger-soft);
-  color: var(--ch-danger);
+  color: var(--ch-danger-ink);
 }
 .off {
   color: var(--ch-ink);
@@ -1114,7 +1114,7 @@ async function refresh(ev: CustomEvent) {
   width: 100%;
   padding: 0 8px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-card);
   color: var(--ch-ink);
   font: inherit;
@@ -1306,7 +1306,7 @@ async function refresh(ev: CustomEvent) {
   min-height: 44px;
   padding: 0 8px;
   border-radius: 10px;
-  border: 1px solid var(--ch-line);
+  border: 1px solid var(--ch-field);
   background: var(--ch-card);
   color: var(--ch-ink);
   font: inherit;
