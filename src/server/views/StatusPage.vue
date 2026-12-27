@@ -14,6 +14,8 @@ import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
 import { setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine } from '../../lib/serverUpdates';
+import { cancelJob, normalizeActivity } from '../activity';
+import { origin } from '../host';
 import OwnerNotices from '../parts/OwnerNotices.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import { sectionRoute } from '../nav';
@@ -23,6 +25,7 @@ const st = shallowRef<ServerStatus | null>(null);
 const loading = ref(false);
 const error = ref('');
 let timer: ReturnType<typeof setInterval> | null = null;
+let shown = false;
 
 async function load() {
   loading.value = true;
@@ -33,17 +36,38 @@ async function load() {
     error.value = explainError(e);
   } finally {
     loading.value = false;
+    // every 3 seconds while the server is working on something, every 15 otherwise
+    if (timer) clearInterval(timer);
+    timer = shown ? setInterval(() => void load(), now.value?.busy ? 3000 : 15000) : null;
   }
 }
 onIonViewWillEnter(() => {
+  shown = true;
   void load();
-  timer = setInterval(() => void load(), 15000);
 });
 onIonViewDidLeave(() => {
+  shown = false;
   if (timer) clearInterval(timer);
   timer = null;
 });
 
+/** "Is it working?": what the server is doing right now, with each running job's progress. */
+const now = computed(() => normalizeActivity(st.value?.activity));
+const stopping = ref('');
+const stopError = ref('');
+async function stop(j: { key: string; cancel: string }) {
+  if (stopping.value) return;
+  stopping.value = j.key;
+  stopError.value = '';
+  try {
+    await cancelJob(origin(), j.cancel);
+    await load();
+  } catch (e) {
+    stopError.value = `Couldn’t stop it. ${explainError(e)}`;
+  } finally {
+    stopping.value = '';
+  }
+}
 const rows = computed(() => (st.value ? statusRows(st.value) : []));
 const waiting = computed(() => waitingForCameraNote(st.value));
 const upd = computed(() => updateInfo(st.value));
@@ -91,6 +115,20 @@ const open = (hash: string) => {
     <p v-if="error" class="err" role="alert" data-test="status-error">{{ error }}</p>
     <OwnerNotices />
     <template v-if="st">
+      <UiSection v-if="now" title="Right now">
+        <p class="now" :class="{ bad: now.problem }" role="status" data-test="status-now">{{ now.line }}</p>
+        <div v-for="j in now.jobs" :key="j.key" class="job" data-test="status-job">
+          <div class="jobtop">
+            <div class="jobname">{{ j.label }}<small v-if="j.sub">{{ j.sub }}</small></div>
+            <b>{{ j.value }}</b>
+          </div>
+          <progress v-if="j.percent !== null" max="100" :value="j.percent" :aria-label="j.label" />
+          <progress v-else :aria-label="j.label" />
+          <UiButton v-if="j.cancel" class="stop" title="Cancel" kind="secondary" :loading="stopping === j.key" data-test="status-job-cancel" @click="stop(j)" />
+        </div>
+        <p v-if="stopError" class="now bad" role="alert">{{ stopError }}</p>
+        <div v-if="now.models" class="job"><UiButton title="Get the animal models" data-test="status-get-models" @click="open('#models')" /></div>
+      </UiSection>
       <UiSection title="Photos">
         <template v-for="r in rows" :key="r.key">
           <UiRow v-if="r.fix" :label="r.label" :sub="r.sub" :value="r.value" :icon="r.icon" :icon-color="r.warn ? 'var(--ch-accent)' : undefined" :data-test="`status-${r.key}`" @click="open(r.fix)" />
@@ -120,6 +158,39 @@ const open = (hash: string) => {
 </template>
 
 <style scoped>
+.now {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 15px;
+}
+.job {
+  padding: 0 14px 12px;
+}
+.jobtop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.jobname {
+  flex: 1;
+  min-width: 0;
+}
+.jobname small {
+  display: block;
+  color: var(--ch-sub);
+}
+progress {
+  width: 100%;
+  margin-top: 8px;
+  accent-color: var(--ch-brand);
+}
+.stop {
+  margin-top: 10px;
+}
+.now.bad {
+  color: var(--ch-danger);
+}
 .upd {
   padding: 12px 14px;
 }

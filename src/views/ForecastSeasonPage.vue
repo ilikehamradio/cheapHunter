@@ -510,6 +510,7 @@ function open(c: DayCard) {
   const items = withPhotos.value.map((x) => ({
     id: x.photo as number,
     key: x.key,
+    ts: x.start,
     caption: `${x.name} · ${fmtDay(x.start.slice(0, 10))} · ${cardTime(x)} · ${camNames(x)}`,
     // from the card's own group, "All deer" too: other animals in the photo stay as they are
     fix: fixable.value

@@ -2,7 +2,8 @@
 // Full-screen photo viewer for the Season log: pinch or double-tap to zoom, drag to look around, swipe (or the arrows)
 // for the day's other photos, Back or × to close. Photos are fetched with the key in a header into memory only, the
 // one on screen and its neighbors; every other object URL is revoked as you move on, and all of them on close.
-// No save or share button: a share key's photos are for viewing only (the server's rule). For the owner, a photo
+// No save or share button: a share key's photos are for viewing only (the server's rule); on the server's own pages
+// the owner has Download, as on its older pages. For the owner, a photo
 // from a Season log card has "Wrong animal?": the picker (FixAnimalSheet) opens in the lower part of the viewer,
 // with the photo still above it; picking closes it, and so do Back, Esc, a swipe or its ✕ Close.
 import { useBackButton } from '@ionic/vue';
@@ -20,14 +21,14 @@ import type { FixPick, FixPlace, FixTarget } from '../lib/fixAnimal';
  * key: its card's. fix: for the owner, what "Wrong animal?" fixes (this photo, as the animal it was shown as) and the
  * visit it's from (at).
  */
-export type ViewerItem = { id: number; key: string; caption: string; fix?: { target: FixTarget; from: string | null; was: string; at: FixPlace } };
+export type ViewerItem = { id: number; key: string; caption: string; ts?: string; fix?: { target: FixTarget; from: string | null; was: string; at: FixPlace } };
 /**
  * saving, failed: fixes on their way or not saved, by card key. offer: after "Not an animal" on the photo of this key,
- * more photos of the same thing.
+ * more photos of the same thing. dayLink: "Show this day" on photos with a time (ts), for the owner.
  */
-const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean; saving?: Map<string, number>; failed?: Map<string, FixFailure>; offer?: { same: SameOffer; key: string } | null }>();
+const props = defineProps<{ items: ViewerItem[]; start: number; guest: boolean; saving?: Map<string, number>; failed?: Map<string, FixFailure>; offer?: { same: SameOffer; key: string } | null; dayLink?: boolean }>();
 /** fix: picked in "Wrong animal?" for this photo (the screen shows it and saves it; the picker has closed). */
-const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick]; clear: [xs: SamePhoto[]]; offerClose: [] }>();
+const emit = defineEmits<{ close: []; fix: [item: ViewerItem, p: FixPick]; clear: [xs: SamePhoto[]]; offerClose: []; day: [day: string] }>();
 const fixing = ref(false);
 function closeFix() {
   fixing.value = false;
@@ -43,6 +44,10 @@ const item = computed(() => props.items[index.value]);
 const offering = computed(() => (!fixing.value && item.value && props.offer?.key === item.value.key ? props.offer.same : null));
 /** Back and Esc close what's open under the photo first, then the viewer. */
 const leave = () => (fixing.value ? closeFix() : offering.value ? emit('offerClose') : emit('close'));
+/** Download: only on the server's own pages (never in the phone app), and only for the owner. */
+const canSave = computed(() => import.meta.env.VITE_SHELL === 'server' && !props.guest);
+const fileName = computed(() => `photo-${item.value?.id}${item.value?.ts ? `-${item.value.ts.slice(0, 16).replace(/[^0-9]/g, '')}` : ''}.jpg`);
+const day = computed(() => (props.dayLink && !props.guest && /^\d{4}-\d\d-\d\dT/.test(item.value?.ts ?? '') ? item.value!.ts!.slice(0, 10) : ''));
 const urls = new PhotoUrls(2);
 const loaded = reactive(new Map<number, string>());
 const noPhoto = reactive(new Map<number, string>());
@@ -214,9 +219,13 @@ defineExpose({ urls });
           {{ notSaved.text }}
           <button type="button" class="wrong" data-test="viewer-retry" @click="notSaved.retry()">Try again</button>
         </div>
-        <button v-if="item?.fix && !guest" type="button" class="wrong" data-test="viewer-wrong" :disabled="busy" @click="openFix">
-          <span v-if="busy" class="spinner mini" role="status" aria-label="Saving the fix" data-test="viewer-saving" />Wrong animal?
-        </button>
+        <div class="acts">
+          <button v-if="item?.fix && !guest" type="button" class="wrong" data-test="viewer-wrong" :disabled="busy" @click="openFix">
+            <span v-if="busy" class="spinner mini" role="status" aria-label="Saving the fix" data-test="viewer-saving" />Wrong animal?
+          </button>
+          <button v-if="day" type="button" class="wrong" data-test="viewer-day" @click="emit('day', day)">Show this day</button>
+          <a v-if="canSave && item && loaded.get(item.id)" class="wrong" :href="loaded.get(item.id)" :download="fileName" data-test="viewer-download">Download</a>
+        </div>
       </div>
       <div v-if="offering" class="fixwrap" data-test="viewer-same">
         <SameOfferPanel :offer="offering" @close="emit('offerClose')" @clear="(xs) => emit('clear', xs)" />
@@ -358,6 +367,16 @@ defineExpose({ urls });
   font: inherit;
   font-size: 15px;
   font-weight: 600;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+a.wrong {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
 }
 .notsaved {
   margin-top: 8px;

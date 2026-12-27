@@ -54,6 +54,8 @@ router.beforeEach((to) => {
   // an address of the older pages (ending in "#settings/location", when the server's address opens these pages): the same place here
   const moved = to.path === '/forecast' && to.hash ? oldHashRoute(to.hash) : null;
   if (moved && moved !== to.path) return { path: moved, query: to.query, hash: '' };
+  // an address of the older how-to page ("howto#pair-your-phone"): that how-to here
+  if (to.path === '/howto' && /^#[a-z0-9-]{1,100}$/.test(to.hash)) return { path: `/howto/${to.hash.slice(1)}`, hash: '' };
   if (to.meta.open) return true;
   if (!forecastServer.pairing) return { path: '/signin', query: to.fullPath !== '/forecast' ? { next: to.fullPath } : {} };
   // owner-only screens: a guest goes back to This week (the server refuses their data anyway)

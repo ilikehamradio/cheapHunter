@@ -18,7 +18,7 @@ import { createPhotosClient, firstCamera, folderKey, folderPicks, NEW_CAMERA, no
 
 const api = createPhotosClient(origin());
 const data = ref<Folders | null>(null);
-const picks = reactive<Record<string, { read: boolean; camera: string }>>({});
+const picks = reactive<Record<string, { read: boolean; camera: string; name: string }>>({});
 const loading = ref(false);
 const saving = ref(false);
 const error = ref('');
@@ -44,7 +44,7 @@ let open = false;
 function show(f: Folders) {
   data.value = f;
   for (const k of Object.keys(picks)) delete picks[k];
-  for (const x of f.storages.flatMap((s) => s.folders)) picks[folderKey(x)] = { read: x.read, camera: firstCamera(x) };
+  for (const x of f.storages.flatMap((s) => s.folders)) picks[folderKey(x)] = { read: x.read, camera: firstCamera(x), name: '' };
 }
 const changed = computed(() => (data.value ? folderPicks(data.value, picks) : []));
 
@@ -110,9 +110,10 @@ async function save() {
             <UiSwitch :model-value="picks[folderKey(f)].read" :label="`Read ${f.name}`" @update:model-value="(on) => (picks[folderKey(f)].read = on)" />
           </div>
           <select v-if="picks[folderKey(f)].read" v-model="picks[folderKey(f)].camera" class="pick" :aria-label="`Camera for ${f.name}`" data-test="folder-camera">
-            <option :value="NEW_CAMERA">New camera “{{ f.newName || f.name }}”</option>
+            <option :value="NEW_CAMERA">New camera “{{ picks[folderKey(f)].name.trim() || f.newName || f.name }}”</option>
             <option v-for="c in data.cameras" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
+          <input v-if="picks[folderKey(f)].read && picks[folderKey(f)].camera === NEW_CAMERA" v-model="picks[folderKey(f)].name" class="pick" type="text" maxlength="64" autocomplete="off" :placeholder="`Name it: ${f.newName || f.name}`" :aria-label="`Name of the new camera for ${f.name}`" data-test="folder-new-name" />
         </div>
         <p v-if="!s.folders.length && !s.error" class="pad">No folders with photos here yet.</p>
         <p v-if="s.more" class="pad">{{ s.more.toLocaleString('en-US') }} more folders aren’t listed; they keep the camera named like the folder.</p>

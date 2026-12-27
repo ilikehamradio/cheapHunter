@@ -7,6 +7,7 @@ const nav = vi.hoisted(() => ({ pushed: [] as string[] }));
 vi.mock('@ionic/vue', () => ({
   onIonViewWillEnter: (f: () => void) => onMounted(f),
   onIonViewDidLeave: () => {},
+  useBackButton: () => ({ unregister: () => {} }),
   useIonRouter: () => ({ push: (p: string) => nav.pushed.push(p) }),
   toastController: { create: vi.fn(async () => ({ present: async () => {} })) },
   alertController: { create: vi.fn() },
@@ -158,4 +159,44 @@ test('the shared card without a photo has no "Wrong animal?" (nothing to judge f
   const card = { ...v('2026-12-01T07:00:00', { photo: null }), group: 'buck', name: 'Buck', key: 'k', kinds: null };
   const w = mount(SeasonShot, { props: { card, urls: { get: async () => '', drop() {} } as any, named: true, cameras: 'Water hole', guest: false, fixable: true } });
   expect(w.find('[data-test=fix-open]').exists()).toBe(false);
+});
+
+describe('the viewer’s Show this day and Download', () => {
+  const open = async () => {
+    const w = mount(PhotosPage, { attachTo: document.body });
+    await flushPromises();
+    await w.findComponent(SeasonShot).find('button').trigger('click');
+    await flushPromises();
+    return w;
+  };
+  const q = (t: string) => document.querySelector<HTMLElement>(`[data-test=${t}]`);
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    document.body.innerHTML = '';
+  });
+  test('the owner on the server’s pages has both; the day opens in the Season log and the viewer closes', async () => {
+    vi.stubEnv('VITE_SHELL', 'server');
+    const w = await open();
+    expect(q('viewer-download')?.getAttribute('download')).toMatch(/^photo-\d+-\d{12}\.jpg$/);
+    q('viewer-day')!.click();
+    await flushPromises();
+    expect(nav.pushed.at(-1)).toMatch(/^\/forecast\/season\?day=2026-12-\d\d$/);
+    expect(q('viewer')).toBeNull();
+    w.unmount();
+  });
+  test('a guest has neither, and the phone app never has Download', async () => {
+    vi.stubEnv('VITE_SHELL', 'server');
+    as('share', ['forecast', 'activity', 'photos']);
+    let w = await open();
+    expect(q('viewer')).not.toBeNull();
+    expect(q('viewer-download') ?? q('viewer-day')).toBeNull();
+    w.unmount();
+    document.body.innerHTML = '';
+    vi.stubEnv('VITE_SHELL', '');
+    as('admin');
+    w = await open();
+    expect(q('viewer')).not.toBeNull();
+    expect(q('viewer-download')).toBeNull();
+    w.unmount();
+  });
 });

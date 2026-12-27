@@ -165,11 +165,17 @@ function show(g: { cards: DayCard[] }, c: DayCard) {
   const items = g.cards.map((x) => ({
     id: x.photo as number,
     key: x.key,
+    ts: x.start,
     caption: `${x.name} · ${fmtDay(x.start.slice(0, 10))} · ${cardTime(x)} · ${camNames(x)}`,
     fix: fixable.value ? { target: { photo_id: x.photo as number, from: x.group }, from: fixFrom(x), was: fixWas(x), at: { group: x.group, start: x.start, cameras: x.cameras } } : undefined,
   }));
   const start = g.cards.findIndex((x) => x.key === c.key);
   if (start >= 0) viewer.value = { items, start };
+}
+/** "Show this day" in the viewer: the Season log on the photo's day. */
+function showDay(day: string) {
+  closeViewer();
+  router.push(`/forecast/season?day=${day}`);
 }
 const teach = () => router.push('/teach');
 </script>
@@ -229,7 +235,7 @@ const teach = () => router.push('/teach');
       </template>
       <p class="foot">Photos are shown, never stored in this browser.<template v-if="guest"> Photos where the server spotted a person or a vehicle are never shared.</template></p>
     </template>
-    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" @clear="clearPicked" @offer-close="offer = null" @close="closeViewer" @fix="pickedInViewer" />
+    <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" @clear="clearPicked" @offer-close="offer = null" day-link @day="showDay" @close="closeViewer" @fix="pickedInViewer" />
   </AppPage>
 </template>
 

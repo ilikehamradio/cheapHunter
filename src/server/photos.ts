@@ -285,13 +285,14 @@ export const folderKey = (f: { storage: number; folder: string }) => `${f.storag
 /** What a folder's camera picker starts on: its camera when that exists, else a new camera named after the folder. */
 export const firstCamera = (f: FolderRow): string => (f.cameraExists && f.camera ? f.camera : NEW_CAMERA);
 /** Only the rows that changed, as the server wants them. */
-export function folderPicks(o: Folders, picks: Record<string, { read: boolean; camera: string }>): Record<string, unknown>[] {
+export function folderPicks(o: Folders, picks: Record<string, { read: boolean; camera: string; name?: string }>): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
   for (const f of o.storages.flatMap((s) => s.folders)) {
     const p = picks[folderKey(f)];
-    if (!p || (p.read === f.read && p.camera === firstCamera(f) && !(f.waiting && p.read))) continue;
+    const own = p?.camera === NEW_CAMERA ? text(p.name, 64) : ''; // a new camera's own name, when one was typed
+    if (!p || (p.read === f.read && p.camera === firstCamera(f) && !(own && p.read && own !== (f.newName || f.name)) && !(f.waiting && p.read))) continue;
     const row: Record<string, unknown> = { storage: f.storage, folder: f.folder, read: p.read };
-    if (p.camera === NEW_CAMERA) row.new_name = f.newName || f.name;
+    if (p.camera === NEW_CAMERA) row.new_name = own || f.newName || f.name;
     else if (o.cameras.some((c) => c.id === p.camera)) row.camera = p.camera;
     out.push(row);
   }
