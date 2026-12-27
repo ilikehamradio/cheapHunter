@@ -1115,6 +1115,13 @@ async function main() {
       await settle(2500, 20000);
       await scrollTo(visible('[data-test="cams"], [data-test="view-switch"]'));
       await shot('forecast-season-custom', { wait: 1000 });
+      // one animal picked over the calendar: its numbers, the month's line and the day follow it
+      await visible('[data-test="view-calendar"]').click();
+      await visible('[data-test="calendar"]').waitFor({ timeout: 15000 });
+      await visible('[data-test="pills"]').getByRole('button', { name: /^Doe / }).click();
+      await settle(1500, 15000);
+      await scrollTo(visible('[data-test="month-nav"]'));
+      await shot('forecast-season-animal', { wait: 1000 });
     }
 
     // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)

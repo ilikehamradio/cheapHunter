@@ -15,7 +15,8 @@ disclaimers: photos-sharing, live-locations
 3. **Custom:** pick **From** and **To**. The list changes as soon as you pick a date, with no Apply button. It starts
    on the days you were looking at, and dates before the first photo or after today can't be picked.
 4. Under **Animals spotted:**, **All** and each animal show how many visits came in those days. They count visits the
-   same way as the calendar, so the numbers match. Tap an animal to see only its visits.
+   same way as the calendar, so the numbers match. Tap an animal to see only its visits. The pick stays when you change days or open the
+   calendar; **All** brings every animal back.
 5. Below, the visits are listed newest first, under the day they came, as the same cards as on the calendar: time,
    camera and how sure the computer is. In the Android app, tap a photo to see it full size. A long range shows more
    cards as you scroll.

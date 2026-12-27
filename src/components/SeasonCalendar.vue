@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One month of the Season log as a calendar, Monday first, like the server's web page: a square per day colored by
-// that day's animal visits (the number at the bottom right; no camera mark: the count already says there are photos),
+// that day's visits of the picked animal (the number at the bottom right, a quiet 0 when a camera was on; no camera mark: the count already says there are photos),
 // today's date in a dark circle, the day shown outlined, striped where no photos came in for 3 days or more around it,
 // and days still to come faded (not tappable). A grid for screen readers: one Tab stop, the arrow keys move between
 // days, Enter or Space opens one, Page Up or Page Down change the month.
@@ -11,10 +11,15 @@ const props = defineProps<{
   month: number;
   today: string;
   selected: string | null;
+  /** The picked animal's visits by day (every animal's under All). */
   visits: Record<string, number>;
+  /** Every animal's visits by day: a day with any had a camera on. */
+  any: Record<string, number>;
   photos: Record<string, number>;
   covered: Record<string, number>;
-  /** The most visits on one day in the whole season: a color means the same in every month. */
+  /** The picked animal inside a sentence: "doe", or "animal" for all of them. */
+  animal: string;
+  /** Its most visits on one day in the whole season: a color means the same in every month. */
   most: number;
   /** "photos" for keys that see them, else "visits". */
   what: 'photos' | 'visits';
@@ -26,7 +31,9 @@ const DOW_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 const weeks = computed(() => monthWeeks(props.month));
 const level = (n: number) => (n ? Math.max(1, Math.min(5, Math.ceil((5 * n) / Math.max(1, props.most)))) : 0);
 /** No photos for 3 days or more around it: the server counted no camera hours, and nothing came that day. */
-const gap = (d: string) => props.covered[d] === 0 && !props.visits[d];
+const gap = (d: string) => props.covered[d] === 0 && !props.any[d];
+/** A camera was on (or something came, so one was): the day shows its number, 0 too. */
+const ran = (d: string) => props.covered[d] > 0 || !!props.any[d];
 const future = (d: string) => d > props.today;
 /** The one Tab stop: the day shown, else today or the month's last day so far, else its first day. */
 const focusDay = computed(() => {
@@ -43,8 +50,8 @@ function said(d: string): string {
     ph = props.photos[d] ?? 0,
     cov = props.covered[d];
   const head = `${fmtDay(d)}${d === props.today ? ' (today)' : ''}`;
-  if (future(d)) return `${head}: still to come`;
-  return `${head}: ${n} animal visit${n === 1 ? '' : 's'}${ph ? ` · ${ph} photo${ph === 1 ? '' : 's'}` : ''}${gap(d) ? ' · no photos for 3 days or more around it' : cov && cov < 24 ? ` (camera likely on ${cov} h)` : ''}${d === props.selected ? ' · shown below' : ''}`;
+  if (future(d)) return `${head}, still to come`;
+  return `${head}, ${n} ${props.animal} visit${n === 1 ? '' : 's'}${ph ? ` · ${ph} photo${ph === 1 ? '' : 's'}` : ''}${gap(d) ? ' · no photos for 3 days or more around it' : cov && cov < 24 ? ` (camera likely on ${cov} h)` : ''}${d === props.selected ? ' · shown below' : ''}`;
 }
 
 const grid = ref<HTMLElement | null>(null);
@@ -103,6 +110,7 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
         >
           <span class="dn">{{ Number(d.slice(8)) }}</span>
           <span v-if="visits[d]" class="cn">{{ visits[d] }}</span>
+          <span v-else-if="!future(d) && ran(d)" class="cn zero">0</span>
         </button>
       </template>
     </div>
@@ -206,6 +214,10 @@ defineExpose({ focusShown: () => moveTo(tabStop.value) });
   bottom: 3px;
   font-size: 14px;
   font-weight: 700;
+}
+.zero {
+  font-weight: 400;
+  color: var(--ch-sub);
 }
 /* 7 squares of about 44 px across on a 320 px phone */
 @media (max-width: 360px) {

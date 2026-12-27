@@ -16,6 +16,7 @@ vi.mock('@capacitor/core', async (orig) => {
 import { forecastServer, manualPairing, pair, resetLaunchStateForTests, webBase } from '../../src/lib/forecastServer';
 import { getImage } from '../../src/lib/platform/http';
 import {
+  animalWord, chipsThatFit, withPicked,
   atOnce, badge, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, dayIso, dayTotals, dayUnits, fetchPhoto, getSeason, monthName, monthOf, monthWeeks, normalizeSeason, nounOf, nouns, PhotoUnavailable, PhotoUrls, sureNote,
   daysBetween, fmtSpan, lastDays, parseSeasonView, RANGES, rangeSpan, rangeWords, RECENT_DAYS, recentCards, seasonViewQuery, recentTotals, serverToday, spottedIn, spottedOn, startDay, visitDays, WEB_PHOTOS_NOTE,
 } from '../../src/lib/serverPhotos';
@@ -219,7 +220,7 @@ describe('the season log', () => {
     });
     expect(JSON.stringify(empty)).not.toMatch(/off|not running|switched/i);
     expect(dayCaption({ day: '2026-11-16', all: true, name: '', n: 0, photos: false }).head).toBe('No visits found for Mon, Nov 16');
-    expect(dayCaption({ day: '2026-11-16', all: false, name: 'Buck', n: 0, photos: true, others: 2 }).head).toBe('No buck photos found for Mon, Nov 16');
+    expect(dayCaption({ day: '2026-11-16', all: false, name: 'Buck', n: 0, photos: true, others: 2 }).head).toBe('No buck on this day');
     expect(WEB_PHOTOS_NOTE).toMatch(/Android app.*iPhone.*Safari/);
     const turkey = { ...s.log.turkey[0], name: 'Turkey' }, doe = { ...s.log.doe[0], name: 'Doe' };
     expect(badge(turkey)).toBe('Maybe turkey');
@@ -575,5 +576,34 @@ describe('photo badges and captions, word for word as the web page (F23)', () =>
     expect(atOnce(1, 'Raccoon')).toBe('');
     expect(cardTime({ ...v(0.9, false, 'Raccoon'), most: 7 })).toBe('7:10 AM · 7 raccoons at once');
     expect(cardTime(v(0.9))).toBe('7:10 AM');
+  });
+});
+
+describe('one animal of the season log', () => {
+  const v = (d: string, id: number | null = 1) => [`${d}T06:00:00`, `${d}T06:05:00`, 1, 'cam-a', id, 0.9, 'model', 40];
+  const s = normalizeSeason({
+    tz: 'UTC', first: '2026-12-01', last: '2026-12-03', groups: ['deer_all', 'doe', 'buck', 'deer'],
+    names: { deer_all: 'All deer', doe: 'Doe', buck: 'Buck', deer: 'Deer (sex unknown)' },
+    cameras: [], properties: [], days: {},
+    log: { deer_all: [v('2026-12-01'), v('2026-12-02')], doe: [v('2026-12-01'), v('2026-12-02', null), ['junk'], null], buck: [v('2026-12-01')], deer: 'junk' },
+  });
+  test('its own visits by day; a buck and a doe together are one under All', () => {
+    expect(dayCounts(s).visits).toEqual({ '2026-12-01': 1, '2026-12-02': 1 });
+    expect(dayCounts(s, 'doe')).toEqual({ visits: { '2026-12-01': 1, '2026-12-02': 1 }, photos: { '2026-12-01': 1 } });
+    expect(dayCounts(s, 'buck').visits).toEqual({ '2026-12-01': 1 });
+    for (const g of ['deer', 'gone', '__proto__', '']) expect(dayCounts(s, g).visits).toEqual({});
+  });
+  test('names in a sentence, and the picked one with 0', () => {
+    expect(['Doe', 'Deer (sex unknown)', 'Fawn (spotted)', 'Bird (other)', ''].map(animalWord)).toEqual(['doe', 'unknown-sex deer', 'fawn', 'bird', '']);
+    expect(withPicked([], 'doe', 'Doe')).toEqual([{ group: 'doe', name: 'Doe', visits: 0 }]);
+    expect(withPicked([], 'all', '')).toEqual([]);
+  });
+  test('chips that fit in two rows', () => {
+    expect(chipsThatFit([0, 0, 0], 0, 8, 2, 0, 0)).toEqual([0, 1, 2]);
+    expect(chipsThatFit([90, 90, 90, 90, 90, 90], 288, 8, 2, 90, 0)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(chipsThatFit(Array(9).fill(90), 288, 8, 2, 90, 0)).toEqual([0, 1, 2, 3, 4]);
+    expect(chipsThatFit(Array(9).fill(90), 288, 8, 2, 90, 8)).toEqual([0, 1, 2, 3, 8]);
+    expect(chipsThatFit([90, 500, 500], 288, 8, 2, 90, 2)).toEqual([0, 2]);
+    expect(chipsThatFit([], 288, 8, 2, 90, 0)).toEqual([]);
   });
 });

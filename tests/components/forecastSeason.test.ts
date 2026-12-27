@@ -189,7 +189,7 @@ describe('admin', () => {
     await tapDay(w, '2026-11-14');
     await flushPromises();
     const labels = chips(w).map((b: any) => b.text());
-    expect(labels).toEqual(['All 3', 'Doe 1', 'Buck 1', 'Turkey 1']);
+    expect(labels).toEqual([`All ${PAGE + 9}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1']); // the whole month's, not the day's
     expect(chips(w)[0].classes()).toContain('active');
     expect(w.find('[data-test="pills"]').text()).toContain('Animals spotted:');
     expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sat, Nov 14');
@@ -223,7 +223,7 @@ describe('admin', () => {
     await chip(w, 'Turkey 1').trigger('click');
     await flushPromises();
     expect(w.find('[data-test="caption"]').text()).toBe('Turkey · 1 visit');
-    expect(chip(w, 'All 3').classes()).not.toContain('active');
+    expect(chip(w, `All ${PAGE + 9}`).classes()).not.toContain('active');
     expect(w.findAll('[data-test="shot"]')).toHaveLength(1);
     expect(w.find('[data-test="shot"]').text()).not.toContain('Turkey ·');
   });
@@ -325,7 +325,7 @@ describe('a buck and a doe that came together', () => {
       const w = await show(ForecastSeasonPage);
       await tapDay(w, '2026-11-14');
       await flushPromises();
-      expect(chips(w).map((b: any) => b.text())).toEqual(['All 3', 'Doe 2', 'Buck 1', 'Turkey 1']);
+      expect(chips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 9}`, `Doe ${PAGE + 8}`, 'Buck 1', 'Turkey 1']);
       expect(w.find('[data-test="caption"]').text()).toBe('2 deer visits · 1 other animal visit');
       expect(w.find('[data-d="2026-11-14"]').text()).toContain('3');
       const shots = w.findAll('[data-test="shot"]');
@@ -382,7 +382,7 @@ describe('share key without photos', () => {
     const w = await show(ForecastSeasonPage);
     await tapDay(w, '2026-11-14');
     for (let i = 0; i < 4; i++) await flushPromises();
-    expect(chips(w)[0].text()).toBe('All 3');
+    expect(chips(w)[0].text()).toBe(`All ${PAGE + 9}`);
     expect(w.find('[data-test="day-title"]').text()).toBe('Visits on Sat, Nov 14');
     expect(w.find('[data-test="cal-head"]').text()).toBe('Tap a day to see its visits');
     expect(w.find('[data-d="2026-11-14"] .phm').exists()).toBe(false); // no camera marks without photos
@@ -512,13 +512,13 @@ describe('one month at a time', () => {
     expect(key).toContain('Visits that day (red = busiest):');
     expect(key).toContain('Gray = no photos those days');
     for (const gone of ['has photos', 'today', 'day shown', 'blue = few']) expect(key).not.toContain(gone);
-    expect(d14.attributes('aria-label')).toBe('Sat, Nov 14: 3 animal visits · 3 photos');
+    expect(d14.attributes('aria-label')).toBe('Sat, Nov 14, 3 animal visits · 3 photos');
     // Nov 5: no camera hours and nothing seen: striped, and said so
     expect(w.find('[data-d="2026-11-05"]').classes()).toContain('gap');
     expect(w.find('[data-d="2026-11-05"]').attributes('aria-label')).toContain('no photos for 3 days or more around it');
     // Nov 12: covered, nothing seen: plain, not striped
     expect(w.find('[data-d="2026-11-12"]').classes()).toContain('q0');
-    expect(w.find('[data-test="month-line"]').text()).toBe(`${PAGE + 6 + 3} animal visits on 2 of 7 days the cameras were on in November 2026`);
+    expect(w.find('[data-test="month-line"]').text()).toBe(`${PAGE + 6 + 3} animal visits on 2 of the 7 days a camera was on in November 2026`);
     // November 2026 starts on a Sunday: six blank squares first (Monday first)
     expect(w.findAll('[data-test="calendar"] [role="row"]')[1].findAll('.out')).toHaveLength(6);
   });
@@ -531,7 +531,6 @@ describe('one month at a time', () => {
     expect(w.find('[data-test="caption"]').text()).toBe('No animal photos found for Mon, Nov 16');
     expect(w.find('[data-test="caption-note"]').text()).toBe('The cameras may have been running but caught no animals, or that day’s photos haven’t been added yet.');
     expect(w.text()).not.toMatch(/camera (was|were) off|not running/i);
-    expect(w.find('[data-test="pills"]').exists()).toBe(false);
     expect(w.findAll('[data-test="calendar"] [tabindex="0"]').map((x: any) => x.attributes('data-d'))).toEqual(['2026-11-16']);
     await w.find('[data-d="2026-11-16"]').trigger('keydown', { key: 'ArrowUp' });
     await flushPromises();
@@ -675,6 +674,134 @@ describe('the Cameras picker', () => {
     const w = await show(ForecastSeasonPage);
     expect(w.find('[data-test="season-error"]').exists()).toBe(false);
     expect((w.find('[data-test="pick-cameras"]').element as HTMLSelectElement).value).toBe('all');
+  });
+});
+
+describe('the animal picked under "Animals spotted" rules everything below it', () => {
+  const cell = (w: any, d: string) => w.find(`[data-d="2026-11-${d}"]`);
+  const flush = async () => {
+    for (let i = 0; i < 4; i++) await flushPromises();
+  };
+  const pickAnimal = async (w: any, name: string) => {
+    await w.findAll('button.chip').find((b: any) => b.text().startsWith(`${name} `)).trigger('click');
+    await flush();
+  };
+
+  test('it sits under the month and over the calendar; numbers, sentence, colors, key and the day follow it', async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    const at = (t: string) => w.html().indexOf(`data-test="${t}"`);
+    expect(at('month-nav')).toBeLessThan(at('pills'));
+    expect(at('pills')).toBeLessThan(at('month-line'));
+    expect(at('month-line')).toBeLessThan(at('calendar'));
+    expect(w.findAll('[data-test="pills"]')).toHaveLength(1); // not again in the day below
+    await tapDay(w, '2026-11-14');
+    await pickAnimal(w, 'Buck');
+    expect(chip(w, 'Buck 1').attributes('aria-pressed')).toBe('true');
+    expect(cell(w, '14').find('.cn').text()).toBe('1');
+    expect(cell(w, '14').classes()).toContain('q5'); // its own busiest day, not the big doe day
+    expect(cell(w, '14').attributes('aria-label')).toBe('Sat, Nov 14, 1 buck visit · 1 photo · shown below');
+    expect(w.get('[data-test="month-line"]').text()).toBe('1 buck visit on 1 of the 7 days a camera was on in November 2026');
+    expect(w.get('[data-test="legend"]').text()).toContain('no buck');
+    expect(w.findAll('[data-test="legend"] i.q5, [data-test="legend"] i.q4')).toHaveLength(1);
+    // a day a camera ran without a buck: a quiet 0, never the stripes; a day without photos: stripes and no number
+    for (const d of ['12', '15']) {
+      expect(cell(w, d).find('.cn.zero').text()).toBe('0');
+      expect(cell(w, d).classes()).toContain('q0');
+    }
+    expect(cell(w, '15').attributes('aria-label')).toBe('Sun, Nov 15, 0 buck visits');
+    expect(cell(w, '05').classes()).toContain('gap');
+    expect(cell(w, '05').find('.cn').exists()).toBe(false);
+    expect(cell(w, '20').find('.cn').exists()).toBe(false); // still to come
+    expect(w.findAll('[data-test="shot"]')).toHaveLength(1);
+  });
+
+  test('the pick stays through days, months, ranges and back; a day or a month without it says so and offers All', async () => {
+    vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await w.get('[data-test="month-prev"]').trigger('click');
+    await flush();
+    await pickAnimal(w, 'Turkey');
+    expect(w.get('[data-test="day-title"]').text()).toBe('Photos from Sun, Nov 15'); // the day doesn't jump
+    expect(w.get('[data-test="caption"]').text()).toBe('No turkey on this day');
+    expect(w.get('[data-test="caption-note"]').text()).toBe('Other animals were spotted that day.');
+    await tapDay(w, '2026-11-14');
+    expect(w.get('[data-test="caption"]').text()).toBe('Turkey · 1 visit');
+    await w.get('[data-test="back-to-this-month"]').trigger('click');
+    await flush();
+    expect(chips(w).map((b: any) => b.text())).toEqual(['All 0', 'Turkey 0']);
+    expect(chip(w, 'Turkey 0').classes()).toContain('active');
+    // back again: the month opens on its latest day with a turkey
+    await w.get('[data-test="month-prev"]').trigger('click');
+    await flush();
+    expect(w.get('[data-test="day-title"]').text()).toBe('Photos from Sat, Nov 14');
+    expect(w.get('[data-test="caption-note"]').text()).toContain('the latest day in November with turkey photos');
+    await w.get('[data-test="range-7"]').trigger('click');
+    await flush();
+    expect(w.get('[data-test="recent-head"]').text()).toBe('No turkey in the last 7 days');
+    expect(recentChips(w).map((b: any) => b.text())).toEqual(['All 0', 'Turkey 0']);
+    await w.get('[data-test="range-season"]').trigger('click');
+    await flush();
+    expect(w.get('[data-test="recent-head"]').text()).toBe('Turkey · 1 visit');
+    await w.get('[data-test="view-calendar"]').trigger('click');
+    await tapDay(w, '2026-11-15');
+    await w.get('[data-test="day-all-animals"]').trigger('click');
+    await flush();
+    expect(chips(w)[0].classes()).toContain('active');
+    expect(w.get('[data-test="caption"]').text()).toBe(`${PAGE + 6} deer visits`);
+  });
+
+  test('cameras without the picked animal: the pick stays, by its name, with 0', async () => {
+    const real = (globalThis.fetch as any).getMockImplementation();
+    (globalThis.fetch as any).mockImplementation(async (url: string, init: any) => {
+      const r = await real(url, init);
+      if (!url.includes('cameras=cam-a')) return r;
+      const b = await r.json();
+      delete b.log.turkey;
+      delete b.names.turkey;
+      return { ...r, json: async () => ({ ...b, groups: ['deer_all', 'doe', 'buck'] }) };
+    });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastSeasonPage);
+    await pickAnimal(w, 'Turkey');
+    const s = w.get('[data-test="pick-cameras"]');
+    (s.element as HTMLSelectElement).value = 'c:cam-a';
+    await s.trigger('change');
+    await flush();
+    expect(chip(w, 'Turkey 0').classes()).toContain('active');
+    expect(w.get('[data-test="month-line"]').text()).toBe('No turkey visits on any of the 7 days a camera was on in November 2026');
+  });
+
+  test('many animals: two rows at most, the rest behind More, the picked one always there', async () => {
+    const W = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(90);
+    const C = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(288); // 2 chips of 90 and gaps: 3 a row
+    const names = ['Hog', 'Bobcat', 'Coyote', 'Raccoon', 'Opossum', 'Skunk', 'Fox'];
+    const real = (globalThis.fetch as any).getMockImplementation();
+    (globalThis.fetch as any).mockImplementation(async (url: string, init: any) => {
+      const r = await real(url, init);
+      if (!url.includes('/web/api/season')) return r;
+      const b = await r.json();
+      for (const n of names) (b.log[n] = b.log.turkey), (b.names[n] = n), b.groups.push(n);
+      return { ...r, json: async () => b };
+    });
+    try {
+      await pair(manualPairing(URL_, 'test-token'));
+      const w = await show(ForecastSeasonPage);
+      await flush();
+      expect(chips(w)).toHaveLength(6);
+      expect(chips(w)[5].text()).toBe('More');
+      expect(chips(w)[5].attributes('aria-label')).toBe('Show 6 more animals');
+      await chips(w)[5].trigger('click');
+      expect(chips(w)).toHaveLength(12);
+      await pickAnimal(w, 'Fox');
+      await w.get('[data-test="pills-more"]').trigger('click');
+      await flush();
+      expect(chips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 16}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1', 'Fox 1', 'More']);
+    } finally {
+      W.mockRestore();
+      C.mockRestore();
+    }
   });
 });
 
