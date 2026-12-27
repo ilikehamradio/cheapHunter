@@ -59,14 +59,14 @@ export function mdText(v: unknown): string {
 // ---------------------------------------------------------------- the location: pasted "lat, lon" or this device's
 
 export type Spot = { lat: number; lon: number };
-export const SPOT_HINT = 'Paste “latitude, longitude” from a maps app, like 36.07, -84.87. A rough spot is fine.';
+export const SPOT_HINT = 'Paste “latitude, longitude” from a maps app, like 33.30, -108.45. A rough spot is fine.';
 
 /** What was typed or pasted as a location: a spot, or the problem in plain words. '' is "nothing entered". */
 export function parseSpot(v: string): { spot: Spot } | { problem: string } | { empty: true } {
   const t = String(v ?? '').trim().replace(/[()]/g, '');
   if (!t) return { empty: true };
   const m = /^(-?\d{1,3}(?:\.\d+)?)\s*°?\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*°?$/.exec(t);
-  if (!m) return { problem: 'That isn’t two numbers. Use latitude, then longitude, like 36.07, -84.87.' };
+  if (!m) return { problem: 'That isn’t two numbers. Use latitude, then longitude, like 33.30, -108.45.' };
   const lat = parseFloat(m[1]), lon = parseFloat(m[2]);
   if (Math.abs(lat) > 90) return { problem: 'The first number (latitude) must be between -90 and 90. Did they get swapped?' };
   if (Math.abs(lon) > 180) return { problem: 'The second number (longitude) must be between -180 and 180.' };

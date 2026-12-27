@@ -349,7 +349,7 @@ async function deleteTrip(t: Trip) {
             <div class="q">
               <label class="lab" :for="`spot-${p.id}`">Location</label>
               <div class="line">
-                <input :id="`spot-${p.id}`" v-model="pf.spot" class="ch-input" inputmode="text" placeholder="36.07, -84.87" data-test="prop-spot" />
+                <input :id="`spot-${p.id}`" v-model="pf.spot" class="ch-input" inputmode="text" placeholder="33.30, -108.45" data-test="prop-spot" />
                 <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
               </div>
               <p class="hint">{{ SPOT_HINT }}</p>
@@ -390,7 +390,7 @@ async function deleteTrip(t: Trip) {
           <div class="q">
             <label class="lab" for="spot-new">Location</label>
             <div class="line">
-              <input id="spot-new" v-model="pf.spot" class="ch-input" placeholder="36.07, -84.87" data-test="prop-spot" />
+              <input id="spot-new" v-model="pf.spot" class="ch-input" placeholder="33.30, -108.45" data-test="prop-spot" />
               <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="prop-locate" @click="useMyLocation()" />
             </div>
             <p class="hint">{{ SPOT_HINT }} Sunrise, sunset, the weather and the typical rut date come from it.</p>
@@ -444,7 +444,7 @@ async function deleteTrip(t: Trip) {
             <div class="q">
               <label class="lab" :for="`cspot-${c.id}`">Where it is <span class="dim">(optional)</span></label>
               <div class="line">
-                <input :id="`cspot-${c.id}`" v-model="cf.spot" class="ch-input" placeholder="36.07, -84.87" data-test="cam-spot" />
+                <input :id="`cspot-${c.id}`" v-model="cf.spot" class="ch-input" placeholder="33.30, -108.45" data-test="cam-spot" />
                 <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="cam-locate" @click="useMyLocation(true)" />
               </div>
               <p class="hint">Paste “latitude, longitude” from a maps app, or stand at the camera and tap Use mine. It stays on your server.</p>

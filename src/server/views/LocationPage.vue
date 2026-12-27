@@ -107,7 +107,7 @@ async function save() {
         <div class="block">
           <div v-if="!was.spot" class="need" data-test="loc-missing">No location saved yet. The weather and sun times need one.</div>
           <div class="line">
-            <input v-model="f.spot" class="ch-input" aria-label="Latitude, longitude" placeholder="36.07, -84.87" data-test="loc-spot" />
+            <input v-model="f.spot" class="ch-input" aria-label="Latitude, longitude" placeholder="33.30, -108.45" data-test="loc-spot" />
             <UiButton v-if="canLocate" title="Use mine" kind="secondary" icon="crosshairs-gps" :loading="locating" type="button" data-test="loc-locate" @click="useMyLocation" />
           </div>
           <p class="hint">{{ SPOT_HINT }} Each property can have its own under Cameras &amp; properties.</p>

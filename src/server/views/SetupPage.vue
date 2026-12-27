@@ -364,7 +364,7 @@ onMounted(begin);
           <p>Sunrise and sunset, shooting light, the weather and the usual rut date for your area all come from this. A rough spot is fine: it’s rounded to about half a mile.</p>
           <div v-if="canLocate" class="btns first"><UiButton :title="locating ? 'Finding you…' : 'Use my location'" kind="secondary" icon="crosshairs-gps" type="button" :loading="locating" data-test="setup-locate" @click="useMine" /></div>
           <label class="q" for="setup-spot">{{ canLocate ? 'Not at the cameras? Paste the spot' : 'Paste the spot' }}</label>
-          <input id="setup-spot" v-model="spot" class="ch-input" type="text" inputmode="text" autocomplete="off" placeholder="36.07, -84.87" data-test="setup-spot" />
+          <input id="setup-spot" v-model="spot" class="ch-input" type="text" inputmode="text" autocomplete="off" placeholder="33.30, -108.45" data-test="setup-spot" />
           <p class="hint">In a maps app, press and hold your hunting spot, copy the two numbers it shows, and paste them here.</p>
           <p v-if="problem" class="bad" role="alert" data-test="setup-problem">{{ problem }}</p>
           <div class="btns"><UiButton title="Continue" :loading="busy === 'save'" data-test="setup-next" /></div>
