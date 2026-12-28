@@ -584,7 +584,7 @@ const openServer = () => void window.open(pairing.value!.url, '_blank', 'noopene
   color: var(--ch-brand-ink);
 }
 .words {
-  max-width: 260px;
+  max-width: min(260px, 15vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

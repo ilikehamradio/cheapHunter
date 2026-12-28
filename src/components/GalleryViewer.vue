@@ -419,6 +419,9 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
     right: 420px;
     bottom: var(--low);
   }
+}
+/* beside the picker there's room for the buttons on a big screen only */
+@media (min-width: 1200px) {
   .panel .bar.low {
     right: 420px;
     visibility: visible;
@@ -582,8 +585,12 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
   .stage {
     inset: 0;
   }
+  .bar.low {
+    flex-wrap: nowrap;
+  }
   .what {
-    flex-basis: auto;
+    flex: 0 1 auto;
+    margin-right: 0;
     padding: 0 4px 0 10px;
     border-radius: 10px;
     background: rgba(0, 0, 0, 0.72);
