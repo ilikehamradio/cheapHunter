@@ -24,6 +24,8 @@ one step below yours: it can look at everything you leave checked, and never cha
 
 ![Share with someone with Privileged picked: whose property it is, the checklist, and the short note with its box](../images/forecast-share-privileged.webp)
 
+- What they see: the forecast's menu has only what you left checked, and the photos carry a short notice about personal
+  use and state laws.
 - Photos never carry hidden details (GPS, camera data). A copy someone saved stays with them after you revoke the key.
 - Tap the key in the list to change any of it, or to make it **Standard** again. It works at once, with the same key.
 - Check your state's regulations before you share.

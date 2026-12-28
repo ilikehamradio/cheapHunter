@@ -1,0 +1,452 @@
+<script setup lang="ts">
+/**
+ * The Gallery's open photo: the whole picture, large, with its camera and time, Save and Share. It opens at once with the
+ * small picture and sharpens in place; the photos before and after are fetched too, so the next one is ready.
+ *
+ * The next and previous photo: swipe, the arrows beside the photo, or the arrow keys. Zoom: pinch, double-tap, the mouse
+ * wheel, + and -, or the button; then drag to look around. ✕, Back or Escape closes it.
+ */
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import MdiIcon from './ui/MdiIcon.vue';
+import { useBackCloses } from '../composables/backCloses';
+import { useDialogFocus } from '../composables/dialogFocus';
+import { saveOne, share } from '../composables/galleryActions';
+import { explainError, isConnectionFailure } from '../lib/forecastServer';
+import { getPhoto, photoTime, type GalleryList, type GalleryThumbs, type Place } from '../lib/gallery';
+import { job, shareNote, shareReady } from '../lib/galleryOut';
+import { clampPan, zoomAround } from '../lib/imageZoom.js';
+import { PhotoUnavailable } from '../lib/serverPhotos';
+import { canSavePhotos } from '../lib/shareAccess';
+
+const props = defineProps<{ list: GalleryList; thumbs: GalleryThumbs; start: Place; camera: (id: string | null) => string }>();
+const emit = defineEmits<{ close: []; at: [at: Place] }>();
+
+const box = ref<HTMLElement | null>(null);
+const stage = ref<HTMLElement | null>(null);
+const at = shallowRef<Place>(props.start);
+const photo = computed(() => (props.list.rev.value, props.list.photo(at.value)));
+const prev = computed(() => (props.list.rev.value, props.list.step(at.value, -1)));
+const next = computed(() => (props.list.rev.value, props.list.step(at.value, 1)));
+
+// ---- the pictures, in memory only: this one and the two beside it
+
+type Full = { stop: AbortController; url: string };
+const fulls = new Map<number, Full>();
+/** id -> its large picture's address, or why it can't be shown. */
+const urls = reactive(new Map<number, string>());
+const trouble = reactive(new Map<number, string>());
+const small = computed(() => (photo.value ? props.thumbs.urls.get(photo.value.id) : undefined));
+const large = computed(() => (photo.value ? urls.get(photo.value.id) : undefined));
+const wrong = computed(() => (photo.value ? trouble.get(photo.value.id) : ''));
+
+const why = (e: unknown) => (e instanceof PhotoUnavailable ? e.message : isConnectionFailure(e) ? 'No connection to your server.' : explainError(e));
+function drop(id: number) {
+  const f = fulls.get(id);
+  if (!f) return;
+  f.stop.abort();
+  if (f.url) URL.revokeObjectURL(f.url);
+  fulls.delete(id);
+  urls.delete(id);
+}
+async function fetchFull(id: number) {
+  if (fulls.has(id) || trouble.has(id)) return;
+  const f: Full = { stop: new AbortController(), url: '' };
+  fulls.set(id, f);
+  try {
+    const { blob } = await getPhoto(id, 'full', f.stop.signal);
+    if (f.stop.signal.aborted) return;
+    f.url = URL.createObjectURL(blob);
+    urls.set(id, f.url);
+  } catch (e) {
+    if (f.stop.signal.aborted) return;
+    drop(id);
+    trouble.set(id, why(e));
+  }
+}
+/** It came, and isn't a picture. */
+function broken(id: number) {
+  drop(id);
+  trouble.set(id, 'This photo’s file is damaged and can’t be opened.');
+}
+/** The photo at `at`, first; then the ones beside it, their places in the list too. */
+async function show() {
+  const here = at.value,
+    now = () => at.value === here && !gone;
+  const id = () => props.list.photo(here)?.id;
+  lost.value = '';
+  try {
+    if (!id() && !(await props.list.load(here.key, here.i))) lost.value = 'This photo isn’t in your photo storage any more.';
+  } catch (e) {
+    if (now()) lost.value = why(e);
+    return;
+  }
+  if (!now() || !id()) return;
+  const beside = [next.value, prev.value].filter((p) => p !== null);
+  const keep = new Set([here, ...beside].map((p) => props.list.photo(p)?.id));
+  for (const k of [...fulls.keys()]) if (!keep.has(k)) drop(k);
+  await fetchFull(id()!);
+  for (const p of beside) {
+    if (!now()) return;
+    await props.list.load(p.key, p.i).catch(() => false);
+    const q = props.list.photo(p);
+    if (now() && q) void fetchFull(q.id);
+  }
+}
+/** The list itself couldn't be read here. */
+const lost = ref('');
+let gone = false;
+function retry() {
+  if (photo.value) trouble.delete(photo.value.id);
+  void show();
+}
+function step(d: 1 | -1) {
+  const to = d > 0 ? next.value : prev.value;
+  if (!to) return;
+  at.value = to;
+  reset();
+  emit('at', to);
+  void show();
+}
+
+// ---- zoom and pan
+
+const MAX_ZOOM = 6;
+const z = reactive({ s: 1, x: 0, y: 0 });
+const reset = () => Object.assign(z, { s: 1, x: 0, y: 0 });
+const zoomed = computed(() => z.s > 1.01);
+const view = () => stage.value!.getBoundingClientRect();
+/** Kept over the stage: an edge of the photo never comes past an edge of the view. */
+function settle(to: { s: number; x: number; y: number }) {
+  const v = view();
+  Object.assign(z, to.s <= 1.01 ? { s: 1, x: 0, y: 0 } : { s: to.s, ...clampPan(to, v.width * to.s, v.height * to.s, v.width, v.height) });
+}
+/** To this size, the point (px, py) of the view staying where it is. */
+const zoomTo = (to: number, px: number, py: number) => settle(zoomAround({ s: z.s, x: z.x, y: z.y }, Math.min(MAX_ZOOM, Math.max(1, to)), px, py));
+const middle = (to: number) => zoomTo(to, view().width / 2, view().height / 2);
+
+const pts = new Map<number, { x: number; y: number }>();
+let pinch: { d: number; s: number } | null = null;
+let drag: { x: number; y: number; zx: number; zy: number; moved: boolean } | null = null;
+let tapped = { t: 0, x: 0, y: 0 };
+const two = () => {
+  const [a, b] = [...pts.values()],
+    v = view();
+  return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2 - v.left, y: (a.y + b.y) / 2 - v.top };
+};
+function down(e: PointerEvent) {
+  if ((e.pointerType === 'mouse' && e.button !== 0) || pts.size >= 2) return;
+  try {
+    stage.value?.setPointerCapture?.(e.pointerId);
+  } catch {
+    // the finger is up again already
+  }
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) (pinch = { d: two().d, s: z.s }), (drag = null);
+  else drag = { x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, moved: false };
+}
+function move(e: PointerEvent) {
+  const p = pts.get(e.pointerId);
+  if (!p) return;
+  p.x = e.clientX;
+  p.y = e.clientY;
+  if (pinch && pts.size === 2) {
+    const m = two();
+    zoomTo((pinch.s * m.d) / pinch.d, m.x, m.y);
+  } else if (drag) {
+    const dx = p.x - drag.x,
+      dy = p.y - drag.y;
+    if (Math.hypot(dx, dy) > 8) drag.moved = true;
+    if (zoomed.value) settle({ s: z.s, x: drag.zx + dx, y: drag.zy + dy });
+  }
+}
+function up(e: PointerEvent) {
+  if (!pts.delete(e.pointerId)) return;
+  if (pinch) {
+    if (!pts.size) pinch = null;
+    return;
+  }
+  const d = drag;
+  drag = null;
+  if (!d || e.type === 'pointercancel') return;
+  const dx = e.clientX - d.x,
+    dy = e.clientY - d.y;
+  if (d.moved) {
+    if (!zoomed.value && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) step(dx < 0 ? 1 : -1);
+    return;
+  }
+  // a tap: the second one close to the first zooms in there, or back out
+  if (e.timeStamp - tapped.t < 320 && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) < 40) {
+    const v = view();
+    tapped.t = 0;
+    return zoomTo(zoomed.value ? 1 : 2.5, e.clientX - v.left, e.clientY - v.top);
+  }
+  tapped = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+}
+function wheel(e: WheelEvent) {
+  const v = view();
+  zoomTo(z.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - v.left, e.clientY - v.top);
+}
+function key(e: KeyboardEvent) {
+  // a question over the photo (No share sheet here) has the keys
+  if (document.querySelector('ion-alert:not(.overlay-hidden)')) return;
+  if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'Escape') close();
+  else if (e.key === '+' || e.key === '=') middle(z.s * 1.5);
+  else if (e.key === '-') middle(z.s / 1.5);
+  else return;
+  e.preventDefault();
+}
+
+// ---- life
+
+const open = ref(true);
+function close() {
+  if (!open.value) return;
+  open.value = false;
+  emit('close');
+}
+onMounted(() => {
+  window.addEventListener('keydown', key);
+  window.addEventListener('resize', reset);
+  void show();
+});
+onBeforeUnmount(() => {
+  gone = true;
+  window.removeEventListener('keydown', key);
+  window.removeEventListener('resize', reset);
+  for (const id of [...fulls.keys()]) drop(id);
+});
+useBackCloses(open, close, 200);
+useDialogFocus(box, { trap: true, first: () => box.value?.querySelector<HTMLElement>('[data-test="gallery-close"]') });
+
+/** A key that may only look: no Save, no Share. */
+const canSave = computed(() => canSavePhotos());
+const doing = computed(() => (job.single && job.state === 'running' ? job.kind : ''));
+const ready = computed(() => job.single && job.state === 'ready');
+const doShare = () => (ready.value ? void shareReady() : photo.value && void share([photo.value], undefined, true));
+</script>
+
+<template>
+  <Teleport to="body">
+    <div ref="box" class="gv" role="dialog" aria-modal="true" :aria-label="photo ? `Photo, ${photoTime(photo)}` : 'Photo'" data-test="gallery-viewer">
+      <div ref="stage" class="stage" data-test="gallery-stage" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel.prevent="wheel" @contextmenu.prevent>
+        <!-- another photo is another element: the last one's picture never shows under this one's name -->
+        <div v-if="photo" :key="photo.id" class="hold" data-test="gallery-photo" :style="{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})` }">
+          <img v-if="small" :src="small" alt="" draggable="false" />
+          <img v-if="large" :src="large" alt="" draggable="false" decoding="async" data-test="gallery-large" @error="broken(photo.id)" />
+        </div>
+        <span v-if="!large && !wrong && !lost" class="spin wait" role="status" aria-label="Loading" />
+      </div>
+      <div class="bar top">
+        <div class="words" aria-live="polite">
+          <b data-test="gallery-camera">{{ photo ? camera(photo.camera) : '' }}</b>
+          <span data-test="gallery-time">{{ photo ? photoTime(photo) : 'Loading…' }}</span>
+        </div>
+        <button type="button" class="round" aria-label="Close" data-test="gallery-close" @click="close"><MdiIcon name="close" :size="26" /></button>
+      </div>
+      <button v-if="prev" type="button" class="round side prev" aria-label="Previous photo" data-test="gallery-prev" @click="step(-1)"><MdiIcon name="chevron-left" :size="30" /></button>
+      <button v-if="next" type="button" class="round side next" aria-label="Next photo" data-test="gallery-next" @click="step(1)"><MdiIcon name="chevron-right" :size="30" /></button>
+      <div v-if="wrong || lost" class="wrong" role="alert" data-test="gallery-wrong">
+        <span>{{ wrong || lost }}</span>
+        <button type="button" class="act" @click="retry">Retry</button>
+      </div>
+      <div class="bar low">
+        <p v-if="canSave" class="note" data-test="gallery-note">{{ shareNote() }}</p>
+        <button v-if="canSave" type="button" class="act" data-test="gallery-save" :disabled="!photo || !!doing" @click="photo && saveOne(photo)">
+          <span v-if="doing === 'save'" class="spin" /><MdiIcon v-else name="download" :size="20" />Save
+        </button>
+        <button v-if="canSave" type="button" class="act" data-test="gallery-share" :disabled="!photo || !!doing" @click="doShare">
+          <span v-if="doing === 'share'" class="spin" /><MdiIcon v-else name="share-variant" :size="20" />{{ ready ? 'Share now' : 'Share' }}
+        </button>
+        <button type="button" class="act" data-test="gallery-zoom" :aria-pressed="zoomed" @click="middle(zoomed ? 1 : 2.5)">
+          <MdiIcon v-if="zoomed" name="magnify-minus-outline" :size="20" /><MdiIcon v-else name="magnify-plus-outline" :size="20" />Zoom
+        </button>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.gv {
+  --top: calc(env(safe-area-inset-top, 0px) + 60px);
+  --low: calc(env(safe-area-inset-bottom, 0px) + 108px);
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  background: #000;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.stage {
+  position: absolute;
+  inset: var(--top) 0 var(--low);
+  overflow: hidden;
+  touch-action: none;
+}
+.hold {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.hold img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wait {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+}
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.72);
+}
+.bar.top {
+  top: 0;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--top);
+  padding: env(safe-area-inset-top, 0px) 8px 0 16px;
+}
+.bar.low {
+  bottom: 0;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 8px 10px;
+  height: var(--low);
+  padding: 0 12px env(safe-area-inset-bottom, 0px);
+}
+.note {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #c6cac3;
+}
+.words {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #d5d8d2;
+}
+.words b,
+.words span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.words b {
+  font-size: 15px;
+  color: #fff;
+}
+.round {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+.side {
+  position: absolute;
+  top: 50%;
+  margin-top: -24px;
+}
+.prev {
+  left: 8px;
+}
+.next {
+  right: 8px;
+}
+.act {
+  min-height: 48px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.act:disabled {
+  opacity: 0.6;
+}
+.gv button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.wrong {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--low) + 12px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.85);
+  font-size: 14px;
+}
+.spin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* a phone on its side: the photo has the whole height, the bars lie over its edges */
+@media (max-height: 480px) {
+  .gv {
+    --low: calc(env(safe-area-inset-bottom, 0px) + 56px);
+  }
+  .stage {
+    inset: 0;
+  }
+  .bar {
+    background: none;
+    pointer-events: none;
+  }
+  .note {
+    display: none;
+  }
+  .bar > * {
+    pointer-events: auto;
+  }
+  .words {
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.72);
+  }
+}
+</style>

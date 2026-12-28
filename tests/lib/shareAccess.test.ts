@@ -47,9 +47,10 @@ test("the notices are the server's, word for word", () => {
   expect(SAVE_NOTICE).toBe(SERVER_SAVE_NOTICE);
   expect(SAVE_LINE).toBe(SERVER_SAVE_LINE);
 });
-test('the season log without Patterns: no Patterns tab', () => {
-  expect(tabsFor(true, false).map((t) => t.path)).toEqual(['/forecast', '/forecast/season', '/account']);
-  expect(tabsFor(true).map((t) => t.path)).toContain('/patterns');
+test('each main screen by itself: the log without Patterns, the Gallery without the log', () => {
+  expect(tabsFor(true, false, false).map((t) => t.path)).toEqual(['/forecast', '/forecast/season', '/account']);
+  expect(tabsFor(true, true, false).map((t) => t.path)).toContain('/patterns');
+  expect(tabsFor(false, false, true).map((t) => t.path)).toEqual(['/forecast', '/forecast/gallery', '/account']);
 });
 test('camera places: whole or none, junk left out', () => {
   expect(cameraPlacesOf(null)).toEqual([]);

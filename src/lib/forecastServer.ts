@@ -1262,9 +1262,11 @@ export function getStatus(): Promise<ServerStatus> {
  * Admin only: the address and headers for an admin API call (path under /api/v1), after the same checks as every
  * other call (no pairing, a share key, or a server answering only over http: nothing is sent).
  */
-export async function adminRequest(path: string): Promise<{ url: string; headers: Record<string, string> }> {
+export const adminRequest = (path: string) => keyRequest(path, (p) => p.role === 'admin', 'This needs the admin access key.');
+/** The same for what some share keys may do too: `may` says which key, `sorry` what the others are told. */
+export async function keyRequest(path: string, may: (p: ServerPairing) => boolean, sorry: string): Promise<{ url: string; headers: Record<string, string> }> {
   const p = await current();
-  if (p.role !== 'admin') throw new PairingError('This needs the admin access key.');
+  if (!may(p)) throw new PairingError(sorry);
   await unlessBlocked(p);
   return { url: apiBase(p.url) + path, headers: authHeaders(p.token) };
 }

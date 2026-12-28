@@ -1,9 +1,10 @@
 /** The server shell's main screens, in the order of its navigation bar. */
-export type Tab = { path: string; label: string; icon: string; needs?: 'season' | 'patterns' };
+export type Tab = { path: string; label: string; icon: string; needs?: 'season' | 'patterns' | 'gallery' };
 
 export const TABS: Tab[] = [
   { path: '/forecast', label: 'This week', icon: 'paw' },
   { path: '/forecast/season', label: 'Season log', icon: 'calendar-month-outline', needs: 'season' },
+  { path: '/forecast/gallery', label: 'Gallery', icon: 'image-multiple-outline', needs: 'gallery' },
   { path: '/patterns', label: 'Patterns', icon: 'weather-sunset-up', needs: 'patterns' },
   { path: '/account', label: 'Settings', icon: 'cog-outline' },
 ];
@@ -13,10 +14,9 @@ const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
 /** A main screen (shows the navigation bar instead of a back arrow). */
 export const isTopLevel = (path: string) => TABS.some((t) => t.path === norm(path));
 
-/** The tabs a session can use: a share key without the activity scope has no Season log or Patterns, and a Privileged one
- *  may have the log without Patterns. */
-export const tabsFor = (canSeeSeason: boolean, canSeePatterns = canSeeSeason) =>
-  TABS.filter((t) => !t.needs || (t.needs === 'season' ? canSeeSeason : canSeePatterns));
+/** The tabs a session can use: a share key has only what its owner checked (a Privileged one may have the log without
+ *  Patterns, or the Gallery without the log). */
+export const tabsFor = (season: boolean, patterns: boolean, gallery: boolean) => TABS.filter((t) => !t.needs || { season, patterns, gallery }[t.needs]);
 
 /** The server's Settings sections (webapp/app.js SET_SECTIONS), in its order, and where each opens. */
 /** `to`: the section has moved into the new pages (otherwise it opens the server's usual Settings section). */

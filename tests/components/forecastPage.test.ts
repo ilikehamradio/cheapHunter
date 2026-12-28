@@ -222,7 +222,7 @@ test('admin (A12): best sits; everything else is in the menu at the top right', 
   expect(btn.element.parentElement!.querySelectorAll('button')).toHaveLength(1);
   expect(btn.attributes('aria-label')).toBe('Menu');
   expect(btn.attributes('aria-expanded')).toBe('false');
-  for (const row of ['season-row', 'log-visit', 'upload-shortcut', 'server-button']) expect(w.find(`[data-test="${row}"]`).exists()).toBe(false);
+  for (const row of ['season-row', 'gallery', 'log-visit', 'upload-shortcut', 'server-button']) expect(w.find(`[data-test="${row}"]`).exists()).toBe(false);
   expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
 });
 
@@ -1278,7 +1278,7 @@ describe('"Checked through": the server\'s note under the best sits', () => {
 });
 
 describe('the menu at the top right (asked for from real use)', () => {
-  const ROWS = ['season-row', 'log-visit', 'upload-shortcut', 'server-button'];
+  const ROWS = ['season-row', 'gallery', 'log-visit', 'upload-shortcut', 'server-button'];
   const rows = (w: any) => w.get('[data-test="menu"]').findAll('button').map((b: any) => b.attributes('data-test'));
   const isOpen = (w: any) => {
     const open = w.find('[data-test="menu"]').exists();
@@ -1327,10 +1327,10 @@ describe('the menu at the top right (asked for from real use)', () => {
     await openMenu(w);
     forecastServer.blocked = DOWNGRADE_MESSAGE;
     await flushPromises();
-    expect(rows(w)).toEqual(['season-row', 'upload-shortcut', 'server-button']);
+    expect(rows(w)).toEqual(['season-row', 'gallery', 'upload-shortcut', 'server-button']);
   });
 
-  test.each([['season-row', '/forecast/season'], ['upload-shortcut', '/forecast/upload'], ['server-button', '/forecast/pair']])('%s opens its screen and closes the menu', async (row, path) => {
+  test.each([['season-row', '/forecast/season'], ['gallery', '/forecast/gallery'], ['upload-shortcut', '/forecast/upload'], ['server-button', '/forecast/pair']])('%s opens its screen and closes the menu', async (row, path) => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
     pushed.length = 0;
@@ -1431,7 +1431,7 @@ describe('the menu at the top right (asked for from real use)', () => {
 });
 
 describe('a wide title bar: the options as labeled buttons, no menu', () => {
-  const IDS = ['season-row', 'log-visit', 'upload-shortcut', 'server-button'];
+  const IDS = ['season-row', 'gallery', 'log-visit', 'upload-shortcut', 'server-button'];
   /** Made-up sizes (px): the title bar, its title's words, and all the option buttons with their words. */
   const size = { bar: 1100, words: 83, options: 620 };
   let resized: (() => void)[] = [];
@@ -1470,13 +1470,13 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
     vi.restoreAllMocks();
   });
 
-  test('the four in order, each with its word and icon and its screen; no menu; the dot is on Server', async () => {
+  test('the five in order, each with its word and icon and its screen; no menu; the dot is on Server', async () => {
     statusExtra = { location_set: false };
     await pair(manualPairing(URL_, 'test-token'));
     const w = await showBar();
     await resize({});
     expect(shown(w)).toEqual(IDS);
-    expect(w.findAll('button.bar-btn').map((b) => b.text())).toEqual(['Season log', 'I was at a camera', 'Upload photos', 'Server']);
+    expect(w.findAll('button.bar-btn').map((b) => b.text())).toEqual(['Season log', 'Gallery', 'I was at a camera', 'Upload photos', 'Server']);
     for (const b of w.findAll('button.bar-btn')) expect(b.find('svg').exists()).toBe(true);
     expect(w.find('[data-test="menu-button"]').exists()).toBe(false);
     expect(w.findAll('[data-test="server-dot"]')).toHaveLength(1);
@@ -1487,8 +1487,8 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
     expect(copy.element.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(copy.findAll('button, a, input, [tabindex]')).toHaveLength(0);
     pushed.length = 0;
-    for (const id of ['season-row', 'upload-shortcut', 'server-button']) await w.get(`[data-test="${id}"]`).trigger('click');
-    expect(pushed).toEqual(['/forecast/season', '/forecast/upload', '/forecast/pair']);
+    for (const id of ['season-row', 'gallery', 'upload-shortcut', 'server-button']) await w.get(`[data-test="${id}"]`).trigger('click');
+    expect(pushed).toEqual(['/forecast/season', '/forecast/gallery', '/forecast/upload', '/forecast/pair']);
   });
 
   test('the same rules for who sees what as in the menu', async () => {
@@ -1506,7 +1506,7 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
     await resize({});
     forecastServer.blocked = DOWNGRADE_MESSAGE;
     await flushPromises();
-    expect(shown(w)).toEqual(['season-row', 'upload-shortcut', 'server-button']);
+    expect(shown(w)).toEqual(['season-row', 'gallery', 'upload-shortcut', 'server-button']);
     forecastServer.blocked = null;
     w.unmount();
     refuse = 401;

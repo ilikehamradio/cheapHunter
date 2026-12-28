@@ -14,7 +14,7 @@ only.
 1. Tap **Forecast**, then the menu (**☰**) at the top right.
 2. Tap **I was at a camera**. The form opens at the top of the forecast.
 
-   ![The forecast's menu, open at the top right: Season log, I was at a camera, Upload photos and Server](../images/forecast-log-visit.webp)
+   ![The forecast's menu, open at the top right: Season log, Gallery, I was at a camera, Upload photos and Server](../images/forecast-log-visit.webp)
 
 3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.

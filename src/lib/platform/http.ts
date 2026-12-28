@@ -161,6 +161,15 @@ export function postJson(url: string, body: unknown, opts: Opts = {}): Promise<a
   return requestJson('POST', url, body, opts);
 }
 
+/** POST that answers with a file, into memory. A browser only (the phone app saves each photo by itself). */
+export async function postForFile(url: string, body: unknown, opts: Opts = {}): Promise<Blob> {
+  await assertSafeToSend(url, opts.headers);
+  const headers = { 'Content-Type': 'application/json', ...opts.headers };
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify(body), signal: opts.signal, headers, credentials: credentialsFor(headers), cache: 'no-store' });
+  if (!res.ok) throw httpError(res.status, await res.json().catch(() => undefined));
+  return res.blob();
+}
+
 export function putJson(url: string, body: unknown, opts: Opts = {}): Promise<any> {
   return requestJson('PUT', url, body, opts);
 }

@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WindowBackgroundPlugin.class);
         registerPlugin(ServerPagePlugin.class);
         registerPlugin(PhotoPickPlugin.class);
+        registerPlugin(PhotoOutPlugin.class);
         super.onCreate(savedInstanceState);
         // the page draws under the status and navigation bars on every Android version (Android 15+ already does);
         // Capacitor's SystemBars keeps the content clear of them (capacitor.config.ts, insetsHandling)

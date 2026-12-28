@@ -10,14 +10,15 @@ import { useRoute } from 'vue-router';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { forecastServer } from '../lib/forecastServer';
 import { canSeeSeason } from '../lib/serverPhotos';
-import { canSeePatterns } from '../lib/shareAccess';
+import { canSeeGallery, canSeePatterns } from '../lib/shareAccess';
 import { tabOf, tabsFor } from './nav';
 
 const props = defineProps<{ side?: boolean }>();
 const route = useRoute();
 const router = useIonRouter();
 const tabs = computed(() => {
-  const t = tabsFor(canSeeSeason(forecastServer.pairing), canSeePatterns(forecastServer.pairing));
+  const p = forecastServer.pairing;
+  const t = tabsFor(canSeeSeason(p), canSeePatterns(p), canSeeGallery(p));
   // a guest has nothing to set: the last tab is about this sign-in only
   return forecastServer.pairing?.role === 'admin' ? t : t.map((x) => (x.path === '/account' ? { ...x, label: 'Sign out', icon: 'key-outline' } : x));
 });
@@ -62,8 +63,8 @@ function go(p: string) {
   background: none;
   color: var(--ch-sub);
   font: inherit;
-  /* large text: as big as the longest word still fits a quarter of the screen; two words take two lines */
-  font-size: min(12px, 5.4vw);
+  /* large text: as big as the longest word still fits a fifth of the screen; two words take two lines */
+  font-size: min(12px, 4.3vw);
   line-height: 1.2;
   display: flex;
   flex-direction: column;
