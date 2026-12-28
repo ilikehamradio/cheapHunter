@@ -14,7 +14,7 @@ and [Move around the map](#move-around-the-map).
 > **About the pictures.** The map pictures were taken inside **Catoosa Wildlife Management Area** in Tennessee, state
 > land managed by the Tennessee Wildlife Resources Agency (TWRA), with no private property in view. The spots, track,
 > hunt area, harvest and camera locations are made up. The trail-cam forecast pictures use the forecast server's
-> made-up demo data. Your screens will show your own places and dates.
+> made-up demo data; the trail-camera photos in them are by the project author ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Your screens will show your own places and dates.
 
 > **Please read.** Cheap Hunter is a guide, not the final word. Property lines are approximate and are **not a
 > survey**. The app does **not** give you permission to enter or hunt any land. Always check your state's
@@ -111,12 +111,13 @@ and [Move around the map](#move-around-the-map).
   - [Get a trail-cam forecast server (what it is)](#get-a-trail-cam-forecast-server-what-it-is)
   - [Connect the app to your forecast server](#connect-the-app-to-your-forecast-server)
   - [Use a share key someone sent you](#use-a-share-key-someone-sent-you)
+  - [Own the property? See its trail cameras with the key you were given](#own-the-property-see-its-trail-cameras-with-the-key-you-were-given)
   - [The "unencrypted connection" question (http)](#the-unencrypted-connection-question-http)
   - [Read the trail-cam forecast](#read-the-trail-cam-forecast)
   - [See the last 14 days, or any range of days](#see-the-last-14-days-or-any-range-of-days)
   - [Look back through the season log](#look-back-through-the-season-log)
   - [Fix a wrong animal](#fix-a-wrong-animal)
-  - [Look through, save and share your trail-camera photos](#look-through-save-and-share-your-trail-camera-photos)
+  - [Gallery: look through, save and share your trail-camera photos](#gallery-look-through-save-and-share-your-trail-camera-photos)
   - [See the forecast with no signal or when the server is down](#see-the-forecast-with-no-signal-or-when-the-server-is-down)
   - [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)
 - **[Your forecast server](#your-forecast-server)**
@@ -854,6 +855,9 @@ The colors only show what you entered. Always confirm permission and the boundar
 
 ![A red pin on the map with a card: Dropped pin, the coordinates with Copy, Public land, and Navigate, Mark spot, Measure, Save offline and Details](images/search-pin.webp)
 
+Coordinates in a text message? In the Android app, share them to Cheap Hunter instead of typing them
+([how](#open-a-location-someone-sent-you-android-app)).
+
 Decimal degrees and degrees-minutes-seconds work. MGRS can't be searched (the app can show it: see
 [Change the coordinate format](#show-coordinates-as-decimal-degrees-minutes-seconds-or-mgrs)).
 
@@ -943,7 +947,9 @@ Other ways to make a spot:
   [Mark where you're standing](#mark-where-youre-standing-or-the-place-at-the-)).
 - Tap **Spots → Add spot**. It starts where you are (or at the map center with no GPS fix); type or paste other
   coordinates under **Location** if you like.
-- Tap **Mark spot** on a search pin or on a location someone sent you.
+- Tap **Mark spot** on a search pin.
+- **Android app:** share a place or a map link to Cheap Hunter from a text or another app. **Add a spot** opens with the
+  coordinates filled in ([how](#open-a-location-someone-sent-you-android-app)).
 - Tap land on the map, then **Mark spot** on its card: the spot starts where you tapped.
 
 <details>
@@ -1509,7 +1515,8 @@ than it is. The server works it out from each camera's location and facing; you 
 - A setting by hand always wins over the map. For the map to work it out, send each camera's location and facing to
   the server ([copy a camera's location](#copy-a-cameras-location-and-facing-to-or-from-your-server)).
 - The same settings are in your server's web app, under Settings → Cameras & properties.
-- Only the admin access key sees or changes these. A share key never gets camera locations.
+- Only the admin access key sees or changes these. A share key never gets camera locations, unless
+  it's a [Privileged key](#give-the-propertys-owner-a-privileged-key) with **Camera places** checked.
 
 > **Good to know**
 >
@@ -1621,6 +1628,8 @@ Android app only.
 2. Tap **Share** or **Open with** and pick **Cheap Hunter**.
 3. **Add a spot** opens with the coordinates filled in, and the name if the share has one. Tap **Save** to keep it: the map
    opens on your new spot. **Cancel** or Back saves nothing.
+
+![Add a spot opened by a shared place: the name Creek crossing filled in, the coordinates under it, See it on the map first, the types, and Cancel and Save at the bottom](images/spot-shared.webp)
 
 **Want to see it on the map first?** Tap **See it on the map first**. The place shows with a pin and the land there; tap
 **Mark spot** on its card to add it, or **Navigate** to go there.
@@ -2169,17 +2178,70 @@ The key stays on your phone and isn't included in backups.
 
 ![Someone sent me a key: the whole message pasted into the box, with Paste and Connect](images/forecast-paste.webp)
 
-A **Privileged** key (the server's owner gives it to a property's owner) can show more, such as where the cameras are, on
-the **Server** screen: tap a camera to copy its place.
+**Own the property?** A **Privileged** key can show more: the Gallery, saving photos, and where the cameras are. It has
+[a guide of its own](#own-the-property-see-its-trail-cameras-with-the-key-you-were-given).
 
 A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your
-personal use: don't pass it or the key on.
+personal use: don't pass it or the key on. Check your state's regulations on trail-camera photos.
 
 > **Good to know**
 >
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
 > - **The forecast is a guide:** The trail-cam forecast counts what your own cameras saw lately: a guide, not a promise. [More](#the-forecast-is-a-guide)
 > - **Plain http isn't encrypted:** Over plain http, anyone along the way can read what's sent, including your server's key. [More](#plain-http-isnt-encrypted)
+
+[Back to contents](#contents)
+
+### Own the property? See its trail cameras with the key you were given
+
+*Tap Forecast, then Someone sent me a key, paste the whole message and tap Connect. The menu (☰) then has the Gallery and whatever else was shared with you.*
+
+For the owner of a property, when the person who hunts there gave you a **Privileged** key. You can look at what they
+shared, and you can't change or break anything.
+
+**Open it:**
+
+1. Copy the whole message you were sent.
+2. Tap **Forecast** on the toolbar, then **Someone sent me a key**.
+3. Tap **Paste**, then **Connect**.
+
+**See the photos (Android app):**
+
+1. Tap the menu (**☰**) at the top right, then **Gallery**. The newest day is at the top.
+2. Tap a photo to see it large. Swipe for the next one.
+3. To go to a day, tap the calendar at the top right.
+
+![The Gallery with a property owner's key: the short notice about personal use and state laws at the top, then the photos by day](images/forecast-owner-gallery.webp)
+
+**Save a photo to your phone:**
+
+1. Open the photo and tap **Save**. It goes to your phone's own photos, in the album **Cheap Hunter**.
+2. For several, tap **Select**, tap each photo (up to 50), then tap **Save**.
+
+![The menu with a property owner's key: only what was shared with it, such as Season log, Gallery and Server](images/forecast-owner-menu.webp)
+
+- **On an iPhone or a computer,** open the web address in the message in your browser instead. Tap **A friend shared this
+  with me** and paste your key. The **Gallery** is there too.
+- **What else you may see:** when animals are moving, which days they came (**Season log**), and **Where the cameras
+  are** (menu, then **Server**). A part you don't see wasn't shared: ask the person who gave you the key.
+- **Only your property.** You see the cameras on the places they picked for you.
+- **People and vehicles.** Photos where the server spotted one are left out, unless the person who gave you the key turned
+  them on. It can miss some. Respect the privacy of anyone in a photo.
+- **What you save is a copy** without the GPS position and other hidden details. What's printed on the picture stays.
+- **Before you share a photo:** the photos are for your personal use. Some states limit sharing trail-camera photos for
+  hunting: check your state's regulations.
+- **Keep the key to yourself.** Anyone who has it sees what you see.
+- **It stopped working?** The person who gave it to you can change or stop a key at any time. Ask them. Photos you saved
+  stay with you.
+
+Are you the one giving out the key? See [Give the property's owner a Privileged key](#give-the-propertys-owner-a-privileged-key).
+
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+
+> **Good to know**
+>
+> - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
+> - **Game locations:** Some states restrict sharing game locations or sightings during the season; the app never shares them by itself. [More](#game-locations)
 
 [Back to contents](#contents)
 
@@ -2275,7 +2337,7 @@ http. See the server's
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
 7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, the
-   **[Gallery](#look-through-save-and-share-your-trail-camera-photos)**, **I was at a camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
+   **[Gallery](#gallery-look-through-save-and-share-your-trail-camera-photos)**, **I was at a camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
    such as a computer, they are buttons across the top instead of a menu.
 
 ![Forecast: the menu button at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](images/forecast.webp)
@@ -2331,6 +2393,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
   sees it; a share key only if the server's owner allowed activity, and photos only if the owner turned photo
   sharing on.
 - This used to be a separate **Recent activity** screen; it's part of the Season log now.
+
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 > **Good to know**
 >
@@ -2389,7 +2453,7 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 
 ![The visits from one day: how long the cameras ran, the weather, sun and moon, the visits by hour, the heading in deer visits, and a visit card with its time and camera](images/forecast-season-day.webp)
 
-![A visit's photos full size, with a plain color in place of a photo: Visit 1 of 117 with its arrows at the top, an arrow on each side of the photo, Photo 2 of 3 with its time and animal, the visit's small pictures, and Wrong animal? that changes only this photo](images/forecast-photo-viewer.webp)
+![A visit's photos full size, Visit 2 of 121 with its arrows at the top, an arrow on each side of the photo, Photo 2 of 3 with its time and animal, the visit's small pictures, and Wrong animal? that changes only this photo](images/forecast-photo-viewer.webp)
 
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").
@@ -2403,9 +2467,12 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
 - Photos are shown while the screen is open, never saved on the phone, and have no save or share button. To save or
-  share your own, open the [Gallery](#look-through-save-and-share-your-trail-camera-photos).
+  share your own, open the [Gallery](#gallery-look-through-save-and-share-your-trail-camera-photos).
 - A share key sees the season log only if the owner allowed activity, only its own cameras, and photos only if the
-  owner turned photo sharing on. Photos where the server spotted a person or a vehicle are never shared.
+  owner turned photo sharing on. Photos where the server spotted a person or a vehicle are
+  left out, unless the owner turned those on for a [Privileged key](#give-the-propertys-owner-a-privileged-key).
+
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 > **Good to know**
 >
@@ -2459,7 +2526,8 @@ You need your server's admin access key; a share key can't fix animals.
   does. (An older server may also change stored photos that look the same.)
 - *An older server?* It may show every animal in one list, without the line about what the fix changes. Updating the
   server adds both.
-- **Person** and **Vehicle** photos are never shown to a share key, and they count as people at the camera.
+- **Person** and **Vehicle** photos are kept from share keys (a [Privileged key](#give-the-propertys-owner-a-privileged-key) gets
+  them only if you turned them on for it), and they count as people at the camera.
 - *No **Wrong animal?** button?* You're paired with a share key: only the admin access key can fix animals. Or the
   card has no photo (the web app shows none, and some visits have none): with nothing to judge the animal from,
   there's no button. Use the Android app or your server's web page.
@@ -2473,7 +2541,7 @@ You need your server's admin access key; a share key can't fix animals.
 
 [Back to contents](#contents)
 
-### Look through, save and share your trail-camera photos
+### Gallery: look through, save and share your trail-camera photos
 
 *On the forecast, tap the menu (☰), then Gallery. Every photo on your server, by day, newest first. Tap one to see it large; tap Select to pick up to 50, then Save or Share. Admin access key, or a Privileged key its owner gave the Gallery.*
 
@@ -2498,7 +2566,7 @@ every photo your server has checked, the whole picture, as your phone's own gall
 
 ![Picking photos: 4 selected at the top, a check on each picked photo, and Save and Share at the bottom](images/forecast-gallery-select.webp)
 
-*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); plain green stands in for photos with no animal.*
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 - **Save** puts the original file on your phone, full size and unchanged, in the album **Cheap Hunter** in your
   phone's own photos. A photo you saved before isn't saved twice. On Android 9 and older, you pick the folder.
@@ -2506,6 +2574,7 @@ every photo your server has checked, the whole picture, as your phone's own gall
   of them. What the camera printed on the picture stays. The copies are removed from the app after about an hour.
 - With a **Privileged** key you see the photos of the places it was made for, under a short notice about personal use and
   state laws. **Save** and **Share** are there only if the owner checked them, and both make copies without hidden details.
+  The property's owner has [a guide of their own](#own-the-property-see-its-trail-cameras-with-the-key-you-were-given).
 - Some states limit sharing trail-camera photos for hunting. Check your state's regulations before you share.
 - Saving many shows how far it is ("7 of 12") at the bottom, with **Cancel**. You can keep looking around. When it's
   done it says what was saved. If one couldn't be read, or the signal went, **Retry** does only the ones that are left.
@@ -2776,8 +2845,10 @@ one step below yours: it can look at everything you leave checked, and never cha
 - What they see: the forecast's menu has only what you left checked, and the photos carry a short notice about personal
   use and state laws.
 - Photos never carry hidden details (GPS, camera data). A copy someone saved stays with them after you revoke the key.
+- **Send them this too:** [their own short guide](#own-the-property-see-its-trail-cameras-with-the-key-you-were-given) shows how to open the key, see the
+  photos and save them.
 - Tap the key in the list to change any of it, or to make it **Standard** again. It works at once, with the same key.
-- Check your state's regulations before you share.
+- Some states limit sharing trail-camera photos for hunting: check your state's regulations before you share.
 
 > **Good to know**
 >
@@ -3508,8 +3579,8 @@ photos with another person only happens through a share key that you make and se
 only what you check. A **Privileged** key, for a property's owner, can also let them save copies, which stay with them
 after you revoke it, and show photos with people or vehicles if you turn those on: those people may not know, and privacy
 laws may apply. In the Gallery, sharing sends only the photos you pick, to the app you pick, as copies without their
-hidden details: check your state's regulations first. Photos shared with you are for personal viewing only: don't pass
-the photos or the key on.
+hidden details: check your state's regulations first. Photos shared with you are for your personal use only: check
+your state's regulations before you share one you were allowed to save, and don't pass the key on.
 
 ### Game locations
 

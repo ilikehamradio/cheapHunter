@@ -49,7 +49,8 @@ You need your server's admin access key; a share key can't fix animals.
   does. (An older server may also change stored photos that look the same.)
 - *An older server?* It may show every animal in one list, without the line about what the fix changes. Updating the
   server adds both.
-- **Person** and **Vehicle** photos are never shown to a share key, and they count as people at the camera.
+- **Person** and **Vehicle** photos are kept from share keys (a [Privileged key](share-with-the-property-owner.md) gets
+  them only if you turned them on for it), and they count as people at the camera.
 - *No **Wrong animal?** button?* You're paired with a share key: only the admin access key can fix animals. Or the
   card has no photo (the web app shows none, and some visits have none): with nothing to judge the animal from,
   there's no button. Use the Android app or your server's web page.

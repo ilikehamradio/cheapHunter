@@ -1,8 +1,8 @@
 ---
-title: Look through, save and share your trail-camera photos
+title: Gallery: look through, save and share your trail-camera photos
 summary: On the forecast, tap the menu (☰), then Gallery. Every photo on your server, by day, newest first. Tap one to see it large; tap Select to pick up to 50, then Save or Share. Admin access key, or a Privileged key its owner gave the Gallery.
 keywords: gallery, photos, all photos, pictures, save, download, share, send, select, select several, zoom, full size, original, date, camera, thumbnails
-synonyms: look at all my trail cam pictures, save a picture to my phone, download trail camera photos, send a picture to my buddy, text a deer photo, pick several photos, save many photos at once, photo album, camera roll, go to a date
+synonyms: look at all my trail cam pictures, save photos to my phone, save a picture to my phone, download trail camera photos, send a picture to my buddy, text a deer photo, pick several photos, save many photos at once, photo album, camera roll, go to a date
 section: Forecast
 order: 75
 image: forecast-gallery.webp
@@ -29,7 +29,7 @@ every photo your server has checked, the whole picture, as your phone's own gall
 
 ![Picking photos: 4 selected at the top, a check on each picked photo, and Save and Share at the bottom](../images/forecast-gallery-select.webp)
 
-*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); plain green stands in for photos with no animal.*
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 - **Save** puts the original file on your phone, full size and unchanged, in the album **Cheap Hunter** in your
   phone's own photos. A photo you saved before isn't saved twice. On Android 9 and older, you pick the folder.
@@ -37,6 +37,7 @@ every photo your server has checked, the whole picture, as your phone's own gall
   of them. What the camera printed on the picture stays. The copies are removed from the app after about an hour.
 - With a **Privileged** key you see the photos of the places it was made for, under a short notice about personal use and
   state laws. **Save** and **Share** are there only if the owner checked them, and both make copies without hidden details.
+  The property's owner has [a guide of their own](look-at-your-property-with-a-key.md).
 - Some states limit sharing trail-camera photos for hunting. Check your state's regulations before you share.
 - Saving many shows how far it is ("7 of 12") at the bottom, with **Cancel**. You can keep looking around. When it's
   done it says what was saved. If one couldn't be read, or the signal went, **Retry** does only the ones that are left.

@@ -22,5 +22,8 @@ disclaimers: not-survey, regs
 
 ![A red pin on the map with a card: Dropped pin, the coordinates with Copy, Public land, and Navigate, Mark spot, Measure, Save offline and Details](../images/search-pin.webp)
 
+Coordinates in a text message? In the Android app, share them to Cheap Hunter instead of typing them
+([how](open-a-location-someone-sent.md)).
+
 Decimal degrees and degrees-minutes-seconds work. MGRS can't be searched (the app can show it: see
 [Change the coordinate format](change-coordinate-format.md)).

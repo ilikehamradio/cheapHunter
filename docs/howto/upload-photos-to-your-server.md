@@ -2,7 +2,7 @@
 title: Upload trail-camera photos to your forecast server
 summary: With the admin access key, tap the menu (☰) at the top right of the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; or share photos from your trail-camera app to Cheap Hunter. They go only to your own server.
 keywords: upload, photos, share sheet, share to app, sd card, trail camera, jpeg, send photos, server, dcim
-synonyms: send photos to my server, get pictures off the sd card, upload trail cam pictures, add photos to the forecast, card reader on phone, share pictures from my trail cam app, send photos from another app
+synonyms: share from my trail camera app, send photos to my server, get pictures off the sd card, upload trail cam pictures, add photos to the forecast, card reader on phone, share pictures from my trail cam app, send photos from another app
 section: Your forecast server
 order: 50
 image: forecast-upload.webp

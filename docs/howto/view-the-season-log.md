@@ -54,7 +54,7 @@ disclaimers: photos-sharing, live-locations
 
 ![The visits from one day: how long the cameras ran, the weather, sun and moon, the visits by hour, the heading in deer visits, and a visit card with its time and camera](../images/forecast-season-day.webp)
 
-![A visit's photos full size, with a plain color in place of a photo: Visit 1 of 117 with its arrows at the top, an arrow on each side of the photo, Photo 2 of 3 with its time and animal, the visit's small pictures, and Wrong animal? that changes only this photo](../images/forecast-photo-viewer.webp)
+![A visit's photos full size, Visit 2 of 121 with its arrows at the top, an arrow on each side of the photo, Photo 2 of 3 with its time and animal, the visit's small pictures, and Wrong animal? that changes only this photo](../images/forecast-photo-viewer.webp)
 
 - Before you tap a day, it shows today, or the latest day with visits in that month if today has none, and says
   which (for example "Picked to start: the latest day in December with photos").
@@ -70,4 +70,7 @@ disclaimers: photos-sharing, live-locations
 - Photos are shown while the screen is open, never saved on the phone, and have no save or share button. To save or
   share your own, open the [Gallery](look-through-your-photos-in-the-gallery.md).
 - A share key sees the season log only if the owner allowed activity, only its own cameras, and photos only if the
-  owner turned photo sharing on. Photos where the server spotted a person or a vehicle are never shared.
+  owner turned photo sharing on. Photos where the server spotted a person or a vehicle are
+  left out, unless the owner turned those on for a [Privileged key](share-with-the-property-owner.md).
+
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*

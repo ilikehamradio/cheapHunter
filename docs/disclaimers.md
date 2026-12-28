@@ -75,8 +75,8 @@ photos with another person only happens through a share key that you make and se
 only what you check. A **Privileged** key, for a property's owner, can also let them save copies, which stay with them
 after you revoke it, and show photos with people or vehicles if you turn those on: those people may not know, and privacy
 laws may apply. In the Gallery, sharing sends only the photos you pick, to the app you pick, as copies without their
-hidden details: check your state's regulations first. Photos shared with you are for personal viewing only: don't pass
-the photos or the key on.
+hidden details: check your state's regulations first. Photos shared with you are for your personal use only: check
+your state's regulations before you share one you were allowed to save, and don't pass the key on.
 
 ## Game locations {#live-locations}
 

@@ -23,6 +23,12 @@ describe('How-to search', () => {
     expect(top('upload photos to server')).toContain('upload-photos-to-your-server');
     expect(top('season log')).toContain('view-the-season-log');
     expect(top('selected spot card')).toContain('select-a-spot-on-the-map');
+    expect(top('gallery')).toContain('look-through-your-photos-in-the-gallery');
+    expect(top('save photos to my phone')).toContain('look-through-your-photos-in-the-gallery');
+    expect(top('property owner')).toEqual(expect.arrayContaining(['share-with-the-property-owner', 'look-at-your-property-with-a-key']));
+    expect(top('landowner', 5)).toContain('look-at-your-property-with-a-key');
+    expect(top('share from my trail camera app')).toContain('upload-photos-to-your-server');
+    expect(top('open coordinates')).toContain('open-a-location-someone-sent');
   });
   test('nonsense finds nothing, an empty query finds nothing', () => {
     expect(findHowtos('zzqx wwvy')).toEqual([]);

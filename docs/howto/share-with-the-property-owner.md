@@ -27,5 +27,7 @@ one step below yours: it can look at everything you leave checked, and never cha
 - What they see: the forecast's menu has only what you left checked, and the photos carry a short notice about personal
   use and state laws.
 - Photos never carry hidden details (GPS, camera data). A copy someone saved stays with them after you revoke the key.
+- **Send them this too:** [their own short guide](look-at-your-property-with-a-key.md) shows how to open the key, see the
+  photos and save them.
 - Tap the key in the list to change any of it, or to make it **Standard** again. It works at once, with the same key.
-- Check your state's regulations before you share.
+- Some states limit sharing trail-camera photos for hunting: check your state's regulations before you share.

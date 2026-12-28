@@ -41,3 +41,5 @@ disclaimers: photos-sharing, live-locations
   sees it; a share key only if the server's owner allowed activity, and photos only if the owner turned photo
   sharing on.
 - This used to be a separate **Recent activity** screen; it's part of the Season log now.
+
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*

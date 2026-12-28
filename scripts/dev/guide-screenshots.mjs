@@ -11,12 +11,12 @@
  * (link a spot to a forecast camera) gives two demo cameras made-up locations on the checked public land, in the
  * browser only (CAMERA_PLACES). The upload group sends three made-up plain-color photos to the throwaway demo server.
  * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, gallery, fixanimal,
- * upload, serversettings, camlink, facing, stack, select, howto, gps.
- * SHOTS_PHOTOS=1 gives the demo server its real demo photos (tools/screenshots/demo-photos there: trail-cam photos by the
- * project author, CC BY 4.0) instead of plain colors: for the gallery group, whose guide says so.
+ * upload, sharein, serversettings, camlink, facing, stack, select, howto, gps.
+ * The demo server shows its real demo photos (tools/screenshots/demo-photos there: trail-cam photos by the project
+ * author, CC BY 4.0; the guides say so). SHOTS_PHOTOS=0 gives plain colors instead.
  * SHOTS_LOCAL=1 reaches nothing but this computer (127.0.0.1): no map tiles, land data, weather or place search.
  * Only for the groups whose pictures show no map (LOCAL_GROUPS: settings, forecast, storage, season, gallery,
- * fixanimal, upload, serversettings, howto), so SHOTS_ONLY must name some of those and no others.
+ * fixanimal, upload, sharein, serversettings, howto), so SHOTS_ONLY must name some of those and no others.
  * No picture shows a folder of this computer: the demo server's throwaway folders read as /photos and /data
  * (guideShotPaths.mjs), and a shot that still shows the work, temporary or home folder stops the run.
  *
@@ -96,7 +96,7 @@ const WIDTH = Number(process.env.SHOTS_WIDTH ?? 720);
 const QUALITY = Number(process.env.SHOTS_QUALITY ?? 70);
 const ONLY = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(',')) : null;
 /** The groups whose pictures show no map: the only ones SHOTS_LOCAL=1 may take. */
-const LOCAL_GROUPS = new Set(['settings', 'forecast', 'storage', 'season', 'gallery', 'fixanimal', 'upload', 'serversettings', 'howto']);
+const LOCAL_GROUPS = new Set(['settings', 'forecast', 'storage', 'season', 'gallery', 'fixanimal', 'upload', 'sharein', 'serversettings', 'howto']);
 const LOCAL = !!process.env.SHOTS_LOCAL;
 /** The Forecast screen's first heading: "When deer are moving" (an older server: "Best sits"). */
 const FORECAST_UP = /^(Best sits|When .+ (is|are) moving)/i;
@@ -311,7 +311,7 @@ async function startForecast(work) {
   const data = join(work, 'fc-drive', 'CheapHunter');
   console.log(`==> Forecast demo server from ${repo} on ${FC_LOCAL}`);
   if (await fetch(`${FC_LOCAL}/api/v1/health`).then(() => true, () => false)) throw new Error(`something already answers on ${FC_LOCAL}: stop it first`);
-  execFileSync(py, [join(repo, 'tools/demo_db.py'), data, '--fake', ...(process.env.SHOTS_PHOTOS ? ['--photos', join(repo, 'tools/screenshots/demo-photos')] : []), '--lat', '33.30', '--lon', '-108.45', '--tz', 'America/Denver'], { stdio: 'ignore' });
+  execFileSync(py, [join(repo, 'tools/demo_db.py'), data, '--fake', ...(process.env.SHOTS_PHOTOS !== '0' ? ['--photos', join(repo, 'tools/screenshots/demo-photos')] : []), '--lat', '33.30', '--lon', '-108.45', '--tz', 'America/Denver'], { stdio: 'ignore' });
   const env = {
     ...process.env, PYTHONPATH: join(repo, 'src'), DATA_DIR: data, MODELS_DIR: join(work, 'fc-models'),
     PHOTO_SOURCE: `local:${join(data, 'photos')}`,
@@ -1057,11 +1057,11 @@ async function main() {
 
     // ------------------------------------------------------------------------ pairing (for the groups below)
     let paired = want('forecast');
-    const pairWith = async (url) => {
+    const pairWith = async (url, token = FC_TOKEN, role = 'admin') => {
       // forget the pairing first (a fresh start, as "Disconnect" would leave it), then pair with url
       await page.evaluate(() => localStorage.removeItem('CapacitorStorage.cheaphunter-forecast-server'));
       await open('/forecast/pair?way=paste');
-      await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url, token: FC_TOKEN, role: 'admin' }));
+      await visible('textarea').fill(JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url, token, role }));
       await visible('ion-content').getByRole('button', { name: 'Connect', exact: true }).click();
       const ask = page.locator('ion-alert', { hasText: 'Use an unencrypted connection?' });
       const best = page.getByText(FORECAST_UP).first();
@@ -1199,6 +1199,28 @@ async function main() {
       for (const i of [0, 1, 3, 5]) await tiles.nth(i).click();
       await shot('forecast-gallery-select', { wait: 800 });
       await visible('[data-test="gallery-cancel"]').click();
+      // the property owner's side: a Privileged key of the throwaway demo server, its menu and its Gallery with the notice
+      const api = async (method, path, body) => {
+        const r = await fetch(`${FC_LOCAL}/api/v1${path}`, { method, headers: { Authorization: `Bearer ${FC_TOKEN}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+        if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
+        return r.json();
+      };
+      const { privileged_note } = await api('GET', '/share-keys');
+      const made = await api('POST', '/share-keys', {
+        label: 'Clear Creek key', tier: 'privileged', scopes: ['forecast', 'activity', 'photos', 'gallery', 'save', 'patterns', 'places'],
+        properties: [2], privileged_ack: { accept: true, version: privileged_note.version },
+      });
+      await pairWith(APP, made.key ?? made.token, 'share');
+      await open('/forecast');
+      await openMenu();
+      await shot('forecast-owner-menu', { wait: 800 });
+      await visible('[data-test="gallery"]').click();
+      await page.waitForURL(/\/forecast\/gallery/);
+      await page.locator('.tile img.on').nth(5).waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      await shot('forecast-owner-gallery');
+      paired = false;
+      fc.sameSite = false;
     }
 
     // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)
@@ -1334,6 +1356,15 @@ async function main() {
       await visible('[data-test="summary"]').waitFor({ timeout: 90000 });
       await scrollTo(visible('[data-test="summary"]'), 'center');
       await shot('forecast-upload-done', { wait: 800 });
+    }
+
+    // ------------------------------------------------------------------------ a place shared from another app
+    // (the screen the Android app opens for it, lib/incomingLocation.ts; made-up spot on the checked public land)
+    if (want('sharein')) {
+      console.log('==> A shared place');
+      await open('/spot/new?lon=-84.86520&lat=36.07950&name=Creek%20crossing&from=share');
+      await visible('[data-test="see-on-map"]').waitFor({ timeout: 30000 });
+      await shot('spot-shared', { wait: 1200 });
     }
 
     // ------------------------------------------------------------------------ server settings (admin key)

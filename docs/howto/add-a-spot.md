@@ -23,7 +23,9 @@ Other ways to make a spot:
   [Mark where you're standing](mark-your-location.md)).
 - Tap **Spots → Add spot**. It starts where you are (or at the map center with no GPS fix); type or paste other
   coordinates under **Location** if you like.
-- Tap **Mark spot** on a search pin or on a location someone sent you.
+- Tap **Mark spot** on a search pin.
+- **Android app:** share a place or a map link to Cheap Hunter from a text or another app. **Add a spot** opens with the
+  coordinates filled in ([how](open-a-location-someone-sent.md)).
 - Tap land on the map, then **Mark spot** on its card: the spot starts where you tapped.
 
 <details>

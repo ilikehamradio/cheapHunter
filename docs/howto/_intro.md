@@ -14,7 +14,7 @@ and [Move around the map](move-around-the-map.md).
 > **About the pictures.** The map pictures were taken inside **Catoosa Wildlife Management Area** in Tennessee, state
 > land managed by the Tennessee Wildlife Resources Agency (TWRA), with no private property in view. The spots, track,
 > hunt area, harvest and camera locations are made up. The trail-cam forecast pictures use the forecast server's
-> made-up demo data. Your screens will show your own places and dates.
+> made-up demo data; the trail-camera photos in them are by the project author ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Your screens will show your own places and dates.
 
 > **Please read.** Cheap Hunter is a guide, not the final word. Property lines are approximate and are **not a
 > survey**. The app does **not** give you permission to enter or hunt any land. Always check your state's

@@ -1,11 +1,11 @@
 ---
 title: Open a location someone sent you (Android app)
 summary: In the message, select the coordinates or map link, tap Share or Open with, and pick Cheap Hunter; Add a spot opens with the coordinates filled in, and nothing is saved until you tap Save.
-keywords: open with, share to app, google maps link, geo link, incoming location, coordinates in text, add a spot
+keywords: open with, share to app, google maps link, geo link, incoming location, coordinates in text, add a spot, open coordinates
 synonyms: buddy sent me a pin, open a google maps link, someone texted me coordinates, open location in cheap hunter, save a pin someone sent
 section: Sharing
 order: 50
-image: search-pin.webp
+image: spot-shared.webp
 disclaimers: privacy, not-survey
 ---
 Android app only.
@@ -14,6 +14,8 @@ Android app only.
 2. Tap **Share** or **Open with** and pick **Cheap Hunter**.
 3. **Add a spot** opens with the coordinates filled in, and the name if the share has one. Tap **Save** to keep it: the map
    opens on your new spot. **Cancel** or Back saves nothing.
+
+![Add a spot opened by a shared place: the name Creek crossing filled in, the coordinates under it, See it on the map first, the types, and Cancel and Save at the bottom](../images/spot-shared.webp)
 
 **Want to see it on the map first?** Tap **See it on the map first**. The place shows with a pin and the land there; tap
 **Mark spot** on its card to add it, or **Navigate** to go there.
