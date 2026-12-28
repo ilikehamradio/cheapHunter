@@ -14,8 +14,12 @@ vi.mock('@ionic/vue', async () => {
   };
 });
 const backHandler = vi.hoisted(() => ({ fn: null as null | (() => void) }));
-const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string>, query: {} as Record<string, string> }));
-vi.mock('vue-router', () => ({ useRoute: () => route }));
+const route = vi.hoisted(() => ({ params: { id: 'new' } as Record<string, string>, query: {} as Record<string, string>, live: null as any }));
+vi.mock('vue-router', async () => {
+  const { reactive } = await import('vue');
+  route.live = reactive(route);
+  return { useRoute: () => route.live };
+});
 vi.mock('@capacitor/camera', () => ({ Camera: {}, MediaTypeSelection: { Photo: 'photo' } }));
 vi.mock('../../src/lib/platform/location', () => ({ lastKnownFix: vi.fn(async () => null) }));
 const dialogs = vi.hoisted(() => ({ confirmDialog: vi.fn(async () => true), showAlert: vi.fn(), toast: vi.fn(), choose: vi.fn(async (..._a: unknown[]): Promise<string | null> => 'discard'), presentToast: vi.fn(async (..._a: unknown[]) => ({ onDidDismiss: async () => ({ role: 'timeout' }) })) }));
@@ -24,14 +28,18 @@ vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
 vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
 
 import WaypointPage from '../../src/views/WaypointPage.vue';
+import { settleSpotEditors, spotEditorsOpen } from '../../src/lib/spotEdits';
+import { mapBus } from '../../src/lib/mapBus';
 import { getDb } from '../../src/lib/db';
 import { fromLocalInput, takenDate, toLocalInput } from '../../src/lib/game';
 import { draftWaypoint, getWaypoint, insertWaypoint } from '../../src/lib/markups';
 
+const left: { unmount: () => void }[] = [];
 async function open(id: string, query: Record<string, string> = {}) {
   route.params = { id };
   route.query = query;
   const w = mount(WaypointPage);
+  left.push(w);
   await flushPromises();
   return w;
 }
@@ -215,4 +223,97 @@ test('Delete spot asks nothing, goes back, and offers Undo there', async () => {
   expect(router.back).toHaveBeenCalled();
   expect(dialogs.presentToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Deleted Ridge stand', buttons: [expect.objectContaining({ text: 'Undo' })] }));
   expect(await getWaypoint('del1')).toBeNull();
+});
+
+describe('a place shared from another app', () => {
+  const q = { lon: '-108.45', lat: '33.3', from: 'share', name: 'Ridge stand' };
+  const count = async () => (await (await getDb()).first<{ n: number }>('SELECT count(*) AS n FROM waypoints'))!.n;
+  beforeEach(() => {
+    left.splice(0).forEach((w) => w.unmount());
+    router.navigate.mockClear();
+    dialogs.choose.mockClear();
+    mapBus.setSearchPin(null);
+  });
+
+  test('filled in, nothing saved until Save; Save shows it on the map', async () => {
+    const w = await open('new', q);
+    expect((w.get('[data-test=spot-name]').element as HTMLInputElement).value).toBe('Ridge stand');
+    expect((w.get('input[aria-label=Latitude]').element as HTMLInputElement).value).toBe('33.300000');
+    expect((w.get('input[aria-label=Longitude]').element as HTMLInputElement).value).toBe('-108.450000');
+    expect(w.get('[data-test=from-share]').text()).toContain('Shared place');
+    expect(await count()).toBe(0);
+    await save(w);
+    expect(await count()).toBe(1);
+    expect(mapBus.flyTarget!.center).toEqual([-108.45, 33.3]);
+    expect(mapBus.selectedSpot).toBeTruthy();
+    expect(router.navigate).toHaveBeenCalledWith('/', 'back', 'replace');
+  });
+
+  test('See it on the map first: a pin with the name, nothing saved', async () => {
+    const w = await open('new', q);
+    await w.get('[data-test=see-on-map]').trigger('click');
+    await flushPromises();
+    expect(mapBus.searchPin).toEqual({ coord: [-108.45, 33.3], label: 'Ridge stand' });
+    expect(await count()).toBe(0);
+  });
+
+  test('Back saves nothing', async () => {
+    const w = await open('new', q);
+    backHandler.fn!();
+    await flushPromises();
+    expect(router.back).toHaveBeenCalled();
+    expect(await count()).toBe(0);
+    w.unmount();
+  });
+
+  test('Back from a screen opened over it (photos shared meanwhile) keeps what was typed', async () => {
+    const w = await open('new', q);
+    await w.get('[data-test=spot-name]').setValue('My edit');
+    route.live.params = {};
+    route.live.query = {};
+    await flushPromises();
+    route.live.params = { id: 'new' };
+    route.live.query = { ...q };
+    await flushPromises();
+    expect((w.get('[data-test=spot-name]').element as HTMLInputElement).value).toBe('My edit');
+  });
+
+  test('Android back with another screen over this one goes to that screen, asking nothing', async () => {
+    const w = await open('new', q);
+    await w.get('[data-test=spot-name]').setValue('My edit');
+    w.element.classList.add('ion-page-hidden');
+    const next = vi.fn();
+    (backHandler.fn as unknown as (n: () => void) => void)(next);
+    expect(next).toHaveBeenCalledOnce();
+    expect(dialogs.choose).not.toHaveBeenCalled();
+  });
+
+  test('another place shared: unsaved changes are asked about; dismissed stays, Discard and Save go on', async () => {
+    const w = await open('new', q);
+    expect(await settleSpotEditors()).toBe(true); // nothing changed: nothing asked
+    expect(dialogs.choose).not.toHaveBeenCalled();
+    await w.get('[data-test=spot-name]').setValue('My edit');
+    dialogs.choose.mockResolvedValueOnce(null);
+    expect(await settleSpotEditors()).toBe(false);
+    expect((w.get('[data-test=spot-name]').element as HTMLInputElement).value).toBe('My edit');
+    dialogs.choose.mockResolvedValueOnce('discard');
+    expect(await settleSpotEditors()).toBe(true);
+    expect(await count()).toBe(0);
+    dialogs.choose.mockResolvedValueOnce('save');
+    expect(await settleSpotEditors()).toBe(true);
+    expect(await count()).toBe(1);
+    w.unmount();
+    expect(spotEditorsOpen()).toBe(false);
+  });
+
+  test.each([{ lon: '-108.45', lat: '95' }, { lon: '200', lat: '33' }, { lon: 'x', lat: '33' }, {}])('junk coordinates %j go back, no spot', async (query) => {
+    const w = await open('new', query as Record<string, string>);
+    expect(router.back).toHaveBeenCalled();
+    expect(w.find('[data-test=spot-name]').exists()).toBe(false);
+  });
+
+  test('a new spot from the map has no shared line', async () => {
+    const w = await open('new', { lon: '-108.45', lat: '33.3' });
+    expect(w.find('[data-test=from-share]').exists()).toBe(false);
+  });
 });

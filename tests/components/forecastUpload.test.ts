@@ -54,6 +54,8 @@ vi.mock('@capawesome/capacitor-file-picker', () => ({
 }));
 
 import { endHostSessionForTests, forecastServer, manualPairing, pair, resetLaunchStateForTests, useHostSession } from '../../src/lib/forecastServer';
+import { addPhotos, resetSharedPhotosForTests, sharedPhotos } from '../../src/lib/sharedPhotos';
+import { resetUploadRunForTests } from '../../src/lib/uploadRun';
 import ForecastUploadPage from '../../src/views/ForecastUploadPage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -73,6 +75,7 @@ beforeEach(async () => {
   forecastServer.blocked = null;
   endHostSessionForTests();
   resetLaunchStateForTests();
+  resetUploadRunForTests();
   calls = [];
   dialogs.headers.length = 0;
   dialogs.answer = 'confirm';
@@ -873,5 +876,123 @@ describe('the default camera', () => {
     expect(value(w)).toBe('creek');
     expect(w.find('[data-test="make-default"]').exists()).toBe(false);
     w.unmount();
+  });
+});
+
+describe('photos shared from another app', () => {
+  const P = (n: number, extra = {}) => ({ name: `CAM_${n}.JPG`, size: 1000 + n, mimeType: 'image/jpeg', blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff, n])]), path: undefined, ...extra });
+  const share = (files: any[], more = {}) => Object.assign(sharedPhotos.waiting, { files: addPhotos(sharedPhotos.waiting.files, files).list, ...more });
+  beforeEach(() => {
+    resetSharedPhotosForTests();
+    server.accepted = true;
+  });
+  const open = async () => {
+    await pair(manualPairing(URL_, 'test-token'));
+    return show();
+  };
+
+  test('are on the list, the camera picked, nothing sent until Upload; then sent like picked ones', async () => {
+    server.cameras = [{ camera: 'creek', name: 'Creek crossing' }, { camera: 'ridge', name: 'Ridge', default: true }];
+    share([P(1), P(2)]);
+    const w = await open();
+    expect(btn(w, 'shared-added').text()).toContain('2 photos added');
+    expect(btn(w, 'picked').text()).toContain('2 photos');
+    expect((btn(w, 'camera').element as HTMLSelectElement).value).toBe('ridge');
+    expect(calls.some((c) => c.method !== 'GET')).toBe(false);
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.query)).toEqual(['?name=CAM_1.JPG', '?name=CAM_2.JPG']);
+    expect(btn(w, 'shared-in').exists()).toBe(false);
+  });
+
+  test('are added to what was picked, no photo twice, and Choose photos then adds too; Clear the list empties it', async () => {
+    const w = await open();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    share([P(1), { ...P(9), name: 'IMG_0001.JPG', size: 3000 }]);
+    await settle();
+    expect(btn(w, 'picked').text()).toContain('3 photos');
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    expect(btn(w, 'picked').text()).toContain('3 photos');
+    share([P(1)]);
+    await settle();
+    expect(btn(w, 'picked').text()).toContain('3 photos');
+    await btn(w, 'clear-picked').trigger('click');
+    expect(btn(w, 'picked').exists()).toBe(false);
+    expect(btn(w, 'shared-in').exists()).toBe(false);
+  });
+
+  test('during an upload they wait, and go on the list when it ends', async () => {
+    const w = await open();
+    await btn(w, 'choose').trigger('click');
+    await settle();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const real = globalThis.fetch;
+    (globalThis as any).fetch = async (u: string, i: any) => (i?.method === 'PUT' && (await gate), real(u, i));
+    await btn(w, 'upload').trigger('click');
+    await settle();
+    share([P(1)]);
+    await settle();
+    expect(btn(w, 'shared-waiting').text()).toContain('1 photo you just shared is next');
+    expect(btn(w, 'picked').exists()).toBe(false);
+    release();
+    await settle();
+    await settle();
+    expect(btn(w, 'summary').text()).toContain('2 added');
+    expect(btn(w, 'picked').text()).toContain('1 photo');
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(2);
+  });
+
+  test('no server: says how many are ready with Connect a server, and they are there once one is connected', async () => {
+    share([P(1), P(2), P(3)]);
+    const w = await show();
+    expect(btn(w, 'shared-waiting').text()).toContain('3 photos ready to upload');
+    expect(btn(w, 'connect-server').exists()).toBe(true);
+    await pair(manualPairing(URL_, 'test-token'));
+    await settle();
+    expect(btn(w, 'shared-waiting').exists()).toBe(false);
+    expect(btn(w, 'picked').text()).toContain('3 photos');
+  });
+
+  test("a share key: says it can't upload, with the way to connect the admin key; the server is asked nothing", async () => {
+    share([P(1)]);
+    await pair(manualPairing(URL_, 'chs_share'));
+    calls = [];
+    const w = await show();
+    expect(btn(w, 'shared-waiting').text()).toContain('can’t upload');
+    await btn(w, 'connect-admin').trigger('click');
+    expect(uplNav.pushed.at(-1)).toBe('/forecast/pair');
+    expect(calls.some((c) => c.path.includes('/admin/'))).toBe(false);
+  });
+
+  test('photos without a date are said before sending, and can be left out', async () => {
+    share([P(1), P(2, { noDate: true }), P(3, { noDate: true })]);
+    const w = await open();
+    expect(btn(w, 'shared-undated').text()).toMatch(/^2 photos have no date inside, so your server won’t save them/);
+    expect(btn(w, 'shared-choose').exists()).toBe(true);
+    await btn(w, 'leave-undated').trigger('click');
+    expect(btn(w, 'picked').text()).toContain('1 photo');
+    expect(btn(w, 'shared-undated').exists()).toBe(false);
+    expect(btn(w, 'shared-added').text()).toContain('1 photo added');
+  });
+
+  test.each([
+    [{ unreadable: 2 }, [], 'shared-unreadable', '2 photos couldn’t be read'],
+    [{ tooMany: 2300, max: 2000 }, [], 'shared-too-many', '2,300 photos in one share, and 2,000 is the most'],
+    [{}, [{ name: 'clip.mp4', size: 5, mimeType: 'video/mp4', path: 'content://v' }], 'shared-in', 'No photos to upload in what you shared'],
+  ])('%j says so, with Choose photos', async (more, files, where, words) => {
+    share(files as any[], more);
+    const w = await open();
+    expect(btn(w, where).text()).toContain(words);
+    expect(btn(w, 'shared-choose').exists()).toBe(true);
+    expect(btn(w, 'upload').exists()).toBe(false);
+  });
+
+  test('a mixed share keeps the JPEGs and says what was left out', async () => {
+    share([P(1), { name: 'clip.mp4', size: 5, mimeType: 'video/mp4', path: 'content://v' }]);
+    const w = await open();
+    expect(btn(w, 'picked').text()).toMatch(/1 photo picked.*1 file isn't a JPEG photo/);
   });
 });

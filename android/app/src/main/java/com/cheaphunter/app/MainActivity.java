@@ -1,5 +1,6 @@
 package com.cheaphunter.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
@@ -10,6 +11,7 @@ import com.getcapacitor.WebViewListener;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        dropOldShare(savedInstanceState);
         // before the bridge creates the WebView: keep WebView's autofill lookups on the phone
         WebViewAutofillBlock.apply();
         // app-local plugins must be registered before the bridge starts
@@ -26,6 +28,17 @@ public class MainActivity extends BridgeActivity {
         // Capacitor's SystemBars keeps the content clear of them (capacitor.config.ts, insetsHandling)
         EdgeToEdge.enable(this);
         if (bridge != null) bridge.addWebViewListener(new RendererRecovery(this));
+    }
+
+    /**
+     * The link or photos that first opened the app stay in Android's note of the screen: reopening it from the recent
+     * apps, or Android bringing it back after closing it to free memory, hands them over again. They were opened then;
+     * now it's a plain start. (Something shared at that very moment comes on its own, in onNewIntent.)
+     */
+    private void dropOldShare(Bundle savedInstanceState) {
+        Intent i = getIntent();
+        boolean fromRecents = i != null && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (savedInstanceState != null || fromRecents) setIntent(new Intent(Intent.ACTION_MAIN));
     }
 
     /**

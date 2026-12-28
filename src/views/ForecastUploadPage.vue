@@ -3,10 +3,12 @@
 // server saves them with the other photos and checks them for animals. Before the first upload to a storage the
 // server's own write warning is shown word for word and must be checked. A share key sees a note and nothing is
 // asked of the server. Nothing is kept on the phone but a note of the run in progress, so a run cut off by the app
-// closing is told about next time (and its batch on the server closed). Photos are picked with Android's Files picker (their own names,
-// any folder or SD card), the screen stays on while they upload, and with several storages, Save to picks one.
+// closing is told about next time (and its batch on the server closed). The upload itself runs outside this screen
+// (lib/uploadRun.ts): left with Back and opened again, the screen shows the same one, still going. Photos are picked with Android's Files picker (their own names,
+// any folder or SD card) or shared from another app (Android's share sheet, lib/sharedPhotos.ts: they're added to what's
+// picked, and wait while the server isn't ready or an upload runs), the screen stays on while they upload, and with several storages, Save to picks one.
 import { onIonViewDidEnter, onIonViewWillLeave } from '@ionic/vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiCols from '../components/ui/UiCols.vue';
@@ -19,10 +21,12 @@ import { keepScreenOn } from '../lib/platform/keepAwake';
 import { pickPhotos, type PickProgress } from '../lib/platform/pickers';
 import { opening, reading, waiting } from '../lib/platform/systemScreen';
 import {
-  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, firstCamera, getUploadInfo, keepUploadsHere, makeDefaultCamera, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
-  sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type RunState, type UploadInfo,
+  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, firstCamera, getUploadInfo, keepUploadsHere, makeDefaultCamera, PICK_TYPES, retryList, showSaveTo,
+  sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
+import { abortUpload, claimUpload, runClaimed, uploading, uploadRefused } from '../lib/uploadRun';
+import { addPhotos, lacksDate, sharedCount, sharedPhotos, takeShared, type SharedPhoto } from '../lib/sharedPhotos';
 
 const { push } = useNav();
 
@@ -33,20 +37,19 @@ const info = ref<UploadInfo | null>(null);
 const loadError = ref<string | null>(null);
 const camera = ref('');
 const newName = ref('');
-const picked = ref<PickedPhoto[]>([]);
+const picked = ref<SharedPhoto[]>([]);
 const leftOut = ref({ notPhoto: 0, tooBig: 0 });
 const ticked = ref(false);
 const askWarning = ref(false);
-const run = ref<RunState | null>(null);
-const last = ref<RunState | null>(null);
-const busy = ref(false);
+const run = toRef(uploading, 'run');
+const last = toRef(uploading, 'last');
+const busy = toRef(uploading, 'busy');
 const message = ref<string | null>(null);
 /** Upload was tapped with no camera picked: said under the picker until one is. */
 const needCamera = ref(false);
 const cameraEl = ref<HTMLSelectElement | null>(null);
 /** The last run, cut off by the app closing (see markRun): told once, until dismissed or the next upload. */
 const cutOff = ref<RunMark | null>(null);
-let ctrl: AbortController | null = null;
 /** Save to: the storage picked (null: the default storage), and whether the user picked it rather than the camera. */
 const store = ref<number | null>(null);
 const storePicked = ref(false);
@@ -65,6 +68,57 @@ const share = computed(() => {
   if (!r || !r.total) return 0;
   return Math.min(1, (r.done + r.active.reduce((a, x) => a + x.share, 0)) / r.total);
 });
+
+// ---------- photos shared from another app ----------
+/** What came in shares since the last upload: shown at the top of the screen (null: nothing did). */
+const fromShare = ref<{ added: number; same: number; unreadable: number; tooMany: number; max: number; full: number } | null>(null);
+/** Shared photos still on their way or waiting for this screen. */
+const comingIn = computed(sharedCount);
+const undated = computed(() => picked.value.filter(lacksDate).length);
+const photosWord = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'photo' : 'photos'}`;
+
+/** Put the waiting shared photos on the list, once the server can take photos and no upload is running. */
+function takeIn() {
+  const i = info.value;
+  if (!i?.ok || busy.value) return;
+  const b = takeShared();
+  if (!b) return;
+  const s = sortPicked(b.files, i.limits.maxFileBytes);
+  const { list, same } = addPhotos(picked.value, s.send as SharedPhoto[]);
+  const f = { ...(fromShare.value ?? { added: 0, same: 0, unreadable: 0 }), tooMany: 0, max: 0, full: 0 };
+  message.value = null;
+  if (list.length > i.limits.maxFiles) {
+    fromShare.value = { ...f, full: list.length }; // none of them: the ones picked before stay as they were
+    return;
+  }
+  fromShare.value = {
+    added: f.added + list.length - picked.value.length,
+    same: f.same + same,
+    unreadable: f.unreadable + b.unreadable,
+    tooMany: b.tooMany,
+    max: b.max,
+    full: 0,
+  };
+  picked.value = list;
+  leftOut.value = { notPhoto: leftOut.value.notPhoto + s.notPhoto, tooBig: leftOut.value.tooBig + s.tooBig };
+}
+watch(() => {
+  const w = sharedPhotos.waiting;
+  return [info.value, busy.value, sharedPhotos.reading, w.files.length, w.unreadable, w.tooMany];
+}, takeIn, { immediate: true });
+
+function leaveOutUndated() {
+  const n = undated.value;
+  picked.value = picked.value.filter((f) => !lacksDate(f));
+  if (fromShare.value) fromShare.value = { ...fromShare.value, added: Math.max(0, fromShare.value.added - n) };
+}
+function clearPicked() {
+  picked.value = [];
+  leftOut.value = { notPhoto: 0, tooBig: 0 };
+  fromShare.value = null;
+  message.value = null;
+  askWarning.value = false;
+}
 
 /** quiet: a refresh after an upload; if it fails (the signal is still gone) the screen and its summary stay as they are. */
 async function load(quiet = false, followed = 0) {
@@ -176,8 +230,37 @@ async function pickStore(ev: Event) {
   await load();
 }
 
+/** The upload was started before this screen opened: said at the top, as its own section is further down. */
+const before = ref(false);
+/** An upload is running already (this screen was left and opened again): show it as it was started. */
+function join() {
+  const p = uploading.pick!;
+  info.value = p.info;
+  store.value = p.store;
+  storePicked.value = p.storePicked;
+  const known = p.info.cameras.some((c) => c.camera === p.camera);
+  camera.value = known ? p.camera : NEW;
+  if (!known) newName.value = p.camera;
+  before.value = true;
+}
+/** It ended, whichever screen started it: a new camera is in the list now. */
+watch(
+  () => uploading.ended,
+  async () => {
+    const name = uploading.pick?.camera;
+    if (!info.value || !admin.value) return;
+    await load(true);
+    if (!busy.value && info.value.cameras.some((c) => c.camera === name)) camera.value = name!;
+  },
+);
+
+let gone = false;
 onMounted(async () => {
   if (!forecastServer.loaded) await loadPairing();
+  if (gone) return;
+  if (busy.value) return join();
+  if (uploading.server !== pairing.value?.url) last.value = null; // how an upload to another server ended
+  before.value = last.value !== null;
   if (admin.value && pairing.value) cutOff.value = await takeCutOffRun(pairing.value.url);
   if (admin.value) await load();
 });
@@ -193,7 +276,9 @@ watch(
     camera.value = '';
     store.value = null;
     storePicked.value = false;
+    // photos picked for the old server aren't sent to another one by mistake; a share still waiting has no server yet
     picked.value = [];
+    fromShare.value = null;
     leftOut.value = { notPhoto: 0, tooBig: 0 };
     askWarning.value = false;
     ticked.value = false;
@@ -206,11 +291,21 @@ watch(
 );
 
 // the screen stays on only while photos upload, and only while this screen is showing
-onIonViewWillLeave(() => void keepScreenOn(false));
-onIonViewDidEnter(() => {
-  if (run.value) void keepScreenOn(true);
+let showing = true;
+onIonViewWillLeave(() => {
+  showing = false;
+  void keepScreenOn(false);
 });
-onBeforeUnmount(() => void keepScreenOn(false));
+onIonViewDidEnter(() => {
+  showing = true;
+  if (busy.value) void keepScreenOn(true);
+});
+onBeforeUnmount(() => {
+  gone = true;
+  showing = false;
+  void keepScreenOn(false);
+  if (!busy.value) last.value = null; // it has been seen
+});
 
 /** Which button shows the spinner while Android's picker comes up (lib/platform/systemScreen.ts). */
 const CHOOSE = 'upload-choose';
@@ -225,6 +320,8 @@ async function choose() {
     const all: PickedPhoto[] = await pickPhotos(CHOOSE, PICK_TYPES, (p) => (readProgress.value = p));
     if (!info.value) return; // the screen moved on while the picker was up
     const s = sortPicked(all, info.value.limits.maxFileBytes);
+    // with shared photos on the list, these are added to them; otherwise they take the place of an earlier pick
+    if (fromShare.value) s.send = addPhotos(picked.value, s.send as SharedPhoto[]).list;
     if (s.send.length > info.value.limits.maxFiles) {
       message.value = `That's ${s.send.length.toLocaleString()} photos: upload at most ${info.value.limits.maxFiles.toLocaleString()} at a time.`;
       return;
@@ -276,13 +373,15 @@ async function upload() {
   }
   if (!i.accepted && !ticked.value) return;
   message.value = null;
-  busy.value = true;
   const files = picked.value;
+  before.value = false;
+  claimUpload(pairing.value!.url, { camera: name, info: i, store: store.value, storePicked: storePicked.value });
   let id: string;
   try {
     id = await beginUpload(name, files, i.accepted ? undefined : i.warning?.version, storeArg());
   } catch (e) {
-    busy.value = false;
+    uploadRefused(gone ? { files, why: e } : undefined);
+    if (gone) return;
     if (e instanceof HttpError && e.body?.needs_ack) {
       await load(); // the warning changed: show the new one
       askWarning.value = true;
@@ -300,38 +399,20 @@ async function upload() {
   askWarning.value = false;
   cutOff.value = null;
   picked.value = [];
-  ctrl = new AbortController();
+  fromShare.value = null;
   const skipped = { not_photo: leftOut.value.notPhoto, too_big: leftOut.value.tooBig };
   leftOut.value = { notPhoto: 0, tooBig: 0 };
-  await keepScreenOn(true);
-  // a note of the run while it lasts (updated as photos finish), so a run cut off by the app closing is told about
-  const mark: RunMark = { server: pairing.value!.url, id, camera: labels.value.get(name) ?? name, total: files.length, done: 0, started: Date.now() };
-  await markRun(mark);
-  const onChange = (s: RunState) => {
-    run.value = s;
-    if (s.done !== mark.done || s.id !== mark.id) void markRun(Object.assign(mark, { done: s.done, id: s.id }));
-  };
-  try {
-    last.value = await runUpload(id, name, files, { skipped, signal: ctrl.signal, storage: storeArg(), onChange });
-  } finally {
-    // done, failed or stopped: the screen may sleep again, and the run is over (nothing to tell next time)
-    await markRun(null);
-    void keepScreenOn(false);
-    run.value = null;
-    busy.value = false;
-    ctrl = null;
-  }
-  await load(true); // a new camera is in the list now
-  camera.value = info.value?.cameras.some((c) => c.camera === name) ? name : camera.value;
+  if (showing) void keepScreenOn(true);
+  await runClaimed(id, name, labels.value.get(name) ?? name, files, skipped, storeArg());
 }
 
 async function stop() {
   const r = run.value;
-  if (!r || !ctrl) return;
+  if (!r) return;
   if (!(await confirmDialog('Stop uploading?', 'Photos already sent stay on the server. You can send the rest later.', 'Stop', true))) return;
-  ctrl.abort();
+  if (!abortUpload()) return; // it ended while the question was up
   try {
-    await cancelUpload(r.id);
+    await cancelUpload(run.value?.id ?? r.id);
   } catch (e) {
     if (!(e instanceof HttpError && e.status === 409)) await showAlert("Couldn't stop it", explainError(e));
   }
@@ -339,8 +420,9 @@ async function stop() {
 
 function again() {
   if (!last.value) return;
-  picked.value = retryList(last.value);
-  leftOut.value = { notPhoto: 0, tooBig: 0 };
+  // photos shared meanwhile stay on the list
+  picked.value = addPhotos(retryList(last.value), picked.value).list;
+  if (!fromShare.value) leftOut.value = { notPhoto: 0, tooBig: 0 };
   last.value = null;
 }
 </script>
@@ -348,11 +430,20 @@ function again() {
 <template>
   <AppPage title="Upload photos">
     <!-- no server (after Disconnect, or an old link): say so with the way to connect, not a dead end (A11) -->
+    <div v-if="comingIn && (!pairing || !admin || !info?.ok || busy)" class="banner note" role="status" data-test="shared-waiting">
+      <span v-if="sharedPhotos.reading && !busy"><span class="spin" aria-hidden="true" /> Reading the photos you shared…</span>
+      <span v-else-if="busy"><b>{{ photosWord(comingIn) }}</b> you just shared {{ comingIn === 1 ? 'is' : 'are' }} next: {{ comingIn === 1 ? 'it goes' : 'they go' }} on the list when this upload ends.</span>
+      <span v-else-if="!pairing"><b>{{ photosWord(comingIn) }}</b> ready to upload. Photos go to your own forecast server, and this phone isn’t connected to one yet. Connect it, and {{ comingIn === 1 ? 'it’s' : 'they’re' }} here waiting (until you close the app).</span>
+      <span v-else-if="!admin"><b>{{ photosWord(comingIn) }}</b> shared, but the key on this phone can’t upload.</span>
+      <span v-else><b>{{ photosWord(comingIn) }}</b> you shared {{ comingIn === 1 ? 'is' : 'are' }} waiting for your server.</span>
+    </div>
     <div v-if="!pairing" class="pad muted" data-test="not-paired">
       No forecast server paired.
       <UiButton title="Connect a server" icon="qrcode-scan" data-test="connect-server" style="margin-top: 12px" @click="push('/forecast/pair')" />
     </div>
-    <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's owner can upload photos or change where they're kept: that takes the admin access key, and yours is a read-only one. Ask the server's owner.</div>
+    <div v-else-if="!admin" class="pad muted" data-test="not-admin">Only the server's owner can upload photos or change where they're kept: that takes the admin access key, and yours is a read-only one. Ask the server's owner.
+      <UiButton title="Connect with the admin key" kind="secondary" icon="qrcode-scan" data-test="connect-admin" style="margin-top: 12px" @click="push('/forecast/pair')" />
+    </div>
     <template v-else>
       <div v-if="loadError" class="banner bad" data-test="load-error">
         {{ loadError }}
@@ -379,6 +470,43 @@ function again() {
             already on your server are skipped, so nothing is saved twice.
           </span>
           <UiButton title="OK" kind="secondary" data-test="cut-off-ok" @click="cutOff = null" />
+        </div>
+        <!-- opened again during an upload, or after it ended: how it goes, where it's seen first -->
+        <div v-if="before && (busy || last)" class="banner note" role="status" data-test="still">
+          <template v-if="busy">
+            <span v-if="run"><b>Still uploading:</b> {{ run.done.toLocaleString() }} of {{ run.total.toLocaleString() }}<template v-if="run.done"> · {{ summaryText(run.counts) }}</template></span>
+            <span v-else>Starting the upload…</span>
+            <div v-if="run" class="bar" role="progressbar" aria-label="Upload" :aria-valuenow="Math.round(share * 100)" aria-valuemin="0" aria-valuemax="100">
+              <div class="fill" :style="{ width: `${share * 100}%` }" />
+            </div>
+          </template>
+          <span v-else-if="last"><b>Your last upload ended:</b> {{ summaryText(last.counts) }}. More under Done.</span>
+        </div>
+        <!-- shared from another app: what came, and what to do next, before anything else on the screen -->
+        <div v-if="fromShare || (sharedPhotos.reading && !busy)" class="banner note" role="status" data-test="shared-in">
+          <span v-if="sharedPhotos.reading">
+            <span class="spin" aria-hidden="true" /> Reading the photos you shared<template v-if="sharedPhotos.progress">: {{ sharedPhotos.progress.done.toLocaleString() }} of {{ sharedPhotos.progress.total.toLocaleString() }}</template>…
+          </span>
+          <template v-else-if="fromShare">
+            <span v-if="fromShare.full" data-test="shared-full">That would make {{ photosWord(fromShare.full) }}, and {{ info.limits.maxFiles.toLocaleString() }} is the most in one upload. The ones you just shared weren’t added: upload these first, then share them again.</span>
+            <template v-else-if="undated && undated === picked.length" />
+            <span v-else-if="fromShare.added" data-test="shared-added"><b>{{ photosWord(fromShare.added) }}</b> added. Check the camera, then tap Upload. Nothing is sent before that.</span>
+            <span v-else-if="fromShare.same">Already on the list: nothing was added twice.</span>
+            <span v-else-if="picked.length">Nothing was added to your list.</span>
+            <span v-else>No photos to upload in what you shared{{ leftOut.notPhoto ? ': only JPEG photos (.JPG) are sent' : '' }}.</span>
+            <span v-if="fromShare.tooMany" data-test="shared-too-many">That was {{ photosWord(fromShare.tooMany) }} in one share, and {{ fromShare.max.toLocaleString() }} is the most. Share fewer at a time, or tap Choose photos.</span>
+            <span v-if="fromShare.unreadable" data-test="shared-unreadable">
+              {{ photosWord(fromShare.unreadable) }} couldn’t be read. Share {{ fromShare.unreadable === 1 ? 'it' : 'them' }} again, or save {{ fromShare.unreadable === 1 ? 'it' : 'them' }} to your phone in the other app and tap Choose photos.
+            </span>
+            <template v-if="undated">
+              <span data-test="shared-undated">
+                <b>{{ photosWord(undated) }} {{ undated === 1 ? 'has' : 'have' }} no date inside,</b> so your server won’t save {{ undated === 1 ? 'it' : 'them' }}.
+                Some apps take the date out when they share: in that app, save the original {{ undated === 1 ? 'photo' : 'photos' }} to your phone, then tap Choose photos.
+              </span>
+              <UiButton :title="undated === 1 ? 'Leave that one out' : `Leave those ${undated.toLocaleString()} out`" kind="secondary" icon="image-off-outline" data-test="leave-undated" @click="leaveOutUndated" />
+            </template>
+            <UiButton v-if="!picked.length || undated || fromShare.unreadable || fromShare.tooMany" title="Choose photos" kind="secondary" icon="image-multiple-outline" :disabled="waiting(CHOOSE)" data-test="shared-choose" @click="choose" />
+          </template>
         </div>
         <p v-if="fixed" class="pad" role="status" data-test="fixed">Uploads are kept on this server now. Pick the camera and choose your photos.</p>
         <UiCols>
@@ -458,7 +586,7 @@ function again() {
                 </p>
                 <p v-if="picked.length || leftOut.notPhoto || leftOut.tooBig" data-test="picked">
                   <template v-if="picked.length"><b>{{ picked.length.toLocaleString() }} {{ picked.length === 1 ? 'photo' : 'photos' }}</b> picked ({{ fmtBytes(pickedBytes) }}).</template>
-                  <template v-else>No JPEG photos in what you picked.</template>
+                  <template v-else>No JPEG photos in what you {{ fromShare ? 'shared' : 'picked' }}.</template>
                   <template v-if="leftOut.notPhoto">{{ ' ' }}{{ leftOut.notPhoto }} {{ leftOut.notPhoto === 1 ? "file isn't a JPEG photo" : "files aren't JPEG photos" }} (left out: only JPEG photos are sent).</template>
                   <template v-if="leftOut.tooBig"> {{ leftOut.tooBig }} too big (left out).</template>
                 </p>
@@ -480,6 +608,7 @@ function again() {
                   data-test="upload"
                   @click="upload"
                 />
+                <UiButton v-if="fromShare && picked.length && !run && !busy && !askWarning" title="Clear the list" kind="ghost" icon="close" data-test="clear-picked" @click="clearPicked" />
                 <UiButton v-if="askWarning" title="Cancel" kind="ghost" data-test="cancel-warning" @click="askWarning = false" />
                 <p v-if="message" class="err small" data-test="message">{{ message }}</p>
               </div>
@@ -570,6 +699,17 @@ function again() {
 .bad {
   background: var(--ch-danger-soft);
   color: var(--ch-danger-ink);
+}
+.note {
+  border: 1px solid var(--ch-line);
+  border-left: 4px solid var(--ch-brand);
+  background: var(--ch-card);
+  color: var(--ch-ink);
+}
+.note .spin {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 6px;
 }
 .loading {
   display: flex;

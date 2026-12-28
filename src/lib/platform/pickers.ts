@@ -11,12 +11,14 @@ export function pickFiles(id: string, opts: PickFilesOptions): Promise<PickFiles
   return openSystemScreen(id, () => FilePicker.pickFiles(opts), { label: 'Opening your files…' });
 }
 
-export type PickedFile = { name: string; size: number; mimeType?: string; path?: string; blob?: Blob };
+/** `noDate`: a shared photo with no date in it, as far as the phone can tell (never set for picked ones). */
+export type PickedFile = { name: string; size: number; mimeType?: string; path?: string; blob?: Blob; noDate?: true };
 export type PickProgress = { done: number; total: number };
 
 type PhotoPickPlugin = {
   pick(opts: { types: string[] }): Promise<{ files: unknown }>;
-  addListener(event: 'progress', cb: (p: unknown) => void): Promise<PluginListenerHandle>;
+  readShared(opts: { id: number }): Promise<{ files: unknown; unreadable?: unknown }>;
+  addListener(event: 'progress' | 'sharedProgress', cb: (p: unknown) => void): Promise<PluginListenerHandle>;
 };
 const PhotoPick = registerPlugin<PhotoPickPlugin>('PhotoPick');
 
@@ -32,7 +34,7 @@ export function cleanPicked(raw: unknown): PickedFile[] {
     const blob = typeof Blob !== 'undefined' && r.blob instanceof Blob ? r.blob : undefined;
     if (!name || (!path && !blob)) continue; // nothing to call it, or nothing to send
     const size = typeof r.size === 'number' && Number.isFinite(r.size) && r.size >= 0 ? r.size : 0;
-    out.push({ name, size, mimeType: typeof r.mimeType === 'string' && r.mimeType ? r.mimeType : undefined, path, blob });
+    out.push({ name, size, mimeType: typeof r.mimeType === 'string' && r.mimeType ? r.mimeType : undefined, path, blob, ...(r.noDate === true ? { noDate: true as const } : {}) });
   }
   return out;
 }
@@ -70,4 +72,27 @@ export function pickPhotos(id: string, types: string[], onProgress?: (p: PickPro
       void handle?.remove().catch(() => {});
     }
   });
+}
+
+/**
+ * The photos another app shared (Android's share sheet; platform/incoming.ts said how many and their `id`), in the
+ * same form as picked ones. Can be asked once a share. `unreadable`: the ones the phone couldn't open.
+ */
+export async function readSharedPhotos(id: number, onProgress?: (p: PickProgress) => void): Promise<{ files: PickedFile[]; unreadable: number }> {
+  let handle: PluginListenerHandle | null = null;
+  try {
+    handle = await PhotoPick.addListener('sharedProgress', (p) => {
+      const c = cleanProgress(p);
+      if (c) onProgress?.(c);
+    });
+  } catch {
+    // no progress: the photos still come
+  }
+  try {
+    const r = await PhotoPick.readShared({ id });
+    const n = r?.unreadable;
+    return { files: cleanPicked(r?.files), unreadable: typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0 };
+  } finally {
+    void handle?.remove().catch(() => {});
+  }
 }

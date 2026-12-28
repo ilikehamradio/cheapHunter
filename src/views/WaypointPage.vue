@@ -18,6 +18,7 @@ import { choose, confirmDialog, showAlert, toast } from '../composables/dialogs'
 import { deleteSpotWithUndo } from '../composables/deleteSpot';
 import { openInMapApp } from '../composables/mapApp';
 import { useNav } from '../composables/nav';
+import { usePageShowing } from '../composables/pageShowing';
 import { shareSpot } from '../composables/shareSpot';
 import { coordLines } from '../lib/coordPhoto';
 import { normalizeFacing, normalizeFov } from '../lib/facing';
@@ -33,7 +34,9 @@ import { copyIn, deleteFile, displayUrl } from '../lib/platform/files';
 import { chooseFromGallery, openCamera } from '../lib/platform/gallery';
 import { lastKnownFix } from '../lib/platform/location';
 import { copyText } from '../lib/platform/share';
+import { pinOnMap } from '../lib/incomingLocation';
 import { settings } from '../lib/settings';
+import { spotEditorOpened } from '../lib/spotEdits';
 import { camerasWithPlace, linkedCameras, linkState, serverIdOf, suggestLink } from '../lib/spotLink';
 import { useDialogFocus } from '../composables/dialogFocus';
 
@@ -41,6 +44,8 @@ const route = useRoute();
 const { back, push, toMap } = useNav();
 /** /spot/new?lon=&lat=[&name=]: a new spot that's only saved when you tap Save. */
 const isNew = computed(() => route.params.id === 'new');
+/** This new spot is a place another app shared (lib/incomingLocation.ts): its coordinates and "see it on the map first" are at the top. */
+const fromShare = ref(false);
 let saved = false;
 const w = ref<Waypoint | null>(null);
 /** The link names a spot that isn't on this phone (deleted, or an old or someone else's link). */
@@ -59,15 +64,21 @@ const nameEl = ref<HTMLInputElement | null>(null);
 /** The spot as it opened: anything different (or photos added / taken out) is an unsaved change. */
 let snapshot = '';
 
+/** What this screen was opened for. Back from a screen opened over it (photos shared meanwhile) must not load it afresh: that would drop unsaved changes. */
+let openedFor = '';
 watch(
   () => route.params.id as string | undefined,
   async (id) => {
     if (!id) return;
+    const what = JSON.stringify([id, route.query.lon, route.query.lat, route.query.name]);
+    if (what === openedFor) return;
+    openedFor = what;
     if (!forecastServer.loaded) await loadPairing();
     if (id === 'new') {
       const lon = Number(route.query.lon);
       const lat = Number(route.query.lat);
-      if (!Number.isFinite(lon) || !Number.isFinite(lat)) return back();
+      if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return back();
+      fromShare.value = route.query.from === 'share';
       const name = typeof route.query.name === 'string' ? route.query.name : undefined;
       // "Add a spot for this camera" (Spots list, admin access key): a Trail Camera spot at the camera, linked to it
       const type = route.query.type === 'camera' ? 'camera' : 'pin';
@@ -86,7 +97,8 @@ watch(
     missing.value = !w.value;
     if (!w.value) return;
     snapshot = JSON.stringify(w.value);
-    if (isNew.value) setTimeout(() => nameEl.value?.select(), 350);
+    // a shared place: no keyboard over the screen before it's been read
+    if (isNew.value && !fromShare.value) setTimeout(() => nameEl.value?.select(), 350);
     const fix = await lastKnownFix(30 * 60e3);
     if (fix) here.value = [fix.lon, fix.lat];
   },
@@ -242,7 +254,7 @@ async function savedToServer() {
 
 /** A spot needs a name (spotNameOk); shown once Save was tried with none. */
 const nameMissing = ref(false);
-async function save(then: () => void = back) {
+async function save(then: () => void = fromShare.value ? showSaved : back) {
   if (!coordsOk.value) return;
   if (!spotNameOk(w.value!.name)) {
     nameMissing.value = true;
@@ -256,6 +268,31 @@ async function save(then: () => void = back) {
   for (const p of removed) await deleteFile(p);
   then();
 }
+/** A saved shared place: the map opens on it, picked. (Back would leave the user in another screen, not knowing it's there.) */
+function showSaved() {
+  mapBus.setSearchPin(null);
+  mapBus.flyTo({ center: [w.value!.lon, w.value!.lat], zoom: Math.max(mapBus.zoom, 16), spotId: w.value!.id });
+  toMap();
+}
+/** The shared place on the map with a pin and its land, nothing saved; Mark spot there opens this screen again. */
+function seeOnMap() {
+  const c: [number, number] = [w.value!.lon, w.value!.lat];
+  const name = typeof route.query.name === 'string' ? route.query.name : null;
+  void leave(() => {
+    if (saved) return showSaved();
+    pinOnMap(c, name);
+    toMap();
+  });
+}
+// another place shared while this spot is open: unsaved changes are asked about, never dropped (lib/spotEdits.ts)
+const closed = spotEditorOpened({
+  settle: async () => {
+    let go = false;
+    await leave(() => (go = true), 'Another place was shared with Cheap Hunter.');
+    return go;
+  },
+});
+onUnmounted(closed);
 // leaving without saving: discard photos added here (the spot keeps the ones it had)
 onUnmounted(() => {
   if (!saved) for (const p of added) void deleteFile(p);
@@ -270,20 +307,22 @@ function changed(): boolean {
  * Leaving the screen (Back, Android back, Cancel, or an action that opens the map): with unsaved changes, ask first
  * ("Keep your changes?", like the spot card's quick edit). Save saves and leaves, Discard leaves, dismissed stays.
  */
-async function leave(go: () => void = back) {
+async function leave(go: () => void = back, why?: string) {
   if (!changed()) return go();
   const valid = coordsOk.value && spotNameOk(w.value!.name);
   const pick = await choose<'save' | 'discard'>('Keep your changes?', [
     ...(valid ? [{ text: 'Save', value: 'save' as const }] : []),
     { text: 'Discard', value: 'discard', destructive: true },
-  ]);
+  ], ...(why ? [{ subHeader: why }] : []));
   if (pick === 'save') {
     await save(go);
   } else if (pick === 'discard') go();
 }
 // Android back: the same question (above the router's own back)
-useBackButton(100, () => {
-  if (viewing.value) viewing.value = null;
+const showing = usePageShowing();
+useBackButton(100, (next) => {
+  if (!showing()) next();
+  else if (viewing.value) viewing.value = null;
   else if (picking.value) picking.value = false;
   else void leave();
 });
@@ -363,11 +402,15 @@ function scentHere() {
 </script>
 
 <template>
-  <AppPage title="Spot" :on-back="() => void leave()">
+  <AppPage :title="isNew ? 'Add a spot' : 'Spot'" :on-back="() => void leave()">
     <template v-if="w">
       <div class="pad" style="padding: 16px">
         <input ref="nameEl" v-model="w.name" class="ch-input name" aria-label="Name" data-test="spot-name" @input="nameMissing = false" />
         <p v-if="nameMissing" class="name-err" data-test="spot-name-err">Give the spot a name.</p>
+        <div v-if="fromShare && coordsOk" class="from-share" data-test="from-share">
+          <p>Shared place: <b>{{ formatCoord(w.lon, w.lat, settings.coordFormat) }}</b>. Tap Save to keep it as a spot.</p>
+          <UiButton title="See it on the map first" kind="secondary" icon="map-outline" data-test="see-on-map" @click="seeOnMap" />
+        </div>
       </div>
       <UiSection title="Type">
         <div class="grid">
@@ -519,6 +562,17 @@ function scentHere() {
 </template>
 
 <style scoped>
+.from-share {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.from-share p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
 .missing-btns {
   display: flex;
   flex-direction: column;

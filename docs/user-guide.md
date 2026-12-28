@@ -1613,19 +1613,29 @@ Or tap **Share** on the coordinate pill on the map and tap **Show as …** to sw
 
 ### Open a location someone sent you (Android app)
 
-*In the message, select the coordinates or map link, tap Share or Open with, and pick Cheap Hunter; the spot opens on the map.*
+*In the message, select the coordinates or map link, tap Share or Open with, and pick Cheap Hunter; Add a spot opens with the coordinates filled in, and nothing is saved until you tap Save.*
 
 Android app only.
 
 1. In the text, email or app, select the coordinates or the map link (Google, Apple, OpenStreetMap or a geo: link).
 2. Tap **Share** or **Open with** and pick **Cheap Hunter**.
-3. The place opens on the map with the land there. Tap **Mark spot** to keep it as a spot (nothing is saved until you
-   tap Save), or **Navigate** to go there.
+3. **Add a spot** opens with the coordinates filled in, and the name if the share has one. Tap **Save** to keep it: the map
+   opens on your new spot. **Cancel** or Back saves nothing.
+
+**Want to see it on the map first?** Tap **See it on the map first**. The place shows with a pin and the land there; tap
+**Mark spot** on its card to add it, or **Navigate** to go there.
 
 ![A red pin on the map with its card: the coordinates with Copy, the land, and Navigate, Mark spot, Measure, Save offline and Details](images/search-pin.webp)
 
+- To go straight to the map, select the coordinates in any app and pick **Cheap Hunter map** in the menu that pops up.
 - In the web app, copy the coordinates and [paste them into search](#go-to-a-set-of-coordinates) instead.
-- Google short links (maps.app.goo.gl) need signal: the app asks Google where the link points. Nothing else is sent.
+- Google short links (maps.app.goo.gl) need signal: the app asks Google where the link points. Nothing else is sent. With
+  no signal the app says so, with **Try again**.
+- An address (no coordinates) opens in search.
+- **No place in what you shared**: the text had no coordinates or map link the app can read.
+- If you were editing a spot, the app asks about your changes first (**Save** or **Discard**). **Cancel** keeps you there.
+- To send photos from another app to your forecast server, see
+  [Upload trail-camera photos](#upload-trail-camera-photos-to-your-forecast-server).
 
 > **Good to know**
 >
@@ -2804,7 +2814,7 @@ Revoking stops new access. It can't take back what the person already saw or sav
 
 ### Upload trail-camera photos to your forecast server
 
-*With the admin access key, tap the menu (☰) at the top right of the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; they go only to your own server.*
+*With the admin access key, tap the menu (☰) at the top right of the forecast, then Upload photos; pick the camera, tap Choose photos (one or many), then Upload; or share photos from your trail-camera app to Cheap Hunter. They go only to your own server.*
 
 Admin access key only. Photos go to your own forecast server and nowhere else.
 
@@ -2822,7 +2832,12 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 5. Tap **Upload**.
 6. The first time, the server's warning about writing to your storage shows: read it, check the box and tap
    **Upload** again.
-7. Keep the screen open until **Done** says how many were added.
+7. Keep the screen open until **Done** says how many were added. If you go Back, the upload goes on while the app is
+   open: open **Upload photos** again to see how far it is.
+
+**From your trail-camera app or gallery (Android app):** pick the photos there, tap **Share**, then **Cheap Hunter**.
+Upload photos opens with them on the list and your default camera picked. Check the camera and tap **Upload**: nothing is
+sent before that. Photos you share later are added to the list, never twice.
 
 ![Upload photos: Where they go, Which camera are they from? on the default camera, and Choose photos](images/forecast-upload.webp)
 
@@ -2847,6 +2862,16 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 <details>
 <summary>More detail</summary>
+
+- **Sharing from another app:**
+  - Not connected to your server yet? The app says how many photos are ready. Tap **Connect a server**; they're on the
+    list afterwards, as long as you don't close the app.
+  - **No date inside:** some trail-camera apps take the date out of a photo when they share it. The screen says how many,
+    and **Leave those out** takes them off the list. In that app, save the original photo to your phone, then tap **Choose photos**.
+  - **Couldn't be read:** share them again, or save them to your phone first and tap **Choose photos**.
+  - **That's a link, not a photo or a place:** the other app shared a web link. Save the photo to your phone in that app, then
+    share the photo itself.
+  - Photos shared while an upload is running wait, and go on the list when it ends: the running upload isn't touched. Up to 2,000 in one share. **Clear the list** starts over.
 
 - With more than one storage, **Save to** picks where they go: each camera's photos go to the storage that already
   has them unless you pick another.

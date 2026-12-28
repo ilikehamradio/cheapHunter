@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { IonApp, IonRouterOutlet } from '@ionic/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import DisclaimerGate from './components/DisclaimerGate.vue';
+import IncomingShares from './components/IncomingShares.vue';
 
 /**
  * Android 2/3-button navigation: the app draws edge to edge, and Android 15+ no longer puts a
@@ -34,6 +35,8 @@ onBeforeUnmount(() => {
   <ion-app>
     <DisclaimerGate>
       <ion-router-outlet />
+      <!-- inside the gate: a share that opens the app for the first time waits until the disclaimer is accepted -->
+      <IncomingShares />
     </DisclaimerGate>
     <!-- status bar icons follow the app's light/dark colors; over the map they need a backing too -->
     <div class="status-scrim" aria-hidden="true" />

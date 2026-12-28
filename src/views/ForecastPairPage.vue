@@ -13,6 +13,7 @@ import UiSection from '../components/ui/UiSection.vue';
 import UiSwitch from '../components/ui/UiSwitch.vue';
 import { confirmDialog, once, showAlert, toast } from '../composables/dialogs';
 import { useNav } from '../composables/nav';
+import { usePageShowing } from '../composables/pageShowing';
 import { confirmInsecure } from '../composables/insecurePrompt';
 import {
   dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, modelsRow, pair, refreshRole, waitingForCameraNote,
@@ -24,6 +25,7 @@ import { openExternal } from '../lib/platform/share';
 import { scanQrWithCamera } from '../lib/qrDecode';
 import { cameraLabels } from '../lib/serverUpload';
 import { canSeePlaces, isPrivileged } from '../lib/shareAccess';
+import { sharedCount } from '../lib/sharedPhotos';
 import { dismissRecheckNotice, getRecheck, pauseRecheck, recheckLine, recheckSub, runLine, undoRecheck, type RecheckState } from '../lib/serverRecheck';
 import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 
@@ -49,10 +51,11 @@ function pick(w: ConnectWay | null) {
   way.value = w;
 }
 // Android back on a step: back to the question (above the router's own back); otherwise the usual back
+const showing = usePageShowing();
 let backReg: { unregister: () => void } | null = null;
 onMounted(() => {
   const b = useBackButton(150, (next: () => void) => {
-    if (way.value) way.value = null;
+    if (way.value && showing()) way.value = null;
     else next();
   }) as unknown;
   backReg = b && typeof (b as any).unregister === 'function' ? (b as any) : null;
@@ -262,6 +265,8 @@ async function connect(payload: PairingPayload) {
     if (!(await confirmDialog(q.header, q.message, q.ok))) return;
   }
   busy.value = 'pair';
+  // photos shared from another app were waiting for a server (asked now: the Upload screen underneath takes them as it connects)
+  const photosWaiting = sharedCount() > 0;
   try {
     const { pairing, warnings } = await pair(payload, { confirmInsecure });
     pasted.value = url.value = token.value = '';
@@ -269,7 +274,9 @@ async function connect(payload: PairingPayload) {
     trouble.value = null;
     await toast(payload.code ? 'Connected: this device has its own key' : pairing.role === 'admin' ? 'Connected with the admin access key' : 'Connected with a read-only share key');
     if (warnings.length) await showAlert('Connected', warnings.join('\n\n'));
-    router.navigate('/forecast', 'back', 'replace');
+    if (pairing.role !== 'admin' || !photosWaiting) router.navigate('/forecast', 'back', 'replace');
+    else if (window.history.state?.back === '/forecast/upload') router.back(); // that screen is right under this one
+    else router.navigate('/forecast/upload', 'back', 'replace');
   } catch (e) {
     if (e instanceof PairingCanceled) await toast('Not connected');
     else await showAlert(isSetupRequired(e) ? "This server isn't set up yet" : "Couldn't connect", explainError(e));

@@ -11,6 +11,8 @@ const routes: RouteRecordRaw[] = [
   // spots (called waypoints in the code); the old paths still work
   { path: '/spots', component: () => import('./views/WaypointsPage.vue') },
   { path: '/spot/:id', component: () => import('./views/WaypointPage.vue') },
+  // something shared from another app that can't be opened as it is: why, and what to do next
+  { path: '/shared', component: () => import('./views/SharedPage.vue') },
   { path: '/waypoints', redirect: '/spots' },
   { path: '/waypoint/:id', redirect: (to) => ({ path: `/spot/${to.params.id}`, query: to.query }) },
   { path: '/tracks', component: () => import('./views/TracksPage.vue') },
