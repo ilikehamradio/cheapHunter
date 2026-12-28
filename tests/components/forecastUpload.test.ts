@@ -55,6 +55,7 @@ vi.mock('@capawesome/capacitor-file-picker', () => ({
 
 import { endHostSessionForTests, forecastServer, manualPairing, pair, resetLaunchStateForTests, useHostSession } from '../../src/lib/forecastServer';
 import { addPhotos, resetSharedPhotosForTests, sharedPhotos } from '../../src/lib/sharedPhotos';
+import { resetUploadRunForTests } from '../../src/lib/uploadRun';
 import ForecastUploadPage from '../../src/views/ForecastUploadPage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -74,6 +75,7 @@ beforeEach(async () => {
   forecastServer.blocked = null;
   endHostSessionForTests();
   resetLaunchStateForTests();
+  resetUploadRunForTests();
   calls = [];
   dialogs.headers.length = 0;
   dialogs.answer = 'confirm';

@@ -3,11 +3,12 @@
 // server saves them with the other photos and checks them for animals. Before the first upload to a storage the
 // server's own write warning is shown word for word and must be checked. A share key sees a note and nothing is
 // asked of the server. Nothing is kept on the phone but a note of the run in progress, so a run cut off by the app
-// closing is told about next time (and its batch on the server closed). Photos are picked with Android's Files picker (their own names,
+// closing is told about next time (and its batch on the server closed). The upload itself runs outside this screen
+// (lib/uploadRun.ts): left with Back and opened again, the screen shows the same one, still going. Photos are picked with Android's Files picker (their own names,
 // any folder or SD card) or shared from another app (Android's share sheet, lib/sharedPhotos.ts: they're added to what's
 // picked, and wait while the server isn't ready or an upload runs), the screen stays on while they upload, and with several storages, Save to picks one.
 import { onIonViewDidEnter, onIonViewWillLeave } from '@ionic/vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiCols from '../components/ui/UiCols.vue';
@@ -20,10 +21,11 @@ import { keepScreenOn } from '../lib/platform/keepAwake';
 import { pickPhotos, type PickProgress } from '../lib/platform/pickers';
 import { opening, reading, waiting } from '../lib/platform/systemScreen';
 import {
-  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, firstCamera, getUploadInfo, keepUploadsHere, makeDefaultCamera, markRun, PICK_TYPES, retryList, runUpload, showSaveTo,
-  sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type RunState, type UploadInfo,
+  beginUpload, cameraLabels, cameraProblem, cancelUpload, existingCamera, firstCamera, getUploadInfo, keepUploadsHere, makeDefaultCamera, PICK_TYPES, retryList, showSaveTo,
+  sortPicked, storageFor, storageLabels, summaryText, takeCutOffRun, type PickedPhoto, type RunMark, type UploadInfo,
 } from '../lib/serverUpload';
 import { fmtBytes } from '../lib/serverStorage';
+import { abortUpload, claimUpload, runClaimed, uploading, uploadRefused } from '../lib/uploadRun';
 import { addPhotos, lacksDate, sharedCount, sharedPhotos, takeShared, type SharedPhoto } from '../lib/sharedPhotos';
 
 const { push } = useNav();
@@ -39,16 +41,15 @@ const picked = ref<SharedPhoto[]>([]);
 const leftOut = ref({ notPhoto: 0, tooBig: 0 });
 const ticked = ref(false);
 const askWarning = ref(false);
-const run = ref<RunState | null>(null);
-const last = ref<RunState | null>(null);
-const busy = ref(false);
+const run = toRef(uploading, 'run');
+const last = toRef(uploading, 'last');
+const busy = toRef(uploading, 'busy');
 const message = ref<string | null>(null);
 /** Upload was tapped with no camera picked: said under the picker until one is. */
 const needCamera = ref(false);
 const cameraEl = ref<HTMLSelectElement | null>(null);
 /** The last run, cut off by the app closing (see markRun): told once, until dismissed or the next upload. */
 const cutOff = ref<RunMark | null>(null);
-let ctrl: AbortController | null = null;
 /** Save to: the storage picked (null: the default storage), and whether the user picked it rather than the camera. */
 const store = ref<number | null>(null);
 const storePicked = ref(false);
@@ -229,8 +230,37 @@ async function pickStore(ev: Event) {
   await load();
 }
 
+/** The upload was started before this screen opened: said at the top, as its own section is further down. */
+const before = ref(false);
+/** An upload is running already (this screen was left and opened again): show it as it was started. */
+function join() {
+  const p = uploading.pick!;
+  info.value = p.info;
+  store.value = p.store;
+  storePicked.value = p.storePicked;
+  const known = p.info.cameras.some((c) => c.camera === p.camera);
+  camera.value = known ? p.camera : NEW;
+  if (!known) newName.value = p.camera;
+  before.value = true;
+}
+/** It ended, whichever screen started it: a new camera is in the list now. */
+watch(
+  () => uploading.ended,
+  async () => {
+    const name = uploading.pick?.camera;
+    if (!info.value || !admin.value) return;
+    await load(true);
+    if (!busy.value && info.value.cameras.some((c) => c.camera === name)) camera.value = name!;
+  },
+);
+
+let gone = false;
 onMounted(async () => {
   if (!forecastServer.loaded) await loadPairing();
+  if (gone) return;
+  if (busy.value) return join();
+  if (uploading.server !== pairing.value?.url) last.value = null; // how an upload to another server ended
+  before.value = last.value !== null;
   if (admin.value && pairing.value) cutOff.value = await takeCutOffRun(pairing.value.url);
   if (admin.value) await load();
 });
@@ -261,11 +291,21 @@ watch(
 );
 
 // the screen stays on only while photos upload, and only while this screen is showing
-onIonViewWillLeave(() => void keepScreenOn(false));
-onIonViewDidEnter(() => {
-  if (run.value) void keepScreenOn(true);
+let showing = true;
+onIonViewWillLeave(() => {
+  showing = false;
+  void keepScreenOn(false);
 });
-onBeforeUnmount(() => void keepScreenOn(false));
+onIonViewDidEnter(() => {
+  showing = true;
+  if (busy.value) void keepScreenOn(true);
+});
+onBeforeUnmount(() => {
+  gone = true;
+  showing = false;
+  void keepScreenOn(false);
+  if (!busy.value) last.value = null; // it has been seen
+});
 
 /** Which button shows the spinner while Android's picker comes up (lib/platform/systemScreen.ts). */
 const CHOOSE = 'upload-choose';
@@ -333,13 +373,15 @@ async function upload() {
   }
   if (!i.accepted && !ticked.value) return;
   message.value = null;
-  busy.value = true;
   const files = picked.value;
+  before.value = false;
+  claimUpload(pairing.value!.url, { camera: name, info: i, store: store.value, storePicked: storePicked.value });
   let id: string;
   try {
     id = await beginUpload(name, files, i.accepted ? undefined : i.warning?.version, storeArg());
   } catch (e) {
-    busy.value = false;
+    uploadRefused(gone ? { files, why: e } : undefined);
+    if (gone) return;
     if (e instanceof HttpError && e.body?.needs_ack) {
       await load(); // the warning changed: show the new one
       askWarning.value = true;
@@ -358,39 +400,19 @@ async function upload() {
   cutOff.value = null;
   picked.value = [];
   fromShare.value = null;
-  last.value = null; // the summary of the upload before this one
-  ctrl = new AbortController();
   const skipped = { not_photo: leftOut.value.notPhoto, too_big: leftOut.value.tooBig };
   leftOut.value = { notPhoto: 0, tooBig: 0 };
-  await keepScreenOn(true);
-  // a note of the run while it lasts (updated as photos finish), so a run cut off by the app closing is told about
-  const mark: RunMark = { server: pairing.value!.url, id, camera: labels.value.get(name) ?? name, total: files.length, done: 0, started: Date.now() };
-  await markRun(mark);
-  const onChange = (s: RunState) => {
-    run.value = s;
-    if (s.done !== mark.done || s.id !== mark.id) void markRun(Object.assign(mark, { done: s.done, id: s.id }));
-  };
-  try {
-    last.value = await runUpload(id, name, files, { skipped, signal: ctrl.signal, storage: storeArg(), onChange });
-  } finally {
-    // done, failed or stopped: the screen may sleep again, and the run is over (nothing to tell next time)
-    await markRun(null);
-    void keepScreenOn(false);
-    run.value = null;
-    busy.value = false;
-    ctrl = null;
-  }
-  await load(true); // a new camera is in the list now
-  camera.value = info.value?.cameras.some((c) => c.camera === name) ? name : camera.value;
+  if (showing) void keepScreenOn(true);
+  await runClaimed(id, name, labels.value.get(name) ?? name, files, skipped, storeArg());
 }
 
 async function stop() {
   const r = run.value;
-  if (!r || !ctrl) return;
+  if (!r) return;
   if (!(await confirmDialog('Stop uploading?', 'Photos already sent stay on the server. You can send the rest later.', 'Stop', true))) return;
-  ctrl.abort();
+  if (!abortUpload()) return; // it ended while the question was up
   try {
-    await cancelUpload(r.id);
+    await cancelUpload(run.value?.id ?? r.id);
   } catch (e) {
     if (!(e instanceof HttpError && e.status === 409)) await showAlert("Couldn't stop it", explainError(e));
   }
@@ -448,6 +470,17 @@ function again() {
             already on your server are skipped, so nothing is saved twice.
           </span>
           <UiButton title="OK" kind="secondary" data-test="cut-off-ok" @click="cutOff = null" />
+        </div>
+        <!-- opened again during an upload, or after it ended: how it goes, where it's seen first -->
+        <div v-if="before && (busy || last)" class="banner note" role="status" data-test="still">
+          <template v-if="busy">
+            <span v-if="run"><b>Still uploading:</b> {{ run.done.toLocaleString() }} of {{ run.total.toLocaleString() }}<template v-if="run.done"> · {{ summaryText(run.counts) }}</template></span>
+            <span v-else>Starting the upload…</span>
+            <div v-if="run" class="bar" role="progressbar" aria-label="Upload" :aria-valuenow="Math.round(share * 100)" aria-valuemin="0" aria-valuemax="100">
+              <div class="fill" :style="{ width: `${share * 100}%` }" />
+            </div>
+          </template>
+          <span v-else-if="last"><b>Your last upload ended:</b> {{ summaryText(last.counts) }}. More under Done.</span>
         </div>
         <!-- shared from another app: what came, and what to do next, before anything else on the screen -->
         <div v-if="fromShare || (sharedPhotos.reading && !busy)" class="banner note" role="status" data-test="shared-in">
