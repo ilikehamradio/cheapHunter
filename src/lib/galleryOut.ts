@@ -177,7 +177,8 @@ export const savePhotos = (ps: GalleryPhoto[], single = false) =>
     }
     const t = await each(ps, 2, async (p) => orProblem(saveToPhone(await from(p, 'original'), folder)));
     const left = [...t.bad, ...t.lost];
-    end(saidOf(t, 'save', job.stopped), { left });
+    const where = left.length ? ' saved' : folder ? ' saved in the folder you picked' : ' saved to your phone’s photos, in the album Cheap Hunter';
+    end(saidOf(t, 'save', job.stopped, where), { left });
     return !left.length;
   });
 

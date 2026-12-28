@@ -1,4 +1,6 @@
 <script lang="ts">
+import { watch } from 'vue';
+import { forecastServer } from '../lib/forecastServer';
 import type { GalleryList as List0, GalleryThumbs as Thumbs0 } from '../lib/gallery';
 
 /**
@@ -11,6 +13,9 @@ export function forgetGallery() {
   kept?.thumbs.clear();
   kept = null;
 }
+const keyOf = () => (forecastServer.pairing ? `${forecastServer.pairing.url}|${forecastServer.pairing.token}` : '');
+// disconnected, or another server: its photos leave the memory at once
+watch(keyOf, (k) => kept && kept.of !== k && forgetGallery(), { flush: 'sync' });
 </script>
 
 <script setup lang="ts">
@@ -34,7 +39,7 @@ import { save, share } from '../composables/galleryActions';
 import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import { allLabel, cameraPickGroups } from '../lib/cameraPick';
-import { cachedProperties, explainError, forecastServer, getProperties, isConnectionFailure, loadPairing, type ServerProperty } from '../lib/forecastServer';
+import { cachedProperties, explainError, getProperties, isConnectionFailure, loadPairing, type ServerProperty } from '../lib/forecastServer';
 import { canSeeGallery, dayFor, dayTitle, GalleryList, GalleryNeedsUpdate, galleryNotice, GalleryThumbs, getDays, StorageAway, type GalleryPhoto, type Place } from '../lib/gallery';
 import { job, MAX, photosWord, SHARE_NOTE } from '../lib/galleryOut';
 import { HttpError } from '../lib/platform/http';
@@ -92,7 +97,6 @@ async function loadCameras() {
 
 // ---- the photos
 
-const keyOf = () => (pairing.value ? `${pairing.value.url}|${pairing.value.token}` : '');
 /** Loads asked for; only the last one counts. */
 let asked = 0;
 /** A newer list that waits while a photo is open: its place among the others stays till then. */
@@ -118,6 +122,8 @@ async function load(): Promise<void> {
   const mine = ++asked;
   loading.value = true;
   try {
+    // a property that's gone, or whose cameras aren't known: all of them, and the page says so
+    if (pick.value !== 'all' && !camerasFor(pick.value).length) pick.value = 'all';
     const cams = camerasFor(pick.value);
     const days = await getDays(cams);
     if (mine !== asked) return;
@@ -267,6 +273,8 @@ onBeforeUnmount(() => clearTimeout(follow));
 
 const count = computed(() => (void list.value?.rev.value, list.value?.total ?? 0));
 const known = ref(forecastServer.loaded);
+/** The server and key what's shown is from. */
+let of = keyOf();
 onIonViewWillEnter(async () => {
   if (!forecastServer.loaded) await loadPairing().catch(() => {});
   known.value = true;
@@ -274,12 +282,12 @@ onIonViewWillEnter(async () => {
     list.value = null;
     return forgetGallery();
   }
-  if (kept && kept.of !== keyOf()) {
+  if (of !== keyOf()) {
     list.value = thumbs.value = null;
     pick.value = 'all';
-    forgetGallery();
+    of = keyOf();
   }
-  if (!list.value && kept) {
+  if (!list.value && kept?.of === of) {
     pick.value = kept.pick;
     start.value = kept.at;
     thumbs.value = kept.thumbs;
@@ -293,7 +301,7 @@ onIonViewWillEnter(async () => {
 });
 onIonViewDidEnter(() => grid.value?.resume());
 onIonViewWillLeave(() => {
-  if (list.value && thumbs.value) kept = { of: keyOf(), list: waiting ?? list.value, thumbs: thumbs.value, pick: pick.value, at: grid.value?.where() ?? null };
+  if (list.value && thumbs.value && of === keyOf()) kept = { of, list: waiting ?? list.value, thumbs: thumbs.value, pick: pick.value, at: grid.value?.where() ?? null };
   selectOff();
   grid.value?.pause();
 });
@@ -481,8 +489,8 @@ const openServer = () => void window.open(pairing.value!.url, '_blank', 'noopene
 }
 .status {
   margin: 0;
-  min-height: 40px;
-  padding: 0 4px;
+  min-height: 32px;
+  padding: 8px 4px 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

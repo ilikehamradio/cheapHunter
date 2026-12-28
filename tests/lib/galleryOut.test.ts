@@ -73,7 +73,7 @@ describe('Save on the phone', () => {
     expect(got.every((u) => u.endsWith('/original'))).toBe(true);
     expect(got.some((u) => /made-up/.test(u))).toBe(false); // the key is never in an address
     expect(phone.most).toBe(2);
-    expect(job).toMatchObject({ state: 'over', done: 50, words: '50 photos saved.', left: [] });
+    expect(job).toMatchObject({ state: 'over', done: 50, words: '50 photos saved to your phone’s photos, in the album Cheap Hunter.', left: [] });
   });
 
   test('51, or none, or while another runs: nothing starts', async () => {
@@ -99,7 +99,7 @@ describe('Save on the phone', () => {
   test('saved before: said, not saved twice', async () => {
     phone.save = async (f: any) => (idOf(f) > 10 ? 'already' : 'saved');
     await savePhotos(many(12));
-    expect(job.words).toBe('10 photos saved, 2 already on this phone.');
+    expect(job.words).toBe('10 photos saved to your phone’s photos, in the album Cheap Hunter, 2 already on this phone.');
   });
 
   test('the connection goes: each is tried twice, then every one not saved is left for Retry', async () => {
