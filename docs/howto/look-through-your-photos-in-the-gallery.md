@@ -33,7 +33,7 @@ every photo your server has checked, the whole picture, as your phone's own gall
 
 ![Only the bucks: Animals is picked at the top right, and the line under it says how many photos, Buck, and Show all photos](../images/forecast-gallery-animal.webp)
 
-![One photo open: its camera and time at the top, an arrow on each side, and under it what the server takes it for with Wrong animal?, then Save, Share and Zoom, with the line about state rules](../images/forecast-gallery-photo.webp)
+![One photo open: its camera and time at the top, and under it the arrows to the photos before and after, what the server takes it for with Wrong animal?, then Save, Share and Zoom, with the line about state rules](../images/forecast-gallery-photo.webp)
 
 ![Wrong animal? open under a photo: What is it really?, with Not an animal, Buck (now), Doe and more animals, and Close](../images/forecast-gallery-fix.webp)
 

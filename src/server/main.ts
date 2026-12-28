@@ -4,6 +4,7 @@
  */
 import { IonicVue } from '@ionic/vue';
 import { createApp } from 'vue';
+import { installFocusRing } from '../lib/focusRing';
 import { loadSettings } from '../lib/settings';
 import { initTheme } from '../lib/theme';
 import ServerApp from './ServerApp.vue';
@@ -22,6 +23,7 @@ import '../theme/app.css';
 import './shell.css';
 
 async function boot() {
+  installFocusRing();
   // a service worker left by anything else under this path would serve old code against a newer server
   void navigator.serviceWorker
     ?.getRegistrations?.()

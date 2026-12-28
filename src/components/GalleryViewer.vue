@@ -3,7 +3,8 @@
  * The Gallery's open photo: the whole picture, large, with its camera and time, Save and Share. It opens at once with the
  * small picture and sharpens in place; the photos before and after are fetched too, so the next one is ready.
  *
- * The next and previous photo: swipe, the arrows beside the photo, or the arrow keys. Zoom: pinch, double-tap, the mouse
+ * The next and previous photo: swipe, the arrows (under the photo on a phone, at its sides on a wide
+ * screen; never over it), or the arrow keys. Zoom: pinch, double-tap, the mouse
  * wheel, + and -, or the button; then drag to look around. ✕, Back or Escape closes it.
  *
  * For the owner it says what the photo counts as, with "Wrong animal?" (galleryFix.ts): its picker opens beside the photo,
@@ -323,7 +324,10 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
 <style scoped>
 .gv {
   --top: calc(env(safe-area-inset-top, 0px) + 60px);
-  --low: calc(env(safe-area-inset-bottom, 0px) + 108px);
+  /* the arrows' own room, so they never cover the photo: a strip under it, or a gutter at each side */
+  --strip: 56px;
+  --gutter: 0px;
+  --low: calc(env(safe-area-inset-bottom, 0px) + 164px);
   position: fixed;
   inset: 0;
   z-index: 20000;
@@ -335,12 +339,12 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
 }
 .stage {
   position: absolute;
-  inset: var(--top) 0 var(--low);
+  inset: var(--top) calc(env(safe-area-inset-right, 0px) + var(--gutter)) var(--low) calc(env(safe-area-inset-left, 0px) + var(--gutter));
   overflow: hidden;
   touch-action: none;
 }
 .gv.own {
-  --low: calc(env(safe-area-inset-bottom, 0px) + 164px);
+  --low: calc(env(safe-area-inset-bottom, 0px) + 220px);
 }
 /* what it counts as, with "Wrong animal?": its line is there from the start, so the photo never jumps */
 .what {
@@ -404,7 +408,10 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
   visibility: hidden;
 }
 @media (min-width: 760px) {
+  .gv,
   .gv.own {
+    --strip: 0px;
+    --gutter: 64px;
     --low: calc(env(safe-area-inset-bottom, 0px) + 108px);
   }
   .what {
@@ -416,6 +423,7 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
     width: 420px;
   }
   .panel .stage {
+    left: 0;
     right: 420px;
     bottom: var(--low);
   }
@@ -466,7 +474,7 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
   justify-content: center;
   gap: 8px 10px;
   height: var(--low);
-  padding: 0 12px env(safe-area-inset-bottom, 0px);
+  padding: var(--strip) 12px env(safe-area-inset-bottom, 0px);
 }
 .note {
   order: 1;
@@ -508,14 +516,22 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
 }
 .side {
   position: absolute;
-  top: 50%;
-  margin-top: -24px;
+  bottom: calc(var(--low) - var(--strip) + 4px);
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.16);
 }
 .prev {
-  left: 8px;
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
 }
 .next {
-  right: 8px;
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+}
+@media (min-width: 760px), (max-height: 480px) {
+  .side {
+    top: 50%;
+    bottom: auto;
+    margin-top: -24px;
+  }
 }
 .act {
   min-height: 48px;
@@ -580,10 +596,13 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
 @media (max-height: 480px) {
   .gv,
   .gv.own {
+    --strip: 0px;
+    --gutter: 64px;
     --low: calc(env(safe-area-inset-bottom, 0px) + 56px);
   }
   .stage {
-    inset: 0;
+    top: 0;
+    bottom: 0;
   }
   .bar.low {
     flex-wrap: nowrap;

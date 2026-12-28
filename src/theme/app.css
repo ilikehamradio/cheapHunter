@@ -246,3 +246,9 @@ html.ch-repaint body {
 [data-tapped]:focus-visible {
   outline: none;
 }
+
+/* the last thing used was a finger or the mouse: no outline stays on the tapped button or list (lib/focusRing.ts) */
+html[data-pointer] :focus-visible:not(input, textarea),
+html[data-pointer] :has(> select:focus-visible) {
+  outline: none !important;
+}

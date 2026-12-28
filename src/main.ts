@@ -4,6 +4,7 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { initAutoBackup } from './lib/autoBackup';
 import { getDb } from './lib/db';
+import { installFocusRing } from './lib/focusRing';
 import { downloads } from './lib/regions';
 import { loadSettings } from './lib/settings';
 import { installResumeRecovery } from './lib/resumeRecovery';
@@ -22,6 +23,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './theme/app.css';
 
 async function boot() {
+  installFocusRing();
   const app = createApp(App).use(IonicVue, { mode: 'md' }).use(router);
   // settings first (the disclaimer gate needs them), then the database
   await loadSettings();
