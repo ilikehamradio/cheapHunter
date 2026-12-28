@@ -5,6 +5,7 @@
  */
 import { onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, ref, shallowRef } from 'vue';
+import CameraPlaces from '../../components/CameraPlaces.vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
@@ -12,6 +13,7 @@ import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
 import { canSeePhotos } from '../../lib/serverPhotos';
+import { canSeePlaces } from '../../lib/shareAccess';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
 import { signOut } from '../host';
 import { oldHashRoute, SERVER_SECTIONS } from '../nav';
@@ -100,6 +102,7 @@ async function out() {
         <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="guest-method" @click="router.push('/how-it-works')" />
         <p class="note in">This key can only look at what the owner shared. It can't change anything.</p>
       </UiSection>
+      <CameraPlaces v-if="canSeePlaces(p)" />
       <UiSection title="This browser">
         <SettingRow label="Light or dark" sub="Automatic follows this device" data-test="set-look">
           <select class="ch-select" aria-label="Light or dark" :value="settings.appearance ?? 'system'" data-test="set-look-pick" @change="setLook(($event.target as HTMLSelectElement).value)">

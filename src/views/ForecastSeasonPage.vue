@@ -39,10 +39,11 @@ import { useNav } from '../composables/nav';
 import { ACTIVITY_NOTICE, clearPick, explainError, forecastPick, forecastServer, isConnectionFailure, loadPairing, pickedSelection, refreshRole, thisDevice } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import {
-  animalWord, badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtClock, fmtDay, getSeason, MONTHS, monthName, monthOf, monthWeeks, PHOTOS_NOTICE, PhotoUrls,
+  animalWord, badge, DAY_PAGE as PAGE, calRange, canSeePhotos, canSeeSeason, cardTime, dayCaption, dayCards, dayCounts, fmtClock, fmtDay, getSeason, MONTHS, monthName, monthOf, monthWeeks, PhotoUrls,
   dayTotals, daysBetween, fmtSpan, parseSeasonView, photosNeedApp, RANGES, rangeSpan, rangeWords, recentCards, recentTotals, seasonViewQuery, serverToday, spottedIn,
   startDay, WEB_PHOTOS_NOTE, withPicked, type DayCard, type Season, type SeasonRange,
 } from '../lib/serverPhotos';
+import { canSeePeople, photoNotice } from '../lib/shareAccess';
 import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick } from '../lib/cameraPick';
 import CameraMix from '../components/CameraMix.vue';
 
@@ -705,10 +706,10 @@ async function refresh(ev: CustomEvent) {
     </ion-refresher>
 
     <div class="banner notice" role="note"><MdiIcon name="scale-balance" :size="18" /> <span>{{ ACTIVITY_NOTICE }}</span></div>
-    <div v-if="photos && guest" class="banner notice" role="note" data-test="photos-notice"><MdiIcon name="image-outline" :size="18" /> <span>{{ PHOTOS_NOTICE }}</span></div>
+    <div v-if="photos && guest && photoNotice(pairing)" class="banner notice" role="note" data-test="photos-notice"><MdiIcon name="image-outline" :size="18" /> <span>{{ photoNotice(pairing) }}</span></div>
 
     <div v-if="!pairing" class="pad muted">No forecast server paired.</div>
-    <div v-else-if="!allowed" class="pad muted">This key can read the forecast only. The season log is up to the server's owner.</div>
+    <div v-else-if="!allowed" class="pad muted">This key doesn't include the season log. That's up to the server's owner.</div>
     <template v-else>
       <div v-if="err" class="banner" :class="offline ? 'off' : 'bad'" data-test="season-error">
         <span class="row"><MdiIcon v-if="offline" name="wifi-off" :size="18" /> {{ err }}</span>
@@ -989,7 +990,7 @@ async function refresh(ev: CustomEvent) {
         </template>
         <p class="muted foot">
           From your CheapHunter Forecast server, loaded when you open this screen. Nothing here is saved on {{ thisDevice() }}<template v-if="photos">: photos are shown, never stored</template>.
-          <template v-if="photos && guest"> Photos where the server spotted a person or a vehicle are never shared.</template>
+          <template v-if="photos && guest && !canSeePeople(pairing)"> Photos where the server spotted a person or a vehicle are never shared.</template>
         </p>
       </template>
     </template>

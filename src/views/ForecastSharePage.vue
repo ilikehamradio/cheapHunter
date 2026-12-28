@@ -16,7 +16,7 @@ import {
   type PhotosAccepted, type PhotosNote,
   createShareKey, dayOnly, deleteShareKey, describeShareKey, explainError, forecastServer, getProperties, isHosted, listShareKeys, loadPairing, PairingError, qrImageSrc,
   restoreShareKey, revokeShareKey, rotateShareKey,
-  shareMessage, sharePairing, thisDevice, updateShareKey, type NewShareKey, type ServerProperty, type ShareKey, type ShareKeyDraft, type ShareScope,
+  shareMessage, sharePairing, thisDevice, updateShareKey, type NewShareKey, type ServerProperty, type ShareKey, type ShareKeyDraft, type ShareTiers, PRIVILEGED_NOTED,
 } from '../lib/forecastServer';
 import { copyText, shareText } from '../lib/platform/share';
 import { HttpError } from '../lib/platform/http';
@@ -25,12 +25,16 @@ const pairing = computed(() => forecastServer.pairing);
 const admin = computed(() => pairing.value?.role === 'admin');
 
 // a new key: Best times to hunt only, all places; never photos
-const blank = (): ShareForm => ({ label: '', forecast: true, activity: false, photos: false, photosAck: false, places: 'all', properties: [], cameras: [] });
+const blank = (): ShareForm => ({ label: '', forecast: true, activity: false, photos: false, photosAck: false, places: 'all', properties: [], cameras: [], relation: '', tier: 'standard', items: [], itemsAck: false });
 const form = ref<ShareForm>(blank());
 const keys = ref<ShareKey[] | null>(null);
 const notice = ref<string | undefined>();
 /** How photos turn on with this server, its short note, and its one acceptance (listShareKeys). */
 const photos = ref<{ mode: 'plain' | 'note' | 'web'; note: PhotosNote | null; accepted: PhotosAccepted | null }>({ mode: 'web', note: null, accepted: null });
+/** The kinds of key this server has (Standard, Privileged); null: Standard only, and nothing to choose. */
+const tiers = ref<ShareTiers | null>(null);
+/** Make or Save was pressed with a Privileged key's property not picked. */
+const placeMissing = ref(false);
 /** Make or Save was pressed with photos checked and the note's box not: the form says so by the box. */
 const ackMissing = ref(false);
 const properties = ref<ServerProperty[] | null>(null);
@@ -48,22 +52,28 @@ const editForm = ref<ShareForm>(blank());
 // Which places?: "all", one whole property ("p<id>"), or "pick" (the properties and cameras checked)
 const toDraft = (f: ShareForm): ShareKeyDraft => {
   const one = /^p(\d+)$/.exec(f.places);
+  const priv = !!tiers.value && f.tier === 'privileged';
   return {
     label: f.label,
     // photos only with the season log (they're the photos of its visits)
-    scopes: [f.forecast ? 'forecast' : '', f.activity ? 'activity' : '', f.photos && f.activity ? 'photos' : ''].filter(Boolean) as ShareScope[],
+    scopes: priv ? f.items : [f.forecast ? 'forecast' : '', f.activity ? 'activity' : '', f.photos && f.activity ? 'photos' : ''].filter(Boolean),
     properties: f.places === 'all' ? null : one ? [+one[1]] : f.properties,
     cameras: f.places === 'all' ? null : one ? [] : f.cameras,
     // the note's box, checked: sent with the key, and the server keeps it once for itself
-    ...(f.photos && f.photosAck && photos.value.mode === 'note' && photos.value.note
+    ...(tiers.value ? { tier: f.tier, relation: f.relation } : {}),
+    ...(priv && f.itemsAck && needsNote(f) ? { privileged_ack: { accept: true as const, version: tiers.value!.note.version } } : {}),
+    ...(!priv && f.photos && f.photosAck && photos.value.mode === 'note' && photos.value.note
       ? { photos_ack: { accept: true as const, version: photos.value.note.version } }
       : {}),
   };
 };
+/** What's checked on a Privileged key waits for the owner's acceptance of its note, which the server doesn't have yet. */
+const needsNote = (f: ShareForm) => !!tiers.value && !tiers.value.accepted && f.tier === 'privileged' && f.items.some((x) => PRIVILEGED_NOTED.includes(x));
 const fromKey = (k: ShareKey): ShareForm => {
   const ps = k.properties ?? [], cs = k.cameras ?? [];
   const places = k.properties === null && k.cameras === null ? 'all' : ps.length === 1 && !cs.length && (properties.value?.length ?? 0) > 1 ? `p${ps[0]}` : 'pick';
-  return { label: k.label, forecast: k.scopes.includes('forecast'), activity: k.scopes.includes('activity'), photos: k.scopes.includes('photos'), photosAck: false, places, properties: ps, cameras: cs };
+  return { label: k.label, forecast: k.scopes.includes('forecast'), activity: k.scopes.includes('activity'), photos: k.scopes.includes('photos'), photosAck: false, places, properties: ps, cameras: cs,
+    relation: k.relation ?? '', tier: k.tier ?? 'standard', items: k.tier === 'privileged' ? k.scopes : [], itemsAck: false };
 };
 
 async function load() {
@@ -79,6 +89,7 @@ async function load() {
     ]);
     keys.value = list.keys;
     notice.value = list.activity_notice;
+    tiers.value = list.tiers;
     photos.value = { mode: list.photos, note: list.photosNote, accepted: list.photosAccepted };
     properties.value = props;
   } catch (e) {
@@ -103,6 +114,8 @@ watch(
     propertiesFailed.value = false;
     notice.value = undefined;
     photos.value = { mode: 'web', note: null, accepted: null };
+    tiers.value = null;
+    placeMissing.value = false;
     ackMissing.value = false;
     loadError.value = null;
     editing.value = null;
@@ -117,13 +130,16 @@ const problem = (e: unknown) => (e instanceof PairingError ? e.message : explain
 
 /** Photos checked before the server has the note's acceptance, and its box not checked: point at the box, save nothing. */
 function needsAck(f: ShareForm, idPrefix: string): boolean {
-  ackMissing.value = f.photos && f.activity && photos.value.mode === 'note' && !!photos.value.note && !f.photosAck;
-  if (ackMissing.value) document.getElementById(`${idPrefix}-photos-ack`)?.focus();
-  return ackMissing.value;
+  placeMissing.value = !f.places;
+  const priv = !!tiers.value && f.tier === 'privileged';
+  ackMissing.value = priv ? needsNote(f) && !f.itemsAck : f.photos && f.activity && photos.value.mode === 'note' && !!photos.value.note && !f.photosAck;
+  if (placeMissing.value) document.getElementById(`${idPrefix}-places`)?.focus();
+  else if (ackMissing.value) document.getElementById(`${idPrefix}-photos-ack`)?.focus();
+  return ackMissing.value || placeMissing.value;
 }
-/** A 422 about photos (the note changed, or the acceptance is gone): ask the server again, so the new note shows. */
+/** A 422 about photos or a Privileged key (the note changed, or the acceptance is gone): ask the server again, so the new note shows. */
 async function photosRefused(e: unknown) {
-  if (e instanceof HttpError && e.status === 422 && /photo/i.test(e.detail ?? '')) await load();
+  if (e instanceof HttpError && e.status === 422 && /photo|note|privileged/i.test(e.detail ?? '')) await load();
 }
 
 async function make() {
@@ -168,7 +184,7 @@ function edit(k: ShareKey) {
   }
   editing.value = k.key_id;
   editForm.value = fromKey(k);
-  ackMissing.value = false;
+  ackMissing.value = placeMissing.value = false;
 }
 
 async function save(k: ShareKey) {
@@ -269,9 +285,9 @@ const httpWarning = (w: string) =>
     ? "Your server's public address uses plain http: over the internet, anyone along the way could read this key. Set up https on the server before sharing it."
     : "Your server's address uses plain http, which isn't encrypted. That's OK on your home network; set up https on the server before sharing beyond it.";
 
-const scopeWords = computed(() => describeShareKey({ scopes: created.value?.scopes ?? [], properties: created.value?.properties ?? null, cameras: created.value?.cameras ?? null }, properties.value));
+const scopeWords = computed(() => describeShareKey({ tier: created.value?.tier, scopes: created.value?.scopes ?? [], properties: created.value?.properties ?? null, cameras: created.value?.cameras ?? null }, properties.value));
 const keySub = (k: ShareKey) =>
-  `${k.revoked_at ? 'Revoked · ' : ''}${describeShareKey(k, properties.value)}\nMade ${dayOnly(k.created_at)} · ${k.last_used_at ? `last used ${dayOnly(k.last_used_at).toLowerCase()}` : 'not used yet'}`;
+  `${k.relation ? `${k.relation}\n` : ''}${k.revoked_at ? 'Revoked · ' : ''}${tiers.value ? `${k.tier === 'privileged' ? 'Privileged' : 'Standard'} · ` : ''}${describeShareKey(k, properties.value)}\nMade ${dayOnly(k.created_at)} · ${k.last_used_at ? `last used ${dayOnly(k.last_used_at).toLowerCase()}` : 'not used yet'}`;
 </script>
 
 <template>
@@ -288,8 +304,8 @@ const keySub = (k: ShareKey) =>
 
     <template v-else>
       <p v-if="!created" class="pad t">
-        Give a hunting buddy read-only access: they see only what you check, never your settings, and no photos unless you turn on Trail-camera photos
-        for them. You can change it or revoke it any time.
+        Give a hunting buddy read-only access: they see only what you check, never your settings, and no photos unless you turn them on.
+        <template v-if="tiers">Hunting on someone's land? Its owner can have a Privileged key, to look at more.</template> You can change it or revoke it any time.
       </p>
 
       <UiCols>
@@ -319,8 +335,8 @@ const keySub = (k: ShareKey) =>
         <UiSection v-if="!created" title="Share with a buddy">
           <div class="pad stack">
             <ShareKeyForm v-model="form" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" id-prefix="new"
-              :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" />
-            <UiButton class="big" title="Make a key to send" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (!form.forecast && !form.activity)" @click="make" />
+              :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" :tiers="tiers" :place-missing="placeMissing" />
+            <UiButton class="big" title="Make a key to send" icon="plus" :loading="busy === 'make'" :disabled="!!busy || !form.label.trim() || (tiers && form.tier === 'privileged' ? !form.items.length : !form.forecast && !form.activity)" @click="make" />
           </div>
         </UiSection>
         <template #more>
@@ -342,7 +358,7 @@ const keySub = (k: ShareKey) =>
               </div>
               <div v-else-if="editing === k.key_id" class="pad stack edit">
                 <ShareKeyForm v-model="editForm" :properties="properties" :properties-failed="propertiesFailed" :notice="notice" :id-prefix="`k${k.key_id}`"
-                  :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" />
+                  :photos-mode="photos.mode" :photos-note="photos.note" :photos-accepted="photos.accepted" :ack-missing="ackMissing" :tiers="tiers" :place-missing="placeMissing" />
                 <UiButton title="Save changes" icon="content-save-outline" :loading="busy === 'save'" :disabled="!!busy" @click="save(k)" />
                 <UiButton title="Make a new key" kind="secondary" icon="key-outline" :loading="busy === 'rotate'" :disabled="!!busy || !!created" @click="rotate(k)" />
                 <p class="muted small">Lost the key? Make a new one: same name and access, and the old key stops working at once.</p>
@@ -355,8 +371,8 @@ const keySub = (k: ShareKey) =>
     </template>
 
     <p class="muted note">
-      A share key is read-only: it can't change settings or make other keys, and it sees photos only if you turned on Trail-camera photos for it on the web
-      page, after its warning. Forecasts are a guess, not a promise, and shooting hours are approximate:
+      A share key is read-only: it can't change settings or make other keys, and it sees photos only if you turned them on for it,
+      after a short note about state laws. Forecasts are a guess, not a promise, and shooting hours are approximate:
       check your state's regulations. Some states restrict sharing recent game sightings or trail-camera data during hunting season.
     </p>
   </AppPage>

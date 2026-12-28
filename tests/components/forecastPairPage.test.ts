@@ -62,7 +62,7 @@ beforeEach(async () => {
     const res = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body });
     if (path === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
     if (unclaimed) return res(503, { detail: "This server isn't set up yet.", setup_required: true, setup_url: '/setup' });
-    if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
+    if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null, ...who });
     return res(404, {});
   });
 });
@@ -70,6 +70,9 @@ beforeEach(async () => {
 const mounted: { unmount: () => void }[] = [];
 afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 
+/** What whoami says about a share key, on top of a plain one. */
+let who: object = {};
+afterEach(() => void (who = {}));
 async function show() {
   const { routeLocationKey } = await import('vue-router');
   const w = mount(ForecastPairPage, { global: { provide: { [routeLocationKey as symbol]: { query: query.value } } } });
@@ -305,4 +308,17 @@ test('the privacy note is three short lines, with the rest folded under "More ab
   expect(note).toContain('(I was at a camera)');
   const { globSync } = await import('node:fs');
   for (const f of globSync('src/**/*.vue')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\blog(ged)? a visit\b/i);
+});
+
+test('a Privileged key: its kind and what it can look at; where the cameras are only when the owner gave that', async () => {
+  who = { tier: 'privileged', label: 'Clear Creek key', scopes: ['forecast', 'gallery', 'places'], properties: [2] };
+  forecastServer.pairing = { url: URL_, token: 'chs_x', role: 'share', pairedAt: 1 };
+  let w = await show();
+  expect(w.text()).toContain('Privileged, read-only');
+  expect(w.text()).toContain('Clear Creek key · Forecast, Gallery, Camera places · limited to 1 property');
+  expect(w.find('[data-test="camera-places"]').exists()).toBe(true);
+  expect(w.find('[data-test="server-tools"]').exists()).toBe(false);
+  who = { ...who, scopes: ['forecast', 'gallery'] };
+  w = await show();
+  expect(w.find('[data-test="camera-places"]').exists()).toBe(false);
 });

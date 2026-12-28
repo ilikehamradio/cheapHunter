@@ -131,7 +131,7 @@ beforeEach(async () => {
     if (path === '/api/v1/health') return res(200, { ok: true, api_version: 1 });
     if (unclaimed) return res(503, { detail: "This server isn't set up yet.", setup_required: true, setup_url: '/setup' });
     if (refuse) return res(refuse, { detail: 'not allowed' });
-    if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: ['forecast'], cameras: null });
+    if (path === '/api/v1/whoami') return res(200, tok === 'test-token' ? { role: 'admin' } : { role: 'share', scopes: shareScopes, cameras: null });
     if (path === '/api/v1/forecast') {
       forecastAsked++;
       return new URL(url).host === 'down.example.com' ? res(502, {}) : res(200, forecast);
@@ -156,6 +156,8 @@ beforeEach(async () => {
 const mounted: { unmount: () => void }[] = [];
 afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 
+let shareScopes = ['forecast'];
+afterEach(() => void (shareScopes = ['forecast']));
 async function show() {
   const w = mount(ForecastPage);
   mounted.push(w);
@@ -1868,4 +1870,20 @@ describe('what the cameras saw, as plain counts (a server that sends odds)', () 
       expect(w.find('[data-test="moving"]').exists()).toBe(false);
     });
   });
+});
+
+test('a key the owner left the forecast off: said plainly, the server is not asked, the Season log one tap away; it loads once turned on', async () => {
+  shareScopes = ['activity', 'gallery'];
+  await pair(manualPairing(URL_, 'chs_x'));
+  const asked = forecastAsked;
+  const w = await show();
+  expect(w.find('[data-test="no-forecast"]').text()).toContain('No forecast with this key');
+  expect(w.find('[data-test="no-forecast"]').text()).toContain('Season log');
+  expect(w.find('[data-test="forecast-error"]').exists()).toBe(false);
+  expect(w.text()).not.toContain('Pair again');
+  expect(forecastAsked).toBe(asked);
+  forecastServer.pairing = { ...forecastServer.pairing!, scopes: ['forecast', 'activity'] };
+  await flushPromises();
+  expect(w.find('[data-test="no-forecast"]').exists()).toBe(false);
+  expect(forecastAsked).toBe(asked + 1);
 });

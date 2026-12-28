@@ -1034,6 +1034,15 @@ async function main() {
       await settle(800);
       await shot('forecast-share-photos-note');
       await visible('input[aria-label="Trail-camera photos"]').click();
+      // a property owner's Privileged key: whose property, the checklist and its own note; nothing is made
+      await visible('#new-label').fill('Clear Creek key');
+      await visible('#new-relation').fill('Property owner');
+      await visible('[data-test="tier-privileged"]').click();
+      await visible('#new-places').selectOption('p2');
+      await scrollTo(visible('[data-test="tier-privileged"]'), 'start');
+      await settle(800);
+      await shot('forecast-share-privileged');
+      await visible('[data-test="tier-standard"]').click();
 
       // the server goes down: the saved copy shows
       fc.up = false;

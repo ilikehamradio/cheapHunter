@@ -56,6 +56,8 @@ export type WhoAmI = {
   key_id?: number;
   label?: string;
   scopes?: string[];
+  /** Share keys: 'privileged', one step below the admin (lib/shareAccess); anything else is a Standard key. */
+  tier?: string;
   /** Share keys limited to some properties (newer servers); null: no property limit. */
   properties?: number[] | null;
   /** null: every camera. */
@@ -70,6 +72,7 @@ export type ServerPairing = {
   /** Share keys: the label the admin gave it, and what it may read. */
   label?: string;
   scopes?: string[];
+  tier?: string;
   properties?: number[] | null;
   cameras?: string[] | null;
   pairedAt: number;
@@ -827,6 +830,7 @@ const fromWho = (who: WhoAmI, hint?: Role) => ({
   role: resolveRole(who, hint),
   label: who.label,
   scopes: who.scopes,
+  tier: who.tier,
   properties: who.properties,
   cameras: who.cameras,
   checkedAt: Date.now(),
@@ -1383,10 +1387,33 @@ export const SHARE_SCOPE_WORDS: Record<ShareScope, [string, string]> = {
   photos: ['Trail-camera photos', 'Only if you trust them: some states limit sharing these. Also turns on the row above.'],
 };
 
+/** The two kinds of share key: Standard (a hunting buddy), Privileged (a property's owner, one step below the admin). */
+export type ShareTier = 'standard' | 'privileged';
+/** One thing a Privileged key can be given, in the server's words. needs: it only works with one of these checked. */
+export type ShareItem = { id: string; name: string; text: string; default: boolean; needs: string[] };
+/** What this server offers for the kind of key (GET /share-keys: tiers), or null: an older server, Standard keys only. */
+export type ShareTiers = {
+  standard: { name: string; text: string };
+  privileged: { name: string; text: string; items: ShareItem[] };
+  /** The line under Photos with people or vehicles. */
+  peopleNotice: string;
+  /** Suggestions for "Who are they?". */
+  relations: string[];
+  /** The note a Privileged key needs once per server, and whether the server has the owner's acceptance. */
+  note: PhotosNote;
+  accepted: boolean;
+};
+/** What waits for that acceptance (access.NOTED). */
+export const PRIVILEGED_NOTED = ['activity', 'photos', 'gallery', 'save', 'people'];
+export const RELATION_MAX = 80;
+
 /** A share key as listed: never the key itself (the server can't show it again). */
 export type ShareKey = {
   key_id: number;
   label: string;
+  tier?: ShareTier;
+  /** "Who are they?": the owner's own words. Shown to the owner only; it changes nothing. */
+  relation?: string;
   /** The key's last 4 characters, to tell keys apart. */
   hint?: string;
   scopes: string[];
@@ -1416,16 +1443,22 @@ export type ShareKeyList = {
   photos: 'plain' | 'note' | 'web';
   photosNote: PhotosNote | null;
   photosAccepted: PhotosAccepted | null;
+  tiers: ShareTiers | null;
 };
 
 /** What a key may read. properties and cameras both null: every camera, including ones added later. */
 export type ShareKeyDraft = {
   label: string;
-  scopes: ShareScope[];
+  scopes: string[];
+  /** Sent only to a server that has them (ShareKeyList.tiers). */
+  tier?: ShareTier;
+  relation?: string;
   properties: number[] | null;
   cameras: string[] | null;
   /** The owner checked the photos note's box: sent with the key, and the server records it once for itself. */
   photos_ack?: { accept: true; version: number };
+  /** The same for the note a Privileged key needs. */
+  privileged_ack?: { accept: true; version: number };
 };
 
 const str = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
@@ -1463,6 +1496,26 @@ export async function listShareKeys(): Promise<ShareKeyList> {
     scopes: r?.scopes && typeof r.scopes === 'object' ? r.scopes : {},
     activity_notice: typeof r?.activity_notice === 'string' ? r.activity_notice : undefined,
     ...photosState(r),
+    tiers: tiersOf(r),
+  };
+}
+
+/** The kinds of key this server offers; null when it doesn't (an older server), or when its answer isn't whole. */
+export function tiersOf(r: any): ShareTiers | null {
+  const list: any[] = Array.isArray(r?.tiers) ? r.tiers : [];
+  const std = list.find((t) => t?.id === 'standard'), priv = list.find((t) => t?.id === 'privileged');
+  const note = photosNoteOf(r?.privileged_note);
+  if (!std || !priv || !note || !Array.isArray(priv.items)) return null;
+  const items = priv.items
+    .filter((i: any) => str(i?.id) && str(i?.name))
+    .map((i: any): ShareItem => ({ id: i.id, name: i.name, text: str(i.text) ? i.text : '', default: i.default === true, needs: Array.isArray(i.needs) ? i.needs.filter(str) : [] }));
+  if (!items.length) return null;
+  const words = (t: any, name: string) => ({ name: str(t.name) ? t.name : name, text: str(t.text) ? t.text : '' });
+  return {
+    standard: words(std, 'Standard'), privileged: { ...words(priv, 'Privileged'), items }, note,
+    peopleNotice: str(r.people_notice) ? r.people_notice : '',
+    relations: Array.isArray(r.relations) ? r.relations.filter(str).slice(0, 6) : [],
+    accepted: !!photosAcceptedOf(r.privileged_accepted),
   };
 }
 
@@ -1481,6 +1534,8 @@ function scrubKey(k: any): ShareKey {
   // the lists the screens read, as lists (or null: everything), whatever an older or damaged answer has
   const list = <T,>(v: unknown, ok: (x: unknown) => x is T): T[] | null => (Array.isArray(v) ? v.filter(ok) : null);
   rest.scopes = list(k.scopes, (x): x is string => typeof x === 'string') ?? [];
+  rest.tier = k.tier === 'privileged' ? 'privileged' : 'standard';
+  rest.relation = typeof k.relation === 'string' ? k.relation.slice(0, RELATION_MAX) : '';
   // null is the server's "every place"; a missing or damaged list is never read as that
   rest.properties = k.properties === null ? null : list(k.properties, (x): x is number => typeof x === 'number') ?? [];
   rest.cameras = k.cameras === null ? null : list(k.cameras, (x): x is string => typeof x === 'string') ?? [];
@@ -1491,15 +1546,20 @@ function scrubKey(k: any): ShareKey {
 export function shareKeyBody(d: ShareKeyDraft): ShareKeyDraft {
   const label = d.label.trim();
   if (!label) throw new PairingError("Type your buddy's name, e.g. Hunting buddy.");
+  const priv = d.tier === 'privileged';
   const asked = new Set(d.scopes);
-  // photos only with activity (they're the photos of its visits); the server refuses them without the acceptance
-  const scopes = (['forecast', 'activity', 'photos'] as ShareScope[]).filter((s) => asked.has(s) && (s !== 'photos' || asked.has('activity')));
-  if (!scopes.some((s) => s !== 'photos')) throw new PairingError('Check what they can see: at least Best times to hunt or Which days animals came.');
+  // a Privileged key: the owner's checklist, as the server listed it. Standard: photos only with activity (they're the photos of its visits); the server refuses them without the acceptance
+  const scopes = priv ? [...asked] : (['forecast', 'activity', 'photos'] as ShareScope[]).filter((s) => asked.has(s) && (s !== 'photos' || asked.has('activity')));
+  if (priv && !scopes.length) throw new PairingError('Check at least one thing they can look at.');
+  if (!priv && !scopes.some((s) => s !== 'photos')) throw new PairingError('Check what they can see: at least Best times to hunt or Which days animals came.');
   const props = d.properties?.length ? [...new Set(d.properties)] : null;
   const cams = d.cameras?.length ? [...new Set(d.cameras)] : null;
   if ((d.properties !== null || d.cameras !== null) && !props && !cams) throw new PairingError('Check at least one camera or place, or pick All my places.');
   const body: ShareKeyDraft = { label: label.slice(0, 80), scopes, properties: props, cameras: cams };
-  if (scopes.includes('photos') && d.photos_ack?.accept === true && Number.isInteger(d.photos_ack.version))
+  if (d.tier) Object.assign(body, { tier: d.tier, relation: (d.relation ?? '').trim().slice(0, RELATION_MAX) });
+  if (priv && d.privileged_ack?.accept === true && Number.isInteger(d.privileged_ack.version))
+    body.privileged_ack = { accept: true, version: d.privileged_ack.version };
+  if (!priv && scopes.includes('photos') && d.photos_ack?.accept === true && Number.isInteger(d.photos_ack.version))
     body.photos_ack = { accept: true, version: d.photos_ack.version };
   return body;
 }
@@ -1591,9 +1651,21 @@ export function scopeWords(scopes: readonly string[]): string {
   return names.length ? (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]) : 'Nothing';
 }
 
+/** What a Privileged key can look at, short: what's missing when that's less to say. */
+const PRIV_WORDS: Record<string, string> = {
+  forecast: 'Forecast', activity: 'Season log', photos: 'Photos in the season log', gallery: 'Gallery', save: 'Save and share photos', patterns: 'Patterns', places: 'Camera places',
+  people: 'Photos with people or vehicles',
+};
+export function privilegedWords(scopes: readonly string[]): string {
+  const on = Object.keys(PRIV_WORDS).filter((s) => scopes.includes(s)), all = Object.keys(PRIV_WORDS).length;
+  if (on.length === all) return 'Everything, with photos of people or vehicles';
+  if (on.length === all - 1 && !on.includes('people')) return 'Everything except photos with people or vehicles';
+  return on.length ? on.map((s) => PRIV_WORDS[s]).join(', ') : 'Nothing';
+}
+
 /** What a key can see, in plain words. */
-export function describeShareKey(k: Pick<ShareKey, 'scopes' | 'properties' | 'cameras'>, props?: ServerProperty[] | null): string {
-  const what = scopeWords(k.scopes);
+export function describeShareKey(k: Pick<ShareKey, 'scopes' | 'properties' | 'cameras'> & { tier?: string }, props?: ServerProperty[] | null): string {
+  const what = k.tier === 'privileged' ? privilegedWords(k.scopes) : scopeWords(k.scopes);
   if (k.properties === null && k.cameras === null) return `${what} · all my places`;
   const pname = (id: number) => props?.find((p) => p.property_id === id)?.name ?? `property ${id}`;
   const cname = (c: string) => camerasIn(props).find((x) => x.camera === c)?.name ?? c;

@@ -6,12 +6,17 @@
  * and shows the state-law notice while it's on. Trail-camera photos check Which days animals came too, with no
  * dialog: until the server has the owner's one acceptance, its short photos note shows here with its own box (it
  * stands in for the state-law notice, so nothing asks twice); after it, photos are a plain checkbox. An older server
- * turns photos on only on its own web page: then this offers to open it. Used to make a key and to edit one.
+ * turns photos on only on its own web page: then this offers to open it.
+ *
+ * A server that has them offers two kinds of key: Standard (the above), or Privileged, for a property's owner: a
+ * checklist of everything there is to look at, in the server's words, with its own short note, and the property to pick
+ * right under the kind. "Who are they?" is the owner's own label and changes nothing. Used to make a key and to edit one.
  */
 import { computed, nextTick } from 'vue';
 import { confirmDialog } from '../composables/dialogs';
-import { ACTIVITY_NOTICE, dayOnly, forecastServer, SHARE_SCOPE_WORDS, type PhotosAccepted, type PhotosNote, type ServerProperty } from '../lib/forecastServer';
+import { ACTIVITY_NOTICE, dayOnly, forecastServer, SHARE_SCOPE_WORDS, type PhotosAccepted, type PhotosNote, PRIVILEGED_NOTED, RELATION_MAX, type ServerProperty, type ShareItem, type ShareTier, type ShareTiers } from '../lib/forecastServer';
 import { openExternal } from '../lib/platform/share';
+import SharePlaces from './SharePlaces.vue';
 
 /** places: "all", "pick" (properties and cameras checked one by one) or "p<id>" (one whole property). */
 /** photosAck: the photos note's box ("note" mode only). */
@@ -21,9 +26,15 @@ export type ShareForm = {
   activity: boolean;
   photos: boolean;
   photosAck: boolean;
+  /** "": a Privileged key's property isn't picked yet. */
   places: string;
   properties: number[];
   cameras: string[];
+  relation: string;
+  tier: ShareTier;
+  /** What a Privileged key can look at (ShareTiers items), and its note's box. */
+  items: string[];
+  itemsAck: boolean;
 };
 
 const props = defineProps<{
@@ -36,8 +47,12 @@ const props = defineProps<{
   photosMode?: 'plain' | 'note' | 'web';
   photosNote?: PhotosNote | null;
   photosAccepted?: PhotosAccepted | null;
+  /** The kinds of key this server has; null: Standard only (an older server), nothing to choose. */
+  tiers?: ShareTiers | null;
   /** The page asked to save without the note's box checked: say so by the box. */
   ackMissing?: boolean;
+  /** The page asked to save a Privileged key with no property picked. */
+  placeMissing?: boolean;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [ShareForm] }>();
 
@@ -45,7 +60,6 @@ const f = computed(() => props.modelValue);
 const set = (patch: Partial<ShareForm>) => emit('update:modelValue', { ...f.value, ...patch });
 const notice = computed(() => props.notice || ACTIVITY_NOTICE);
 const many = computed(() => (props.properties?.length ?? 0) > 1);
-const canPick = computed(() => !!props.properties?.length);
 const mode = computed(() => (props.photosMode === 'note' && !props.photosNote ? 'web' : (props.photosMode ?? 'web')));
 /** The short note shows while photos are checked, until the server has the acceptance. */
 const showNote = computed(() => f.value.photos && mode.value === 'note' && !!props.photosNote);
@@ -75,7 +89,45 @@ async function setPhotos(on: boolean) {
   if (ok && url) await openExternal(`${url.replace(/\/+$/, '')}/#settings/sharing`);
 }
 
-const toggle = <T,>(list: T[], v: T, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v));
+// ---- the kind of key
+const where = computed(() => ({ form: f.value, properties: props.properties, propertiesFailed: props.propertiesFailed, idPrefix: props.idPrefix, theirs: priv.value, missing: props.placeMissing }));
+const priv = computed(() => f.value.tier === 'privileged' && !!props.tiers);
+const items = computed<ShareItem[]>(() => props.tiers?.privileged.items ?? []);
+/** With several places, a Privileged key starts with none picked: whose property it is, is never assumed. */
+function setTier(tier: ShareTier) {
+  const places = tier === 'privileged' && (many.value || props.propertiesFailed) && f.value.places === 'all' ? '' : tier === 'standard' && !f.value.places ? 'all' : f.value.places;
+  const list = f.value.items.length ? f.value.items : items.value.filter((i) => i.default).map((i) => i.id);
+  set({ tier, places, items: list, itemsAck: false });
+}
+/** Checking one brings what it needs (saving the Gallery); unchecking one takes what needed it along. */
+function setItem(id: string, on: boolean) {
+  const now = new Set(f.value.items);
+  const needs = (x: string) => items.value.find((i) => i.id === x)?.needs ?? [];
+  const lacks = (x: string) => needs(x).length > 0 && !needs(x).some((n) => now.has(n));
+  if (on) {
+    let x = id;
+    now.add(x);
+    while (lacks(x)) now.add((x = needs(x).at(-1)!));
+  } else {
+    now.delete(id);
+    for (let gone; (gone = [...now].filter(lacks)).length; ) gone.forEach((x) => now.delete(x));
+  }
+  const left = items.value.map((i) => i.id).filter((x) => now.has(x));
+  set({ items: left, ...(left.some((x) => PRIVILEGED_NOTED.includes(x)) ? {} : { itemsAck: false }) });
+}
+const noted = computed(() => priv.value && f.value.items.some((x) => PRIVILEGED_NOTED.includes(x)));
+/** The note in front of them: the photos one (Standard), or the Privileged one. Its box is the same either way. */
+const box = computed(() =>
+  priv.value
+    ? noted.value && !props.tiers!.accepted
+      ? { note: props.tiers!.note, on: f.value.itemsAck, set: (on: boolean) => set({ itemsAck: on }), err: 'Check the box above to make this key, or uncheck the season log, photos and the Gallery.' }
+      : null
+    : showNote.value && props.photosNote
+      ? { note: props.photosNote, on: f.value.photosAck, set: (on: boolean) => set({ photosAck: on }), err: 'Check the box above to turn on photos, or uncheck Trail-camera photos.' }
+      : null,
+);
+const lawText = computed(() => (priv.value ? (noted.value ? `${notice.value} Check your state's regulations.` : '') : f.value.activity ? notice.value : ''));
+
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 /** Ask for the change, then show the real value: a row that asks first (or says no) isn't overruled by the box. */
 function ask(e: Event, want: (on: boolean) => unknown, now: () => boolean) {
@@ -89,9 +141,6 @@ const photosSub = computed(() => {
   if (mode.value === 'web') return 'On: you accepted the photo-sharing warning on the web page. Uncheck to stop.';
   return 'On once you check the box below. Uncheck to stop.';
 });
-const pickSub = computed(() =>
-  props.properties?.length ? '' : props.propertiesFailed ? "Can't load your properties right now" : "This server doesn't list properties",
-);
 </script>
 
 <template>
@@ -106,8 +155,43 @@ const pickSub = computed(() =>
       placeholder="e.g. Hunting buddy"
       @input="set({ label: ($event.target as HTMLInputElement).value })"
     />
+    <template v-if="tiers">
+      <label class="field" :for="`${idPrefix}-relation`">Who are they? (optional)</label>
+      <input
+        :id="`${idPrefix}-relation`"
+        class="ch-input"
+        :value="f.relation"
+        :maxlength="RELATION_MAX"
+        autocomplete="off"
+        data-test="relation"
+        @input="set({ relation: ($event.target as HTMLInputElement).value })"
+      />
+      <div v-if="tiers.relations.length" class="chips">
+        <button v-for="r in tiers.relations" :key="r" type="button" class="chip" data-test="relation-chip" @click="set({ relation: r })">{{ r }}</button>
+      </div>
+      <p class="sub">Only you see this. It doesn't change what they can see.</p>
 
-    <fieldset class="scopes">
+      <fieldset class="scopes" data-test="tiers">
+        <legend class="field">What kind of key?</legend>
+        <label v-for="t in (['standard', 'privileged'] as const)" :key="t" class="big" :class="{ on: f.tier === t }">
+          <input type="radio" :name="`${idPrefix}-tier`" :value="t" :checked="f.tier === t" :aria-label="tiers[t].name" :data-test="`tier-${t}`" @change="setTier(t)" />
+          <span><b>{{ tiers[t].name }}</b><small>{{ tiers[t].text }}</small></span>
+        </label>
+      </fieldset>
+    </template>
+
+    <SharePlaces v-if="priv" v-bind="where" @set="set" />
+    <fieldset v-if="priv" class="scopes">
+      <legend class="field">What can they look at?</legend>
+      <p class="sub">Everything is on except photos with people or vehicles. Uncheck what you'd rather keep to yourself.</p>
+      <div class="grid">
+        <label v-for="i in items" :key="i.id" class="big" :class="{ on: f.items.includes(i.id) }">
+          <input type="checkbox" :checked="f.items.includes(i.id)" :aria-label="i.name" :data-test="`item-${i.id}`" @change="setItem(i.id, checked($event))" />
+          <span><b>{{ i.name }}</b><small>{{ i.text }}</small></span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset v-else class="scopes">
       <legend class="field">What can they see?</legend>
       <label class="big" :class="{ on: f.forecast }">
         <input type="checkbox" :checked="f.forecast" :aria-label="SHARE_SCOPE_WORDS.forecast[0]" @change="set({ forecast: checked($event) })" />
@@ -125,69 +209,32 @@ const pickSub = computed(() =>
         </span>
       </label>
     </fieldset>
-    <div v-if="showNote && photosNote" class="note" role="group" :aria-label="photosNote.title" data-test="photos-note">
-      <b>{{ photosNote.title }}</b>
-      <p>{{ photosNote.text }}</p>
+    <p v-if="priv && f.items.includes('people') && tiers?.peopleNotice" class="law" role="note" data-test="people-notice">{{ tiers.peopleNotice }}</p>
+    <div v-if="box" class="note" role="group" :aria-label="box.note.title" :data-test="priv ? 'privileged-note' : 'photos-note'">
+      <b>{{ box.note.title }}</b>
+      <p>{{ box.note.text }}</p>
       <details>
         <summary>More about this</summary>
         <ul>
-          <li v-for="(p, i) in photosNote.points" :key="i">{{ p }}</li>
+          <li v-for="(p, i) in box.note.points" :key="i">{{ p }}</li>
         </ul>
-        <p v-if="photosNote.once">{{ photosNote.once }}</p>
+        <p v-if="box.note.once">{{ box.note.once }}</p>
       </details>
       <label class="ack">
         <input
           :id="`${idPrefix}-photos-ack`"
           type="checkbox"
-          :checked="f.photosAck"
-          data-test="photos-ack"
-          @change="set({ photosAck: checked($event) })"
+          :checked="box.on"
+          :data-test="priv ? 'privileged-ack' : 'photos-ack'"
+          @change="box.set(checked($event))"
         />
-        <span>{{ photosNote.accept }}</span>
+        <span>{{ box.note.accept }}</span>
       </label>
-      <p v-if="ackMissing && !f.photosAck" class="err" role="alert">Check the box above to turn on photos, or uncheck Trail-camera photos.</p>
+      <p v-if="ackMissing && !box.on" class="err" role="alert">{{ box.err }}</p>
     </div>
-    <p v-else-if="f.activity" class="law" role="note">{{ notice }}</p>
+    <p v-else-if="lawText" class="law" role="note">{{ lawText }}</p>
 
-    <label class="field" :for="`${idPrefix}-places`">Which places?</label>
-    <select
-      :id="`${idPrefix}-places`"
-      class="ch-input places"
-      :value="f.places"
-      data-test="places"
-      @change="set({ places: ($event.target as HTMLSelectElement).value })"
-    >
-      <option value="all">All my places</option>
-      <template v-if="many">
-        <option v-for="p in properties ?? []" :key="p.property_id" :value="`p${p.property_id}`">{{ p.name }}</option>
-      </template>
-      <option v-if="canPick || f.places === 'pick'" value="pick">Pick cameras…</option>
-    </select>
-    <p v-if="pickSub" class="sub">{{ pickSub }}</p>
-    <template v-if="f.places === 'pick' && properties">
-      <p v-if="many" class="sub">A whole property also covers cameras you add there later.</p>
-      <div class="card picklist">
-        <template v-for="p in properties" :key="p.property_id">
-          <label v-if="many" class="pick">
-            <input
-              type="checkbox"
-              :checked="f.properties.includes(p.property_id)"
-              @change="set({ properties: toggle(f.properties, p.property_id, checked($event)) })"
-            />
-            <span><b>{{ p.name }}</b> (all of it)</span>
-          </label>
-          <label v-for="c in p.cameras" :key="c.camera" class="pick" :class="{ sub1: many }">
-            <input
-              type="checkbox"
-              :checked="f.properties.includes(p.property_id) || f.cameras.includes(c.camera)"
-              :disabled="f.properties.includes(p.property_id)"
-              @change="set({ cameras: toggle(f.cameras, c.camera, checked($event)) })"
-            />
-            <span>{{ c.name || c.camera }}</span>
-          </label>
-        </template>
-      </div>
-    </template>
+    <SharePlaces v-if="!priv" v-bind="where" @set="set" />
   </div>
 </template>
 
@@ -196,6 +243,31 @@ const pickSub = computed(() =>
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--ch-line);
+  border-radius: 20px;
+  background: var(--ch-soft);
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.err {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ch-danger);
 }
 .field {
   font-size: 13px;
@@ -255,11 +327,6 @@ const pickSub = computed(() =>
 .sub {
   margin: 0;
 }
-.card {
-  border: 1px solid var(--ch-line);
-  border-radius: 10px;
-  overflow: hidden;
-}
 .law {
   margin: 0;
   padding: 10px 12px;
@@ -313,32 +380,5 @@ const pickSub = computed(() =>
 .note .err {
   color: #a3001b;
   font-weight: 600;
-}
-.pick {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--ch-line);
-  font-size: 15px;
-}
-.pick:last-child {
-  border-bottom: 0;
-}
-.pick input {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  accent-color: var(--ch-brand);
-}
-.pick span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.pick b {
-  font-weight: 600;
-}
-.sub1 {
-  padding-left: 46px;
 }
 </style>

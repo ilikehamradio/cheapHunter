@@ -22,9 +22,10 @@ import { formatDistance } from '../lib/geo';
 import { HttpError } from '../lib/platform/http';
 import type { Waypoint } from '../lib/markups';
 import {
-  canSeePhotos, canSeeSeason, dayCounts, fmtDay, getSeason, lastDays, latestPhotos, PHOTOS_NOTICE, PhotoUrls, photosNeedApp, recentTotals, serverToday, spottedIn,
+  canSeePhotos, canSeeSeason, dayCounts, fmtDay, getSeason, lastDays, latestPhotos, PhotoUrls, photosNeedApp, recentTotals, serverToday, spottedIn,
   WEB_PHOTOS_NOTE, type Season,
 } from '../lib/serverPhotos';
+import { photoNotice } from '../lib/shareAccess';
 import { settings } from '../lib/settings';
 import { camerasWithPlace, placeDiff } from '../lib/spotLink';
 import UiButton from './ui/UiButton.vue';
@@ -388,7 +389,7 @@ async function useServers() {
             </button>
           </div>
           <div v-else-if="!loading" class="muted small">No photos yet.</div>
-          <p v-if="!admin" class="note small">{{ PHOTOS_NOTICE }}</p>
+          <p v-if="!admin" class="note small">{{ photoNotice(pairing) }}</p>
         </template>
       </div>
 

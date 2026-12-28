@@ -13,6 +13,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import WeatherCredit from '../components/WeatherCredit.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
+import UiEmpty from '../components/ui/UiEmpty.vue';
 import UiRow from '../components/ui/UiRow.vue';
 import UiCols from '../components/ui/UiCols.vue';
 import UiSection from '../components/ui/UiSection.vue';
@@ -37,6 +38,7 @@ import CameraMix from '../components/CameraMix.vue';
 import { chartDays, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
+import { withoutForecast } from '../lib/shareAccess';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
 
@@ -339,8 +341,18 @@ function pickAnimal() {
   if (!list.includes(animal.value)) animal.value = list[0] ?? '';
 }
 
+/** The owner left the forecast off this key: said plainly, with what it does have in the menu; the server isn't asked. */
+const noForecast = computed(() => withoutForecast(pairing.value));
+watch(noForecast, () => void load());
+
 async function load() {
   if (!pairing.value) return;
+  if (noForecast.value) {
+    result.value = null;
+    err.value = cause.value = null;
+    keyRefused.value = false;
+    return;
+  }
   loading.value = true;
   err.value = null;
   now.value = new Date();
@@ -773,6 +785,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         <UiButton v-else-if="recheckable" title="Re-check connection" kind="secondary" icon="refresh" :loading="rechecking" @click="recheck" />
       </div>
 
+      <UiEmpty v-if="noForecast" icon="paw" title="No forecast with this key" body="The owner didn’t share the forecast with this key. What they did share is in the menu." data-test="no-forecast">
+        <UiButton v-if="showActivity" title="Season log" icon="calendar-month-outline" @click="openSeason()" />
+      </UiEmpty>
+
       <!-- I was at a camera, from the menu (or the hint's Log it): it works even while the forecast can't load -->
       <div v-if="admin && !keyRefused && visitOpen" ref="visitEl" class="visit-box" tabindex="-1" data-test="visit-section">
         <UiSection title="I was at a camera">
@@ -793,7 +809,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
       <!-- outside the forecast block: offline, a selection with no saved copy can still switch back. The page's one
            "Cameras:" picker (every property and camera in one drop-down, as on the web app; the Season log shows the
            same choice), then the animal: the best sits come first on screen -->
-      <div v-if="!keyRefused && (camPickShown || (fc && animals.length > 1))" class="pad filters" data-test="filters">
+      <div v-if="!keyRefused && !noForecast && (camPickShown || (fc && animals.length > 1))" class="pad filters" data-test="filters">
         <label v-if="camPickShown" class="filter cams" data-test="cams">
           <span class="cam-word">Cameras:</span>
           <select :value="mixing ? 'mix' : camValue" aria-label="Cameras (the whole forecast follows this)" data-test="pick-cameras" @change="pickCameras(($event.target as HTMLSelectElement).value)">

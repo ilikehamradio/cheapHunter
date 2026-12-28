@@ -10,13 +10,14 @@ import { useRoute } from 'vue-router';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import { forecastServer } from '../lib/forecastServer';
 import { canSeeSeason } from '../lib/serverPhotos';
+import { canSeePatterns } from '../lib/shareAccess';
 import { tabOf, tabsFor } from './nav';
 
 const props = defineProps<{ side?: boolean }>();
 const route = useRoute();
 const router = useIonRouter();
 const tabs = computed(() => {
-  const t = tabsFor(canSeeSeason(forecastServer.pairing));
+  const t = tabsFor(canSeeSeason(forecastServer.pairing), canSeePatterns(forecastServer.pairing));
   // a guest has nothing to set: the last tab is about this sign-in only
   return forecastServer.pairing?.role === 'admin' ? t : t.map((x) => (x.path === '/account' ? { ...x, label: 'Sign out', icon: 'key-outline' } : x));
 });

@@ -3,6 +3,7 @@ import { Clipboard } from '@capacitor/clipboard';
 import { onIonViewDidLeave, onIonViewWillEnter, useBackButton } from '@ionic/vue';
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import { routeLocationKey } from 'vue-router';
+import CameraPlaces from '../components/CameraPlaces.vue';
 import ForecastConnectChoices, { type ConnectWay } from '../components/ForecastConnectChoices.vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
@@ -16,12 +17,13 @@ import { confirmInsecure } from '../composables/insecurePrompt';
 import {
   dayOnly, DowngradeBlocked, explainError, fitThroughOf, forecastServer, getStatus, isConnectionFailure, isSetupRequired, loadForecast, loadPairing, locationRow, modelsRow, pair, refreshRole, waitingForCameraNote,
   type ForecastResponse, type ServerStatus, PairingCanceled, PairingError, readManualInput, readPairingInput,
-  disconnectWords, openServerSettings, recheckConnection, scopeWords, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, thisDevice, unpair, usesHttp, withdrawHttp, type PairingInput, type PairingPayload, type SetupLink,
+  disconnectWords, openServerSettings, recheckConnection, scopeWords, replaceQuestion, SETUP_HTTP_MESSAGE, SETUP_MESSAGE, thisDevice, unpair, usesHttp, withdrawHttp, privilegedWords, type PairingInput, type PairingPayload, type SetupLink,
 } from '../lib/forecastServer';
 import { HttpError } from '../lib/platform/http';
 import { openExternal } from '../lib/platform/share';
 import { scanQrWithCamera } from '../lib/qrDecode';
 import { cameraLabels } from '../lib/serverUpload';
+import { canSeePlaces, isPrivileged } from '../lib/shareAccess';
 import { dismissRecheckNotice, getRecheck, pauseRecheck, recheckLine, recheckSub, runLine, undoRecheck, type RecheckState } from '../lib/serverRecheck';
 import { dismissedUpdate, dismissUpdate, howToUpdateUrl, setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 
@@ -412,7 +414,9 @@ const connection = computed(() => {
 /** The row (and dialog) that withdraws the http agreement. */
 const httpOffLabel = computed(() => (paired.value?.insecure?.level === 'home' ? 'Turn off home-network mode' : 'Stop using the unencrypted link'));
 
-const scopes = computed(() => scopeWords(paired.value?.scopes?.length ? paired.value.scopes : ['forecast']));
+const scopes = computed(() =>
+  isPrivileged(paired.value) ? privilegedWords(paired.value?.scopes ?? []) : scopeWords(paired.value?.scopes?.length ? paired.value.scopes : ['forecast']),
+);
 const cameras = computed(() => {
   const p = paired.value;
   if (!p) return '';
@@ -493,13 +497,15 @@ const cameras = computed(() => {
         v-if="!removed"
         icon="shield-account-outline"
         label="Key"
-        :value="paired.role === 'admin' ? 'Admin' : 'Read-only share'"
+        :value="paired.role === 'admin' ? 'Admin' : (isPrivileged(paired) ? 'Privileged, read-only' : 'Read-only share')"
         :sub="paired.role === 'share' ? `${paired.label ? paired.label + ' · ' : ''}${scopes} · ${cameras}` : 'Full access to this server'"
       />
       <!-- the http warning lives here, with the connection it's about (not on the forecast) -->
       <!-- the state in the label (not squeezed into a right-hand value beside the long note) -->
       <UiRow v-if="connection && !removed" :icon="connection.icon" :label="`Connection: ${connection.value}`" :sub="connection.sub" data-test="connection-row" />
     </UiSection>
+
+    <CameraPlaces v-if="paired && !removed && canSeePlaces(paired)" :key="paired.token" />
 
     <!-- removed: the way back in comes next, before anything that can't work without the key -->
     <UiSection v-if="paired && removed" title="Pair again" data-test="pair-again">

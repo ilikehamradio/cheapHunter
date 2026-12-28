@@ -59,6 +59,7 @@ function session(token: string, who: Awaited<ReturnType<ChfClient['whoami']>>): 
     role: who.role,
     label: who.label,
     scopes: who.scopes,
+    tier: who.tier,
     properties: who.properties,
     cameras: who.cameras,
     pairedAt: Date.now(),

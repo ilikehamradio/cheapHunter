@@ -19,6 +19,7 @@ import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick 
 import { clearSame, undoClear, waitForSame, type SameOffer, type SamePhoto } from '../../lib/sameThing';
 import { explainError, forecastServer } from '../../lib/forecastServer';
 import { badge, canSeePhotos, cardTime, fmtClock, fmtDay, getSeason, PhotoUrls, type DayCard, type Season } from '../../lib/serverPhotos';
+import { canSeePeople, photoNotice } from '../../lib/shareAccess';
 import { getVisitPhotos, hasAllDeer, type CardVisit } from '../../lib/visitPhotos';
 import { galleries, skippedLine } from '../gallery';
 
@@ -216,6 +217,7 @@ const teach = () => router.push('/teach');
         <p class="lead">Bucks first, then the less common visitors, rarest first. Every visit of every animal is in the Season log.</p>
         <UiButton v-if="admin" title="Upload" icon="upload" kind="secondary" data-test="photos-upload" @click="router.push('/forecast/upload')" />
       </div>
+      <p v-if="photoNotice(forecastServer.pairing)" class="law" role="note" data-test="photos-notice">{{ photoNotice(forecastServer.pairing) }}</p>
       <p v-if="error" class="err" role="alert" data-test="photos-error">{{ error }}</p>
       <template v-if="season">
         <section v-for="g in list" :key="g.group" class="gal" :data-test="`gallery-${g.group}`">
@@ -258,7 +260,7 @@ const teach = () => router.push('/teach');
           data-test="photos-empty"
         />
       </template>
-      <p class="foot">Photos are shown, never stored in this browser.<template v-if="guest"> Photos where the server spotted a person or a vehicle are never shared.</template></p>
+      <p class="foot">Photos are shown, never stored in this browser.<template v-if="guest && !canSeePeople(forecastServer.pairing)"> Photos where the server spotted a person or a vehicle are never shared.</template></p>
     </template>
     <PhotoViewer v-if="viewer" :items="viewer.items" :start="viewer.start" :guest="guest" :saving="fixes.saving" :failed="fixes.failed" :offer="offer?.inside ? offer : null" :names="season?.names" :cameras="season?.cameras" :thumbs="urls" @clear="clearPicked" @offer-close="offer = null" day-link @day="showDay" @close="closeViewer" @fix="pickedInViewer" />
   </AppPage>
@@ -316,6 +318,15 @@ h2 {
 }
 .more {
   margin-top: 12px;
+}
+.law {
+  margin: 12px 4px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff4d6;
+  color: #5b4500;
+  font-size: 13px;
+  line-height: 1.38;
 }
 .note,
 .foot {

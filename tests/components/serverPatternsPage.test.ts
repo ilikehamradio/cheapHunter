@@ -40,3 +40,13 @@ test.each([undefined, null, 7, {}, [], '  '])('%j: no line', async (v) => {
 test('a share key never sees it', async () => {
   expect((await show('share', { future_note: NOTE })).exists()).toBe(false);
 });
+test('a Privileged key without Patterns: said so, nothing asked of the server', async () => {
+  forecastServer.loaded = true;
+  forecastServer.pairing = { url: 'https://forecast.example.com', token: 'chs_x', role: 'share', tier: 'privileged', scopes: ['forecast', 'activity'] } as any;
+  const ask = vi.fn();
+  vi.stubGlobal('fetch', ask);
+  const w = mount(PatternsPage, { global: { mocks: { $router: { push: vi.fn() } } } });
+  await flushPromises();
+  expect(w.find('[data-test=patterns-no-scope]').exists()).toBe(true);
+  expect(ask).not.toHaveBeenCalled();
+});

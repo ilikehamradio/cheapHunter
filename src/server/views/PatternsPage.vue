@@ -15,7 +15,8 @@ import { HttpError } from '../../lib/platform/http';
 import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick } from '../../lib/cameraPick';
 import CameraMix from '../../components/CameraMix.vue';
 import { cap, hourSpan, oddsWords, perDay } from '../../lib/plainWords';
-import { canSeeSeason, fmtClock, fmtDay, normalizeSeason, type Season } from '../../lib/serverPhotos';
+import { fmtClock, fmtDay, normalizeSeason, type Season } from '../../lib/serverPhotos';
+import { canSeePatterns } from '../../lib/shareAccess';
 
 const pat = shallowRef<Patterns | null>(null);
 const season = shallowRef<Season | null>(null);
@@ -23,7 +24,7 @@ const odds = shallowRef<OddsCard[]>([]);
 const loading = ref(false);
 const error = ref('');
 const admin = computed(() => forecastServer.pairing?.role === 'admin');
-const allowed = computed(() => canSeeSeason(forecastServer.pairing));
+const allowed = computed(() => canSeePatterns(forecastServer.pairing));
 
 let run = 0;
 async function load() {
@@ -130,7 +131,7 @@ const empty = computed(() => !!pat.value && !pat.value.first && !pat.value.tiles
       <span v-if="loading" class="spin" aria-label="Loading" data-test="patterns-loading" />
     </template>
     <div class="pat">
-      <p v-if="!allowed" class="note" data-test="patterns-no-scope">This key doesn't include the season's visits, so there are no patterns to show. Ask the owner to share the season log too.</p>
+      <p v-if="!allowed" class="note" data-test="patterns-no-scope">This key doesn't include patterns. Ask the owner to share the season log and patterns.</p>
       <template v-else>
         <p class="note">The whole season at a glance: when each animal shows up and what brings it in. From your own photos, not a promise.</p>
         <label v-if="cams.length >= 2" class="pick" data-test="cams">

@@ -12,7 +12,8 @@ Admin access key only. A share key is read-only: they see only what you check. T
 server's web page (Settings, Sharing & access).
 
 1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone** under **Server tools**.
-2. Under **Buddy's name**, type a name.
+2. Under **Buddy's name**, type a name. **Who are they? (optional)** is a short label only you see. Leave the kind of key
+   on **Standard** (**Privileged** is for [the property's owner](share-with-the-property-owner.md)).
 3. Under **What can they see?**, tap the rows you want:
    - **Best times to hunt** (when deer are moving and the next 7 days): on for you.
    - **Which days animals came** (the season log, without photos): it shows a state-law notice and asks first.
@@ -33,7 +34,7 @@ server's web page (Settings, Sharing & access).
 
 ![Share with someone: Buddy's name, What can they see? with Best times to hunt on and Which days animals came and Trail-camera photos off, Which places? All my places, and Make a key to send](../images/forecast-share.webp)
 
-Nothing is sent by itself. A key sees photos only if you checked **Trail-camera photos** for it, and it can never
+Nothing is sent by itself. A key sees photos only if you turned them on for it, and it can never
 change settings or make other keys.
 
 <details>

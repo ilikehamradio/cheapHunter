@@ -16,5 +16,8 @@ disclaimers: photos-sharing, forecast-limits, http
 
 ![Someone sent me a key: the whole message pasted into the box, with Paste and Connect](../images/forecast-paste.webp)
 
+A **Privileged** key (the server's owner gives it to a property's owner) can show more, such as where the cameras are, on
+the **Server** screen: tap a camera to copy its place.
+
 A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your
 personal use: don't pass it or the key on.

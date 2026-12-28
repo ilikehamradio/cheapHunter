@@ -70,6 +70,7 @@ export function normalizeWhoAmI(raw: unknown): WhoAmI {
     ...(Number.isInteger(r.key_id) ? { key_id: r.key_id as number } : {}),
     ...(str(r.label) ? { label: r.label as string } : {}),
     scopes: strs(r.scopes) ?? [],
+    ...(role === 'share' && r.tier === 'privileged' ? { tier: 'privileged' } : {}),
     properties: ints(r.properties),
     cameras: strs(r.cameras),
   };

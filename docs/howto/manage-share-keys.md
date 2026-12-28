@@ -10,9 +10,11 @@ disclaimers: photos-sharing
 ---
 Admin access key only.
 
-1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone**. Your keys are listed.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone**. Your keys are listed, each with its kind
+   and your label.
 2. Tap a key:
-   - Change **What can they see?** or **Which places?** and tap **Save changes**. Check **Trail-camera photos**
+   - Change **Who are they?**, the kind of key (**Standard** or [**Privileged**](share-with-the-property-owner.md)),
+     **What can they see?** or **Which places?** and tap **Save changes**. Check **Trail-camera photos**
      to give a key photos (the first time on your server, after the short note); uncheck it (or **Which days animals
      came**) to stop them.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.
@@ -20,4 +22,4 @@ Admin access key only.
 
 ![The Share with someone screen where your share keys are listed](../images/forecast-share.webp)
 
-Revoking stops new access. It can't take back what the person already saw.
+Revoking stops new access. It can't take back what the person already saw or saved.
