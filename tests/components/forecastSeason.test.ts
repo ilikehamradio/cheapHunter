@@ -456,7 +456,7 @@ describe('share key without photos', () => {
     await f.get('[data-test="menu-button"]').trigger('click');
     expect(f.find('[data-test="season-row"]').exists()).toBe(false);
     const w = await show(ForecastSeasonPage);
-    expect(w.text()).toContain('doesn't include the season log');
+    expect(w.text()).toContain("doesn't include the season log");
     expect(calls.some((c) => c.url.includes('/web/api/'))).toBe(false);
   });
 });
