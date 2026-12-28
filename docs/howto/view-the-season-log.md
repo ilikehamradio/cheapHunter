@@ -67,6 +67,7 @@ disclaimers: photos-sharing, live-locations
   previous or next visit, and Esc closes it.
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
-- Photos are shown while the screen is open, never saved on the phone, and have no save or share button.
+- Photos are shown while the screen is open, never saved on the phone, and have no save or share button. To save or
+  share your own, open the [Gallery](look-through-your-photos-in-the-gallery.md).
 - A share key sees the season log only if the owner allowed activity, only its own cameras, and photos only if the
   owner turned photo sharing on. Photos where the server spotted a person or a vehicle are never shared.

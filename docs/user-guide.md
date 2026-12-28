@@ -116,6 +116,7 @@ and [Move around the map](#move-around-the-map).
   - [See the last 14 days, or any range of days](#see-the-last-14-days-or-any-range-of-days)
   - [Look back through the season log](#look-back-through-the-season-log)
   - [Fix a wrong animal](#fix-a-wrong-animal)
+  - [Look through, save and share your trail-camera photos](#look-through-save-and-share-your-trail-camera-photos)
   - [See the forecast with no signal or when the server is down](#see-the-forecast-with-no-signal-or-when-the-server-is-down)
   - [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)
 - **[Your forecast server](#your-forecast-server)**
@@ -2259,8 +2260,8 @@ http. See the server's
      without (such as *No location set for West Fork and North ridge*) and says which property the counts below are
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
-7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, **I was at a
-   camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
+7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, the
+   **[Gallery](#look-through-save-and-share-your-trail-camera-photos)**, **I was at a camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
    such as a computer, they are buttons across the top instead of a menu.
 
 ![Forecast: the menu button at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](images/forecast.webp)
@@ -2387,7 +2388,8 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
   previous or next visit, and Esc closes it.
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
-- Photos are shown while the screen is open, never saved on the phone, and have no save or share button.
+- Photos are shown while the screen is open, never saved on the phone, and have no save or share button. To save or
+  share your own, open the [Gallery](#look-through-save-and-share-your-trail-camera-photos).
 - A share key sees the season log only if the owner allowed activity, only its own cameras, and photos only if the
   owner turned photo sharing on. Photos where the server spotted a person or a vehicle are never shared.
 
@@ -2454,6 +2456,55 @@ You need your server's admin access key; a share key can't fix animals.
 > **Good to know**
 >
 > - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
+
+[Back to contents](#contents)
+
+### Look through, save and share your trail-camera photos
+
+*On the forecast, tap the menu (☰), then Gallery. Every photo on your server, by day, newest first. Tap one to see it large; tap Select to pick up to 50, then Save or Share. Admin access key only.*
+
+Admin access key only. The Gallery shows every photo your server has checked, the whole picture, as your phone's own
+gallery does. It's apart from the [season log](#look-back-through-the-season-log), which shows visits, one animal at a time.
+
+1. On the forecast, tap the menu (**☰**) at the top right, then **Gallery**. The newest day is at the top. Scroll down
+   for older ones. Photos with no date are at the very end, under **No date**.
+2. To see one camera or property only, tap the camera at the top right and pick it. **Show all cameras** goes back.
+3. To go to a date, tap the calendar at the top right and pick it. If there are no photos on that day, it opens the
+   nearest day before it that has some, and says so.
+4. Tap a photo to see it large, with its camera and time. Swipe, or tap **‹** or **›**, for the next one. To zoom,
+   pinch, double-tap or tap **Zoom**, then drag to look around. **✕** or Back closes it, and you're where you were.
+5. To keep or send the photo that's open, tap **Save** or **Share** under it.
+6. For several at once, tap **Select** (or touch and hold a photo), then tap each one you want. The circle by a day's
+   name picks that whole day. The top says how many are picked: **50** is the most at once. Then tap **Save** or
+   **Share**. **Cancel** or Back stops picking.
+
+![Gallery: photos by day, newest first, with the camera, the calendar and Select at the top right](images/forecast-gallery.webp)
+
+![One photo open: its camera and time at the top, an arrow on each side, and Save, Share and Zoom under it, with the line about state rules](images/forecast-gallery-photo.webp)
+
+![Picking photos: 4 selected at the top, a check on each picked photo, and Save and Share at the bottom](images/forecast-gallery-select.webp)
+
+*Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); plain green stands in for photos with no animal.*
+
+- **Save** puts the original file on your phone, full size and unchanged, in the album **Cheap Hunter** in your
+  phone's own photos. A photo you saved before isn't saved twice. On Android 9 and older, you pick the folder.
+- **Share** makes copies without the GPS position and other hidden details, and opens your phone's share sheet with all
+  of them. What the camera printed on the picture stays. The copies are removed from the app after about an hour.
+- Some states limit sharing trail-camera photos for hunting. Check your state's regulations before you share.
+- Saving many shows how far it is ("7 of 12") at the bottom, with **Cancel**. You can keep looking around. When it's
+  done it says what was saved. If one couldn't be read, or the signal went, **Retry** does only the ones that are left.
+- Not enough room on your phone? It says so before it starts.
+- **Can't be opened** on a photo means its file is gone from your photo storage, or damaged. Pull down to look again.
+- Nothing here changes or deletes a photo on your server.
+- On your server's own web page, on a computer or an iPhone, **Gallery** is in the menu too. **Save** there sends the
+  photos to your browser's downloads, as one zip file when there are more than 10. With a mouse, hold Shift to pick
+  everything from the last one to the one you click.
+- The web app doesn't show photos: open your server's own page for that.
+
+> **Good to know**
+>
+> - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
+> - **A shared spot goes to whoever you send it:** A shared spot, location or photo goes to whoever you send it and is out of the app's control from then on. [More](#a-shared-spot-goes-to-whoever-you-send-it)
 
 [Back to contents](#contents)
 
@@ -2609,7 +2660,7 @@ only.
 1. Tap **Forecast**, then the menu (**☰**) at the top right.
 2. Tap **I was at a camera**. The form opens at the top of the forecast.
 
-   ![The forecast's menu, open at the top right: Season log, I was at a camera, Upload photos and Server](images/forecast-log-visit.webp)
+   ![The forecast's menu, open at the top right: Season log, Gallery, I was at a camera, Upload photos and Server](images/forecast-log-visit.webp)
 
 3. **Which camera?** Tap the camera you were at (with many cameras or several properties, pick it from the list).
    If the forecast shows one camera, it's picked for you. Went round several? Pick **Several cameras**.
@@ -3387,7 +3438,8 @@ Several states ban or restrict using trail cameras, or sending trail-camera phot
 hunting, especially during the season. You're responsible for following your state's laws. Sending your own photos to
 your own forecast server is fine; Cheap Hunter never sends them to anyone else. Sharing the forecast, activity or
 photos with another person only happens through a share key that you make and send yourself (opt-in), and it shows
-only what you check. Photos shared with you are for personal viewing only: don't pass the photos or the key on.
+only what you check. In the Gallery, sharing sends only the photos you pick, to the app you pick, as copies without
+their hidden details: check your state's regulations first. Photos shared with you are for personal viewing only: don't pass the photos or the key on.
 
 ### Game locations
 

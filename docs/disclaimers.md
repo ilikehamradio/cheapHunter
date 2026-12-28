@@ -72,7 +72,8 @@ Several states ban or restrict using trail cameras, or sending trail-camera phot
 hunting, especially during the season. You're responsible for following your state's laws. Sending your own photos to
 your own forecast server is fine; Cheap Hunter never sends them to anyone else. Sharing the forecast, activity or
 photos with another person only happens through a share key that you make and send yourself (opt-in), and it shows
-only what you check. Photos shared with you are for personal viewing only: don't pass the photos or the key on.
+only what you check. In the Gallery, sharing sends only the photos you pick, to the app you pick, as copies without
+their hidden details: check your state's regulations first. Photos shared with you are for personal viewing only: don't pass the photos or the key on.
 
 ## Game locations {#live-locations}
 

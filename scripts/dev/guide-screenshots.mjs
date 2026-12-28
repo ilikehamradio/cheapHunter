@@ -10,11 +10,13 @@
  * made-up storage answers and a made-up live copy (the demo server has no drive or copies to show). The camlink group
  * (link a spot to a forecast camera) gives two demo cameras made-up locations on the checked public land, in the
  * browser only (CAMERA_PLACES). The upload group sends three made-up plain-color photos to the throwaway demo server.
- * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, fixanimal,
+ * Groups: start, map, land, search, spots, nav, wind, offline, settings, forecast, storage, season, gallery, fixanimal,
  * upload, serversettings, camlink, facing, stack, select, howto, gps.
+ * SHOTS_PHOTOS=1 gives the demo server its real demo photos (tools/screenshots/demo-photos there: trail-cam photos by the
+ * project author, CC BY 4.0) instead of plain colors: for the gallery group, whose guide says so.
  * SHOTS_LOCAL=1 reaches nothing but this computer (127.0.0.1): no map tiles, land data, weather or place search.
- * Only for the groups whose pictures show no map (LOCAL_GROUPS: settings, forecast, storage, season, fixanimal,
- * upload, serversettings, howto), so SHOTS_ONLY must name some of those and no others.
+ * Only for the groups whose pictures show no map (LOCAL_GROUPS: settings, forecast, storage, season, gallery,
+ * fixanimal, upload, serversettings, howto), so SHOTS_ONLY must name some of those and no others.
  * No picture shows a folder of this computer: the demo server's throwaway folders read as /photos and /data
  * (guideShotPaths.mjs), and a shot that still shows the work, temporary or home folder stops the run.
  *
@@ -94,7 +96,7 @@ const WIDTH = Number(process.env.SHOTS_WIDTH ?? 720);
 const QUALITY = Number(process.env.SHOTS_QUALITY ?? 70);
 const ONLY = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(',')) : null;
 /** The groups whose pictures show no map: the only ones SHOTS_LOCAL=1 may take. */
-const LOCAL_GROUPS = new Set(['settings', 'forecast', 'storage', 'season', 'fixanimal', 'upload', 'serversettings', 'howto']);
+const LOCAL_GROUPS = new Set(['settings', 'forecast', 'storage', 'season', 'gallery', 'fixanimal', 'upload', 'serversettings', 'howto']);
 const LOCAL = !!process.env.SHOTS_LOCAL;
 /** The Forecast screen's first heading: "When deer are moving" (an older server: "Best sits"). */
 const FORECAST_UP = /^(Best sits|When .+ (is|are) moving)/i;
@@ -309,7 +311,7 @@ async function startForecast(work) {
   const data = join(work, 'fc-drive', 'CheapHunter');
   console.log(`==> Forecast demo server from ${repo} on ${FC_LOCAL}`);
   if (await fetch(`${FC_LOCAL}/api/v1/health`).then(() => true, () => false)) throw new Error(`something already answers on ${FC_LOCAL}: stop it first`);
-  execFileSync(py, [join(repo, 'tools/demo_db.py'), data, '--fake', '--lat', '33.30', '--lon', '-108.45', '--tz', 'America/Denver'], { stdio: 'ignore' });
+  execFileSync(py, [join(repo, 'tools/demo_db.py'), data, '--fake', ...(process.env.SHOTS_PHOTOS ? ['--photos', join(repo, 'tools/screenshots/demo-photos')] : []), '--lat', '33.30', '--lon', '-108.45', '--tz', 'America/Denver'], { stdio: 'ignore' });
   const env = {
     ...process.env, PYTHONPATH: join(repo, 'src'), DATA_DIR: data, MODELS_DIR: join(work, 'fc-models'),
     PHOTO_SOURCE: `local:${join(data, 'photos')}`,
@@ -1165,6 +1167,29 @@ async function main() {
       await settle(1500, 15000);
       await page.evaluate(() => document.activeElement?.blur());
       await shot('forecast-photo-viewer', { wait: 1000 });
+    }
+
+    // ------------------------------------------------------------------------ the Gallery (admin key, the Android app's look)
+    if (want('gallery') && fcServer) {
+      console.log('==> Gallery');
+      await ensurePhoneLook();
+      await open('/forecast');
+      await visible('[data-test="menu-button"]').waitFor({ timeout: 30000 });
+      await openMenu('gallery');
+      await page.waitForURL(/\/forecast\/gallery/);
+      const tiles = visible('[data-test="gallery-tile"]');
+      await page.locator('.tile img.on').nth(8).waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      await shot('forecast-gallery');
+      await tiles.nth(1).click();
+      await visible('[data-test="gallery-large"]').waitFor({ timeout: 30000 });
+      await settle(800, 15000);
+      await shot('forecast-gallery-photo');
+      await visible('[data-test="gallery-close"]').click();
+      await visible('[data-test="gallery-select"]').click();
+      for (const i of [0, 1, 3, 5]) await tiles.nth(i).click();
+      await shot('forecast-gallery-select', { wait: 800 });
+      await visible('[data-test="gallery-cancel"]').click();
     }
 
     // ------------------------------------------------------------------------ Wrong animal? (admin key, demo server)

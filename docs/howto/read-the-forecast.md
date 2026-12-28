@@ -66,8 +66,8 @@ disclaimers: forecast-limits, regs, weather-credit
      without (such as *No location set for West Fork and North ridge*) and says which property the counts below are
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
-7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, **I was at a
-   camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](check-or-change-the-pairing.md)). On a wide screen,
+7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, the
+   **[Gallery](look-through-your-photos-in-the-gallery.md)**, **I was at a camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](check-or-change-the-pairing.md)). On a wide screen,
    such as a computer, they are buttons across the top instead of a menu.
 
 ![Forecast: the menu button at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](../images/forecast.webp)
