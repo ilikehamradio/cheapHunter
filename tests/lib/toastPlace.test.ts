@@ -47,6 +47,13 @@ describe('toastAnchor', () => {
     document.body.append(hidden, page);
     expect(toastAnchor()).toBe(footer);
   });
+  test('a full-screen view over the page (a Gallery photo): above its own bar, not the bars under it', () => {
+    const page = boxed('div', 0, 800, { class: 'ion-page' });
+    page.append(boxed('ion-footer', 600, 800));
+    const bar = boxed('div', 730, 800, { 'data-toast-over': '' });
+    document.body.append(page, bar);
+    expect(toastAnchor()).toBe(bar);
+  });
   test('nothing at the bottom: no anchor (the toast keeps clear of the navigation bar itself)', () => {
     document.body.append(boxed('div', 0, 800, { class: 'ion-page' }));
     expect(toastAnchor()).toBeUndefined();

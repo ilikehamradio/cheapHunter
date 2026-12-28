@@ -20,6 +20,8 @@ import { PhotoUnavailable } from '../lib/serverPhotos';
 const props = defineProps<{ list: GalleryList; thumbs: GalleryThumbs; start: Place; camera: (id: string | null) => string }>();
 const emit = defineEmits<{ close: []; at: [at: Place] }>();
 
+/** Inside the app's own frame, where its short messages are too: over the body they would be behind the photo. */
+const host = document.querySelector<HTMLElement>('ion-app') ?? document.body;
 const box = ref<HTMLElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const at = shallowRef<Place>(props.start);
@@ -225,7 +227,7 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport :to="host">
     <div ref="box" class="gv" role="dialog" aria-modal="true" :aria-label="photo ? `Photo, ${photoTime(photo)}` : 'Photo'" data-test="gallery-viewer">
       <div ref="stage" class="stage" data-test="gallery-stage" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel.prevent="wheel" @contextmenu.prevent>
         <!-- another photo is another element: the last one's picture never shows under this one's name -->
@@ -248,7 +250,7 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
         <span>{{ wrong || lost }}</span>
         <button type="button" class="act" @click="retry">Retry</button>
       </div>
-      <div class="bar low">
+      <div class="bar low" data-toast-over>
         <p class="note" data-test="gallery-note">{{ SHARE_NOTE }}</p>
         <button type="button" class="act" data-test="gallery-save" :disabled="!photo || !!doing" @click="photo && saveOne(photo)">
           <span v-if="doing === 'save'" class="spin" /><MdiIcon v-else name="download" :size="20" />Save

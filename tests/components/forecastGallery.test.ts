@@ -302,6 +302,14 @@ describe('the open photo', () => {
     expect(has('gallery-viewer')).toBe(false);
     expect(tiles()).toHaveLength(6);
   });
+  test('it sits in the app’s frame, so messages show over it', async () => {
+    const frame = document.body.appendChild(document.createElement('ion-app'));
+    await open();
+    await click(tiles()[0]);
+    expect(el('gallery-viewer').parentElement).toBe(frame);
+    await key('Escape');
+    frame.remove();
+  });
   test('zoom by button; another photo starts whole again', async () => {
     await open();
     await click(tiles()[0]);

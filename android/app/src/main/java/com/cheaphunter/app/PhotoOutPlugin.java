@@ -1,6 +1,7 @@
 package com.cheaphunter.app;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
@@ -13,6 +14,8 @@ import android.os.StatFs;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -27,6 +30,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -345,6 +349,44 @@ public class PhotoOutPlugin extends Plugin {
                 if (!whole) to.delete();
             }
         });
+    }
+
+    /**
+     * All of them in one share sheet, as pictures. (The Share plugin sends several files as "any kind", and some apps,
+     * text messages among them, then leave the photos out.)
+     */
+    @PluginMethod
+    public void share(PluginCall call) {
+        ArrayList<Uri> uris = new ArrayList<>();
+        try {
+            for (Object u : call.getArray("uris", new JSArray()).toList()) {
+                File f = new File(Uri.parse(String.valueOf(u)).getPath()).getCanonicalFile();
+                // only the copies made for sharing
+                if (!f.getPath().startsWith(shareDir().getCanonicalPath() + "/") || !f.isFile()) throw new IOException();
+                uris.add(FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f));
+            }
+        } catch (Exception e) {
+            uris.clear();
+        }
+        if (uris.isEmpty()) {
+            call.reject("the copies for sharing are gone. Share them again", "IO");
+            return;
+        }
+        Intent send = new Intent(uris.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND).setType("image/*");
+        if (uris.size() > 1) send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        else send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        // the app picked may read these photos, and nothing else
+        ClipData clip = ClipData.newRawUri("", uris.get(0));
+        for (Uri u : uris.subList(1, uris.size())) clip.addItem(new ClipData.Item(u));
+        send.setClipData(clip);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(call, Intent.createChooser(send, call.getString("title")), "sheetClosed");
+    }
+
+    /** Android doesn't say whether anything was sent. */
+    @ActivityCallback
+    private void sheetClosed(PluginCall call, ActivityResult result) {
+        if (call != null) call.resolve();
     }
 
     /** Ends what's being saved or copied now; a photo half done is removed. */

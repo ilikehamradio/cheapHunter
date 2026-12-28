@@ -186,10 +186,12 @@ export async function choose<T extends string>(
 /**
  * What a toast must sit above on the page showing now: the highest of its bottom bars and panels (the map's toolbar
  * with any card or measure panel over it, and the map credits' ⓘ above that, marked data-toast-anchor; a page's footer
- * buttons). None: undefined, and
+ * buttons). A full-screen view over the page marks its own bar data-toast-over: that one. None: undefined, and
  * the toast keeps clear of the system's navigation bar on its own (the .ch-toast safe area in app.css).
  */
 export function toastAnchor(doc: Document = document): HTMLElement | undefined {
+  const over = doc.querySelector<HTMLElement>('[data-toast-over]');
+  if (over) return over;
   const pages = [...doc.querySelectorAll<HTMLElement>('.ion-page:not(.ion-page-hidden)')].filter((p) => !p.closest('.ion-page-hidden'));
   const scope: ParentNode = pages[pages.length - 1] ?? doc;
   const h = doc.defaultView?.innerHeight ?? 0;

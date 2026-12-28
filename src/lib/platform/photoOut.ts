@@ -5,7 +5,6 @@
  * folder.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { Share } from '@capacitor/share';
 import { assertSafeToSend, HttpError } from './http';
 import { openSystemScreen } from './systemScreen';
 
@@ -15,6 +14,7 @@ type PhotoOutPlugin = {
   space(): Promise<{ free?: number }>;
   save(o: From & { folder?: string }): Promise<{ already?: boolean }>;
   copy(o: From & { batch: string }): Promise<{ uri: string }>;
+  share(o: { uris: string[]; title: string }): Promise<void>;
   stop(): Promise<void>;
   sweep(o: { olderThanMs: number }): Promise<void>;
 };
@@ -63,16 +63,10 @@ export async function copyToShare(from: From, batch: string): Promise<string> {
 
 export const stopCopies = () => PhotoOut.stop().catch(() => {});
 
-/** All of them in one share sheet. */
-export async function shareCopies(uris: string[]): Promise<'shared' | 'canceled'> {
-  const one = uris.length === 1;
-  try {
-    await openSystemScreen('share', () => Share.share({ title: one ? 'Trail-camera photo' : 'Trail-camera photos', dialogTitle: one ? 'Share photo' : `Share ${uris.length} photos`, files: uris }), { label: 'Opening Share…' });
-    return 'shared';
-  } catch (e: any) {
-    if (/cancel/i.test(String(e?.message ?? e))) return 'canceled';
-    throw e;
-  }
+/** All of them in one share sheet. Android doesn't say whether they were sent. */
+export async function shareCopies(uris: string[]): Promise<void> {
+  const title = uris.length === 1 ? 'Share photo' : `Share ${uris.length} photos`;
+  await plain(openSystemScreen('share', () => PhotoOut.share({ uris, title }), { label: 'Opening Share…' }));
 }
 
 /** The app a photo is shared to may read it well after the sheet closes (a message waiting for signal): an hour. */
