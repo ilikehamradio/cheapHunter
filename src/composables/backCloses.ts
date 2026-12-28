@@ -8,6 +8,14 @@ import { onBeforeUnmount, watch, type Ref } from 'vue';
 
 let count = 0;
 
+/**
+ * For a page that's shown again: the entry of something that was open when the page was left (another page opened over it)
+ * is still in the browser's history, with nothing open any more. Passed over, or Back would once do nothing.
+ */
+export function skipLeftover() {
+  if (!Capacitor.isNativePlatform() && window.history.state?.chOver) window.history.back();
+}
+
 export function useBackCloses(open: Ref<boolean>, close: () => void, priority: number) {
   let off: (() => void) | null = null;
   function start() {

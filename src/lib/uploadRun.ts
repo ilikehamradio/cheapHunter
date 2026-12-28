@@ -63,7 +63,7 @@ export async function runClaimed(id: string, name: string, label: string, files:
     // done, failed or stopped: the screen may sleep again, and the run is over (nothing to tell next time)
     if (current()) {
       await markRun(null);
-      void keepScreenOn(false);
+      void keepScreenOn('upload', false);
       ctrl = null;
       Object.assign(uploading, { busy: false, run: null, last: end, ended: uploading.ended + 1 });
     }

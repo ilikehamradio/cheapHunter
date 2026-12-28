@@ -294,16 +294,16 @@ watch(
 let showing = true;
 onIonViewWillLeave(() => {
   showing = false;
-  void keepScreenOn(false);
+  void keepScreenOn('upload', false);
 });
 onIonViewDidEnter(() => {
   showing = true;
-  if (busy.value) void keepScreenOn(true);
+  if (busy.value) void keepScreenOn('upload', true);
 });
 onBeforeUnmount(() => {
   gone = true;
   showing = false;
-  void keepScreenOn(false);
+  void keepScreenOn('upload', false);
   if (!busy.value) last.value = null; // it has been seen
 });
 
@@ -402,7 +402,7 @@ async function upload() {
   fromShare.value = null;
   const skipped = { not_photo: leftOut.value.notPhoto, too_big: leftOut.value.tooBig };
   leftOut.value = { notPhoto: 0, tooBig: 0 };
-  if (showing) void keepScreenOn(true);
+  if (showing) void keepScreenOn('upload', true);
   await runClaimed(id, name, labels.value.get(name) ?? name, files, skipped, storeArg());
 }
 

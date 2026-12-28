@@ -32,7 +32,8 @@ vi.mock('../../src/lib/platform/photoOut', async (orig) => {
     browserShare: async (f: File[]) => (web.files.push(f), web.share),
   };
 });
-vi.mock('../../src/lib/platform/keepAwake', () => ({ keepScreenOn: async () => {} }));
+vi.mock('../../src/lib/platform/keepAwake', () => ({ keepScreenOn: async (who: string, want: boolean) => void awake.push(`${who} ${want ? 'on' : 'off'}`) }));
+const awake = vi.hoisted(() => [] as string[]);
 const api = vi.hoisted(() => ({ get: null as any, zip: null as any, file: null as any }));
 vi.mock('../../src/lib/gallery', async (orig) => ({
   ...(await orig<any>()),
@@ -57,6 +58,7 @@ beforeEach(() => {
   Object.assign(web, { shares: true, share: 'shared', files: [], downloads: [] });
   api.get = async () => new Blob(['picture']);
   closeJob();
+  awake.length = 0;
 });
 
 test('a photo’s name says its time and is its own; one with no date too', () => {
@@ -297,5 +299,28 @@ describe('a Privileged share key', () => {
     expect(shareNote()).toContain('personal use');
     forecastServer.pairing = null;
     expect(shareNote()).toContain('Some states limit sharing');
+  });
+});
+
+describe('the screen stays on only while it works', () => {
+  test('saved, failed, stopped, shared: let go each time', async () => {
+    await savePhotos(many(2));
+    expect([awake[0], awake.at(-1)]).toEqual(['gallery on', 'gallery off']);
+    closeJob();
+    awake.length = 0;
+    phone.save = async () => {
+      throw new PhoneTrouble('no room');
+    };
+    await savePhotos(many(2));
+    expect(awake.at(-1)).toBe('gallery off');
+    closeJob();
+    awake.length = 0;
+    phone.save = async () => (stopJob(), 'saved');
+    await savePhotos(many(3));
+    expect(awake.at(-1)).toBe('gallery off');
+    closeJob();
+    awake.length = 0;
+    await sharePhotos(many(2));
+    expect([awake[0], awake.at(-1)]).toEqual(['gallery on', 'gallery off']);
   });
 });

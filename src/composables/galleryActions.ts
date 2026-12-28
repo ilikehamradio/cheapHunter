@@ -1,6 +1,7 @@
 /** Save and Share as the Gallery's two screens ask for them: the words around lib/galleryOut.ts. */
+import { watch } from 'vue';
 import type { GalleryPhoto } from '../lib/gallery';
-import { canShare, closeJob, job, photosWord, saveClean, savePhotos, sharePhotos, working } from '../lib/galleryOut';
+import { canShare, closeJob, job, photosWord, saveClean, savePhotos, sharePhotos, showing, working } from '../lib/galleryOut';
 import { confirmDialog, presentToast, toast } from './dialogs';
 
 const busy = () => working() && (void toast('Still busy with the photos you picked before. Try again when that’s done.', 3500), true);
@@ -42,7 +43,11 @@ async function sayOne() {
     return void toast(words, 3000);
   }
   const t = await presentToast({ message: words, duration: 8000, buttons: [{ text: 'Retry', role: 'retry' }] });
-  if ((await t.onDidDismiss()).role !== 'retry') return;
+  // about sharing the photo that was open: it goes when that photo does
+  const off = kind === 'share' ? watch(showing, () => void t.dismiss()) : () => {};
+  const { role } = await t.onDidDismiss();
+  off();
+  if (role !== 'retry') return;
   if (kind === 'share') await share(left, undefined, true);
   else await saveOne(left[0]);
 }

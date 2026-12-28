@@ -123,6 +123,9 @@ watch(
     if (admin.value) void load();
   },
 );
+// a new key takes the long form's place, or comes above the list: shown from its top, with its QR code and "shown only now"
+const once = ref<HTMLElement | null>(null);
+watch(created, (k) => k && once.value?.scrollIntoView?.({ block: 'start' }), { flush: 'post' });
 // the key is gone for good once you leave: nothing keeps it
 onUnmounted(() => (created.value = null));
 
@@ -310,7 +313,7 @@ const keySub = (k: ShareKey) =>
 
       <UiCols>
         <UiSection v-if="created && shown" title="Send this key">
-          <div class="pad once">
+          <div ref="once" class="pad once">
             <h3 class="made">{{ createdHeading }}</h3>
             <p class="warn" role="alert">
               <b>This key is shown only now.</b> Once you tap Done or leave this screen, it can't be shown again. Anyone who has it can read what you checked
@@ -387,6 +390,9 @@ const keySub = (k: ShareKey) =>
 }
 .bad {
   color: var(--ch-danger);
+}
+.once {
+  scroll-margin-top: 60px;
 }
 .stack,
 .once {

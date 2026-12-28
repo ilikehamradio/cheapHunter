@@ -256,11 +256,16 @@ test('a lost key: Make a new key asks first, then shows the new key once with Co
 });
 
 test('a new key says plainly it was made, and for whom', async () => {
+  const seen: string[] = [];
+  HTMLElement.prototype.scrollIntoView = function () {
+    seen.push(this.className);
+  };
   const w = await show();
   await w.find('#new-label').setValue('Neighbor');
   await button(w, MAKE)!.trigger('click');
   await flushPromises();
   expect(w.find('h3.made').text()).toBe('Key made for Neighbor');
+  expect(seen).toEqual(['pad once']); // from the bottom of the form, up to the key
 });
 
 test('a share key on the server’s own pages: sign in on this browser, no words about pairing a phone', async () => {
