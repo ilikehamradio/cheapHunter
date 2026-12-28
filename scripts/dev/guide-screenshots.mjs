@@ -1190,11 +1190,27 @@ async function main() {
       await page.locator('.tile img.on').nth(8).waitFor({ timeout: 30000 });
       await settle(1500, 15000);
       await shot('forecast-gallery');
-      await tiles.nth(1).click();
+      await tiles.nth(3).click();
       await visible('[data-test="gallery-large"]').waitFor({ timeout: 30000 });
+      await visible('[data-test="gallery-wrong-animal"]').waitFor({ timeout: 30000 });
       await settle(800, 15000);
       await shot('forecast-gallery-photo');
       await visible('[data-test="gallery-close"]').click();
+      // one animal only, then its first photo with "Wrong animal?" open (nothing is picked in it)
+      await visible('[data-test="gallery-animals"]').selectOption('buck');
+      await visible('[data-test="gallery-animal"]').waitFor({ timeout: 30000 });
+      await page.locator('.tile img.on').nth(5).waitFor({ timeout: 30000 });
+      await settle(1500, 15000);
+      await shot('forecast-gallery-animal');
+      await tiles.nth(1).click();
+      await visible('[data-test="gallery-large"]').waitFor({ timeout: 30000 });
+      await visible('[data-test="gallery-wrong-animal"]').click();
+      await visible('[data-test="fix-choices"]').waitFor({ timeout: 30000 });
+      await shot('forecast-gallery-fix', { wait: 800 });
+      await visible('[data-test="fix-close"]').click();
+      await visible('[data-test="gallery-close"]').click();
+      await visible('[data-test="gallery-every"]').click();
+      await page.locator('.tile img.on').nth(8).waitFor({ timeout: 30000 });
       await visible('[data-test="gallery-select"]').click();
       for (const i of [0, 1, 3, 5]) await tiles.nth(i).click();
       await shot('forecast-gallery-select', { wait: 800 });

@@ -26,6 +26,8 @@ export function useBackCloses(open: Ref<boolean>, close: () => void, priority: n
     }
     const mark = ++count;
     const pop = () => {
+      // something open over this one was closed: this one's entry is the one on top again
+      if (window.history.state?.chOver === mark) return;
       window.removeEventListener('popstate', pop);
       off = null;
       close();

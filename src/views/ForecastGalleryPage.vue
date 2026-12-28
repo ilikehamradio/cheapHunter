@@ -2,13 +2,14 @@
 import { watch } from 'vue';
 import { forecastServer } from '../lib/forecastServer';
 import type { GalleryList as List0, GalleryThumbs as Thumbs0 } from '../lib/gallery';
+import type { GalleryAnimal } from '../lib/galleryAnimals';
 import { closeJob, job, stopJob } from '../lib/galleryOut';
 
 /**
  * What the Gallery had when it was left, in memory only: opened again, it's there at once in the same place, and then
  * brought up to date. For the server and key it came from; another one starts over.
  */
-type Kept = { of: string; list: List0; thumbs: Thumbs0; pick: string; at: { key: string; off: number } | null };
+type Kept = { of: string; list: List0; thumbs: Thumbs0; pick: string; animal: string; animals: GalleryAnimal[] | null; at: { key: string; off: number } | null };
 let kept: Kept | null = null;
 export function forgetGallery() {
   kept?.thumbs.clear();
@@ -31,7 +32,7 @@ watch(
 /**
  * The Gallery: every photo on your server, as a phone's gallery shows them: whole pictures by day, newest first. Tap one
  * to open it (GalleryViewer); hold one, or tap Select, to pick several to save or share (galleryActions). Filter by
- * camera, go to a date. The Season log is something else: visits, one card each, by animal.
+ * camera and by animal, go to a date. The Season log is something else: visits, one card each.
  */
 import { IonRefresher, IonRefresherContent, onIonViewDidEnter, onIonViewWillEnter, onIonViewWillLeave } from '@ionic/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef } from 'vue';
@@ -49,7 +50,8 @@ import { useNav } from '../composables/nav';
 import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import { allLabel, cameraPickGroups } from '../lib/cameraPick';
 import { cachedProperties, explainError, getProperties, isAdmin, isConnectionFailure, loadPairing, refreshRole, type ServerProperty } from '../lib/forecastServer';
-import { dayFor, dayTitle, GalleryList, GalleryNeedsUpdate, GalleryThumbs, getDays, StorageAway, type GalleryPhoto, type Place } from '../lib/gallery';
+import { dayFor, dayTitle, GalleryList, GalleryNeedsUpdate, GalleryThumbs, getDays, NoAnimalFilter, sameFilter, StorageAway, type GalleryPhoto, type Place } from '../lib/gallery';
+import { getAnimals, noneOf } from '../lib/galleryAnimals';
 import { MAX, photosWord, shareNote } from '../lib/galleryOut';
 import { HttpError } from '../lib/platform/http';
 import { sweepCopies } from '../lib/platform/photoOut';
@@ -70,6 +72,12 @@ const start = shallowRef<Kept['at']>(null);
 const grid = ref<InstanceType<typeof GalleryGrid> | null>(null);
 /** The camera filter: "all", "p:<property>" or "c:<camera>" (lib/cameraPick.ts). */
 const pick = ref('all');
+/** The animal filter: a key of `animals`; '': all photos. */
+const animal = ref('');
+/** Its choices with their photos; null: not asked yet, or a server too old for it (no picker). */
+const animals = shallowRef<GalleryAnimal[] | null>(null);
+/** The server has no animal filter: it can't fix an animal from here either. */
+const oldServer = ref(false);
 /** What didn't work, with what's on screen staying. */
 const trouble = ref('');
 const refused = ref(false);
@@ -107,12 +115,32 @@ async function loadCameras() {
   if (got) properties.value = got;
 }
 
+// ---- animals
+
+/** The picked one keeps its name while it has no photos here. */
+const animalWas = ref('');
+const chosen = computed(() => (animal.value ? (animals.value?.find((a) => a.key === animal.value) ?? { key: animal.value, name: animalWas.value, photos: 0 }) : null));
+const animalPicks = computed(() => {
+  const all = animals.value ?? [];
+  return chosen.value && !all.some((a) => a.key === animal.value) ? [...all, chosen.value] : all;
+});
+let askedAnimals = 0;
+async function loadAnimals() {
+  const mine = ++askedAnimals;
+  const got = await getAnimals(camerasFor(pick.value)).catch(() => undefined); // no answer: the ones it had
+  if (mine !== askedAnimals || got === undefined) return;
+  oldServer.value = got === null;
+  animals.value = got;
+}
+
 // ---- the photos
 
 /** Loads asked for; only the last one counts. */
 let asked = 0;
 /** A newer list that waits while a photo is open: its place among the others stays till then. */
 let waiting: GalleryList | null = null;
+/** An animal was corrected: photos may have come and gone in days with the same count. */
+let fixed = false;
 
 function wrong(e: unknown) {
   refused.value = e instanceof HttpError && e.status === 401;
@@ -128,7 +156,7 @@ function wrong(e: unknown) {
 }
 
 const sameDays = (a: GalleryList, b: GalleryList) =>
-  a.cameras.join() === b.cameras.join() && a.days.length === b.days.length && a.days.every((d, i) => d.key === b.days[i].key && d.n === b.days[i].n);
+  sameFilter(a, b) && a.days.length === b.days.length && a.days.every((d, i) => d.key === b.days[i].key && d.n === b.days[i].n);
 
 /** The days again; what's on screen stays, and only what changed is drawn. */
 async function load(): Promise<void> {
@@ -138,21 +166,30 @@ async function load(): Promise<void> {
   try {
     // a property that's gone, or whose cameras aren't known: all of them, and the page says so
     if (pick.value !== 'all' && !camerasFor(pick.value).length) pick.value = 'all';
-    const cams = camerasFor(pick.value);
-    const days = await getDays(cams);
+    const cams = camerasFor(pick.value),
+      which = animal.value,
+      anew = fixed;
+    void loadAnimals();
+    const days = await getDays(cams, which);
     if (mine !== asked) return;
     trouble.value = '';
     refused.value = false;
     thumbs.value ??= new GalleryThumbs(wide.value ? 700 : 350);
     thumbs.value.onTrouble = wrong;
     const old = list.value;
-    const next = new GalleryList(days, cams, old && old.cameras.join() === cams.join() ? old : null);
-    if (old && sameDays(old, next)) grid.value?.resume();
+    const next = new GalleryList(days, cams, old && !anew && old.animal === which && old.cameras.join() === cams.join() ? old : null, undefined, which);
+    if (old && !anew && sameDays(old, next)) (waiting = null), grid.value?.resume();
     else if (opened.value) waiting = next;
-    else list.value = next;
+    else (list.value = next), (fixed = false);
     thumbs.value.resume();
   } catch (e) {
-    if (mine === asked) wrong(e);
+    if (mine !== asked) return;
+    if (e instanceof NoAnimalFilter) {
+      // the server went back to an older version: every photo, and no picker
+      animal.value = '';
+      return load();
+    }
+    wrong(e);
   } finally {
     if (mine === asked) loading.value = false;
   }
@@ -163,19 +200,21 @@ async function refresh(ev: CustomEvent) {
   void (ev.target as HTMLIonRefresherElement | null)?.complete?.();
 }
 
-/** Another camera: its own photos, from the newest. The ones on screen stay until they're here. */
-async function filter(v: string) {
-  if (v === pick.value) return;
-  const before = pick.value;
+/** Another camera or animal: its own photos, from the newest. The ones on screen stay until they're here. */
+async function filter(v: string, a = animal.value) {
+  if (v === pick.value && a === animal.value) return;
+  const before = [pick.value, animal.value, animalWas.value];
+  if (a !== animal.value) animalWas.value = animals.value?.find((x) => x.key === a)?.name ?? '';
   pick.value = v;
+  animal.value = a;
   start.value = null;
   const had = list.value;
   await load();
-  if (pick.value !== v) return;
+  if (pick.value !== v || animal.value !== a) return;
   if (list.value !== had) {
     await nextTick();
     grid.value?.goTop();
-  } else if (trouble.value) pick.value = before; // it didn't come: the choice says what's on screen
+  } else if (trouble.value) [pick.value, animal.value, animalWas.value] = before; // it didn't come: the choice says what's on screen
 }
 
 // ---- go to a date
@@ -282,6 +321,23 @@ async function closed() {
   if (openAt) grid.value?.focus(openAt, true);
   if (waiting) list.value = waiting;
   waiting = null;
+  if (fixed) await sift();
+}
+/** A photo's animal was corrected: the counts now, and the photos when it's closed (it stays open to see). */
+function onFixed() {
+  void loadAnimals();
+  if (!animal.value) return;
+  fixed = true;
+  if (!opened.value) void sift();
+}
+/** The picked animal's photos again, the page staying where it is: one that isn't that animal any more goes. */
+async function sift() {
+  const key = openAt?.key ?? '',
+    i = openAt?.i ?? 0;
+  await load();
+  await nextTick();
+  const n = list.value?.day(key)?.n;
+  if (n && !opened.value && document.activeElement === document.body) grid.value?.focus({ key, i: Math.min(i, n - 1) }, true);
 }
 onBeforeUnmount(() => clearTimeout(follow));
 // the Gallery was taken off this key: its photos leave the memory at once
@@ -309,10 +365,15 @@ onIonViewWillEnter(async () => {
   if (of !== keyOf()) {
     list.value = thumbs.value = null;
     pick.value = 'all';
+    animal.value = '';
+    animals.value = null;
     of = keyOf();
   }
   if (!list.value && kept?.of === of) {
     pick.value = kept.pick;
+    animals.value = kept.animals;
+    animal.value = kept.animal;
+    animalWas.value = kept.animals?.find((a) => a.key === kept!.animal)?.name ?? '';
     start.value = kept.at;
     thumbs.value = kept.thumbs;
     list.value = kept.list;
@@ -328,7 +389,7 @@ onIonViewDidEnter(() => {
   if (!opened.value && !selecting.value) skipLeftover();
 });
 onIonViewWillLeave(() => {
-  if (list.value && thumbs.value && of === keyOf()) kept = { of, list: waiting ?? list.value, thumbs: thumbs.value, pick: pick.value, at: grid.value?.where() ?? null };
+  if (list.value && thumbs.value && of === keyOf()) kept = { of, list: waiting ?? list.value, thumbs: thumbs.value, pick: pick.value, animal: animal.value, animals: animals.value, at: grid.value?.where() ?? null };
   selectOff();
   // the open photo covers every page: another one opened over it (a share from another app) must be seen
   clearTimeout(follow);
@@ -356,7 +417,7 @@ const openServer = () => void window.open(pairing.value!.url, '_blank', 'noopene
         <template v-else>
           <label v-if="cameras.length > 1" class="opt" :class="{ on: pick !== 'all' }">
             <MdiIcon name="cctv" :size="22" />
-            <span v-if="wide" class="words">{{ picking?.label ?? allLabel(groups) }}</span>
+            <span v-if="wide" class="words">{{ picking?.label ?? allLabel(groups) }}</span><small v-else>Cameras</small>
             <select aria-label="Cameras" data-test="gallery-cameras" :value="pick" @change="filter(($event.target as HTMLSelectElement).value)">
               <option value="all">{{ allLabel(groups) }}</option>
               <template v-for="g in groups" :key="g.label ?? ''">
@@ -367,8 +428,16 @@ const openServer = () => void window.open(pairing.value!.url, '_blank', 'noopene
               </template>
             </select>
           </label>
+          <label v-if="animalPicks.length > 1 || animal" class="opt" :class="{ on: animal }">
+            <MdiIcon name="paw" :size="22" />
+            <span v-if="wide" class="words">{{ chosen?.name ?? 'All photos' }}</span><small v-else>Animals</small>
+            <select aria-label="Animals" data-test="gallery-animals" :value="animal" @change="filter(pick, ($event.target as HTMLSelectElement).value)">
+              <option value="">All photos</option>
+              <option v-for="a in animalPicks" :key="a.key" :value="a.key">{{ a.name }} ({{ a.photos.toLocaleString('en-US') }})</option>
+            </select>
+          </label>
           <span v-if="dated.length" class="dates">
-            <button type="button" class="opt" aria-label="Go to a date" data-test="gallery-date" @click="openDate"><MdiIcon name="calendar-month-outline" :size="22" /><span v-if="wide">Go to date</span></button>
+            <button type="button" class="opt" aria-label="Go to a date" data-test="gallery-date" @click="openDate"><MdiIcon name="calendar-month-outline" :size="22" /><span v-if="wide">Go to date</span><small v-else>Date</small></button>
             <!-- the device's picker opens from this; the button is what's tapped -->
             <input ref="dateBox" type="date" tabindex="-1" aria-hidden="true" data-test="gallery-date-box" :min="dated[dated.length - 1].key" :max="dated[0].key" @change="goDate(($event.target as HTMLInputElement).value)" />
           </span>
@@ -394,9 +463,13 @@ const openServer = () => void window.open(pairing.value!.url, '_blank', 'noopene
       <!-- the notice a key that isn't the owner's must read goes here, above everything (lib/shareAccess.ts photoNotice) -->
       <p v-if="notice" class="notice" data-test="gallery-notice">{{ notice }}</p>
       <p v-if="count" class="status" data-test="gallery-count">
-        <span>{{ photosWord(count) }}<template v-if="picking"> · {{ picking.label }}</template></span>
+        <span>{{ photosWord(count) }}<template v-if="chosen"> · <b data-test="gallery-animal">{{ chosen.name }}</b></template><template v-if="picking"> · {{ picking.label }}</template></span>
+        <button v-if="animal" type="button" class="link" data-test="gallery-every" @click="filter(pick, '')">Show all photos</button>
         <button v-if="pick !== 'all'" type="button" class="link" data-test="gallery-all" @click="filter('all')">Show all cameras</button>
       </p>
+      <UiEmpty v-else-if="chosen" icon="paw" :title="noneOf(chosen)" :body="`Nothing from ${picking?.label ?? 'your cameras'} yet.`" data-test="gallery-no-animal">
+        <UiButton title="Show all photos" data-test="gallery-every" @click="filter(pick, '')" />
+      </UiEmpty>
       <UiEmpty v-else-if="pick !== 'all'" icon="cctv" title="No photos from here" :body="`Nothing from ${picking?.label ?? 'this camera'} yet.`" data-test="gallery-no-match">
         <UiButton title="Show all cameras" @click="filter('all')" />
       </UiEmpty>
@@ -442,7 +515,7 @@ const openServer = () => void window.open(pairing.value!.url, '_blank', 'noopene
       </div>
     </template>
     <template #overlay>
-      <GalleryViewer v-if="opened && list" :list="list" :thumbs="thumbs!" :start="opened" :camera="cameraName" @at="onAt" @close="closed" />
+      <GalleryViewer v-if="opened && list" :list="list" :thumbs="thumbs!" :start="opened" :camera="cameraName" :animals="!oldServer" :fixed="onFixed" @at="onAt" @close="closed" />
     </template>
   </AppPage>
 </template>
@@ -473,6 +546,29 @@ const openServer = () => void window.open(pairing.value!.url, '_blank', 'noopene
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+}
+/* on a phone an icon has its word under it, close together: the title needs its room too */
+.opts:not(.wide) {
+  gap: 0;
+}
+.opts:not(.wide) .opt {
+  min-width: 44px;
+  padding: 0 4px;
+}
+.opts:not(.wide) .opt:has(small) {
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 2px;
+}
+.opt small {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+@media (max-width: 359px) {
+  .opt small {
+    display: none;
+  }
 }
 .wide .opt {
   padding: 0 12px;

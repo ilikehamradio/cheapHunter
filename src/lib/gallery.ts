@@ -3,6 +3,7 @@
  * day, newest first. The admin access key, or a Privileged share key its owner gave the Gallery (shareAccess.ts): any other
  * key is refused before anything is sent, and the server refuses it too. A share key gets clean copies only.
  *
+ *   (both lists: camera=, and animal= on a server that has it: lib/galleryAnimals.ts)
  *   GET /api/v1/gallery/days                 how many photos each day has (and how many have no date)
  *   GET /api/v1/gallery?until=|cursor=       a page of them: id, time, camera, size
  *   GET /api/v1/gallery/{id}/thumb | full    the whole picture, small or for the screen
@@ -40,6 +41,9 @@ export class GalleryNeedsUpdate extends Error {
   }
 }
 
+/** A server that doesn't know the animal filter answers with every photo: that's never shown as the picked animal's. */
+export class NoAnimalFilter extends Error {}
+
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
 
@@ -61,7 +65,11 @@ export function normalizePage(raw: any): GalleryPage {
   return { photos, next: typeof raw?.next === 'string' && raw.next ? raw.next : null };
 }
 
-const camQuery = (cameras: string[]) => cameras.map((c) => `camera=${encodeURIComponent(c)}`);
+const filters = (cameras: string[], animal: string) => [...cameras.map((c) => `camera=${encodeURIComponent(c)}`), ...(animal ? [`animal=${encodeURIComponent(animal)}`] : [])];
+function filtered(raw: any, animal: string) {
+  if (animal && raw?.animal !== animal) throw new NoAnimalFilter();
+  return raw;
+}
 
 async function ask(path: string, query: string[]): Promise<any> {
   const r = await galleryRequest(path);
@@ -73,10 +81,18 @@ async function ask(path: string, query: string[]): Promise<any> {
   }
 }
 
-export const getDays = async (cameras: string[] = []): Promise<GalleryDays> => normalizeDays(await ask('/days', camQuery(cameras)));
+export async function getDays(cameras: string[] = [], animal = ''): Promise<GalleryDays> {
+  try {
+    return normalizeDays(filtered(await ask('/days', filters(cameras, animal)), animal));
+  } catch (e) {
+    // an animal no photo has any more (the last one was corrected)
+    if (animal && e instanceof HttpError && e.status === 422) return { days: [], undated: 0 };
+    throw e;
+  }
+}
 
-export const getPage = async (from: { until: string } | { cursor: string }, cameras: string[] = []): Promise<GalleryPage> =>
-  normalizePage(await ask('', [`limit=${PAGE}`, 'until' in from ? `until=${from.until}` : `cursor=${encodeURIComponent(from.cursor)}`, ...camQuery(cameras)]));
+export const getPage = async (from: { until: string } | { cursor: string }, cameras: string[] = [], animal = ''): Promise<GalleryPage> =>
+  normalizePage(filtered(await ask('', [`limit=${PAGE}`, 'until' in from ? `until=${from.until}` : `cursor=${encodeURIComponent(from.cursor)}`, ...filters(cameras, animal)]), animal));
 
 /** The photo's storage doesn't answer now (it's off, or its disk is unplugged); it may again later. */
 export class StorageAway extends PhotoUnavailable {
@@ -139,6 +155,8 @@ export class GalleryList {
     readonly cameras: string[] = [],
     old?: GalleryList | null,
     private page: typeof getPage = getPage,
+    /** The picked animal's key; '': all photos. */
+    readonly animal = '',
   ) {
     const add = (key: string, n: number) => {
       // the same count as before: its photos are still right (a new photo makes it another count)
@@ -205,7 +223,7 @@ export class GalleryList {
     if (had) return had;
     const p = (async () => {
       const cursor = day.photos.length ? day.next : null;
-      this.take(day, await this.page(cursor ? { cursor } : { until: day.key || BEFORE_ALL }, this.cameras), !!cursor);
+      this.take(day, await this.page(cursor ? { cursor } : { until: day.key || BEFORE_ALL }, this.cameras, this.animal), !!cursor);
     })().finally(() => this.busy.delete(day));
     this.busy.set(day, p);
     return p;
@@ -249,6 +267,9 @@ export class GalleryList {
     d.n = d.photos.length;
   }
 }
+
+/** The same cameras and animal: the photos in one are the photos in the other, but for what came or went. */
+export const sameFilter = (a: GalleryList, b: GalleryList) => a.animal === b.animal && a.cameras.join() === b.cameras.join();
 
 // ---------------------------------------------------------------- the layout
 

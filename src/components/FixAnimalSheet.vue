@@ -30,8 +30,10 @@ const props = withDefaults(
     kinds?: string[] | null;
     /** The photo on a visit's card: "Only this photo" fixes just that one. */
     photo?: number | null;
+    /** Opens on "Only this photo" (with `photo`): the Gallery's open photo, where the visit isn't what's looked at. */
+    onlyFirst?: boolean;
   }>(),
-  { from: null, was: '', most: 1, what: 'This photo', dark: false, kinds: null, photo: null },
+  { from: null, was: '', most: 1, what: 'This photo', dark: false, kinds: null, photo: null, onlyFirst: false },
 );
 const emit = defineEmits<{ close: []; pick: [p: FixPick] }>();
 
@@ -43,7 +45,7 @@ const count = ref(Math.max(1, props.most || 1));
 const kind = ref<string | null>(null);
 const several = computed(() => (props.kinds && props.kinds.length > 1 ? props.kinds : null));
 const nameOf = (k: string) => choices.value?.find((c) => c.label === k)?.name ?? k.charAt(0).toUpperCase() + k.slice(1);
-const only = ref(false);
+const only = ref(props.onlyFirst && props.photo != null);
 /** What a fix would change (null: the server can't say). */
 const look = ref<FixLook | null>(null);
 const looking = ref(true);

@@ -5,12 +5,19 @@
  *
  * The next and previous photo: swipe, the arrows beside the photo, or the arrow keys. Zoom: pinch, double-tap, the mouse
  * wheel, + and -, or the button; then drag to look around. ✕, Back or Escape closes it.
+ *
+ * For the owner it says what the photo counts as, with "Wrong animal?" (galleryFix.ts): its picker opens beside the photo,
+ * or under it on a phone, and Back or Escape closes that first.
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import FixAnimalSheet from './FixAnimalSheet.vue';
+import SameOfferPanel from './SameOffer.vue';
 import MdiIcon from './ui/MdiIcon.vue';
+import { Capacitor } from '@capacitor/core';
 import { useBackCloses } from '../composables/backCloses';
 import { useDialogFocus } from '../composables/dialogFocus';
 import { saveOne, share } from '../composables/galleryActions';
+import { useGalleryFix } from '../composables/galleryFix';
 import { explainError, isConnectionFailure } from '../lib/forecastServer';
 import { getPhoto, photoTime, type GalleryList, type GalleryThumbs, type Place } from '../lib/gallery';
 import { job, shareNote, shareReady, showPhoto } from '../lib/galleryOut';
@@ -18,7 +25,7 @@ import { clampPan, zoomAround } from '../lib/imageZoom.js';
 import { PhotoUnavailable } from '../lib/serverPhotos';
 import { canSavePhotos } from '../lib/shareAccess';
 
-const props = defineProps<{ list: GalleryList; thumbs: GalleryThumbs; start: Place; camera: (id: string | null) => string }>();
+const props = defineProps<{ list: GalleryList; thumbs: GalleryThumbs; start: Place; camera: (id: string | null) => string; /** The server says what a photo counts as. */ animals?: boolean; /** An animal was corrected (also when this has closed by then). */ fixed?: () => void }>();
 const emit = defineEmits<{ close: []; at: [at: Place] }>();
 
 /** Inside the app's own frame, where its short messages are too: over the body they would be behind the photo. */
@@ -29,6 +36,8 @@ const at = shallowRef<Place>(props.start);
 const photo = computed(() => (props.list.rev.value, props.list.photo(at.value)));
 const prev = computed(() => (props.list.rev.value, props.list.step(at.value, -1)));
 const next = computed(() => (props.list.rev.value, props.list.step(at.value, 1)));
+const fix = useGalleryFix(photo, () => !!props.animals, () => props.fixed?.());
+const { words, ask, busy, failed, fixing, offer, sheet, panel } = fix;
 
 // ---- the pictures, in memory only: this one and the two beside it
 
@@ -191,7 +200,10 @@ function wheel(e: WheelEvent) {
 function key(e: KeyboardEvent) {
   // a question over the photo (No share sheet here) has the keys
   if (document.querySelector('ion-alert:not(.overlay-hidden)')) return;
-  if (e.key === 'ArrowRight') step(1);
+  // the picker's own keys (its buttons, How many at once)
+  if (panel.value && e.key !== 'Escape') return;
+  if (panel.value) fix.closePanel();
+  else if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === 'Escape') close();
   else if (e.key === '+' || e.key === '=') middle(z.s * 1.5);
@@ -205,6 +217,12 @@ function key(e: KeyboardEvent) {
 const open = ref(true);
 function close() {
   if (!open.value) return;
+  if (panel.value && !Capacitor.isNativePlatform()) {
+    // in a browser the picker's step in the history goes first
+    window.addEventListener('popstate', close, { once: true });
+    return fix.closePanel();
+  }
+  window.removeEventListener('popstate', close);
   open.value = false;
   emit('close');
 }
@@ -220,6 +238,13 @@ onBeforeUnmount(() => {
   for (const id of [...fulls.keys()]) drop(id);
 });
 useBackCloses(open, close, 200);
+useBackCloses(panel, fix.closePanel, 210);
+// the photo has another place beside or over the picker: whole again there, and the keyboard goes along
+watch(panel, async (on) => {
+  reset();
+  await nextTick();
+  box.value?.querySelector<HTMLElement>(on ? '.fixwrap button' : '[data-test="gallery-wrong-animal"]')?.focus({ preventScroll: true });
+});
 useDialogFocus(box, { trap: true, first: () => box.value?.querySelector<HTMLElement>('[data-test="gallery-close"]') });
 
 /** A key that may only look: no Save, no Share. */
@@ -234,7 +259,7 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
 
 <template>
   <Teleport :to="host">
-    <div ref="box" class="gv" role="dialog" aria-modal="true" :aria-label="photo ? `Photo, ${photoTime(photo)}` : 'Photo'" data-test="gallery-viewer">
+    <div ref="box" class="gv" :class="{ own: fix.can.value, panel }" role="dialog" aria-modal="true" :aria-label="photo ? `Photo, ${photoTime(photo)}` : 'Photo'" data-test="gallery-viewer">
       <div ref="stage" class="stage" data-test="gallery-stage" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel.prevent="wheel" @contextmenu.prevent>
         <!-- another photo is another element: the last one's picture never shows under this one's name -->
         <div v-if="photo" :key="photo.id" class="hold" data-test="gallery-photo" :style="{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})` }">
@@ -250,13 +275,19 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
         </div>
         <button type="button" class="round" aria-label="Close" data-test="gallery-close" @click="close"><MdiIcon name="close" :size="26" /></button>
       </div>
-      <button v-if="prev" type="button" class="round side prev" aria-label="Previous photo" data-test="gallery-prev" @click="step(-1)"><MdiIcon name="chevron-left" :size="30" /></button>
-      <button v-if="next" type="button" class="round side next" aria-label="Next photo" data-test="gallery-next" @click="step(1)"><MdiIcon name="chevron-right" :size="30" /></button>
+      <button v-if="prev && !panel" type="button" class="round side prev" aria-label="Previous photo" data-test="gallery-prev" @click="step(-1)"><MdiIcon name="chevron-left" :size="30" /></button>
+      <button v-if="next && !panel" type="button" class="round side next" aria-label="Next photo" data-test="gallery-next" @click="step(1)"><MdiIcon name="chevron-right" :size="30" /></button>
       <div v-if="wrong || lost" class="wrong" role="alert" data-test="gallery-wrong">
         <span>{{ wrong || lost }}</span>
         <button type="button" class="act" @click="retry">Retry</button>
       </div>
       <div class="bar low" data-toast-over>
+        <div v-if="fix.can.value" class="what">
+          <p v-if="failed" class="failed" role="alert" data-test="gallery-fix-failed">{{ failed.text }}</p>
+          <span v-else role="status" data-test="gallery-words"><span v-if="busy" class="spin small" />{{ words }}</span>
+          <button v-if="failed" type="button" class="act" data-test="gallery-fix-again" @click="failed.retry()">Try again</button>
+          <button v-else-if="ask" type="button" class="act" :aria-expanded="fixing" :disabled="busy" data-test="gallery-wrong-animal" @click="fix.open()">{{ ask }}</button>
+        </div>
         <p v-if="canSave" class="note" data-test="gallery-note">{{ shareNote() }}</p>
         <button v-if="canSave" type="button" class="act" data-test="gallery-save" :disabled="!photo || !!doing" @click="photo && saveOne(photo)">
           <span v-if="doing === 'save'" class="spin" /><MdiIcon v-else name="download" :size="20" />Save
@@ -267,6 +298,23 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
         <button type="button" class="act" data-test="gallery-zoom" :aria-pressed="zoomed" @click="middle(zoomed ? 1 : 2.5)">
           <MdiIcon v-if="zoomed" name="magnify-minus-outline" :size="20" /><MdiIcon v-else name="magnify-plus-outline" :size="20" />Zoom
         </button>
+      </div>
+      <div v-if="panel" class="fixwrap" data-test="gallery-fix">
+        <SameOfferPanel v-if="offer" :offer="offer" @close="fix.closePanel()" @clear="fix.clear" />
+        <FixAnimalSheet
+          v-else-if="sheet"
+          :key="photo?.id"
+          :target="sheet.target"
+          :photo="sheet.photo"
+          :only-first="sheet.only"
+          :from="sheet.from"
+          :was="sheet.was"
+          :most="sheet.most"
+          :kinds="sheet.kinds"
+          what="This photo"
+          @close="fix.closePanel()"
+          @pick="fix.pick($event)"
+        />
       </div>
     </div>
   </Teleport>
@@ -290,6 +338,91 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
   inset: var(--top) 0 var(--low);
   overflow: hidden;
   touch-action: none;
+}
+.gv.own {
+  --low: calc(env(safe-area-inset-bottom, 0px) + 164px);
+}
+/* what it counts as, with "Wrong animal?": its line is there from the start, so the photo never jumps */
+.what {
+  order: -1;
+  flex-basis: 100%;
+  min-height: 48px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.what > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.what > :first-child:empty {
+  display: none;
+}
+.what .act {
+  flex: none;
+}
+.failed {
+  margin: 0;
+  color: #ffb4a8;
+}
+.spin.small {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+/* the picker: under the photo on a phone, beside it on a wide screen */
+.fixwrap {
+  position: absolute;
+  inset: 42% 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
+  background: #000;
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* Close stays in sight however far the animals are scrolled */
+.fixwrap :deep(.fix > .head) {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin: -12px -12px 0;
+  padding: 12px 12px 8px;
+  border-radius: 12px;
+  background: var(--ch-card);
+}
+.panel .stage {
+  bottom: 58%;
+}
+.panel .bar.low {
+  visibility: hidden;
+}
+@media (min-width: 760px) {
+  .gv.own {
+    --low: calc(env(safe-area-inset-bottom, 0px) + 108px);
+  }
+  .what {
+    flex-basis: auto;
+    margin-right: 18px;
+  }
+  .fixwrap {
+    inset: var(--top) 0 0 auto;
+    width: 420px;
+  }
+  .panel .stage {
+    right: 420px;
+    bottom: var(--low);
+  }
+  .panel .bar.low {
+    right: 420px;
+    visibility: visible;
+  }
 }
 .hold {
   position: absolute;
@@ -430,13 +563,41 @@ const doShare = () => (ready.value ? void shareReady() : photo.value && void sha
     transform: rotate(360deg);
   }
 }
+@media (max-width: 359px) {
+  .bar.low {
+    padding-inline: 6px;
+    column-gap: 6px;
+  }
+  .act {
+    padding: 0 10px;
+    gap: 6px;
+  }
+}
 /* a phone on its side: the photo has the whole height, the bars lie over its edges */
 @media (max-height: 480px) {
-  .gv {
+  .gv,
+  .gv.own {
     --low: calc(env(safe-area-inset-bottom, 0px) + 56px);
   }
   .stage {
     inset: 0;
+  }
+  .what {
+    flex-basis: auto;
+    padding: 0 4px 0 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.72);
+  }
+  .fixwrap {
+    inset: 0 0 0 auto;
+    width: 52%;
+    padding-top: var(--top);
+  }
+  .panel .stage {
+    inset: 0 52% 0 0;
+  }
+  .panel .bar.low {
+    visibility: hidden;
   }
   .bar {
     background: none;

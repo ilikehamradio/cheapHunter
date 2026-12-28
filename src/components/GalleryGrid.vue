@@ -9,7 +9,7 @@
  * keyboard: Tab, Enter, Space, the arrow keys, Home and End.
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue';
-import { dayAt, dayTitle, HEAD, layout, slices, type GalleryList, type GalleryThumbs, type GalleryPhoto, type Grid, type Place } from '../lib/gallery';
+import { dayAt, dayTitle, HEAD, layout, sameFilter, slices, type GalleryList, type GalleryThumbs, type GalleryPhoto, type Grid, type Place } from '../lib/gallery';
 import { fmtClock } from '../lib/serverPhotos';
 
 const props = defineProps<{
@@ -503,8 +503,8 @@ stops.push(
   watch(() => [props.list, props.list.rev.value] as const, ([l], [was]) => {
     if (l !== was) {
       failed = false;
-      // the same cameras again: what's on screen stays, and only what changed is drawn
-      if (l.cameras.join() !== was.cameras.join()) (focused = null), boxes.forEach((b) => dropBox(b));
+      // the same cameras and animal again: what's on screen stays, and only what changed is drawn
+      if (!sameFilter(l, was)) (focused = null), boxes.forEach((b) => dropBox(b));
     }
     const tall = layout(props.list.days, grid.width).height;
     if (l !== was || tall !== grid.height || lastDays.length !== l.days.length) relayout();

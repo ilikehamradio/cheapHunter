@@ -117,7 +117,7 @@ and [Move around the map](#move-around-the-map).
   - [See the last 14 days, or any range of days](#see-the-last-14-days-or-any-range-of-days)
   - [Look back through the season log](#look-back-through-the-season-log)
   - [Fix a wrong animal](#fix-a-wrong-animal)
-  - [Gallery: look through, save and share your trail-camera photos](#gallery-look-through-save-and-share-your-trail-camera-photos)
+  - [Gallery: look through, filter, save and share your trail-camera photos](#gallery-look-through-filter-save-and-share-your-trail-camera-photos)
   - [See the forecast with no signal or when the server is down](#see-the-forecast-with-no-signal-or-when-the-server-is-down)
   - [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)
 - **[Your forecast server](#your-forecast-server)**
@@ -2209,7 +2209,8 @@ shared, and you can't change or break anything.
 
 1. Tap the menu (**☰**) at the top right, then **Gallery**. The newest day is at the top.
 2. Tap a photo to see it large. Swipe for the next one.
-3. To go to a day, tap the calendar at the top right.
+3. To see one animal only, tap **Animals** (the paw) at the top right and pick it. **Show all photos** goes back.
+4. To go to a day, tap **Date** at the top right.
 
 ![The Gallery with a property owner's key: the short notice about personal use and state laws at the top, then the photos by day](images/forecast-owner-gallery.webp)
 
@@ -2337,7 +2338,7 @@ http. See the server's
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
 7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, the
-   **[Gallery](#gallery-look-through-save-and-share-your-trail-camera-photos)**, **I was at a camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
+   **[Gallery](#gallery-look-through-filter-save-and-share-your-trail-camera-photos)**, **I was at a camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
    such as a computer, they are buttons across the top instead of a menu.
 
 ![Forecast: the menu button at the top right, the Cameras and Animal drop-downs, When deer are moving, with the morning and evening counts, and Deer times, last 14 days, a chart of every visit](images/forecast.webp)
@@ -2467,7 +2468,7 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 - **Web app:** the cards are text, with the note "Photos show in the Android app, not in the web app." On an iPhone,
   open your server's web page in Safari to see them.
 - Photos are shown while the screen is open, never saved on the phone, and have no save or share button. To save or
-  share your own, open the [Gallery](#gallery-look-through-save-and-share-your-trail-camera-photos).
+  share your own, open the [Gallery](#gallery-look-through-filter-save-and-share-your-trail-camera-photos).
 - A share key sees the season log only if the owner allowed activity, only its own cameras, and photos only if the
   owner turned photo sharing on. Photos where the server spotted a person or a vehicle are
   left out, unless the owner turned those on for a [Privileged key](#give-the-propertys-owner-a-privileged-key).
@@ -2488,11 +2489,12 @@ The forecast's weather is "Weather data by Open-Meteo.com" (CC BY 4.0), fetched 
 You need your server's admin access key; a share key can't fix animals.
 
 1. Find the visit: on a [Season log](#look-back-through-the-season-log) day card, in its
-   [Last 14 days or another range](#see-the-last-14-days-or-any-range-of-days), or on a photo opened full size.
+   [Last 14 days or another range](#see-the-last-14-days-or-any-range-of-days), on a photo opened full size, or on one open in the
+   [Gallery](#gallery-look-through-filter-save-and-share-your-trail-camera-photos).
 2. Tap **Wrong animal?** at the bottom of its card. A picker opens right there on the screen, not as a pop-up.
 3. Read the line on top: it says whether the fix changes **this photo only** or **the whole visit** (and how many
    photos), and which other animals in it stay as they are. For just the photo on the card, tap **Only this photo**.
-   On a photo opened full size, it's always that one photo.
+   On a photo opened full size, it's always that one photo. In the Gallery it's that photo too, unless you tap **The whole visit**.
 4. Tap what it really is. **Not an animal** (a stump, a salt block, a branch) is the wide button on top, then the usual
    animals: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Turkey**, **Raccoon**, **Coyote** and a
    few more. **More animals** opens the rest right there, with **Something else**, **Person** and **Vehicle**. The one
@@ -2541,28 +2543,38 @@ You need your server's admin access key; a share key can't fix animals.
 
 [Back to contents](#contents)
 
-### Gallery: look through, save and share your trail-camera photos
+### Gallery: look through, filter, save and share your trail-camera photos
 
-*On the forecast, tap the menu (☰), then Gallery. Every photo on your server, by day, newest first. Tap one to see it large; tap Select to pick up to 50, then Save or Share. Admin access key, or a Privileged key its owner gave the Gallery.*
+*On the forecast, tap the menu (☰), then Gallery. Every photo on your server, by day, newest first. Tap Animals to see only bucks, or another animal. Tap one to see it large; tap Select to pick up to 50, then Save or Share. Admin access key, or a Privileged key its owner gave the Gallery.*
 
 For the admin access key, or a [Privileged key](#give-the-propertys-owner-a-privileged-key) its owner gave the Gallery. It shows
-every photo your server has checked, the whole picture, as your phone's own gallery does. It's apart from the [season log](#look-back-through-the-season-log), which shows visits, one animal at a time.
+every photo your server has checked, the whole picture, as your phone's own gallery does. It's apart from the [season log](#look-back-through-the-season-log), which shows visits.
 
 1. On the forecast, tap the menu (**☰**) at the top right, then **Gallery**. The newest day is at the top. Scroll down
    for older ones. Photos with no date are at the very end, under **No date**.
-2. To see one camera or property only, tap the camera at the top right and pick it. **Show all cameras** goes back.
-3. To go to a date, tap the calendar at the top right and pick it. If there are no photos on that day, it opens the
+2. To see one camera or property only, tap **Cameras** at the top right and pick it. **Show all cameras** goes back.
+3. To see one animal only, tap **Animals** (the paw) and pick **Buck**, **Doe**, **All deer** or another one your
+   cameras have seen. The number beside it is how many photos it has. **No animal** shows the empty ones. The line on top says
+   what you're looking at, and **Show all photos** goes back. It works together with the camera you picked.
+4. To go to a date, tap **Date** at the top right and pick it. If there are no photos on that day, it opens the
    nearest day before it that has some, and says so.
-4. Tap a photo to see it large, with its camera and time. Swipe, or tap **‹** or **›**, for the next one. To zoom,
+5. Tap a photo to see it large, with its camera and time. Swipe, or tap **‹** or **›**, for the next one. To zoom,
    pinch, double-tap or tap **Zoom**, then drag to look around. **✕** or Back closes it, and you're where you were.
-5. To keep or send the photo that's open, tap **Save** or **Share** under it.
-6. For several at once, tap **Select** (or touch and hold a photo), then tap each one you want. The circle by a day's
+6. Under the open photo it says what the server takes it for, like **Probably buck**. Not right? Tap **Wrong animal?** and
+   tap what it really is ([more about it](#fix-a-wrong-animal)). It changes only this photo, unless you tap **The whole
+   visit** first.
+7. To keep or send the photo that's open, tap **Save** or **Share** under it.
+8. For several at once, tap **Select** (or touch and hold a photo), then tap each one you want. The circle by a day's
    name picks that whole day. The top says how many are picked: **50** is the most at once. Then tap **Save** or
    **Share**. **Cancel** or Back stops picking.
 
-![Gallery: photos by day, newest first, with the camera, the calendar and Select at the top right](images/forecast-gallery.webp)
+![Gallery: photos by day, newest first, with Cameras, Animals, Date and Select at the top right](images/forecast-gallery.webp)
 
-![One photo open: its camera and time at the top, an arrow on each side, and Save, Share and Zoom under it, with the line about state rules](images/forecast-gallery-photo.webp)
+![Only the bucks: Animals is picked at the top right, and the line under it says how many photos, Buck, and Show all photos](images/forecast-gallery-animal.webp)
+
+![One photo open: its camera and time at the top, an arrow on each side, and under it what the server takes it for with Wrong animal?, then Save, Share and Zoom, with the line about state rules](images/forecast-gallery-photo.webp)
+
+![Wrong animal? open under a photo: What is it really?, with Not an animal, Buck (now), Doe and more animals, and Close](images/forecast-gallery-fix.webp)
 
 ![Picking photos: 4 selected at the top, a check on each picked photo, and Save and Share at the bottom](images/forecast-gallery-select.webp)
 
@@ -2572,6 +2584,12 @@ every photo your server has checked, the whole picture, as your phone's own gall
   phone's own photos. A photo you saved before isn't saved twice. On Android 9 and older, you pick the folder.
 - **Share** makes copies without the GPS position and other hidden details, and opens your phone's share sheet with all
   of them. What the camera printed on the picture stays. The copies are removed from the app after about an hour.
+- **The filter counts what the season log counts:** your own fixes win over the server's guess, and a photo with two
+  animals is under both. **People or vehicles** is there for the admin access key only.
+- A photo you fixed stays open so you can see it. If it isn't the animal you're looking at any more, it's gone from the
+  list once you close it.
+- **Wrong animal?** is there for the admin access key only, and only on photos where the server found something. On one it
+  found nothing in, it says **No animal found**, with no button.
 - With a **Privileged** key you see the photos of the places it was made for, under a short notice about personal use and
   state laws. **Save** and **Share** are there only if the owner checked them, and both make copies without hidden details.
   The property's owner has [a guide of their own](#own-the-property-see-its-trail-cameras-with-the-key-you-were-given).
@@ -2580,10 +2598,11 @@ every photo your server has checked, the whole picture, as your phone's own gall
   done it says what was saved. If one couldn't be read, or the signal went, **Retry** does only the ones that are left.
 - Not enough room on your phone? It says so before it starts.
 - **Can't be opened** on a photo means its file is gone from your photo storage, or damaged. Pull down to look again.
-- Nothing here changes or deletes a photo on your server.
+- Nothing here deletes or changes a photo file on your server. **Wrong animal?** only changes what it counts as.
 - On your server's own web page, on a computer or an iPhone, **Gallery** is in the menu too. **Save** there sends the
   photos to your browser's downloads, as one zip file when there are more than 10. With a mouse, hold Shift to pick
   everything from the last one to the one you click.
+- No **Animals** at the top? Your server needs an update for it.
 - The web app doesn't show photos: open your server's own page for that.
 
 > **Good to know**

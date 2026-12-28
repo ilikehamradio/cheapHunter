@@ -1,7 +1,7 @@
 ---
 title: Fix a wrong animal
 summary: In the Season log (a day, Last 14 days or another range), tap Wrong animal? under a visit's photo, then tap what it really is; the card changes at once and your server learns from it. Picked the wrong one? Tap Wrong animal? again.
-keywords: wrong animal, fix, correct, relabel, mislabeled, raccoon, doe, buck, no animal, not an animal, person, undo, change again, learn, season log, last 14 days, recent activity
+keywords: wrong animal, gallery, fix, correct, relabel, mislabeled, raccoon, doe, buck, no animal, not an animal, person, undo, change again, learn, season log, last 14 days, recent activity
 synonyms: it says raccoon but it's a deer, those deer aren't raccoons, wrong label, change the animal, fix the ai, correct the model, teach it, nothing in the photo
 section: Forecast
 order: 75
@@ -11,11 +11,12 @@ disclaimers: photos-sharing
 You need your server's admin access key; a share key can't fix animals.
 
 1. Find the visit: on a [Season log](view-the-season-log.md) day card, in its
-   [Last 14 days or another range](see-recent-activity.md), or on a photo opened full size.
+   [Last 14 days or another range](see-recent-activity.md), on a photo opened full size, or on one open in the
+   [Gallery](look-through-your-photos-in-the-gallery.md).
 2. Tap **Wrong animal?** at the bottom of its card. A picker opens right there on the screen, not as a pop-up.
 3. Read the line on top: it says whether the fix changes **this photo only** or **the whole visit** (and how many
    photos), and which other animals in it stay as they are. For just the photo on the card, tap **Only this photo**.
-   On a photo opened full size, it's always that one photo.
+   On a photo opened full size, it's always that one photo. In the Gallery it's that photo too, unless you tap **The whole visit**.
 4. Tap what it really is. **Not an animal** (a stump, a salt block, a branch) is the wide button on top, then the usual
    animals: **Buck**, **Doe**, **Deer (not sure if buck or doe)**, **Fawn**, **Turkey**, **Raccoon**, **Coyote** and a
    few more. **More animals** opens the rest right there, with **Something else**, **Person** and **Vehicle**. The one

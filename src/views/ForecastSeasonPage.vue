@@ -23,12 +23,13 @@ import SeasonCalendar from '../components/SeasonCalendar.vue';
 import SeasonDayFacts from '../components/SeasonDayFacts.vue';
 import SeasonShot from '../components/SeasonShot.vue';
 import FixAnimalSheet from '../components/FixAnimalSheet.vue';
-import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick } from '../lib/fixAnimal';
+import { canFixAnimals, pickedGroup, type Correction, type FixPick } from '../lib/fixAnimal';
 import SameOfferPanel from '../components/SameOffer.vue';
-import { presentToast, toast } from '../composables/dialogs';
+import { toast } from '../composables/dialogs';
+import { clearThings } from '../composables/clearThings';
 import { fixOnePhoto, useSeasonFixes, type FixHooks } from '../composables/seasonFixes';
 import { getVisitPhotos, hasAllDeer, type CardVisit } from '../lib/visitPhotos';
-import { clearSame, undoClear, waitForSame, type SameOffer, type SamePhoto } from '../lib/sameThing';
+import { waitForSame, type SameOffer, type SamePhoto } from '../lib/sameThing';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -452,24 +453,7 @@ const offerTop = computed(() => !!offer.value && !offer.value.inside && !shownCa
 /** The picked photos are cleared: the panel goes at once, the server finishes behind it, and a message has Undo. */
 async function clearPicked(xs: SamePhoto[]) {
   offer.value = null;
-  const r = await clearSame(xs);
-  if (r.error) void toast(`Couldn’t clear ${r.photos ? 'all of them' : 'the photos'}: ${whyNotSaved(r.error)}`, 5000);
-  if (!r.photos) return;
-  catchUp();
-  const n = `${r.photos} ${r.photos === 1 ? 'photo' : 'photos'}`;
-  const t = await presentToast({
-    message: `${n} cleared. ${r.photos === 1 ? 'It doesn’t' : 'They don’t'} count as an animal any more.`,
-    duration: 8000,
-    ...(r.batches.length ? { buttons: [{ text: 'Undo', role: 'undo' }] } : {}),
-  });
-  if ((await t.onDidDismiss()).role !== 'undo') return;
-  try {
-    await undoClear(r.batches);
-    void toast(`${n} count again.`);
-  } catch (e) {
-    void toast(`Couldn’t undo: ${whyNotSaved(e)}`, 5000);
-  }
-  catchUp();
+  await clearThings(xs, catchUp);
 }
 /** The log again, quietly: now, and once more when the server has had a moment to count the photos again. */
 function catchUp() {

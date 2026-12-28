@@ -2,7 +2,7 @@
 title: Own the property? See its trail cameras with the key you were given
 summary: Tap Forecast, then Someone sent me a key, paste the whole message and tap Connect. The menu (☰) then has the Gallery and whatever else was shared with you.
 keywords: property owner, landowner, privileged key, my property, my land, gallery, save photos to my phone, where the cameras are
-synonyms: i own the land, the hunter gave me a key, see the cameras on my land, look at my property, save a picture from the cameras, where are the cameras on my property
+synonyms: only show bucks, i own the land, the hunter gave me a key, see the cameras on my land, look at my property, save a picture from the cameras, where are the cameras on my property
 section: Forecast
 order: 35
 image: forecast-owner-gallery.webp
@@ -21,7 +21,8 @@ shared, and you can't change or break anything.
 
 1. Tap the menu (**☰**) at the top right, then **Gallery**. The newest day is at the top.
 2. Tap a photo to see it large. Swipe for the next one.
-3. To go to a day, tap the calendar at the top right.
+3. To see one animal only, tap **Animals** (the paw) at the top right and pick it. **Show all photos** goes back.
+4. To go to a day, tap **Date** at the top right.
 
 ![The Gallery with a property owner's key: the short notice about personal use and state laws at the top, then the photos by day](../images/forecast-owner-gallery.webp)
 

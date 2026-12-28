@@ -27,7 +27,9 @@ vi.mock('../../src/composables/galleryActions', () => ({
   share: async (ps: any[], started?: () => void) => (out.shared.push(ps.map((p) => p.id)), started?.()),
   saveOne: async (p: any) => out.saved.push([p.id]),
 }));
-const srv = vi.hoisted(() => ({ days: null as any, undated: 0, fail: null as any, photo: null as any, asked: [] as string[], props: null as any }));
+const srv = vi.hoisted(() => ({ days: null as any, undated: 0, fail: null as any, photo: null as any, asked: [] as string[], props: null as any,
+  /** What each photo is ('': nothing), by id; null: a server from before the animal filter. */
+  is: null as Record<number, string> | null, info: null as any, posted: [] as any[], post: null as any }));
 vi.mock('../../src/lib/platform/http', async (orig) => {
   const real = await orig<any>();
   return {
@@ -38,20 +40,42 @@ vi.mock('../../src/lib/platform/http', async (orig) => {
       if (u.pathname.endsWith('/properties')) return srv.props;
       if (srv.fail) throw srv.fail;
       const cams = u.searchParams.getAll('camera');
+      const ids = u.pathname.match(/\/gallery\/(\d+)\/animals$/);
+      if (u.pathname.includes('/corrections/choices')) return { choices: [{ label: 'none', name: 'Not an animal', group: 'none' }, { label: 'buck', name: 'Buck', group: 'deer' }, { label: 'doe', name: 'Doe', group: 'deer' }, { label: 'turkey', name: 'Turkey', group: 'animal' }] };
+      if ((ids || u.pathname.endsWith('/gallery/animals')) && !srv.is) throw new real.HttpError(404);
+      if (ids) {
+        const a = srv.is![+ids[1]] ?? '';
+        return srv.info?.(+ids[1]) ?? { animals: a ? [{ label: a, name: a[0].toUpperCase() + a.slice(1), count: 1, confidence: 0.7, id_source: 'model' }] : [], said: null, fixable: !!a, visit: null };
+      }
       const all: any[] = [];
       let id = 1;
       for (const [d, n] of srv.days) for (let i = 0; i < n; i++) all.push({ id: id++, ts: `${d}T06:41:00`, camera: id % 2 ? 'b' : 'a', size: 100 });
       for (let i = 0; i < srv.undated; i++) all.push({ id: id++, ts: null, camera: null });
-      const mine = all.filter((p) => !cams.length || cams.includes(p.camera));
+      const here = all.filter((p) => !cams.length || cams.includes(p.camera)),
+        animal = srv.is ? u.searchParams.get('animal') : null;
+      const mine = here.filter((p) => !animal || (srv.is![p.id] ?? '') === (animal === 'none' ? '' : animal)),
+        echo = animal ? { animal } : {};
+      if (u.pathname.endsWith('/gallery/animals')) {
+        const n = (a: string) => here.filter((p) => (srv.is![p.id] ?? '') === a).length;
+        return { animals: [['buck', 'Buck'], ['doe', 'Doe'], ['none', 'No animal']].map(([key, name]) => ({ key, name, photos: n(key === 'none' ? '' : key) })).filter((a) => a.photos) };
+      }
       if (u.pathname.endsWith('/days')) {
         const n = new Map<string, number>();
         for (const p of mine) if (p.ts) n.set(p.ts.slice(0, 10), (n.get(p.ts.slice(0, 10)) ?? 0) + 1);
-        return { days: [...n], undated: mine.filter((p) => !p.ts).length };
+        return { days: [...n], undated: mine.filter((p) => !p.ts).length, ...echo };
       }
       const cur = u.searchParams.get('cursor'),
         until = u.searchParams.get('until');
       const at = cur ? Number(cur) : mine.findIndex((p) => !p.ts || p.ts.slice(0, 10) <= until!);
-      return { photos: at < 0 ? [] : mine.slice(at, at + 200), next: at >= 0 && at + 200 < mine.length ? String(at + 200) : null };
+      return { photos: at < 0 ? [] : mine.slice(at, at + 200), next: at >= 0 && at + 200 < mine.length ? String(at + 200) : null, ...echo };
+    },
+    postJson: async (url: string, body: any) => {
+      if (url.endsWith('/corrections/look')) return { photos: 1, boxes: 1, most: 1, now: srv.is![body.target.photo_id] || 'none', labels: [], others: [], start: null, end: null };
+      srv.posted.push(body);
+      await srv.post?.(body);
+      const id = body.target.photo_id;
+      if (id) srv.is![id] = body.label === 'none' ? '' : body.label;
+      return { correction_id: 7, label: body.label, name: body.label, photos: 1, boxes: 1, undone: false, message: '' };
     },
     getImage: async (url: string, o: any) => {
       srv.asked.push(new URL(url).pathname.replace('/api/v1', ''));
@@ -85,7 +109,7 @@ const click = async (e: Element, o: object = {}) => (e.dispatchEvent(new MouseEv
 const h1 = () => document.querySelector('h1')!.textContent;
 
 beforeEach(() => {
-  Object.assign(srv, { days: [['2026-11-03', 3], ['2026-11-02', 2]], undated: 1, fail: null, photo: async () => new Blob(['x']), asked: [], props: [{ property_id: 1, name: 'West Fork', cameras: [{ camera: 'a', name: 'North Feeder' }, { camera: 'b', name: 'Water hole' }] }] });
+  Object.assign(srv, { is: null, info: null, posted: [], post: null, days: [['2026-11-03', 3], ['2026-11-02', 2]], undated: 1, fail: null, photo: async () => new Blob(['x']), asked: [], props: [{ property_id: 1, name: 'West Fork', cameras: [{ camera: 'a', name: 'North Feeder' }, { camera: 'b', name: 'Water hole' }] }] });
   nav.pushed.length = nav.leave.length = nav.toasts.length = out.saved.length = out.shared.length = 0;
   let n = 0;
   URL.createObjectURL = () => `blob:${++n}`;
@@ -385,5 +409,207 @@ describe('the open photo', () => {
     expect([location.pathname, history.length]).toEqual(['/forecast/upload', n + 1]);
     expect(tiles().length).toBeGreaterThan(0);
     gone.mockRestore();
+  });
+});
+
+describe('by animal', () => {
+  const pickAnimal = async (v: string) => {
+    const s = el('gallery-animals') as HTMLSelectElement;
+    s.value = v;
+    s.dispatchEvent(new Event('change'));
+    await flushPromises();
+    await flushPromises();
+  };
+  const options = () => [...el('gallery-animals').querySelectorAll('option')].map((o) => o.textContent);
+  beforeEach(() => (srv.is = { 1: 'buck', 2: 'doe', 3: 'buck', 4: 'doe' }));
+
+  test('the choices with their photos; the picked one says so, combines with the camera, and one tap goes back', async () => {
+    await open();
+    expect(options()).toEqual(['All photos', 'Buck (2)', 'Doe (2)', 'No animal (2)']);
+    await pickAnimal('buck');
+    expect(tiles()).toHaveLength(2);
+    expect(el('gallery-count').textContent).toContain('2 photos · Buck');
+    const cams = el('gallery-cameras') as HTMLSelectElement;
+    cams.value = 'c:a';
+    cams.dispatchEvent(new Event('change'));
+    await flushPromises();
+    await flushPromises();
+    expect(srv.asked.some((a) => a === '/gallery/days?camera=a&animal=buck')).toBe(true);
+    await click(el('gallery-every'));
+    expect((el('gallery-animals') as HTMLSelectElement).value).toBe('');
+    expect(el('gallery-count').textContent).not.toContain('Buck');
+  });
+  test('a server from before it: no picker, and no filter is ever sent', async () => {
+    srv.is = null;
+    await open();
+    expect(has('gallery-animals')).toBe(false);
+    await click(tiles()[0]);
+    expect(has('gallery-wrong-animal')).toBe(false);
+    expect(srv.asked.filter((a) => a.includes('animal=') || /gallery\/\d+\/animals/.test(a))).toEqual([]);
+  });
+  test('a server that went back to an older version answers with every photo: never shown as bucks', async () => {
+    await open();
+    srv.is = null;
+    await pickAnimal('buck');
+    expect(tiles()).toHaveLength(6);
+    expect(el('gallery-count').textContent).toBe('6 photos');
+    expect(has('gallery-animals')).toBe(false);
+  });
+  test('none here: said, with a way back to all', async () => {
+    await open();
+    srv.is = { 1: 'doe' };
+    await pickAnimal('buck');
+    expect(el('gallery-no-animal').textContent).toContain('No buck photos');
+    expect(options()).toContain('Buck (0)');
+    await click(el('gallery-every'));
+    expect(tiles()).toHaveLength(6);
+  });
+  test('it’s still picked after a photo was open, and after another screen', async () => {
+    await open();
+    await pickAnimal('doe');
+    await click(tiles()[0]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(tiles()).toHaveLength(2);
+    nav.leave.forEach((f) => f());
+    w!.unmount();
+    await open();
+    expect((el('gallery-animals') as HTMLSelectElement).value).toBe('doe');
+    expect(tiles()).toHaveLength(2);
+  });
+  test('while picking photos there’s no filter to change', async () => {
+    await open();
+    await click(el('gallery-select'));
+    expect(has('gallery-animals')).toBe(false);
+  });
+  test('no signal while changing it: the choice goes back to what’s on screen', async () => {
+    await open();
+    srv.fail = new TypeError('Failed to fetch');
+    await pickAnimal('buck');
+    expect((el('gallery-animals') as HTMLSelectElement).value).toBe('');
+    expect(tiles()).toHaveLength(6);
+  });
+
+  describe('Wrong animal? on the open photo', () => {
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await flushPromises();
+    };
+    const fixTo = async (label: string) => (await click(el('gallery-wrong-animal')), await settle(), await click(el('gallery-fix').querySelector(`[data-label="${label}"]`)!), await settle());
+    test('it says what the photo counts as; a fix shows at once, the counts follow, and the photo goes when it’s closed', async () => {
+      await open();
+      await pickAnimal('buck');
+      await click(tiles()[0]);
+      await settle();
+      expect(el('gallery-words').textContent).toBe('Probably buck');
+      await fixTo('doe');
+      expect(srv.posted).toEqual([{ target: { photo_id: 1, from: 'buck' }, label: 'doe' }]);
+      expect(el('gallery-words').textContent).toContain('doe');
+      expect(has('gallery-fix')).toBe(false);
+      expect(options()).toContain('Buck (1)');
+      expect(has('gallery-viewer')).toBe(true);
+      await click(el('gallery-close'));
+      await settle();
+      expect(tiles()).toHaveLength(1);
+      expect(el('gallery-count').textContent).toContain('1 photo · Buck');
+    });
+    test('fixing it again is about that same fix', async () => {
+      await open();
+      await click(tiles()[0]);
+      await settle();
+      await fixTo('doe');
+      await fixTo('turkey');
+      expect(srv.posted[1]).toEqual({ target: { correction_id: 7 }, label: 'turkey' });
+    });
+    test('a longer visit: this photo first, the whole visit a tap away', async () => {
+      const visit = { group: 'buck', start: '2026-11-03T06:41:00', end: '2026-11-03T06:50:00', cameras: ['a'], photos: 3 };
+      srv.info = () => ({ animals: [{ label: 'buck', name: 'Buck', count: 1, confidence: 1, id_source: 'user' }], said: null, fixable: true, visit });
+      await open();
+      await click(tiles()[0]);
+      await settle();
+      expect(el('gallery-words').textContent).toBe('Checked by you: buck');
+      await click(el('gallery-wrong-animal'));
+      await settle();
+      expect(el('gallery-fix').querySelector('[data-only="1"]')!.getAttribute('aria-pressed')).toBe('true');
+      await click(el('gallery-fix').querySelector('[data-only=""]')!);
+      await settle();
+      await click(el('gallery-fix').querySelector('[data-label="doe"]')!);
+      await settle();
+      const { photos: _, ...card } = visit;
+      expect(srv.posted[0].target).toEqual({ card });
+    });
+    test('Escape and Back close the picker before the photo; ✕ closes both', async () => {
+      await open();
+      await click(tiles()[0]);
+      await settle();
+      await click(el('gallery-wrong-animal'));
+      await settle();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+      expect([has('gallery-fix'), has('gallery-viewer')]).toEqual([false, true]);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(has('gallery-viewer')).toBe(true);
+      await click(el('gallery-wrong-animal'));
+      history.back();
+      await new Promise((r) => setTimeout(r, 50));
+      expect([has('gallery-fix'), has('gallery-viewer')]).toEqual([false, true]);
+      await click(el('gallery-wrong-animal'));
+      await click(el('gallery-close'));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(has('gallery-viewer')).toBe(false);
+    });
+    test('the next photo closes the picker and has its own words', async () => {
+      await open();
+      await click(tiles()[0]);
+      await settle();
+      await click(el('gallery-wrong-animal'));
+      await click(el('gallery-fix').querySelector('[data-test="fix-close"]')!);
+      await click(el('gallery-next'));
+      await settle();
+      expect(el('gallery-words').textContent).toBe('Probably doe');
+    });
+    test('not saved: back to what it was, said there, and Try again keeps the choice', async () => {
+      await open();
+      await click(tiles()[0]);
+      await settle();
+      srv.post = async () => {
+        throw new TypeError('Failed to fetch');
+      };
+      await fixTo('doe');
+      expect(el('gallery-fix-failed').textContent).toContain('Not saved: Doe');
+      srv.post = null;
+      await click(el('gallery-fix-again'));
+      await settle();
+      expect(el('gallery-words').textContent).toContain('doe');
+      expect(srv.posted).toHaveLength(2);
+    });
+    test('nothing was found: said, and no button; something was left out: asked about', async () => {
+      await open();
+      await click(tiles()[4]);
+      await settle();
+      expect(el('gallery-words').textContent).toBe('No animal found');
+      expect(has('gallery-wrong-animal')).toBe(false);
+      srv.info = () => ({ animals: [], said: null, fixable: true, visit: null });
+      await click(el('gallery-prev'));
+      await settle();
+      expect(el('gallery-wrong-animal').textContent).toBe('Is there an animal?');
+    });
+    test('junk from the server: no button, no error', async () => {
+      srv.info = () => ({ animals: 'x', fixable: 'yes', visit: 5 });
+      await open();
+      await click(tiles()[0]);
+      await settle();
+      expect(has('gallery-viewer')).toBe(true);
+      expect(has('gallery-wrong-animal')).toBe(false);
+    });
+    test('a share key, Privileged too: the filter, and never the button or a request about it', async () => {
+      as('share', ['gallery', 'save']);
+      await open();
+      expect(has('gallery-animals')).toBe(true);
+      await click(tiles()[0]);
+      await settle();
+      expect(has('gallery-wrong-animal')).toBe(false);
+      expect(has('gallery-words')).toBe(false);
+      expect(srv.asked.filter((a) => /gallery\/\d+\/animals|corrections/.test(a))).toEqual([]);
+    });
   });
 });

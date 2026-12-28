@@ -13,10 +13,11 @@ import SeasonShot from '../../components/SeasonShot.vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiEmpty from '../../components/ui/UiEmpty.vue';
-import { presentToast, toast } from '../../composables/dialogs';
+import { toast } from '../../composables/dialogs';
+import { clearThings } from '../../composables/clearThings';
 import { fixOnePhoto, useSeasonFixes } from '../../composables/seasonFixes';
-import { canFixAnimals, pickedGroup, whyNotSaved, type Correction, type FixPick } from '../../lib/fixAnimal';
-import { clearSame, undoClear, waitForSame, type SameOffer, type SamePhoto } from '../../lib/sameThing';
+import { canFixAnimals, pickedGroup, type Correction, type FixPick } from '../../lib/fixAnimal';
+import { waitForSame, type SameOffer, type SamePhoto } from '../../lib/sameThing';
 import { explainError, forecastServer } from '../../lib/forecastServer';
 import { badge, canSeePhotos, cardTime, fmtClock, fmtDay, getSeason, PhotoUrls, type DayCard, type Season } from '../../lib/serverPhotos';
 import { canSeePeople, photoNotice } from '../../lib/shareAccess';
@@ -99,24 +100,7 @@ function catchUp() {
 /** The picked photos are cleared: the panel goes at once, the server finishes behind it, and a message has Undo. */
 async function clearPicked(xs: SamePhoto[]) {
   offer.value = null;
-  const r = await clearSame(xs);
-  if (r.error) void toast(`Couldn’t clear ${r.photos ? 'all of them' : 'the photos'}: ${whyNotSaved(r.error)}`, 5000);
-  if (!r.photos) return;
-  catchUp();
-  const n = `${r.photos} ${r.photos === 1 ? 'photo' : 'photos'}`;
-  const t = await presentToast({
-    message: `${n} cleared. ${r.photos === 1 ? 'It doesn’t' : 'They don’t'} count as an animal any more.`,
-    duration: 8000,
-    ...(r.batches.length ? { buttons: [{ text: 'Undo', role: 'undo' }] } : {}),
-  });
-  if ((await t.onDidDismiss()).role !== 'undo') return;
-  try {
-    await undoClear(r.batches);
-    void toast(`${n} count again.`);
-  } catch (e) {
-    void toast(`Couldn’t undo: ${whyNotSaved(e)}`, 5000);
-  }
-  catchUp();
+  await clearThings(xs, catchUp);
 }
 /** "Whole photo" in the offer: the viewer, only to look (the offer stays as it is behind it). */
 function openSame(i: number) {
