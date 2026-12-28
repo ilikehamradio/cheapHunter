@@ -210,7 +210,7 @@ const photosSub = computed(() => {
       </label>
     </fieldset>
     <p v-if="priv && f.items.includes('people') && tiers?.peopleNotice" class="law" role="note" data-test="people-notice">{{ tiers.peopleNotice }}</p>
-    <div v-if="box" class="note" role="group" :aria-label="box.note.title" :data-test="priv ? 'privileged-note' : 'photos-note'">
+    <div v-if="box" class="note" role="group" :aria-label="box.note.title" :data-test="`${priv ? 'privileged' : 'photos'}-note`">
       <b>{{ box.note.title }}</b>
       <p>{{ box.note.text }}</p>
       <details>
@@ -225,7 +225,7 @@ const photosSub = computed(() => {
           :id="`${idPrefix}-photos-ack`"
           type="checkbox"
           :checked="box.on"
-          :data-test="priv ? 'privileged-ack' : 'photos-ack'"
+          :data-test="`${priv ? 'privileged' : 'photos'}-ack`"
           @change="box.set(checked($event))"
         />
         <span>{{ box.note.accept }}</span>
