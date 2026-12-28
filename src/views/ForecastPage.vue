@@ -36,6 +36,7 @@ import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick 
 import CameraMix from '../components/CameraMix.vue';
 import { chartDays, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
 import { sitLinkAt } from '../lib/plainWords';
+import { canSeeGallery } from '../lib/gallery';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
@@ -550,6 +551,8 @@ const options = computed<Option[]>(() => {
       id: 'season-row', label: 'Season log', icon: 'calendar-month-outline', go: () => openSeason(),
       sub: canSeePhotos(pairing.value) ? 'The last 14 days, or any days you pick, with their photos' : 'The last 14 days, or any days you pick, text only (no photos)',
     });
+  if (canSeeGallery(pairing.value) && !keyRefused.value)
+    out.push({ id: 'gallery', label: 'Gallery', icon: 'image-multiple-outline', sub: 'Every photo by date, to look at, save or share', go: () => push('/forecast/gallery') });
   // not while blocked (https broken, http answering): nothing can be sent then
   if (admin.value && !keyRefused.value && !forecastServer.blocked)
     out.push({ id: 'log-visit', label: 'I was at a camera', icon: 'calendar-check-outline', sub: 'A card pull, a refill, a check: people change the odds', go: () => openVisit() });

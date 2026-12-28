@@ -54,10 +54,11 @@ describe('in-memory store (no database in the browser)', () => {
 });
 
 describe('navigation', () => {
-  test('four main screens with plain names; a guest without the season has no Season log or Patterns', () => {
-    expect(TABS.map((t) => t.label)).toEqual(['This week', 'Season log', 'Patterns', 'Settings']);
-    expect(tabsFor(true)).toHaveLength(4);
-    expect(tabsFor(false).map((t) => t.path)).toEqual(['/forecast', '/account']);
+  test('five main screens with plain names; a guest has no Gallery, and without the season no Season log or Patterns', () => {
+    expect(TABS.map((t) => t.label)).toEqual(['This week', 'Season log', 'Gallery', 'Patterns', 'Settings']);
+    expect(tabsFor(true, true)).toHaveLength(5);
+    expect(tabsFor(true, false).map((t) => t.label)).toEqual(['This week', 'Season log', 'Patterns', 'Settings']);
+    expect(tabsFor(false, false).map((t) => t.path)).toEqual(['/forecast', '/account']);
   });
 
   test('main screens show the bar, others a back arrow (trailing slash or not)', () => {

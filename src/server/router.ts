@@ -12,6 +12,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/signin', component: () => import('./views/SignInPage.vue'), meta: { open: true } },
   { path: '/forecast', component: () => import('../views/ForecastPage.vue') },
   { path: '/forecast/season', component: () => import('../views/ForecastSeasonPage.vue') },
+  { path: '/forecast/gallery', component: () => import('../views/ForecastGalleryPage.vue') },
   { path: '/forecast/activity', redirect: (to) => ({ path: '/forecast/season', query: { ...to.query, view: 'recent' } }) },
   { path: '/forecast/share', component: () => import('../views/ForecastSharePage.vue') },
   { path: '/forecast/upload', component: () => import('../views/ForecastUploadPage.vue') },
