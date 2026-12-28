@@ -4,7 +4,6 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { initAutoBackup } from './lib/autoBackup';
 import { getDb } from './lib/db';
-import { listenForSharedLocations } from './lib/incomingLocation';
 import { downloads } from './lib/regions';
 import { loadSettings } from './lib/settings';
 import { installResumeRecovery } from './lib/resumeRecovery';
@@ -36,8 +35,6 @@ async function boot() {
   setSystemScreenHint({ show: (message) => presentToast({ message, duration: 4000 }) });
   // back from another app: never a black or empty screen
   installResumeRecovery();
-  // links / text other apps send to Cheap Hunter (Android "open with" and share sheet)
-  listenForSharedLocations(router);
   // Android: back up to the file the user chose when their data changed
   void initAutoBackup();
 }

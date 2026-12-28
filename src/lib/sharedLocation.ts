@@ -149,3 +149,18 @@ export function findSharedLocation(input: string): SharedLocation | null {
   if (c) return { kind: 'coord', coord: c, label: null };
   return short;
 }
+
+const MAX_NAME = 80;
+/**
+ * A name for the spot, when the share has one: the link's own (geo:0,0?q=lat,lon(Name), a Google place), else the first
+ * line of a text that also has a link (map apps and Cheap Hunter share "Name", then the link). Null: none.
+ */
+export function sharedName(label: string | null, text = ''): string | null {
+  const clean = (s: string) => s.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const good = (s: string) => !!s && !/^(dropped pin|pinned location|your location|my location|location)$/i.test(s) && !/https?:|geo:/i.test(s) && !fromText(s);
+  const own = clean(label ?? '');
+  if (good(own)) return own.slice(0, MAX_NAME).trim();
+  const lines = text.split(/\r?\n/).map(clean).filter(Boolean);
+  if (lines.length < 2 || !/https?:\/\/|geo:/i.test(text)) return null;
+  return good(lines[0]) && lines[0].length <= MAX_NAME ? lines[0] : null;
+}

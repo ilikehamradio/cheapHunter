@@ -18,8 +18,12 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.json.JSONArray;
 import org.json.JSONException;
 
@@ -31,7 +35,10 @@ import org.json.JSONException;
  * photos that held the app still for a long time with nothing on screen. Here each photo costs one lookup, the work
  * runs off the main thread, and the page hears how far it is ("progress": done of total) so it can show it.
  *
- * Nothing is read from the photos here and nothing leaves the phone: only the list the user picked is handed to the
+ * Photos shared from another app (SharedPhotos) are listed the same way with readShared, which also opens each one:
+ * a share can hold photos that can't be read any more, or that lost their date.
+ *
+ * Nothing is read from the picked photos here and nothing leaves the phone: only the list the user picked is handed to the
  * page, which uploads it to their own server.
  */
 @CapacitorPlugin(name = "PhotoPick")
@@ -106,6 +113,72 @@ public class PhotoPickPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception | OutOfMemoryError e) {
             call.reject("Couldn't read the photos you picked.");
+        }
+    }
+
+    /** Photos read side by side from a share, and how long one may take (a photo still in the cloud is fetched first). */
+    private static final int SHARED_AT_ONCE = 4;
+    private static final long SHARED_WAIT_S = 20;
+    /** After this many that never answered, the rest aren't waited for as long. */
+    private static final int SHARED_STUCK = 3;
+
+    private final ExecutorService sharedIo = Executors.newSingleThreadExecutor();
+
+    /** The photos of a share the page was told about ({id}): the same list pick() gives, and how many couldn't be read. */
+    @PluginMethod
+    public void readShared(PluginCall call) {
+        final List<Uri> uris = SharedPhotos.claim(call.getInt("id", -1));
+        if (uris == null) {
+            call.reject("That share was opened already.");
+            return;
+        }
+        sharedIo.execute(() -> describeShared(call, uris));
+    }
+
+    /** Off the main thread. A photo whose app never answers counts as one that can't be read: it never holds up the rest. */
+    private void describeShared(PluginCall call, List<Uri> uris) {
+        ExecutorService readers = Executors.newFixedThreadPool(SHARED_AT_ONCE);
+        try {
+            final ContentResolver cr = getContext().getContentResolver();
+            List<Future<JSObject>> asked = new ArrayList<>();
+            for (Uri u : uris) {
+                asked.add(readers.submit(() -> {
+                    JSObject f = describeOne(cr, u);
+                    SharedPhotos.look(cr, u, f);
+                    return f;
+                }));
+            }
+            JSArray files = new JSArray();
+            int unreadable = 0;
+            int stuck = 0;
+            long last = 0;
+            for (int n = 0; n < asked.size(); n++) {
+                try {
+                    files.put(asked.get(n).get(stuck < SHARED_STUCK ? SHARED_WAIT_S : 1, TimeUnit.SECONDS));
+                } catch (TimeoutException e) {
+                    asked.get(n).cancel(true);
+                    stuck++;
+                    unreadable++;
+                } catch (ExecutionException e) {
+                    unreadable++;
+                }
+                long now = SystemClock.elapsedRealtime();
+                if (now - last >= PROGRESS_EVERY_MS || n + 1 == asked.size()) {
+                    last = now;
+                    JSObject p = new JSObject();
+                    p.put("done", n + 1);
+                    p.put("total", asked.size());
+                    notifyListeners("sharedProgress", p);
+                }
+            }
+            JSObject ret = new JSObject();
+            ret.put("files", files);
+            ret.put("unreadable", unreadable);
+            call.resolve(ret);
+        } catch (Exception | OutOfMemoryError e) {
+            call.reject("Couldn't read the photos you shared.");
+        } finally {
+            readers.shutdownNow();
         }
     }
 

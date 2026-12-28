@@ -11,12 +11,14 @@ const opened = vi.hoisted(() => [] as string[]);
 const scanned = vi.hoisted(() => ({ text: null as string | null }));
 /** The Android back handler the page registers (for "Other ways to connect"). */
 const backHandlers = vi.hoisted(() => [] as ((next: () => void) => void)[]);
+/** Where the page's router was sent. */
+const went = vi.hoisted(() => [] as string[]);
 /** The route's query (the Forecast tab's choices open this screen at their step). */
 const query = vi.hoisted(() => ({ value: {} as Record<string, string> }));
 vi.mock('@ionic/vue', () => ({
   onIonViewWillEnter: (f: () => void) => onMounted(f),
   onIonViewDidLeave: vi.fn(),
-  useIonRouter: () => ({ push: vi.fn(), navigate: vi.fn(), back: vi.fn(), canGoBack: () => false }),
+  useIonRouter: () => ({ push: vi.fn(), navigate: (...a: unknown[]) => went.push(a.join(' ')), back: () => went.push('back'), canGoBack: () => false }),
   alertController: {
     create: vi.fn(async (o: { header?: string; message?: string; buttons?: unknown[] }) => {
       alerts.push(o);
@@ -39,6 +41,7 @@ vi.mock('vue-router', async (orig) => {
 });
 
 import { forecastServer, manualPairing, pair, SETUP_MESSAGE, SETUP_REQUIRED_MESSAGE } from '../../src/lib/forecastServer';
+import { resetSharedPhotosForTests, sharedPhotos } from '../../src/lib/sharedPhotos';
 import ForecastPairPage from '../../src/views/ForecastPairPage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -51,6 +54,7 @@ beforeEach(async () => {
   forecastServer.pairing = null;
   alerts.length = 0;
   opened.length = 0;
+  went.length = 0;
   answer.role = 'confirm';
   scanned.text = null;
   backHandlers.length = 0;
@@ -305,4 +309,29 @@ test('the privacy note is three short lines, with the rest folded under "More ab
   expect(note).toContain('(I was at a camera)');
   const { globSync } = await import('node:fs');
   for (const f of globSync('src/**/*.vue')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\blog(ged)? a visit\b/i);
+});
+
+test('connecting goes on to Upload photos only when shared photos wait there and the key can upload', async () => {
+  const photo = { path: 'content://x/1', name: 'CAM_1.JPG', size: 10, mtime: 0 };
+  const link = (token: string, role: string) => JSON.stringify({ v: 1, kind: 'cheaphunter-forecast', url: URL_, token, role });
+  const connect = async (token: string, role: string, under: string | null) => {
+    window.history.replaceState({ back: under }, '');
+    went.length = 0;
+    const w = await show();
+    await paste(w, link(token, role));
+    w.unmount();
+    mounted.length = 0;
+    return went;
+  };
+  try {
+    expect(await connect('test-token', 'admin', '/forecast/upload')).toEqual(['/forecast back replace']); // nothing shared
+    sharedPhotos.waiting.files = [photo];
+    // the Upload screen is right under this one: back to it, not a second copy of it
+    expect(await connect('test-token', 'admin', '/forecast/upload')).toEqual(['back']);
+    expect(await connect('test-token', 'admin', '/forecast')).toEqual(['/forecast/upload back replace']);
+    expect(await connect('chs_share-token', 'share', '/forecast/upload')).toEqual(['/forecast back replace']);
+  } finally {
+    resetSharedPhotosForTests();
+    window.history.replaceState(null, '');
+  }
 });

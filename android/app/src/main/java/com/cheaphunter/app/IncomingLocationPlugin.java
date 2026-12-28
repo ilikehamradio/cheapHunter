@@ -12,13 +12,16 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.ArrayDeque;
 
 /**
- * Locations handed to Cheap Hunter by other apps:
+ * Locations and photos handed to Cheap Hunter by other apps:
  *  - a tapped geo: / map link (ACTION_VIEW),
  *  - text shared to it from the share sheet (ACTION_SEND),
+ *  - photos shared to it from the share sheet (ACTION_SEND, ACTION_SEND_MULTIPLE; see SharedPhotos),
  *  - text selected anywhere, then "Cheap Hunter" in the selection menu (ACTION_PROCESS_TEXT).
- * The page asks for the one that launched the app (`pending`) and gets later ones as "incoming" events.
+ * They wait here until the page takes them, each exactly once (`pending`); an "incoming" event only says there is one.
+ * So a page that isn't ready yet (first start, the disclaimer still showing) misses none and opens none twice.
  *
  * Also opens links in OTHER apps (`openElsewhere`): Cheap Hunter now handles geo: itself, so the
  * "directions in your map app" button must not offer (or default to) Cheap Hunter.
@@ -26,25 +29,43 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "IncomingLocation")
 public class IncomingLocationPlugin extends Plugin {
 
-    private JSObject pending;
+    /** Text longer than this has no place in it worth looking for. */
+    private static final int MAX_TEXT = 20000;
+    private static final int MAX_WAITING = 10;
+
+    /** Kept for the whole app, not this screen: a share that arrives as the screen is rebuilt isn't lost. */
+    private static final ArrayDeque<JSObject> WAITING = new ArrayDeque<>();
 
     @Override
     public void load() {
-        pending = read(getActivity().getIntent());
-        // handled: don't hand the same link over again when the activity is recreated
-        if (pending != null) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
+        // taken: not again when the activity is recreated, nor just below (the bridge passes this same intent to
+        // handleOnNewIntent once every plugin is loaded)
+        Intent first = getActivity().getIntent();
+        if (arrived(first)) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
-        JSObject data = read(intent);
-        if (data == null) return;
-        pending = data; // in case the page isn't listening yet
-        notifyListeners("incoming", data, true);
+        if (arrived(intent)) notifyListeners("incoming", new JSObject(), true);
     }
 
-    private static JSObject read(Intent intent) {
+    private boolean arrived(Intent intent) {
+        JSObject data = null;
+        try {
+            data = read(intent);
+        } catch (RuntimeException e) {
+            // an intent another app made up that can't even be unpacked: nothing to open
+        }
+        if (data == null) return false;
+        synchronized (WAITING) {
+            while (WAITING.size() >= MAX_WAITING) WAITING.pollFirst();
+            WAITING.addLast(data);
+        }
+        return true;
+    }
+
+    private JSObject read(Intent intent) {
         if (intent == null || intent.getAction() == null) return null;
         String text = null;
         switch (intent.getAction()) {
@@ -52,31 +73,44 @@ public class IncomingLocationPlugin extends Plugin {
                 if (intent.getData() != null) text = intent.getData().toString();
                 break;
             case Intent.ACTION_SEND:
+            case Intent.ACTION_SEND_MULTIPLE: {
                 CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
                 if (shared != null) text = shared.toString();
                 String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
                 if (subject != null && text != null && !text.contains(subject)) text = subject + "\n" + text;
+                // shared as pictures: the pictures count. Shared as text (with a preview picture, say): the text does
+                String type = intent.getType();
+                boolean pictures = Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction()) || (type != null && type.startsWith("image/"));
+                if (pictures || text == null || text.trim().isEmpty()) {
+                    JSObject photos = SharedPhotos.take(getContext(), intent);
+                    if (photos != null) return photos;
+                }
+                if (text == null) text = ""; // a share with nothing in it: the page says so
                 break;
+            }
             case Intent.ACTION_PROCESS_TEXT:
                 CharSequence selected = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
-                if (selected != null) text = selected.toString();
+                text = selected == null ? "" : selected.toString();
                 break;
             default:
                 return null;
         }
-        if (text == null || text.trim().isEmpty()) return null;
+        if (text == null) return null;
         JSObject data = new JSObject();
-        data.put("text", text);
+        data.put("kind", "text");
+        data.put("text", text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) : text);
         data.put("action", intent.getAction());
         return data;
     }
 
-    /** The link/text that opened the app, once. */
+    /** The oldest share not taken yet, once; no `data` when there is none. */
     @PluginMethod
     public void pending(PluginCall call) {
         JSObject res = new JSObject();
-        if (pending != null) res.put("data", pending);
-        pending = null;
+        synchronized (WAITING) {
+            JSObject next = WAITING.pollFirst();
+            if (next != null) res.put("data", next);
+        }
         call.resolve(res);
     }
 
