@@ -42,7 +42,7 @@ import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiEmpty from '../components/ui/UiEmpty.vue';
-import { useBackCloses } from '../composables/backCloses';
+import { skipLeftover, useBackCloses } from '../composables/backCloses';
 import { toast } from '../composables/dialogs';
 import { save, share } from '../composables/galleryActions';
 import { useNav } from '../composables/nav';
@@ -323,10 +323,18 @@ onIonViewWillEnter(async () => {
   if (pick.value.startsWith('p:')) await cams;
   await load();
 });
-onIonViewDidEnter(() => grid.value?.resume());
+onIonViewDidEnter(() => {
+  grid.value?.resume();
+  if (!opened.value && !selecting.value) skipLeftover();
+});
 onIonViewWillLeave(() => {
   if (list.value && thumbs.value && of === keyOf()) kept = { of, list: waiting ?? list.value, thumbs: thumbs.value, pick: pick.value, at: grid.value?.where() ?? null };
   selectOff();
+  // the open photo covers every page: another one opened over it (a share from another app) must be seen
+  clearTimeout(follow);
+  opened.value = null;
+  if (waiting) list.value = waiting;
+  waiting = null;
   grid.value?.pause();
 });
 useRetryWhenBack(() => !!trouble.value && !refused.value, load);

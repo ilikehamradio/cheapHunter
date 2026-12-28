@@ -370,4 +370,20 @@ describe('the open photo', () => {
     expect(has('gallery-wrong')).toBe(false);
     expect(has('gallery-large')).toBe(true);
   });
+  test('another page opens over it (a share from another app): the photo closes, and nothing is waiting behind', async () => {
+    await open();
+    await click(tiles()[0]);
+    await click(el('gallery-next'));
+    srv.days = [['2026-11-04', 1], ...srv.days]; // newer photos wait while it's open
+    const n = history.length;
+    const gone = vi.spyOn(history, 'back');
+    history.pushState({}, '', '/forecast/upload'); // the router is on the next page already
+    nav.leave.forEach((f) => f());
+    await flushPromises();
+    expect(has('gallery-viewer')).toBe(false);
+    expect(gone).not.toHaveBeenCalled(); // Back here would leave the page that just opened
+    expect([location.pathname, history.length]).toEqual(['/forecast/upload', n + 1]);
+    expect(tiles().length).toBeGreaterThan(0);
+    gone.mockRestore();
+  });
 });

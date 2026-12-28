@@ -6,14 +6,14 @@
  * The next and previous photo: swipe, the arrows beside the photo, or the arrow keys. Zoom: pinch, double-tap, the mouse
  * wheel, + and -, or the button; then drag to look around. ✕, Back or Escape closes it.
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import MdiIcon from './ui/MdiIcon.vue';
 import { useBackCloses } from '../composables/backCloses';
 import { useDialogFocus } from '../composables/dialogFocus';
 import { saveOne, share } from '../composables/galleryActions';
 import { explainError, isConnectionFailure } from '../lib/forecastServer';
 import { getPhoto, photoTime, type GalleryList, type GalleryThumbs, type Place } from '../lib/gallery';
-import { job, shareNote, shareReady } from '../lib/galleryOut';
+import { job, shareNote, shareReady, showPhoto } from '../lib/galleryOut';
 import { clampPan, zoomAround } from '../lib/imageZoom.js';
 import { PhotoUnavailable } from '../lib/serverPhotos';
 import { canSavePhotos } from '../lib/shareAccess';
@@ -226,6 +226,9 @@ useDialogFocus(box, { trap: true, first: () => box.value?.querySelector<HTMLElem
 const canSave = computed(() => canSavePhotos());
 const doing = computed(() => (job.single && job.state === 'running' ? job.kind : ''));
 const ready = computed(() => job.single && job.state === 'ready');
+// a share is of the photo that's open: the next photo, or closing, lets go of it
+watch(() => photo.value?.id ?? null, showPhoto, { immediate: true, flush: 'sync' });
+onBeforeUnmount(() => showPhoto(null));
 const doShare = () => (ready.value ? void shareReady() : photo.value && void share([photo.value], undefined, true));
 </script>
 

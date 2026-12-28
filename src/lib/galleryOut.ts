@@ -10,7 +10,7 @@
  * One job at a time. It goes on while the owner looks around (`job` says how far it is), can be stopped, and says what
  * didn't get through: failed ones are never left out quietly, and Retry does only those.
  */
-import { shallowReactive } from 'vue';
+import { ref, shallowReactive } from 'vue';
 import { explainError, forecastServer, isConnectionFailure } from './forecastServer';
 import { galleryRequest, getPhoto, photoProblem, type GalleryPhoto } from './gallery';
 import { HttpError, postForFile, postJson } from './platform/http';
@@ -51,7 +51,7 @@ const IDLE: Job = { kind: null, state: 'idle', total: 0, done: 0, words: '', lef
 export const job = shallowReactive<Job>({ ...IDLE });
 /** The copies for a share sheet that hasn't opened yet. */
 let copies: (string | File)[] = [];
-/** The zip a share key's page is fetching. */
+/** What a browser is fetching now that Cancel can cut short: a share key's zip, or the copies to share. */
 let fetching: AbortController | null = null;
 const isGuest = () => forecastServer.pairing?.role === 'share';
 /** What Save keeps: the file the camera wrote, or for a share key a copy without its hidden details. */
@@ -68,6 +68,15 @@ export function stopJob() {
   job.stopped = true;
   fetching?.abort();
   if (onPhone()) void stopCopies();
+}
+
+/** The photo that's open, large; null: none. */
+export const showing = ref<number | null>(null);
+/** Another photo is open, or none: a share of the one before isn't wanted any more, being fetched or waiting for a tap. */
+export function showPhoto(id: number | null) {
+  if (id === showing.value) return;
+  showing.value = id;
+  if (job.single && job.kind === 'share') stopJob();
 }
 
 /** The same photo always gets the same name, and no two photos do: that's how one saved before is known. */
@@ -155,7 +164,7 @@ async function run(kind: OutKind, ps: GalleryPhoto[], single: boolean, work: () 
   if (working() || !ps.length || ps.length > MAX) return false;
   begin(kind, ps, single);
   const key = forecastServer.pairing?.token;
-  void keepScreenOn(true);
+  void keepScreenOn('gallery', true);
   try {
     return await work();
   } catch (e) {
@@ -163,7 +172,7 @@ async function run(kind: OutKind, ps: GalleryPhoto[], single: boolean, work: () 
     else end(explainError(e), { left: ps });
     return false;
   } finally {
-    void keepScreenOn(false);
+    void keepScreenOn('gallery', false);
     // disconnected, or another server: these photos aren't its, so there's nothing to retry
     if (forecastServer.pairing?.token !== key) closeJob();
   }
@@ -255,10 +264,12 @@ export const sharePhotos = (ps: GalleryPhoto[], single = false) =>
     const got: (string | File)[] = [];
     await sweepCopies();
     const batch = String(Date.now());
+    const stop = (fetching = new AbortController());
     const t = await each(ps, 2, async (p, i) => {
-      got[i] = onPhone() ? await orProblem(copyToShare(await from(p, 'clean'), batch)) : new File([(await getPhoto(p.id, 'clean')).blob], outName(p), { type: 'image/jpeg' });
+      got[i] = onPhone() ? await orProblem(copyToShare(await from(p, 'clean'), batch)) : new File([(await getPhoto(p.id, 'clean', stop.signal)).blob], outName(p), { type: 'image/jpeg' });
       return 'saved';
     });
+    fetching = null;
     if (job.stopped) return closeJob(), false;
     copies = got.filter((x) => x !== undefined);
     const left = [...t.bad, ...t.lost];
@@ -266,18 +277,22 @@ export const sharePhotos = (ps: GalleryPhoto[], single = false) =>
       end(saidOf(t, 'share'), { left, partial: copies.length });
       return false;
     }
+    void keepScreenOn('gallery', false); // nothing to wait for while the share sheet is up
     return openSheet();
   });
 
 async function openSheet(): Promise<boolean> {
+  const mine = copies;
   if (typeof copies[0] === 'string') {
     await shareCopies(copies as string[]);
     setTimeout(() => void sweepCopies(), SHARED_FOR_MS + 1000);
   } else if ((await browserShare(copies as File[])) === 'again') {
+    if (copies !== mine) return false; // let go of meanwhile
+    if (job.stopped) return closeJob(), false;
     Object.assign(job, { state: 'ready', words: `${copies.length === 1 ? 'The photo is' : `${photosWord(copies.length)} are`} ready to share.`, left: [], partial: 0 });
     return false;
   }
-  closeJob();
+  if (copies === mine) closeJob();
   return true;
 }
 /** The fresh tap a browser asked for, or "Share the other 11". */
