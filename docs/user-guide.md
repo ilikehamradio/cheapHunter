@@ -124,6 +124,7 @@ and [Move around the map](#move-around-the-map).
   - [Find out when your forecast server has a new version](#find-out-when-your-forecast-server-has-a-new-version)
   - [I was at a camera](#i-was-at-a-camera)
   - [Share your forecast with a hunting buddy](#share-your-forecast-with-a-hunting-buddy)
+  - [Give the property's owner a Privileged key](#give-the-propertys-owner-a-privileged-key)
   - [Change, revoke or remake a share key](#change-revoke-or-remake-a-share-key)
   - [Upload trail-camera photos to your forecast server](#upload-trail-camera-photos-to-your-forecast-server)
   - [See your server check photos again with a better animal model](#see-your-server-check-photos-again-with-a-better-animal-model)
@@ -2158,6 +2159,9 @@ The key stays on your phone and isn't included in backups.
 
 ![Someone sent me a key: the whole message pasted into the box, with Paste and Connect](images/forecast-paste.webp)
 
+A **Privileged** key (the server's owner gives it to a property's owner) can show more, such as where the cameras are, on
+the **Server** screen: tap a camera to copy its place.
+
 A share key is read-only. Anything it shows (forecast, activity, and photos if the owner allowed them) is for your
 personal use: don't pass it or the key on.
 
@@ -2461,10 +2465,10 @@ You need your server's admin access key; a share key can't fix animals.
 
 ### Look through, save and share your trail-camera photos
 
-*On the forecast, tap the menu (☰), then Gallery. Every photo on your server, by day, newest first. Tap one to see it large; tap Select to pick up to 50, then Save or Share. Admin access key only.*
+*On the forecast, tap the menu (☰), then Gallery. Every photo on your server, by day, newest first. Tap one to see it large; tap Select to pick up to 50, then Save or Share. Admin access key, or a Privileged key its owner gave the Gallery.*
 
-Admin access key only. The Gallery shows every photo your server has checked, the whole picture, as your phone's own
-gallery does. It's apart from the [season log](#look-back-through-the-season-log), which shows visits, one animal at a time.
+For the admin access key, or a [Privileged key](#give-the-propertys-owner-a-privileged-key) its owner gave the Gallery. It shows
+every photo your server has checked, the whole picture, as your phone's own gallery does. It's apart from the [season log](#look-back-through-the-season-log), which shows visits, one animal at a time.
 
 1. On the forecast, tap the menu (**☰**) at the top right, then **Gallery**. The newest day is at the top. Scroll down
    for older ones. Photos with no date are at the very end, under **No date**.
@@ -2490,6 +2494,8 @@ gallery does. It's apart from the [season log](#look-back-through-the-season-log
   phone's own photos. A photo you saved before isn't saved twice. On Android 9 and older, you pick the folder.
 - **Share** makes copies without the GPS position and other hidden details, and opens your phone's share sheet with all
   of them. What the camera printed on the picture stays. The copies are removed from the app after about an hour.
+- With a **Privileged** key you see the photos of the places it was made for, under a short notice about personal use and
+  state laws. **Save** and **Share** are there only if the owner checked them, and both make copies without hidden details.
 - Some states limit sharing trail-camera photos for hunting. Check your state's regulations before you share.
 - Saving many shows how far it is ("7 of 12") at the bottom, with **Cancel**. You can keep looking around. When it's
   done it says what was saved. If one couldn't be read, or the signal went, **Retry** does only the ones that are left.
@@ -2697,7 +2703,8 @@ Admin access key only. A share key is read-only: they see only what you check. T
 server's web page (Settings, Sharing & access).
 
 1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone** under **Server tools**.
-2. Under **Buddy's name**, type a name.
+2. Under **Buddy's name**, type a name. **Who are they? (optional)** is a short label only you see. Leave the kind of key
+   on **Standard** (**Privileged** is for [the property's owner](#give-the-propertys-owner-a-privileged-key)).
 3. Under **What can they see?**, tap the rows you want:
    - **Best times to hunt** (when deer are moving and the next 7 days): on for you.
    - **Which days animals came** (the season log, without photos): it shows a state-law notice and asks first.
@@ -2718,7 +2725,7 @@ server's web page (Settings, Sharing & access).
 
 ![Share with someone: Buddy's name, What can they see? with Best times to hunt on and Which days animals came and Trail-camera photos off, Which places? All my places, and Make a key to send](images/forecast-share.webp)
 
-Nothing is sent by itself. A key sees photos only if you checked **Trail-camera photos** for it, and it can never
+Nothing is sent by itself. A key sees photos only if you turned them on for it, and it can never
 change settings or make other keys.
 
 <details>
@@ -2736,15 +2743,50 @@ The full step-by-step, from the app and from the server's web page, is in
 
 [Back to contents](#contents)
 
+### Give the property's owner a Privileged key
+
+*On Share with someone, pick Privileged, pick their property, check what they may look at, accept the note once, then Make a key to send.*
+
+Admin access key only, and a server new enough to have it (older ones don't show the choice). A **Privileged** key is
+one step below yours: it can look at everything you leave checked, and never changes anything or opens settings.
+
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone**.
+2. Type a name. **Who are they? (optional)** is a short label only you see. It changes nothing about the key.
+3. Under **What kind of key?**, tap **Privileged**.
+4. Pick which property is theirs.
+5. Under **What can they look at?**, uncheck what you'd rather keep to yourself: the forecast, the season log, its
+   photos, the Gallery, saving and sharing photos, patterns, or camera places. **Photos with people or vehicles** starts
+   off: those people may not know they're in your photos.
+6. The first time on your server, read the short note about state laws and check *I understand: sharing is my choice and
+   my responsibility.*
+7. Tap **Make a key to send** and send it, as with [any share key](#share-your-forecast-with-a-hunting-buddy).
+
+![Share with someone with Privileged picked: whose property it is, the checklist, and the short note with its box](images/forecast-share-privileged.webp)
+
+- What they see: the forecast's menu has only what you left checked, and the photos carry a short notice about personal
+  use and state laws.
+- Photos never carry hidden details (GPS, camera data). A copy someone saved stays with them after you revoke the key.
+- Tap the key in the list to change any of it, or to make it **Standard** again. It works at once, with the same key.
+- Check your state's regulations before you share.
+
+> **Good to know**
+>
+> - **Trail-camera photos and sightings:** Several states restrict trail cameras and sharing their photos or sightings for hunting: follow your state's laws. [More](#trail-camera-photos-and-sightings)
+> - **Game locations:** Some states restrict sharing game locations or sightings during the season; the app never shares them by itself. [More](#game-locations)
+
+[Back to contents](#contents)
+
 ### Change, revoke or remake a share key
 
 *On Share with someone, tap a key to change what it can see, Make a new key if it was lost, or Revoke key to stop it working.*
 
 Admin access key only.
 
-1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone**. Your keys are listed.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**, then **Share with someone**. Your keys are listed, each with its kind
+   and your label.
 2. Tap a key:
-   - Change **What can they see?** or **Which places?** and tap **Save changes**. Check **Trail-camera photos**
+   - Change **Who are they?**, the kind of key (**Standard** or [**Privileged**](#give-the-propertys-owner-a-privileged-key)),
+     **What can they see?** or **Which places?** and tap **Save changes**. Check **Trail-camera photos**
      to give a key photos (the first time on your server, after the short note); uncheck it (or **Which days animals
      came**) to stop them.
    - **Make a new key**: same name and access, shown once; the old one stops working at once.
@@ -2752,7 +2794,7 @@ Admin access key only.
 
 ![The Share with someone screen where your share keys are listed](images/forecast-share.webp)
 
-Revoking stops new access. It can't take back what the person already saw.
+Revoking stops new access. It can't take back what the person already saw or saved.
 
 > **Good to know**
 >
@@ -3438,8 +3480,11 @@ Several states ban or restrict using trail cameras, or sending trail-camera phot
 hunting, especially during the season. You're responsible for following your state's laws. Sending your own photos to
 your own forecast server is fine; Cheap Hunter never sends them to anyone else. Sharing the forecast, activity or
 photos with another person only happens through a share key that you make and send yourself (opt-in), and it shows
-only what you check. In the Gallery, sharing sends only the photos you pick, to the app you pick, as copies without
-their hidden details: check your state's regulations first. Photos shared with you are for personal viewing only: don't pass the photos or the key on.
+only what you check. A **Privileged** key, for a property's owner, can also let them save copies, which stay with them
+after you revoke it, and show photos with people or vehicles if you turn those on: those people may not know, and privacy
+laws may apply. In the Gallery, sharing sends only the photos you pick, to the app you pick, as copies without their
+hidden details: check your state's regulations first. Photos shared with you are for personal viewing only: don't pass
+the photos or the key on.
 
 ### Game locations
 
