@@ -10,6 +10,7 @@ import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
+import { useUnsaved } from '../../composables/unsaved';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
@@ -47,6 +48,7 @@ function show(f: Folders) {
   for (const x of f.storages.flatMap((s) => s.folders)) picks[folderKey(x)] = { read: x.read, camera: firstCamera(x), name: '' };
 }
 const changed = computed(() => (data.value ? folderPicks(data.value, picks) : []));
+useUnsaved(() => changed.value.length > 0, () => data.value && show(data.value));
 
 async function load(fresh = false) {
   loading.value = true;

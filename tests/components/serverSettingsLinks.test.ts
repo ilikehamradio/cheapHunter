@@ -73,6 +73,17 @@ describe('Settings', () => {
     await w.get('[data-test="need-keep"]').trigger('click');
     expect(nav.push).toHaveBeenLastCalledWith('/settings/photos');
   });
+  test.each(['admin', 'share'] as const)('the optional tip (%s): a plain link that opens in a new tab, nothing loaded from it', async (role) => {
+    nav.role = role;
+    const go = vi.spyOn(window, 'open').mockReturnValue(null);
+    const w = mount(AccountPage);
+    await flushPromises();
+    expect(w.html()).not.toContain('ko-fi.com/');
+    await w.get('[data-test="set-tip"]').trigger('click');
+    expect(go).toHaveBeenCalledWith('https://ko-fi.com/cheaphunter', '_blank');
+    expect(w.text()).toContain('Tips are optional');
+    go.mockRestore();
+  });
   test('a guest gets How to', async () => {
     nav.role = 'share';
     const w = mount(AccountPage);

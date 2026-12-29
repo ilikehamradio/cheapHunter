@@ -88,7 +88,7 @@ export function normalizeCrops(raw: unknown): Crop[] {
       photo: count(c.photo_id),
       guess: text(c.guess, 40),
       sure: typeof c.guess_prob === 'number' && c.guess_prob >= 0 && c.guess_prob <= 1 ? Math.round(c.guess_prob * 100) : null,
-      camera: text(c.camera, 80),
+      camera: text(c.camera_name, 80) || text(c.camera, 80), // the owner's name for it; an older server sends the folder's
       ts: /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(text(c.ts)) ? text(c.ts).slice(0, 16) : '',
       label: KEY.test(text(c.label)) ? text(c.label) : '',
     }));

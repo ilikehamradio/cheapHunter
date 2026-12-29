@@ -14,6 +14,7 @@ import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
 import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
+import { useUnsaved } from '../../composables/unsaved';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { leftCount } from '../cols';
@@ -74,7 +75,20 @@ const listing = ref<Listing | null>(null);
 const looked = ref<Looked | null>(null);
 const keepResults = ref(true);
 
+// ---- typed here and not connected yet: the form's fields as they were first shown, a link, a sign-in app
+let typedWas = '{}';
+const mayDrop = useUnsaved(
+  () =>
+    step.value === 'form'
+      ? JSON.stringify(typed) !== typedWas || Object.values(clear).some(Boolean)
+      : step.value === 'link' || step.value === 'relink'
+        ? !!(link.value.trim() || linkPassword.value)
+        : step.value === 'signin' && !!(own.id.trim() || own.secret || pasted.value.trim()),
+  () => reset(),
+);
+
 function reset() {
+  typedWas = '{}';
   for (const k of Object.keys(typed)) delete typed[k];
   for (const k of Object.keys(clear)) delete clear[k];
   saved.value = [];
@@ -134,6 +148,7 @@ async function openChange(name: string) {
   for (const x of p.fields) typed[x.name] = x.secret ? '' : (f.values[x.name] ?? '');
   saved.value = f.saved;
   savedServer = serverOf();
+  typedWas = JSON.stringify(typed);
   step.value = 'form';
   void checkPlain();
 }
@@ -141,10 +156,11 @@ async function openChange(name: string) {
 let savedServer = '';
 const serverOf = () => `${(typed.host ?? '').trim()}:${(typed.port ?? '').trim() || '22'}`;
 
-function back() {
+async function back() {
   if (change.value) return step.value === 'folder' && looked.value ? void (looked.value = null) : router.back();
   if (step.value === 'choose') return router.back();
   if (step.value === 'folder' && looked.value) return void (looked.value = null);
+  if (!(await mayDrop())) return;
   reset();
   step.value = 'choose';
 }
@@ -158,6 +174,7 @@ function pick(c: Choice) {
   }
   provider.value = c.key;
   for (const f of src.value?.providers[c.key]?.fields ?? []) typed[f.name] = f.value;
+  typedWas = JSON.stringify(typed);
   step.value = 'form';
 }
 
@@ -191,7 +208,7 @@ async function connect() {
     const fields = { ...v.fields, ...(p.plain ? { plain_ok: plainOk.value } : {}), ...(hostKey.value ? { host_key_fingerprint: hostKey.value.fingerprint } : {}) };
     if (change.value) {
       await api.saveConnection(change.value, provider.value, fields, p.fields.filter((f) => f.secret && clear[f.name]).map((f) => f.name));
-      for (const f of p.fields) if (f.secret) typed[f.name] = '';
+      reset(); // saved: nothing left to ask about
       return done();
     }
     const r = await api.connect(provider.value, fields);
@@ -228,7 +245,7 @@ async function finishSignIn() {
   problem.value = '';
   try {
     const r = await api.signInFinish(pasted.value.trim());
-    pasted.value = '';
+    pasted.value = own.id = own.secret = '';
     signInUrl.value = '';
     if (r.changed || change.value) return done();
     await openFolder(r.name, '');
@@ -244,7 +261,8 @@ async function cancelSignIn() {
   } catch {
     // nothing was waiting
   }
-  back();
+  pasted.value = own.id = own.secret = ''; // canceled on purpose: not asked about again
+  void back();
 }
 
 async function checkLink() {

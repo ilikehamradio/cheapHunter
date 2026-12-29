@@ -51,13 +51,13 @@ export async function showAlert(header: string, message?: string) {
   });
 }
 
-export async function confirmDialog(header: string, message: string, okText = 'OK', destructive = false): Promise<boolean> {
+export async function confirmDialog(header: string, message: string, okText = 'OK', destructive = false, cancelText = 'Cancel'): Promise<boolean> {
   return single<boolean>(`confirm|${header}|${message}`, false, async () => {
     const a = await alertController.create({
       header,
       message,
       buttons: [
-        { text: 'Cancel', role: 'cancel' },
+        { text: cancelText, role: 'cancel' },
         { text: okText, role: destructive ? 'destructive' : 'confirm', cssClass: destructive ? 'alert-danger' : undefined },
       ],
     });

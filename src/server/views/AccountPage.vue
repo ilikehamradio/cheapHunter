@@ -20,7 +20,9 @@ import { createPhotosClient } from '../photos';
 import OwnerNotices from '../parts/OwnerNotices.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import { LOOKS, setLook } from '../look';
+import { openExternal } from '../../lib/platform/share';
 import { settings } from '../../lib/settings';
+import { TIP_FINE_PRINT, TIP_URL } from '../../lib/support';
 
 
 const router = useIonRouter();
@@ -130,6 +132,10 @@ async function out() {
             />
           </UiSection>
         </template>
+        <UiSection title="Support the project">
+          <UiRow label="Leave a tip" sub="Optional. Opens ko-fi.com in a new tab" icon="coffee-outline" data-test="set-tip" @click="openExternal(TIP_URL)" />
+          <p class="note in">{{ TIP_FINE_PRINT }}</p>
+        </UiSection>
         <div class="out">
           <UiButton title="Sign out" kind="secondary" icon="key-outline" :loading="busy" data-test="sign-out" @click="out" />
         </div>

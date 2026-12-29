@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteRecordRaw } from 'vue-router';
+import { guardUnsaved } from '../composables/unsaved';
 import { forecastServer } from '../lib/forecastServer';
 import { hashRoute } from './nav';
 
@@ -64,3 +65,5 @@ router.beforeEach((to) => {
   if (to.meta.admin && forecastServer.pairing.role !== 'admin') return { path: '/forecast' };
   return true;
 });
+
+guardUnsaved(router);

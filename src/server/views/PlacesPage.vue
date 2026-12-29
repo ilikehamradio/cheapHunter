@@ -15,6 +15,7 @@ import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import VisitForm from '../../components/VisitForm.vue';
+import { useUnsaved } from '../../composables/unsaved';
 import { explainError, localIso, type VisitKind } from '../../lib/forecastServer';
 import { fmtClock, fmtDay } from '../../lib/serverPhotos';
 import { VISIT_KINDS } from '../../lib/visitLog';
@@ -99,6 +100,13 @@ onIonViewDidLeave(() => {
   open = false;
 });
 
+/** The open form's boxes, to tell whether something in them would be lost. */
+const visitForm = ref<{ dirty: () => boolean } | null>(null);
+const boxes = () => JSON.stringify(editing.value === 'new' || editing.value.startsWith('p:') ? pf : editing.value.startsWith('c:') ? cf : editing.value.startsWith('f:') ? ff : '');
+let opened = '';
+/** Asked before another form, or another screen, takes the open form's place. */
+const mayDrop = useUnsaved(() => (editing.value === 'trip' ? !!visitForm.value?.dirty() : !!editing.value && boxes() !== opened), close);
+
 function close() {
   editing.value = '';
   deleting.value = null;
@@ -110,15 +118,18 @@ function start(key: string) {
   problem.value = '';
   note.value = '';
   editing.value = key;
+  opened = boxes();
 }
 
 // ---------------------------------------------------------------- properties
-function editProperty(p: Property) {
+async function editProperty(p: Property) {
+  if (saving.value || !(await mayDrop())) return;
   const d = parseMd(p.rut.peak);
   Object.assign(pf, { name: p.name, note: p.note, spot: spotText(p.spot), month: d?.month ?? 0, day: d?.day ?? 0 });
   start(`p:${p.id}`);
 }
-function newProperty() {
+async function newProperty() {
+  if (saving.value || !(await mayDrop())) return;
   Object.assign(pf, { name: '', note: '', spot: '', month: 0, day: 0 });
   start('new');
 }
@@ -228,7 +239,8 @@ async function deleteProperty(p: Property) {
 // ---------------------------------------------------------------- cameras
 const propName = (id: number | null) => props.value?.find((p) => p.id === id)?.name ?? '';
 const clockLabel = (c: string) => CLOCKS.find((k) => k.value === c)?.label ?? '';
-function editCamera(c: Camera) {
+async function editCamera(c: Camera) {
+  if (saving.value || !(await mayDrop())) return;
   Object.assign(cf, { name: c.name, note: c.note, clock: c.clock, propertyId: c.propertyId, spot: spotText(c.spot), facing: c.facing, fov: c.fov, range: c.range, offset: c.offset, isDefault: c.isDefault, ...viewOf(views.value, c.id) });
   start(`c:${c.id}`);
 }
@@ -264,9 +276,10 @@ function closeCopies(changed: boolean) {
 }
 
 // ---------------------------------------------------------------- feeder (one per property)
-function editFeeder(p: Property) {
+async function editFeeder(p: Property) {
+  if (saving.value) return;
   const f = feeders.get(p.id);
-  if (!f) return;
+  if (!f || !(await mayDrop())) return;
   Object.assign(ff, { enabled: f.enabled, since: f.since, times: [...f.times], seconds: f.seconds, adding: '' });
   start(`f:${p.id}`);
 }
@@ -308,6 +321,9 @@ const tripWhere = (t: Trip) => (t.camera ? camName(t.camera) || t.camera : propN
 const tripWhat = (t: Trip) => [VISIT_KINDS.find((k) => k.value === t.kind)?.label, t.note].filter(Boolean).join(' · ');
 const shownTrips = computed(() => trips.value.slice(0, 20));
 
+async function addVisit() {
+  if (await mayDrop()) start('trip');
+}
 async function saveTrip(v: { ts: Date; note: string; propertyId?: number; camera?: string; kind: VisitKind }) {
   if (saving.value) return;
   saving.value = true;
@@ -505,10 +521,10 @@ async function deleteTrip(t: Trip) {
         <template #more>
           <UiSection title="Trips to your cameras">
             <div v-if="editing === 'trip'" class="form" data-test="trip-form">
-              <VisitForm :properties="formProps" :cameras="formCams" picked="all" :saving="saving" taken-down @save="saveTrip" @cancel="close" />
+              <VisitForm ref="visitForm" :properties="formProps" :cameras="formCams" picked="all" :saving="saving" taken-down @save="saveTrip" @cancel="close" />
               <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
             </div>
-            <UiRow v-else label="I was at a camera" sub="Pulled a card, filled a feeder, took a camera down" icon="plus" data-test="trip-add" @click="start('trip')" />
+            <UiRow v-else label="I was at a camera" sub="Pulled a card, filled a feeder, took a camera down" icon="plus" data-test="trip-add" @click="addVisit" />
             <div v-for="t in shownTrips" :key="t.id" class="trip" :data-test="`trip-${t.id}`">
               <div class="trip-body">
                 <div class="trip-top">{{ tripWhere(t) }}</div>

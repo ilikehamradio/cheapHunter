@@ -11,6 +11,7 @@ import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
 import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
+import { useUnsaved } from '../../composables/unsaved';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { copyText } from '../../lib/platform/share';
@@ -58,6 +59,7 @@ onIonViewDidLeave(() => {
   asking.value = false;
 });
 
+useUnsaved(() => !!address.value && typed.value.trim() !== address.value.url, () => (typed.value = address.value?.url ?? ''));
 async function saveUrl() {
   if (savingUrl.value || !address.value) return;
   urlNote.value = '';

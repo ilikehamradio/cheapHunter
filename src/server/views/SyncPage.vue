@@ -11,6 +11,7 @@ import UiButton from '../../components/ui/UiButton.vue';
 import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
+import { useUnsaved } from '../../composables/unsaved';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
@@ -41,6 +42,14 @@ const lines = computed(() => (effects.value ? effectLines(effects.value) : []));
 const all = computed(() => !!c.value && removesAll(c.value));
 const removes = computed(() => !!effects.value && (effects.value.removed > 0 || effects.value.gone.length > 0));
 
+useUnsaved(
+  () => {
+    if (!c.value?.canSync) return false;
+    const first = firstPicks(c.value);
+    return Object.keys(first).some((k) => picks.value[k] !== first[k]);
+  },
+  () => c.value && (picks.value = firstPicks(c.value)),
+);
 async function refresh() {
   if (!open) return;
   clearTimeout(timer);

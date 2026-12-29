@@ -12,6 +12,7 @@ import UiRow from '../components/ui/UiRow.vue';
 import UiCols from '../components/ui/UiCols.vue';
 import UiSection from '../components/ui/UiSection.vue';
 import { confirmDialog, showAlert, toast } from '../composables/dialogs';
+import { useUnsaved } from '../composables/unsaved';
 import {
   type PhotosAccepted, type PhotosNote,
   createShareKey, dayOnly, deleteShareKey, describeShareKey, explainError, forecastServer, getProperties, isHosted, listShareKeys, loadPairing, PairingError, qrImageSrc,
@@ -180,13 +181,18 @@ async function done() {
   if (await confirmDialog('Done with this key?', "It won't be shown again. If they didn't get it, revoke it and make a new one.", 'Done')) created.value = null;
 }
 
-function edit(k: ShareKey) {
-  if (editing.value === k.key_id) {
-    editing.value = null;
-    return;
-  }
+// what was typed or checked and not sent: a new key's form, and a key's changes
+const same = (a: ShareForm, b: ShareForm) => JSON.stringify(a) === JSON.stringify(b);
+let editWas = blank();
+useUnsaved(() => !same(form.value, blank()), () => (form.value = blank()));
+const mayDropEdit = useUnsaved(() => editing.value !== null && !same(editForm.value, editWas), () => (editing.value = null));
+
+async function edit(k: ShareKey) {
+  const open = editing.value === k.key_id;
+  if (busy.value || !(await mayDropEdit())) return;
+  if (open) return void (editing.value = null);
   editing.value = k.key_id;
-  editForm.value = fromKey(k);
+  editForm.value = editWas = fromKey(k);
   ackMissing.value = placeMissing.value = false;
 }
 

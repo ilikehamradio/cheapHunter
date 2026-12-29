@@ -31,12 +31,15 @@ const kind = ref<VisitKind>(props.startKind && kinds.value.some((k) => k.value =
 function pickKind(k: VisitKind) {
   if (kinds.value.some((x) => x.value === k)) kind.value = k;
 }
-defineExpose({ pickKind });
 const picks = ref(whenPicks());
 const when = ref<string | null>('now');
 const box = ref(boxValue(picks.value[0].at));
 const note = ref('');
 const problem = ref<string | null>(null);
+/** Something was filled in (the camera, what was done, another time, a note) that would be lost. */
+const start = { where: where.value, kind: kind.value };
+const dirty = () => where.value !== start.where || kind.value !== start.kind || when.value !== 'now' || !!note.value.trim();
+defineExpose({ pickKind, dirty });
 
 function pickWhen(v: string) {
   const p = picks.value.find((x) => x.value === v);

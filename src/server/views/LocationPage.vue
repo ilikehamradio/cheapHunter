@@ -11,6 +11,7 @@ import UiButton from '../../components/ui/UiButton.vue';
 import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
+import { useUnsaved } from '../../composables/unsaved';
 import { explainError } from '../../lib/forecastServer';
 import { CAMERA_CLOCKS, createLocationClient, locationPatch, zoneGroups, type LocationSettings } from '../admin';
 import { origin } from '../host';
@@ -36,6 +37,13 @@ function fill(s: LocationSettings) {
   was.value = s;
   Object.assign(f, { spot: spotText(s.spot), tz: s.tz, cameraClock: s.cameraClock, weather: s.weather, seasonOpener: s.seasonOpener, rutPeak: s.rutPeak });
 }
+useUnsaved(
+  () => {
+    const s = was.value;
+    return !!s && (f.spot !== spotText(s.spot) || f.tz !== s.tz || f.cameraClock !== s.cameraClock || f.weather !== s.weather || f.seasonOpener !== s.seasonOpener || f.rutPeak !== s.rutPeak);
+  },
+  () => was.value && fill(was.value),
+);
 async function load() {
   loading.value = true;
   try {

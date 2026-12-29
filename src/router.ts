@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteRecordRaw } from 'vue-router';
+import { guardUnsaved } from './composables/unsaved';
 import MapPage from './views/MapPage.vue';
 
 const routes: RouteRecordRaw[] = [
@@ -40,3 +41,5 @@ const routes: RouteRecordRaw[] = [
 ];
 
 export const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes });
+
+guardUnsaved(router);

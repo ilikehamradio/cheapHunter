@@ -12,6 +12,7 @@ import UiRow from '../../components/ui/UiRow.vue';
 import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
+import { useUnsaved } from '../../composables/unsaved';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
 import { origin } from '../host';
@@ -108,6 +109,7 @@ async function sftpPassword() {
     busy.value = '';
   }
 }
+useUnsaved(() => addingKey.value && !!keyText.value.trim(), () => (keyText.value = ''));
 async function addKey() {
   const key = keyText.value.trim();
   if (!key) return void (problem.value = 'Paste the public key first (it starts with ssh-).');
@@ -249,7 +251,7 @@ async function addKey() {
                     <textarea v-model="keyText" class="ch-input key" rows="3" spellcheck="false" autocapitalize="off" aria-label="Public key" placeholder="ssh-ed25519 AAAA…" data-test="sftp-key-text" />
                     <div class="btns top">
                       <UiButton title="Add the key" :loading="busy === 'sftp-key'" data-test="sftp-key-add" @click="addKey" />
-                      <UiButton title="Cancel" kind="ghost" @click="addingKey = false" />
+                      <UiButton title="Cancel" kind="ghost" @click="(addingKey = false), (keyText = '')" />
                     </div>
                   </template>
                   <div v-else class="btns">
