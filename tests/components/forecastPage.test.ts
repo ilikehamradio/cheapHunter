@@ -1833,7 +1833,7 @@ describe('what the cameras saw, as plain counts (a server that sends odds)', () 
       await w.get('[data-test="order-best"]').trigger('click');
       expect(dates()).toEqual([...byDay].reverse());
       expect(w.findAll('[data-test="week-rank"]').map((x) => x.text())).toEqual(['Number 1', 'Number 2']);
-      expect(w.get('[data-test="week-note"]').text()).toBe('A rough guess from the temperature and time of year.');
+      expect(w.get('[data-test="week-note"]').text()).toBe('A rough guess from the temperature, the moon and time of year.');
       expect(w.get('[data-test="week-ahead"]').text()).not.toContain('%');
       await flushPromises();
       expect((await Preferences.get({ key: 'forecastDayOrder' })).value).toBe('best');

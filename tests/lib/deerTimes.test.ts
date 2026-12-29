@@ -1,6 +1,6 @@
 /** What the cameras saw, as plain counts: junk never becomes a number, a time or "no camera". */
 import { Preferences } from '@capacitor/preferences';
-import { bestFirst, canRank, chartDays, chartSummary, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, nothingSeen, partLines, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../../src/lib/deerTimes';
+import { bestFirst, canRank, chartDays, chartSummary, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, moonShape, movingTitle, noCounts, nothingSeen, partLines, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../../src/lib/deerTimes';
 import { normalizeForecast } from '../../src/lib/forecastServer';
 
 const plain = (s: string | null | undefined) => s?.replace(/\s/g, ' ');
@@ -115,4 +115,30 @@ test('the order is remembered; anything else saved means by day', async () => {
   await setDayOrder('best');
   expect((await Preferences.get({ key: 'forecastDayOrder' })).value).toBe('best');
   await setDayOrder('day');
+});
+
+test('the chart’s moon: the phase in the day’s words, and marks only for times on that day', () => {
+  const m = (o: object) => chartDays([r('23', [], [[0, 24]], { moon: o })])![0];
+  const d = m({ phase: 'Full', overhead: '2026-12-23T00:30:00', underfoot: '2026-12-23T12:00:00', rise: null, set: null });
+  expect(d.moon!.marks.map((x) => [Math.round(x.left), x.over])).toEqual([[2, true], [50, false]]);
+  expect(d.said).toBe('Wed, Dec 23: no animal seen, full moon');
+  expect(m({ phase: 'Waning gibbous', overhead: '2026-12-24T00:30:00', underfoot: 'x' }).moon).toEqual({ phase: 'Waning gibbous', marks: [] });
+  for (const x of [undefined, null, 'x', {}, { phase: 5 }]) expect(m(x as object).moon).toBeUndefined();
+});
+
+test('the moon’s shape: none lit when new, nothing for an unknown phase, waxing lit on the right, waning on the left', () => {
+  expect([moonShape('New'), moonShape('blue'), moonShape(null)]).toEqual(['', null, null]);
+  expect(moonShape('Waxing crescent')).toBe('M6 1A5 5 0 0 1 6 11A2.6 5 0 0 0 6 1Z');
+  expect(moonShape('Waning crescent')).toBe('M6 1A5 5 0 0 0 6 11A2.6 5 0 0 1 6 1Z');
+  expect(new Set(['Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full', 'Waning gibbous', 'Last quarter', 'Waning crescent'].map(moonShape)).size).toBe(7);
+});
+
+test('a coming day’s best time and moon times: only sensible ones on that day', () => {
+  const w = (o: object) => weekLines([{ date: '2026-12-28', ...o }], new Date(2026, 11, 27, 9))[0];
+  const a = w({ best: { start: '2026-12-28T06:21:00', end: '2026-12-28T08:00:00' }, moon: { phase: 'Full', overhead: '2026-12-28T05:17:00', underfoot: '2026-12-28T17:40:00', rise: null, set: '2026-12-28T11:08:00' } });
+  expect([plain(a.best), a.moon!.map(plain)]).toEqual(['6:21–8:00 AM', ['Overhead 5:17 AM, underfoot 5:40 PM', 'Sets 11:08 AM']]);
+  expect(plain(w({ best: { start: '2026-12-28T11:00:00', end: '2026-12-28T13:00:00' } }).best)).toBe('11:00 AM–1:00 PM');
+  for (const o of [{}, { best: null, moon: null }, { best: { start: '2026-12-28T08:00:00', end: '2026-12-28T06:00:00' }, moon: 'x' }, { best: { start: '2026-12-29T06:00:00', end: '2026-12-29T08:00:00' }, moon: { rise: '2026-12-29T06:00:00' } }]) {
+    expect([w(o).best, w(o).moon]).toEqual([undefined, undefined]);
+  }
 });

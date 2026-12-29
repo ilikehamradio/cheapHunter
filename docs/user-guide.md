@@ -2308,18 +2308,25 @@ http. See the server's
    - Striped with **no camera running**: no camera ran that day, so nobody knows. A striped stretch is the same for
      part of a day.
    - **Tap a line** to open that day in the [season log](#look-back-through-the-season-log).
+   - The **moon** beside each day is its phase. The orange mark at the top of a line is when it was overhead, the gray one at
+     the bottom when it was underfoot. They come about 50 minutes later each day, so you can see if the visits follow.
    - Under it: the last time one came in daylight.
    - It needs your server: these times are never saved on the phone, so they're not there offline.
    - With a share key you see this only if the owner lets the key see the season log.
-6. **Next 7 days**: each day's weather, wind (*wind NW 5 mph* blows from the northwest) and shooting light, so you can
+6. **Moon and weather**: how often deer (or the animal you picked) came with the moon overhead, underfoot, rising or
+   setting, in each moon phase, and by temperature, sky and wind, from all your photos. *31 of 181 hours* is the hours a
+   camera ran that way and how many had a visit. **+30%** or **−20%** is against the usual for the same hours of the day. The
+   line on top names only what's more than luck explains, and those rows are bold. It looks back: it isn't a prediction.
+7. **Next 7 days**: each day's weather, wind (*wind NW 5 mph* blows from the northwest) and shooting light, so you can
    pick your day and your stand. There's no percent on a day: your photos can tell morning from evening, not one day
    from the next. **Tap a day** (the whole row) to open it.
-   - **Best first** at the top numbers the days, 1 on top. It's a rough guess from the temperature and time of year, so
-     don't skip a day you can hunt because of it. *No day stands out* means the server sees no difference. **By day** puts
+   - **Best first** at the top numbers the days, 1 on top. It's a rough guess from the temperature, the moon and time of
+     year, and each day shows its **Best time**: the best 2 hours of shooting light by the same guess. So don't skip a day you can hunt because of it. *No day stands out* means the server sees no difference. **By day** puts
      them back in order. Your pick is remembered. No switch? Update the server.
 
    An opened day shows:
-   - its shooting light, weather and moon;
+   - its shooting light, weather, moon (its phase, and when it's overhead, underfoot, rises and sets) and **Best time**, a
+     rough guess;
    - **Deer by hour, last 3 weeks**: for each daylight hour, on how many days deer came of the days a camera ran (*6 of 21
      days*). The busiest hours are bold with a bright bar. It's a count of your photos, so it's the same for every day;
    - **Weather by hour**: the temperature, the sky, and the wind with where it blows from.
@@ -2337,7 +2344,7 @@ http. See the server's
      without (such as *No location set for West Fork and North ridge*) and says which property the counts below are
      for. With no location, daylight is taken as 6 AM to 6 PM. With a share key, the banner says the server's owner hasn't set it
      yet: only the owner can.
-7. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, the
+8. **Notes** follow. Pull down to refresh. The menu (**☰**) at the top right has the **Season log**, the
    **[Gallery](#gallery-look-through-filter-save-and-share-your-trail-camera-photos)**, **I was at a camera**, **Upload photos** and **Server**, the server's status and tools (see [Test or disconnect your forecast server](#test-or-disconnect-your-forecast-server)). On a wide screen,
    such as a computer, they are buttons across the top instead of a menu.
 

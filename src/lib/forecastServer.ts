@@ -144,7 +144,7 @@ export type OddsPart = {
   property?: string;
 };
 /** One of the last 14 days: the clock hours any camera ran ([from, to), [] for none), its shooting light and its visits. */
-export type RecentDay = { date: string; light_start?: string | null; light_end?: string | null; running?: [number, number][]; visits?: { ts: string; daylight?: boolean; property_id?: number }[] };
+export type RecentDay = { date: string; light_start?: string | null; light_end?: string | null; running?: [number, number][]; visits?: { ts: string; daylight?: boolean; property_id?: number }[]; /** Absent on older servers */ moon?: FactDay['moon'] };
 /** One of the coming days: weather, wind and shooting light only. */
 export type FactDay = {
   date: string;
@@ -160,6 +160,10 @@ export type FactDay = {
   flag?: string | null;
   /** 1 = best by the server's own model: only for the "Best first" order. Absent on older servers. */
   rank?: number | null;
+  /** The day's best 2 hours by the same model, inside shooting light; null: none. Absent on older servers. */
+  best?: { start?: string | null; end?: string | null } | null;
+  /** When the moon is overhead, underfoot, rises and sets that day (null: it doesn't). Absent on older servers. */
+  moon?: { phase?: string | null; overhead?: string | null; underfoot?: string | null; rise?: string | null; set?: string | null } | null;
 };
 /** What the cameras saw, and the week's weather (newer servers; older ones send no `odds`). */
 export type ForecastFacts = {
@@ -173,6 +177,8 @@ export type ForecastFacts = {
   last_daylight?: { ts: string; property_id?: number } | null;
   /** By clock hour, over the same 3 weeks as `odds`: a visit on `hits` of the `days` days a camera ran through that hour. */
   by_hour?: { hour: number; hits: number; days: number }[] | null;
+  /** How often it came with the moon and weather each way (moonWeather.ts). Absent on older servers. */
+  conditions?: unknown;
 };
 
 export type Heat = 'cold' | 'usual' | 'warm' | 'hot';

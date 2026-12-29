@@ -36,10 +36,12 @@ export type ChartDay = {
   /** Hours without a camera on a day one ran, in % too */
   off: { left: number; width: number }[];
   dots: Dot[];
+  /** The moon's phase in the server's words, and when it was overhead and underfoot in % of the day; left out: not sent */
+  moon?: { phase: string | null; marks: { left: number; over: boolean }[] };
   /** The row in words: "Wed, Dec 23: 3 deer visits, 1 in daylight (6:38 AM)" */
   said: string;
 };
-export type WeekLine = { date: string; day: string; light: string | null; weather: string | null; flag: string | null; /** Shooting light in clock hours (6.42 to 17.08), or null */ span: [number, number] | null; /** The server's rough order, 1 = best; null: none; left out: an older server */ rank?: number | null };
+export type WeekLine = { date: string; day: string; light: string | null; weather: string | null; flag: string | null; /** Shooting light in clock hours (6.42 to 17.08), or null */ span: [number, number] | null; /** The server's rough order, 1 = best; null: none; left out: an older server */ rank?: number | null; /** The day's best 2 hours by the server's rough model, "6:21–8:00 AM"; left out: none */ best?: string; /** "Overhead 5:17 AM, underfoot 5:40 PM" and "Sets 11:08 AM"; left out: not sent */ moon?: string[] };
 
 const whole = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && v >= lo && v <= hi ? v : null);
@@ -160,9 +162,9 @@ export function chartDays(raw: unknown, name?: string): ChartDay[] | null {
     });
     const away = gaps(r.running);
     const none = !dots.length && away?.length === 1 && away[0][0] === 0 && away[0][1] === 24;
-    const lit = visits.filter((v) => v.day);
+    const lit = visits.filter((v) => v.day), moon = moonOn(r.moon, date);
     by.set(date, {
-      date, none, dots, off: none ? [] : (away ?? []).map(([x, y]) => ({ left: (100 * x) / 24, width: (100 * (y - x)) / 24 })), label: day.toLocaleDateString([], { weekday: 'short' }) + ` ${day.getDate()}`,
+      date, none, dots, ...(moon ? { moon } : {}), off: none ? [] : (away ?? []).map(([x, y]) => ({ left: (100 * x) / 24, width: (100 * (y - x)) / 24 })), label: day.toLocaleDateString([], { weekday: 'short' }) + ` ${day.getDate()}`,
       light: light && { left: (100 * light.from) / 24, width: (100 * (light.to - light.from)) / 24 },
       said: `${longDay(day)}: ${
         none ? 'no camera running' : dots.length ? `${dots.length} ${noun(name)} ${dots.length === 1 ? 'visit' : 'visits'}, ${lit.length ? `${lit.length} in daylight (${lit.map((v) => clock(v.t)).join(', ')})` : 'none in daylight'}` : `no ${noun(name)} seen`
@@ -172,7 +174,10 @@ export function chartDays(raw: unknown, name?: string): ChartDay[] | null {
   const out = [...by.values()].sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 14);
   // the newest day's last hours may only be still to come, or not sent yet: not "no camera"
   if (out[0]) out[0].off = out[0].off.filter((x) => x.left + x.width < 100);
-  for (const d of out) if (d.off.length) d.said += ', a camera ran only part of the day';
+  for (const d of out) {
+    if (d.off.length) d.said += ', a camera ran only part of the day';
+    if (d.moon?.phase) d.said += `, ${moonName(d.moon.phase)}`;
+  }
   return out.length ? out : null;
 }
 
@@ -212,7 +217,20 @@ function tempWords(d: FactDay): string {
   return x === y ? `${x}°F` : `${x}${x < 0 ? ' to ' : '–'}${y}°F`;
 }
 
-/** The coming days in order: weather, wind and shooting light only. Real days from today on, one a date, 7 at most. */
+/** "6:21–8:00 AM", "11:00 AM–1:00 PM" */
+const clockSpan = (a: Date, b: Date) => `${clock(a)}–${clock(b)}`.replace(/\s(AM|PM)(–.*\s\1)$/, '$2');
+/** The day's moon times in words, the ones that fall on that day; [] when not sent. */
+function moonLines(m: FactDay['moon'], date: string): string[] {
+  const at = (words: string, v: unknown) => {
+    const t = time(v);
+    return t && isoDay(t) === date ? `${words} ${clock(t)}` : '';
+  };
+  return [[at('overhead', m?.overhead), at('underfoot', m?.underfoot)], [at('rises', m?.rise), at('sets', m?.set)]]
+    .map((x) => capital(x.filter(Boolean).join(', ')))
+    .filter(Boolean);
+}
+
+/** The coming days in order: weather, wind, shooting light and moon, and the server's rough best time. Real days from today on, one a date, 7 at most. */
 export function weekLines(raw: unknown, now = new Date()): WeekLine[] {
   const by = new Map<string, WeekLine>();
   for (const d of (Array.isArray(raw) ? raw : []) as (FactDay | null)[]) {
@@ -223,10 +241,33 @@ export function weekLines(raw: unknown, now = new Date()): WeekLine[] {
     const a = time(d.light_start), b = time(d.light_end);
     const weather = [tempWords(d), sentence(d.sky, 24)?.toLowerCase() ?? '', windWords(d)].filter(Boolean).join(' · ');
     const lit = !!a && !!b && b > a && isoDay(a) === date && isoDay(b) === date;
-    by.set(date, { date, day: longDay(day), light: lit ? `${clock(a)} – ${clock(b)}` : null, span: lit ? [hourOf(a), hourOf(b)] : null, weather: weather || null, flag: sentence(d.flag, 80), ...('rank' in d ? { rank: whole(d.rank, 1, 99) } : {}) });
+    const from = time(d.best?.start), to = time(d.best?.end), moon = moonLines(d.moon, date);
+    const best = from && to && to > from && isoDay(from) === date && isoDay(to) === date ? clockSpan(from, to) : null;
+    by.set(date, { date, day: longDay(day), light: lit ? `${clock(a)} – ${clock(b)}` : null, span: lit ? [hourOf(a), hourOf(b)] : null, weather: weather || null, flag: sentence(d.flag, 80), ...('rank' in d ? { rank: whole(d.rank, 1, 99) } : {}), ...(best ? { best } : {}), ...(moon.length ? { moon } : {}) });
   }
   return [...by.values()].sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 7);
 }
+
+const PHASES = ['new', 'waxing crescent', 'first quarter', 'waxing gibbous', 'full', 'waning gibbous', 'last quarter', 'waning crescent'];
+/** The lit part of the moon in a 12 by 12 box, as an SVG path: '' for a new moon, null for a phase it doesn't know. */
+export function moonShape(phase: string | null): string | null {
+  const i = PHASES.indexOf(phase?.toLowerCase() ?? '');
+  if (i < 1) return i ? null : '';
+  if (i === 4) return 'M6 1A5 5 0 0 1 6 11A5 5 0 0 1 6 1Z';
+  const right = i < 4 ? 1 : 0; // waxing: the right side is lit
+  const edge = i % 4 === 2 ? 'L6 1' : `A2.6 5 0 0 ${i === 3 || i === 5 ? right : 1 - right} 6 1`;
+  return `M6 1A5 5 0 0 ${right} 6 11${edge}Z`;
+}
+function moonOn(m: RecentDay['moon'], date: string): ChartDay['moon'] {
+  if (!m || typeof m !== 'object') return undefined;
+  const phase = sentence(m.phase, 40);
+  const marks = ([[m.overhead, true], [m.underfoot, false]] as const).flatMap(([v, over]) => {
+    const t = time(v);
+    return t && isoDay(t) === date ? [{ left: (100 * hourOf(t)) / 24, over }] : [];
+  });
+  return phase || marks.length ? { phase, marks } : undefined;
+}
+const moonName = (p: string) => `${p.toLowerCase()}${/^(new|full)$/i.test(p) ? ' moon' : ''}`;
 
 export type DayOrder = 'day' | 'best';
 /** Whether there's an order to switch to: a server that ranks the days (an older one doesn't). */

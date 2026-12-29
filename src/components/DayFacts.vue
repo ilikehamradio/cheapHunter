@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * One of the coming days, opened from its row (Forecast, and the server's own pages): its shooting light, weather and
- * moon, the weather hour by hour, and how often deer came in each daylight hour over the last 3 weeks. Counts only,
- * nothing predicted about the deer.
+ * moon, the server's rough best time that day, the weather hour by hour, and how often deer came in each daylight hour
+ * over the last 3 weeks (plain counts).
  */
 import { computed } from 'vue';
 import { noun, type HourLine, type WeatherLine, type WeekLine } from '../lib/deerTimes';
@@ -41,7 +41,8 @@ const title = computed(() => {
     <dl class="df-facts">
       <div v-if="day.light"><dt>Shooting light</dt><dd>{{ day.light }}</dd></div>
       <div v-if="day.weather"><dt>Weather</dt><dd>{{ day.weather }}</dd></div>
-      <div v-if="moon"><dt>Moon</dt><dd>{{ moon }}</dd></div>
+      <div v-if="moon || day.moon"><dt>Moon</dt><dd data-test="day-moon"><span v-if="moon">{{ moon }}</span><span v-for="x in day.moon" :key="x">{{ x }}</span></dd></div>
+      <div v-if="day.best"><dt>Best time</dt><dd data-test="day-best"><b>{{ day.best }}</b><span>a rough guess, with the moon counted in</span></dd></div>
     </dl>
     <template v-if="hours">
       <h4 class="df-sub">{{ title }}</h4>
@@ -63,7 +64,7 @@ const title = computed(() => {
         </tbody>
       </table>
     </template>
-    <p v-if="!day.light && !day.weather && !moon && !hours && !weather.length" class="df-none">Nothing for this day yet.</p>
+    <p v-if="!day.light && !day.weather && !moon && !day.moon && !day.best && !hours && !weather.length" class="df-none">Nothing for this day yet.</p>
   </div>
 </template>
 
@@ -124,8 +125,12 @@ const title = computed(() => {
   color: var(--ch-sub);
 }
 .df-facts dd {
-  margin: 0;
+  margin: 0 0 0 auto;
   overflow-wrap: anywhere;
+  text-align: right;
+}
+.df-facts dd > * {
+  display: block;
 }
 .df-sub {
   margin: 16px 0 8px;

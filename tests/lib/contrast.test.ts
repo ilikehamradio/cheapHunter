@@ -79,8 +79,8 @@ describe('large text (200%) on a phone', () => {
   });
   test('the hours over the deer times line up with the days\u2019 dots, both as wide as the day names', () => {
     const f = 'src/components/DeerTimes.vue';
-    expect(rule(f, '.dt-axis')).toContain('0 6px 0 max(52px, 7.2ch)');
-    expect(rule(f, '.dt-day')).toContain('width: max(52px, 7.2ch)');
+    expect(rule(f, '.dt-axis')).toContain('0 6px 0 var(--day)');
+    expect(rule(f, '.dt-day')).toContain('width: var(--day)');
   });
   test('Morning and Evening stay in one piece beside their number', () => {
     expect(rule('src/components/MovingTimes.vue', '.mv-body')).toContain('min-width: min-content');

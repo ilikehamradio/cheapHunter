@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The coming days (Forecast, and the server's own pages): weather, wind and shooting light, no percentages. The switch
- * (servers that rank the days) picks day order, or best first with each day's number. A row is one button that opens
+ * (servers that rank the days) picks day order, or best first with each day's number and best time. A row is one button that opens
  * that day.
  */
 import { computed } from 'vue';
@@ -23,13 +23,14 @@ const shown = computed(() => ranked.value ?? props.rows);
     <div v-if="canRank(rows)" class="wa-order" role="group" aria-label="Order of the days">
       <button v-for="o in ORDERS" :key="o.id" type="button" :aria-pressed="order === o.id" :data-test="`order-${o.id}`" @click="emit('update:order', o.id)">{{ o.label }}</button>
     </div>
-    <p v-if="best" class="wa-note" role="status" data-test="week-note">{{ ranked ? 'A rough guess from the temperature and time of year.' : 'No day stands out' }}</p>
+    <p v-if="best" class="wa-note" role="status" data-test="week-note">{{ ranked ? 'A rough guess from the temperature, the moon and time of year.' : 'No day stands out' }}</p>
     <p v-if="rows.some((r) => r.light)" class="wa-head" aria-hidden="true">Shooting light</p>
     <button v-for="r in shown" :key="r.date" type="button" class="wa-row" :data-date="r.date" data-test="week-row" @click="emit('select', r.date)">
       <span v-if="ranked && r.rank" class="wa-rank" data-test="week-rank"><span class="wa-sr">Number </span>{{ r.rank }}</span>
       <span class="wa-body">
         <span class="wa-top"><b>{{ r.day }}</b> <span v-if="r.light" class="wa-light"><span class="wa-sr">Shooting light </span>{{ r.light }}</span></span>
         <span v-if="r.weather" class="wa-sub">{{ r.weather }}</span>
+        <span v-if="ranked && r.best" class="wa-sub" data-test="week-best">Best time {{ r.best }}</span>
         <span v-if="r.flag" class="wa-sub wa-flag" data-test="week-flag">{{ r.flag }}</span>
       </span>
       <span class="wa-go" aria-hidden="true">›</span>

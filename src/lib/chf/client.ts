@@ -246,6 +246,13 @@ export function oddsCards(fc: Pick<ForecastResponse, 'animals'> | null | undefin
   });
 }
 
+const MOON_WORDS: Record<string, string> = {
+  Overhead: 'With the moon overhead',
+  Underfoot: 'With the moon underfoot',
+  'Rising or setting': 'Around moonrise or moonset',
+  'In between': 'Between the moon’s times',
+};
+
 const SINCE_WORDS: Record<string, string> = {
   'under 12 h': 'Within 12 hours of people being there',
   '12–48 h': 'When people were there 12–48 hours before',
@@ -258,6 +265,7 @@ export function oddsWhen(factor: string, value: string): string {
   const s = String(value);
   if (factor === 'temp') return 'When it’s ' + (/^\d+s$/.test(s) ? 'in the ' + s : s.replace(/^Below/, 'below').replace(/^(\d+°F)\+$/, '$1 or warmer'));
   if (factor === 'moon') return 'On a ' + s.toLowerCase() + ' moon';
+  if (factor === 'moonpos') return MOON_WORDS[s] ?? 'Moon: ' + s.toLowerCase();
   if (factor === 'since') return SINCE_WORDS[s] ?? 'Since people were there: ' + s;
   return s;
 }

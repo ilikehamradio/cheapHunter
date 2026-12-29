@@ -7,6 +7,7 @@ import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import BestSitCard from '../components/BestSitCard.vue';
 import DayFacts from '../components/DayFacts.vue';
 import DeerTimes from '../components/DeerTimes.vue';
+import MoonWeather from '../components/MoonWeather.vue';
 import MovingTimes from '../components/MovingTimes.vue';
 import WeekAhead from '../components/WeekAhead.vue';
 import AppPage from '../components/ui/AppPage.vue';
@@ -36,6 +37,7 @@ import { OFFLINE_MESSAGE, percent } from '../lib/serverStorage';
 import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick } from '../lib/cameraPick';
 import CameraMix from '../components/CameraMix.vue';
 import { chartDays, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
+import { conditionsOf } from '../lib/moonWeather';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { canSavePhotos, canSeeGallery, withoutForecast } from '../lib/shareAccess';
@@ -95,6 +97,8 @@ const parts = computed(() => (facts.value ? partLines(current.value?.odds) : [])
 /** The last 14 days' visits: only for a key that may see when animals came (the server leaves them out otherwise). */
 const times = computed(() => (facts.value && showActivity.value ? chartDays(current.value?.recent, current.value?.name) : null));
 const lastSeen = computed(() => (times.value ? lastDaylight(current.value?.last_daylight) : null));
+/** How often it came by moon and weather, for the cameras and animal picked. */
+const byMoon = computed(() => (facts.value ? conditionsOf(current.value?.conditions, current.value?.name) : null));
 /** The coming days' weather and light, at the property the days are shown for. */
 const week = computed(() => {
   if (!facts.value) return [];
@@ -887,6 +891,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             </UiSection>
             <UiSection v-if="times" :title="timesTitle(current?.name)">
               <DeerTimes :days="times" :name="current?.name" :last="lastSeen" @day="openSeason" />
+            </UiSection>
+            <UiSection v-if="byMoon" :title="`Moon and weather${current?.name ? ` · ${current.name}` : ''}`">
+              <MoonWeather :data="byMoon" />
             </UiSection>
           </template>
           <UiSection v-else :title="`Best sits · ${current?.name ?? ''}`">

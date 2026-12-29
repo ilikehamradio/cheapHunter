@@ -226,6 +226,8 @@ describe('normalize', () => {
     expect(oddsWhen('temp', '40s')).toBe('When it’s in the 40s');
     expect(oddsWhen('temp', '60°F+')).toBe('When it’s 60°F or warmer');
     expect(oddsWhen('moon', 'Full')).toBe('On a full moon');
+    expect(oddsWhen('moonpos', 'Overhead')).toBe('With the moon overhead');
+    expect(oddsWhen('moonpos', 'Rising or setting')).toBe('Around moonrise or moonset');
     expect(oddsWhen('since', '5+ days')).toBe('When nobody’s been there for 5+ days');
     expect(oddsWhen('since', 'weird')).toBe('Since people were there: weird');
     expect(oddsPct(1.4)).toBe(' (+40%)');
