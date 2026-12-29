@@ -439,11 +439,11 @@ describe('Upload photos screen', () => {
     await settle();
     expect(btn(w, 'choose').exists()).toBe(true);
   });
-  test('on the server’s own pages the reason and the button name Settings › Photos', async () => {
+  test('on the server’s own pages the reason and the button name Settings › Photos & storage', async () => {
     server.ok = false;
     useHostSession({ url: URL_, token: '', role: 'admin', pairedAt: 1 } as any);
     const w = await show();
-    expect(btn(w, 'problem').text()).toContain('Settings › Photos › Keep uploads on this server');
+    expect(btn(w, 'problem').text()).toContain('Settings › Photos & storage › Keep uploads on this server');
     expect(btn(w, 'problem').text()).not.toContain('→');
     await btn(w, 'photo-settings').trigger('click');
     expect(uplNav.pushed).toContain('/settings/photos');

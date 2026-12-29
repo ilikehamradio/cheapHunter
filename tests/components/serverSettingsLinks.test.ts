@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), navigate: vi.fn(), role: 'admin' as 'admin' | 'share' }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), navigate: vi.fn(), role: 'admin' as 'admin' | 'share', risk: null as string | null }));
 vi.mock('@ionic/vue', async () => {
   const { defineComponent: dc, h: hh } = await import('vue');
   const box = (name: string) => dc({ name, setup: (_, { slots }) => () => hh('div', slots.default?.()) });
@@ -18,7 +18,7 @@ vi.mock('../../src/server/parts/OwnerNotices.vue', () => ({ default: defineCompo
 vi.mock('../../src/lib/forecastServer', async (orig) => ({
   ...(await orig<typeof import('../../src/lib/forecastServer')>()),
   forecastServer: { get pairing() { return { url: 'http://shell.test', token: '', role: nav.role, scopes: [], label: 'Buddy' }; } },
-  getStatus: async () => ({ location_set: false, detector_installed: false, cameras: [] }),
+  getStatus: async () => ({ location_set: false, detector_installed: false, cameras: [], photos_at_risk: nav.risk ? { message: nav.risk } : null }),
 }));
 
 import AccountPage from '../../src/server/views/AccountPage.vue';
@@ -28,11 +28,10 @@ import { ADVANCED_FIELDS, normalizeAdvanced } from '../../src/server/admin';
 
 let calls: { method: string; path: string; body: any }[] = [];
 let settings: Record<string, unknown>;
-let risk: string | null;
 const assign = vi.fn();
 beforeEach(() => {
   calls = [];
-  risk = null;
+  nav.risk = null;
   nav.role = 'admin';
   for (const f of [nav.push, nav.navigate, assign]) f.mockClear();
   settings = { poll_minutes: 5, visit_gap_minutes: 15, min_animal_conf: 0.2, repeat_filter: true, photo_reads: 0, thumb_warmup: true, thumb_warmup_mb_s: 0 };
@@ -43,7 +42,7 @@ beforeEach(() => {
       const c = { method: init.method ?? 'GET', path: new URL(url, 'http://shell.test').pathname, body: init.body ? JSON.parse(String(init.body)) : undefined };
       calls.push(c);
       if (c.method === 'PUT' && c.path.endsWith('/settings')) settings = { ...settings, ...c.body };
-      return new Response(JSON.stringify({ drive: { keeping_text: risk }, values: settings, recount: { pending: false, last: null } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ drive: { keeping_text: 'No photos are kept on this server now.' }, values: settings, recount: { pending: false, last: null } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }),
   );
 });
@@ -62,11 +61,18 @@ describe('Settings', () => {
     expect(assign).not.toHaveBeenCalled();
     expect(w.text()).not.toMatch(/older pages|new pages/i);
   });
+  test('one way to the photo storage, and Teach is for every animal, not only deer', async () => {
+    const w = mount(AccountPage);
+    await flushPromises();
+    expect(w.text().match(/Photos & storage/g)).toHaveLength(1);
+    expect(w.get('[data-test="set-teach"]').text()).toMatch(/which animal/);
+    expect(w.get('[data-test="set-teach"]').text()).not.toMatch(/buck|doe/i);
+  });
   test('photos an update would delete are said first, and open Settings › Photos; safe ones say nothing', async () => {
     const safe = mount(AccountPage);
     await flushPromises();
     expect(safe.find('[data-test="need-keep"]').exists()).toBe(false);
-    risk = "Your photos aren't on a lasting volume and will be lost when the server updates.";
+    nav.risk = "Your photos aren't on a lasting volume and will be lost when the server updates.";
     const w = mount(AccountPage);
     await flushPromises();
     expect(w.get('[data-test="need-keep"]').text()).toContain('lost when the server updates');

@@ -156,12 +156,55 @@ describe('Photos settings', () => {
     const w = await page();
     expect(w.get('[data-test="storage-1"]').text()).toContain('1,200 photos');
     expect(w.get('[data-test="storage-2"]').text()).toContain('Not read now');
-    expect(w.get('[data-test="remote-nas"]').text()).toContain('Home NAS');
+    expect(w.find('[data-test="remote-nas"]').exists()).toBe(false); // in use: its actions are on its storage's row
     expect(w.get('[data-test="keep-room"]').text()).toContain('32 GB');
     expect(w.text()).toContain('2222');
     expect(w.get('[data-test="sd-off"]').text()).toContain('needs the full install');
     expect(w.get('[data-test="sftp-pw"]').text()).toContain('None');
     expect(w.find('[data-test="sftp-newpw"]').exists()).toBe(false);
+  });
+  test('photos on an SFTP server: the row says which server, Change and the folder are right there, and uploads are said to go there', async () => {
+    const sftp = { id: 1, kind: 'sftp', short: 'SFTP', name: 'SFTP (secure file transfer)', where: 'On your server (SFTP)', detail: 'camera@192.0.2.5:22 · folder cams', default: true, enabled: true, state: 'ok', photos: 19025, writable: true, spec: 'rclone:nas:cams' };
+    answer = (c) => (c.path === '/sources' ? { body: { ...SOURCES, storages: [sftp] } } : undefined);
+    const w = await page();
+    const row = w.get('[data-test="storage-1"]').text();
+    expect(row).toContain('camera@192.0.2.5:22 · folder cams');
+    expect(row).toContain('19,025 photos');
+    expect(row).not.toContain('SFTP: (');
+    // the only storage: open without a tap
+    await w.get('[data-test="storage-acts-1"] [data-test="remote-change"]').trigger('click');
+    expect(nav.push).toHaveBeenLastCalledWith('/settings/photos/add?change=nas');
+    await w.get('[data-test="storage-acts-1"] [data-test="remote-folder"]').trigger('click');
+    expect(nav.push).toHaveBeenLastCalledWith('/settings/photos/add?connection=nas');
+    expect(w.get('[data-test="keep-where"]').text()).toContain('go to your default storage (SFTP), not to this disk');
+    // everything about storage is on this one screen
+    for (const t of ['Where your photos are', 'Add photos', 'Upload photos', 'SFTP inbox', 'SD card import', 'Copying now', 'This server’s disk']) expect(w.text()).toContain(t);
+  });
+  test('a connection in use that no longer works can still be removed, after asking; a working one can’t', async () => {
+    const st = { id: 1, kind: 'gone', short: 'Dropbox', name: 'Dropbox', where: 'On Dropbox', default: true, enabled: true, state: 'paused', photos: 9, spec: 'rclone:nas:' };
+    const remote = { name: 'nas', label: 'Dropbox', edit: null, connected: true, current: true };
+    answer = (c) => (c.path === '/sources' ? { body: { ...SOURCES, storages: [st], remotes: [remote] } } : undefined);
+    expect((await page()).find('[data-test="remote-remove"]').exists()).toBe(false);
+    answer = (c) => (c.path === '/sources' ? { body: { ...SOURCES, storages: [st], remotes: [{ ...remote, problem: 'No longer supported.' }] } } : undefined);
+    const w = await page();
+    await w.get('[data-test="remote-remove"]').trigger('click');
+    expect(of('DELETE', '/sources/remotes/nas')).toHaveLength(0);
+    await w.get('[data-test="remote-remove-yes"]').trigger('click');
+    await flushPromises();
+    expect(of('DELETE', '/sources/remotes/nas')).toHaveLength(1);
+  });
+  test('photos can’t be saved on a storage that is only read: said, with the way out', async () => {
+    answer = (c) => (c.path === '/sources' ? { body: { ...SOURCES, storages: [{ ...SOURCES.storages[0], writable: false }] } } : undefined);
+    expect((await page()).get('[data-test="keep-where"]').text()).toContain('can only read your default storage');
+  });
+  test('a problem with the inbox is said by the inbox, not in an open storage row', async () => {
+    answer = (c) => (c.path === '/sftp/password' ? { status: 500, body: { detail: 'no room left' } } : undefined);
+    const w = await page();
+    await w.get('[data-test="storage-1"]').trigger('click');
+    await w.get('[data-test="sftp-newpw-go"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="photos-problem-line"]').text()).toContain('No room left');
+    expect(w.find('[data-test="photos-row-problem"]').exists()).toBe(false);
   });
   test('the server is down: says so, no rows, no crash', async () => {
     answer = () => ({ status: 500, body: { detail: 'boom' } });
@@ -568,7 +611,7 @@ describe('The drive photos are kept on', () => {
     return w;
   };
   test('junk says nothing wrong and never crashes', () => {
-    for (const j of JUNK) expect(normalizeKeeping(j).drive).toEqual({ present: false, label: '', fs: '', free: 0, total: 0, low: false, ownLow: false, keepNote: '', keepHowto: '', model: '', pi: false });
+    for (const j of JUNK) expect(normalizeKeeping(j).drive).toEqual({ present: false, label: '', fs: '', free: 0, total: 0, low: false, ownLow: false, keepNote: '', keepRisk: false, keepHowto: '', model: '', pi: false });
     expect(normalizeKeeping({ drive: { present: 'yes', free_bytes: -5, total_bytes: 'big', keeping_howto: '../../x' }, hardware: 'pi' }).drive).toMatchObject({ present: false, free: 0, total: 0, keepHowto: '' });
     expect(driveLines('ext4')).toEqual(['DRIVE=photo-drive', 'DRIVE_FS=ext4', 'DRIVE_OPTIONS=noatime']);
     expect(driveLines('$(rm -rf)')).toEqual(['DRIVE=photo-drive', 'DRIVE_FS=exfat']);

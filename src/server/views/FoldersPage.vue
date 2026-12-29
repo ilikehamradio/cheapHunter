@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Photos › Folders and cameras: each folder at the top of a storage is one camera. For
+ * Settings › Photos & storage › Folders and cameras: each folder at the top of a storage is one camera. For
  * every folder: which camera it is (one that's here, or a new one named after the folder) and whether it is read.
  * One Save for the screen; it sends only the rows that changed.
  */
@@ -123,7 +123,7 @@ async function save() {
         <p v-if="s.more" class="pad">{{ s.more.toLocaleString('en-US') }} more folders aren’t listed; they keep the camera named like the folder.</p>
         <TidyBox :storage="s" :cameras="data.cameras" @overview="(o) => show(normalizeFolders(o))" @reload="load(true)" />
       </UiSection>
-      <p v-if="!data.storages.length" class="lead">No photo storage yet. Add it in Settings › Photos.</p>
+      <p v-if="!data.storages.length" class="lead">No photo storage yet. Add it in Settings › Photos & storage.</p>
       <div class="foot">
         <p v-if="problem" class="bad" role="alert" data-test="folders-problem">{{ problem }}</p>
         <p v-if="note" class="said" role="status" data-test="folders-note">{{ note }}</p>

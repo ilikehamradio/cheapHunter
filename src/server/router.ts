@@ -17,7 +17,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/forecast/activity', redirect: (to) => ({ path: '/forecast/season', query: { ...to.query, view: 'recent' } }) },
   { path: '/forecast/share', component: () => import('../views/ForecastSharePage.vue') },
   { path: '/forecast/upload', component: () => import('../views/ForecastUploadPage.vue') },
-  { path: '/forecast/storage', component: () => import('../views/ForecastStoragePage.vue') },
+  // one screen for all of it here: the phone app's own Photos & storage only shows, this one changes it too
+  { path: '/forecast/storage', redirect: '/settings/photos' },
   { path: '/forecast/pair', redirect: '/account' },
   { path: '/patterns', component: () => import('./views/PatternsPage.vue') },
   { path: '/photos', component: () => import('./views/PhotosPage.vue') },

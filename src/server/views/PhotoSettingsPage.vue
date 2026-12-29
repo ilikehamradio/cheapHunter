@@ -1,21 +1,28 @@
 <script setup lang="ts">
 /**
- * Settings › Photos: the places the server reads photos from (each with its state and photo count
- * on the right), adding one, which camera each folder is, keeping photos on this server, the SFTP inbox and SD-card
- * import. Removing asks first. A new inbox password is shown once and forgotten when the screen is left.
+ * Settings › Photos & storage: everything about where photos are and how they get here, on one screen. The storages the
+ * server reads (each with its server, state and photo count; a tap opens its connection's Change, folder and Remove),
+ * the ways to add photos (upload, SFTP inbox, SD cards), copies running and done, and this server's own disk.
+ * Removing asks first. A new inbox password is shown once and forgotten when the screen is left.
  */
 import { onIonViewDidLeave, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import ImportCopies from '../../components/ImportCopies.vue';
 import AppPage from '../../components/ui/AppPage.vue';
 import UiButton from '../../components/ui/UiButton.vue';
 import UiRow from '../../components/ui/UiRow.vue';
 import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
+import MdiIcon from '../../components/ui/MdiIcon.vue';
+import { toast } from '../../composables/dialogs';
+import { useImportWatcher } from '../../composables/importWatch';
 import { useUnsaved } from '../../composables/unsaved';
 import { explainError } from '../../lib/forecastServer';
 import { HttpError } from '../../lib/platform/http';
+import { copyText } from '../../lib/platform/share';
 import { origin } from '../host';
+import ConnectionActions from '../parts/ConnectionActions.vue';
 import DriveSteps from '../parts/DriveSteps.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import { createPhotosClient, gb, storageLine, type Keeping, type Sources, type Storage } from '../photos';
@@ -28,16 +35,30 @@ const loading = ref(false);
 const error = ref('');
 const note = ref('');
 const problem = ref('');
-/** The storage or connection whose actions are open ('s:1', 'r:name'), and the one being removed. */
+/** The storage or connection whose actions are open ('s:1', 'r:name'), and the storage being removed. */
 const openRow = ref('');
 const removing = ref('');
-const acceptOk = ref(false);
 const driveOpen = ref(false);
 const busy = ref('');
 const newPassword = ref('');
 const keyText = ref('');
 const addingKey = ref(false);
 let open = false;
+/** What the last change was about: a storage's or connection's problem is said in its row, the others' under their section. */
+const about = ref('');
+const { state: copies } = useImportWatcher();
+
+const current = computed(() => src.value?.storages.find((s) => s.isDefault) ?? null);
+const remoteOf = (s: Storage) => src.value?.remotes.find((r) => r.name === s.remote) ?? null;
+/** Saved connections no storage reads through: a connection in use is on its storage's row. */
+const spare = computed(() => src.value?.remotes.filter((r) => !src.value!.storages.some((s) => s.remote === r.name)) ?? []);
+const rowProblem = computed(() => (/^(stop|start|default|rm|rmc|acc):/.test(about.value) ? problem.value : ''));
+const otherProblem = computed(() => (rowProblem.value ? '' : problem.value));
+const host = new URL(origin()).hostname;
+async function copy(what: string, value: string) {
+  await copyText(value);
+  await toast(`${what} copied`);
+}
 
 const why = (e: unknown) => (e instanceof HttpError && e.detail ? `${e.detail[0].toUpperCase()}${e.detail.slice(1)}${/[.!?]$/.test(e.detail) ? '' : '.'}` : explainError(e));
 
@@ -46,6 +67,8 @@ async function load(quiet = false) {
   try {
     const [s, k] = await Promise.all([api.sources(), api.keeping()]);
     if (!open) return;
+    // the only place there is: its server and how to change it show without a tap
+    if (!src.value && s.storages.length === 1) openRow.value = `s:${s.storages[0].id}`;
     src.value = s;
     keep.value = k;
     error.value = '';
@@ -69,7 +92,7 @@ onIonViewDidLeave(() => {
 /** One change at a time: a small spinner on that button, the answer said in one line, the lists read again. */
 async function run(key: string, fn: () => Promise<unknown>, done: string) {
   if (busy.value) return;
-  busy.value = key;
+  busy.value = about.value = key;
   problem.value = '';
   note.value = '';
   try {
@@ -84,13 +107,13 @@ async function run(key: string, fn: () => Promise<unknown>, done: string) {
   }
 }
 const toggle = (key: string) => {
-  acceptOk.value = false;
   openRow.value = openRow.value === key ? '' : key;
   removing.value = '';
   problem.value = '';
 };
 const storageDo = (s: Storage, what: 'stop' | 'start' | 'default') => run(`${what}:${s.id}`, () => api.storageDo(s.id, what), what === 'stop' ? 'Stopped reading it. Its photos and results stay.' : what === 'start' ? 'Reading it again.' : 'It’s the default storage now: uploads go there.');
 const removeStorage = (s: Storage, photos: 'keep' | 'remove') => run(`rm:${s.id}`, () => api.removeStorage(s.id, photos), photos === 'remove' ? 'Removed, with its photos’ results. The photos themselves weren’t touched.' : 'Removed. Its results are kept.');
+const acceptLink = (name: string) => run(`acc:${name}`, () => api.linkAccept(name, src.value!.disclaimer!.version), 'Accepted: the share link is read again.');
 const removeConnection = (name: string) => run(`rmc:${name}`, () => api.removeConnection(name), 'Connection removed.');
 
 /** The inbox on or off. Turned on for the first time, its password comes with the answer: shown once, like a new one. */
@@ -98,7 +121,7 @@ const sftpSwitch = (on: boolean) => run('sftp', async () => (newPassword.value =
 
 async function sftpPassword() {
   if (busy.value) return;
-  busy.value = 'sftp-pw';
+  busy.value = about.value = 'sftp-pw';
   problem.value = '';
   try {
     newPassword.value = await api.sftpPassword();
@@ -112,6 +135,7 @@ async function sftpPassword() {
 useUnsaved(() => addingKey.value && !!keyText.value.trim(), () => (keyText.value = ''));
 async function addKey() {
   const key = keyText.value.trim();
+  about.value = 'sftp-key';
   if (!key) return void (problem.value = 'Paste the public key first (it starts with ssh-).');
   await run('sftp-key', () => api.sftpAddKey(key), 'Key added.');
   if (!problem.value) (keyText.value = ''), (addingKey.value = false);
@@ -119,7 +143,7 @@ async function addKey() {
 </script>
 
 <template>
-  <AppPage title="Photos">
+  <AppPage title="Photos & storage">
     <template #actions>
       <span v-if="loading" class="spin" aria-label="Loading" />
     </template>
@@ -129,12 +153,14 @@ async function addKey() {
       <p v-if="note" class="said" role="status" data-test="photos-note">{{ note }}</p>
 
       <UiCols>
-        <UiSection title="Photo storage">
+        <UiSection title="Where your photos are">
+          <p v-if="src.linkReminder" class="hint in" data-test="link-reminder">{{ src.linkReminder }}</p>
           <template v-for="s in src.storages" :key="s.id">
-            <UiRow :label="s.name" :sub="s.where" icon="folder-outline" :icon-color="s.reading && !s.ok ? 'var(--ch-accent)' : undefined" :data-test="`storage-${s.id}`" @click="toggle(`s:${s.id}`)">
-              <template #right><span class="val" :class="{ bad: s.reading && !s.ok }">{{ storageLine(s) }}</span></template>
+            <UiRow :label="s.name" :sub="[s.where, s.detail].filter(Boolean).join(' · ')" icon="folder-outline" :icon-color="s.reading && !s.ok ? 'var(--ch-accent)' : undefined" :data-test="`storage-${s.id}`" @click="toggle(`s:${s.id}`)">
+              <template #right><span class="val" :class="{ bad: s.reading && !s.ok }">{{ storageLine(s) }}</span><MdiIcon name="chevron-right" class="chev" :class="{ down: openRow === `s:${s.id}` }" :size="20" color="var(--ch-sub)" /></template>
             </UiRow>
             <div v-if="openRow === `s:${s.id}`" class="acts" :data-test="`storage-acts-${s.id}`">
+              <ConnectionActions v-if="remoteOf(s) && removing !== `s:${s.id}`" :remote="remoteOf(s)!" :disclaimer="src.disclaimer" :busy="busy" :removable="!!remoteOf(s)!.problem && s.isDefault" @accept="acceptLink(remoteOf(s)!.name)" @remove="removeConnection(remoteOf(s)!.name)" />
               <div v-if="removing === `s:${s.id}`" class="ask" data-test="storage-ask">
                 <p>Stop reading “{{ s.name }}” for good? The photos in it are never touched. What should happen to what the server found in them?</p>
                 <div class="btns">
@@ -143,57 +169,33 @@ async function addKey() {
                   <UiButton title="Cancel" kind="ghost" @click="removing = ''" />
                 </div>
               </div>
-              <div v-else class="btns">
+              <div v-else class="btns top">
                 <UiButton v-if="s.reading" title="Stop reading" kind="secondary" :loading="busy === `stop:${s.id}`" data-test="storage-stop" @click="storageDo(s, 'stop')" />
                 <UiButton v-else title="Read it again" :loading="busy === `start:${s.id}`" data-test="storage-start" @click="storageDo(s, 'start')" />
               <UiButton v-if="!s.isDefault && s.writable && s.reading" title="Make it the default storage" kind="secondary" :loading="busy === `default:${s.id}`" data-test="storage-default" @click="storageDo(s, 'default')" />
-                <UiButton v-if="src.storages.length > 1" title="Remove" kind="ghost" data-test="storage-remove" @click="removing = `s:${s.id}`" />
+                <UiButton v-if="src.storages.length > 1" title="Remove this storage" kind="ghost" data-test="storage-remove" @click="removing = `s:${s.id}`" />
               </div>
               <p v-if="!s.writable" class="hint">The server can only read this one, so uploads can’t be saved in it.</p>
-              <p v-if="problem" class="bad" role="alert" data-test="photos-row-problem">{{ problem }}</p>
+              <p v-if="rowProblem" class="bad" role="alert" data-test="photos-row-problem">{{ rowProblem }}</p>
             </div>
           </template>
-        <UiRow label="Add photo storage" sub="A folder, your own server, cloud storage or a share link" icon="plus" data-test="photos-add" @click="router.push('/settings/photos/add')" />
+          <UiRow label="Add photo storage" sub="A folder, your own server, cloud storage or a share link" icon="plus" data-test="photos-add" @click="router.push('/settings/photos/add')" />
           <UiRow label="Folders and cameras" sub="Which camera each folder is, and which folders are read" icon="cctv" data-test="photos-folders" @click="router.push('/settings/photos/folders')" />
         </UiSection>
 
-        <UiSection v-if="src.remotes.length" title="Connections">
-          <p v-if="src.linkReminder" class="hint in" data-test="link-reminder">{{ src.linkReminder }}</p>
-          <template v-for="r in src.remotes" :key="r.name">
-            <UiRow :label="r.label" :sub="r.problem || (r.connected ? undefined : 'Sign-in not finished')" icon="cloud-sync-outline" :icon-color="r.problem ? 'var(--ch-accent)' : undefined" :data-test="`remote-${r.name}`" @click="toggle(`r:${r.name}`)">
-              <template #right><span class="val">{{ r.current ? 'In use' : '' }}</span></template>
+        <UiSection v-if="spare.length" title="Saved connections, not in use">
+          <template v-for="r in spare" :key="r.name">
+            <UiRow :label="r.label" :sub="r.problem || (r.connected ? 'No photos are read through it' : 'Sign-in not finished')" icon="cloud-sync-outline" :icon-color="r.problem ? 'var(--ch-accent)' : undefined" :data-test="`remote-${r.name}`" @click="toggle(`r:${r.name}`)">
+              <template #right><MdiIcon name="chevron-right" class="chev" :class="{ down: openRow === `r:${r.name}` }" :size="20" color="var(--ch-sub)" /></template>
             </UiRow>
             <div v-if="openRow === `r:${r.name}`" class="acts">
-              <div v-if="r.needsAccept && src.disclaimer" class="ask" data-test="remote-accept">
-                <p class="bad">This share link is paused: its warning changed or was never accepted, so no photos are read from it.</p>
-                <p class="wt">{{ src.disclaimer.title }}</p>
-                <ul class="points"><li v-for="p in src.disclaimer.points" :key="p">{{ p }}</li></ul>
-                <label class="yes"><input v-model="acceptOk" type="checkbox" data-test="remote-accept-box" /><span>{{ src.disclaimer.accept }}</span></label>
-                <div class="btns">
-                  <UiButton title="Accept" :disabled="!acceptOk" :loading="busy === `acc:${r.name}`" data-test="remote-accept-go" @click="run(`acc:${r.name}`, () => api.linkAccept(r.name, src!.disclaimer!.version), 'Accepted: the share link is read again.')" />
-                </div>
-              </div>
-              <div v-if="removing === `r:${r.name}`" class="ask">
-                <p>Remove the connection “{{ r.label }}”? Its saved password or sign-in is deleted from this server.</p>
-                <div class="btns">
-                  <UiButton title="Remove it" kind="danger" :loading="busy === `rmc:${r.name}`" data-test="remote-remove-yes" @click="removeConnection(r.name)" />
-                  <UiButton title="Cancel" kind="ghost" @click="removing = ''" />
-                </div>
-              </div>
-              <div v-else class="btns">
-                <UiButton v-if="r.connected && !(r.kind === 'other' && r.problem)" title="Choose a folder" kind="secondary" icon="folder-outline" data-test="remote-folder" @click="router.push(`/settings/photos/add?connection=${encodeURIComponent(r.name)}`)" />
-                <UiButton v-if="r.kind !== 'other'" :title="r.kind === 'oauth' ? 'Sign in again' : 'Change'" kind="secondary" icon="key-outline" data-test="remote-change" @click="router.push(`/settings/photos/add?change=${encodeURIComponent(r.name)}`)" />
-                <UiButton title="Remove" kind="ghost" data-test="remote-remove" @click="removing = `r:${r.name}`" />
-              </div>
-              <p v-if="r.kind === 'oauth'" class="hint" data-test="remote-app">{{ r.ownApp ? 'Signed in with your own sign-in app.' : 'Signed in with the standard sign-in app.' }}</p>
-              <p v-else-if="r.kind === 'other'" class="hint">To change this one, remove it and add it again.</p>
-              <p v-if="problem" class="bad" role="alert">{{ problem }}</p>
+              <ConnectionActions :remote="r" :disclaimer="src.disclaimer" :busy="busy" removable @accept="acceptLink(r.name)" @remove="removeConnection(r.name)" />
+              <p v-if="rowProblem" class="bad" role="alert">{{ rowProblem }}</p>
             </div>
           </template>
         </UiSection>
-        <template #more>
-          <template v-if="keep">
-            <UiSection title="Photos kept on this server">
+
+        <UiSection v-if="keep" title="This server’s disk">
               <template v-if="keep.drive.present">
             <UiRow label="Drive" :value="keep.drive.label || 'Connected'" :sub="keep.drive.fs || undefined" icon="harddisk" data-test="drive-row" />
             <UiRow label="Free space" :value="keep.drive.free ? (keep.drive.total ? `${gb(keep.drive.free)} of ${gb(keep.drive.total)}` : gb(keep.drive.free)) : keep.free ? gb(keep.free) : '?'" :sub="keep.health || undefined" icon="harddisk" :icon-color="keep.healthOk && !keep.drive.low ? undefined : 'var(--ch-accent)'" data-test="keep-room" />
@@ -210,26 +212,33 @@ async function addKey() {
                 </div>
               </template>
               <div v-if="keep.drive.keepNote" class="acts" data-test="drive-keep">
-                <p class="say bad">{{ keep.drive.keepNote }}</p>
+                <p class="say" :class="{ bad: keep.drive.keepRisk }">{{ keep.drive.keepNote }}</p>
                 <div v-if="keep.drive.keepHowto" class="btns">
                   <UiButton title="How to keep your photos when you update" kind="secondary" data-test="drive-keep-howto" @click="router.push(`/howto/${keep.drive.keepHowto}`)" />
                 </div>
               </div>
-              <div v-if="!keep.usesLibrary" class="acts">
-            <p class="say">Uploads, the SFTP inbox and SD cards save photos on this server. The server isn’t reading them there yet. The storage you have now is still read.</p>
+              <div v-if="!keep.usesLibrary" class="acts" data-test="keep-where">
+                <p class="say">
+                  <template v-if="current?.writable">Uploads, the SFTP inbox and SD cards go to your default storage ({{ current.name }}), not to this disk.</template>
+                  <template v-else-if="current">The server can only read your default storage ({{ current.name }}), so uploads, the SFTP inbox and SD cards can’t be saved in it. Keep them on this disk instead; your photos there are still read.</template>
+                  <template v-else>No storage is set up yet. Uploads, the SFTP inbox and SD cards can be kept on this disk.</template>
+                </p>
                 <div class="btns">
-              <UiButton title="Keep uploads on this server" :loading="busy === 'keep'" data-test="keep-here" @click="run('keep', api.keepHere, 'The server now reads the photos kept on it.')" />
+                  <UiButton :title="current?.writable ? 'Keep uploads on this server instead' : 'Keep uploads on this server'" :kind="current?.writable ? 'secondary' : 'primary'" :loading="busy === 'keep'" data-test="keep-here" @click="run('keep', api.keepHere, 'The server now reads the photos kept on it.')" />
                 </div>
               </div>
-            </UiSection>
-
-            <UiSection title="SFTP inbox">
-              <SettingRow label="Copy photos to this server at home" sub="From a phone or computer, with an SFTP app. Home network only." :busy="busy === 'sftp'" tappable data-test="sftp-on" @tap="sftpSwitch(!keep!.sftp.enabled)">
+        </UiSection>
+        <template #more>
+          <UiSection title="Add photos">
+            <UiRow label="Upload photos" sub="From this computer or phone" icon="upload" data-test="photos-upload" @click="router.push('/forecast/upload')" />
+            <template v-if="keep">
+              <SettingRow label="SFTP inbox" sub="A folder on this server to copy photos into from a phone or computer at home, with an SFTP app. Not the same as SFTP storage." :busy="busy === 'sftp'" tappable data-test="sftp-on" @tap="sftpSwitch(!keep!.sftp.enabled)">
                 <UiSwitch :model-value="keep.sftp.enabled" label="SFTP inbox" @update:model-value="sftpSwitch" />
               </SettingRow>
               <template v-if="keep.sftp.enabled">
-                <UiRow label="Port" :value="String(keep.sftp.port || '?')" icon="server-network" />
-                <UiRow label="User name" :value="keep.sftp.user" icon="shield-account-outline" />
+                <UiRow label="Address" :value="host" icon="server-network" data-test="sftp-host"><template #right><button class="copy" type="button" aria-label="Copy the address" @click="copy('Address', host)"><MdiIcon name="content-copy" :size="18" /></button></template></UiRow>
+                <UiRow label="Port" :value="String(keep.sftp.port || '?')" icon="server-network"><template #right><button class="copy" type="button" aria-label="Copy the port" @click="copy('Port', String(keep!.sftp.port))"><MdiIcon name="content-copy" :size="18" /></button></template></UiRow>
+                <UiRow label="User name" :value="keep.sftp.user" icon="shield-account-outline"><template #right><button class="copy" type="button" aria-label="Copy the user name" @click="copy('User name', keep!.sftp.user)"><MdiIcon name="content-copy" :size="18" /></button></template></UiRow>
                 <UiRow label="Password" :value="keep.sftp.hasPassword ? 'Set' : 'None'" icon="key-outline" data-test="sftp-pw" />
                 <div class="acts">
                   <p v-if="newPassword" class="once" data-test="sftp-newpw">Your new password, shown once: <code>{{ newPassword }}</code></p>
@@ -261,20 +270,18 @@ async function addKey() {
                   <p v-if="keep.sftp.warning" class="hint">{{ keep.sftp.warning }}</p>
                 </div>
               </template>
-            </UiSection>
-
-        <UiSection title="SD card import">
-          <SettingRow v-if="keep.sd.supported" label="Copy cards on their own" sub="Plug a camera’s SD card into the server and it copies the photos." :busy="busy === 'sd'" tappable data-test="sd-on" @tap="run('sd', () => api.sd(!keep!.sd.enabled), keep!.sd.enabled ? 'SD card import turned off.' : 'SD card import turned on.')">
+          <SettingRow v-if="keep.sd.supported" label="SD card import" sub="Plug a camera’s SD card into the server and it copies the photos." :busy="busy === 'sd'" tappable data-test="sd-on" @tap="run('sd', () => api.sd(!keep!.sd.enabled), keep!.sd.enabled ? 'SD card import turned off.' : 'SD card import turned on.')">
             <UiSwitch :model-value="keep.sd.enabled" label="SD card import" @update:model-value="(on) => run('sd', () => api.sd(on), on ? 'SD card import turned on.' : 'SD card import turned off.')" />
               </SettingRow>
-              <p v-else class="pad" data-test="sd-off">{{ keep.sd.reason || 'This server can’t read SD cards.' }}</p>
+              <UiRow v-else label="SD card import" :sub="keep.sd.reason || 'This server can’t read SD cards.'" value="Not available" data-test="sd-off" />
               <div v-for="c in keep.sd.cards" :key="c.key" class="keyrow" data-test="sd-card">
                 <div class="keybody">{{ c.label }}</div>
                 <button class="rm" type="button" :aria-label="`Forget the card ${c.label}`" @click="run(`card:${c.key}`, () => api.sdForget(c.key), 'Card forgotten: it asks for its camera next time.')">Forget</button>
               </div>
-            </UiSection>
-            <p v-if="problem && !openRow" class="err" role="alert" data-test="photos-problem-line">{{ problem }}</p>
-          </template>
+            </template>
+          </UiSection>
+          <p v-if="otherProblem" class="err" role="alert" data-test="photos-problem-line">{{ otherProblem }}</p>
+          <ImportCopies :state="copies" idle="Nothing copying right now." />
         </template>
       </UiCols>
     </template>
@@ -320,25 +327,6 @@ async function addKey() {
 .ask p {
   margin: 10px 0;
   font-size: 14px;
-}
-.wt {
-  font-weight: 600;
-}
-.points {
-  margin: 0 0 10px;
-  padding-left: 20px;
-  font-size: 13px;
-  color: var(--ch-sub);
-}
-.yes {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin: 0 0 10px;
-  font-size: 14px;
-}
-.yes input {
-  margin-top: 3px;
 }
 .say {
   margin: 0 0 12px;
@@ -416,5 +404,25 @@ async function addKey() {
   to {
     transform: rotate(360deg);
   }
+}
+.chev {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+.chev.down {
+  transform: rotate(90deg);
+}
+.copy {
+  border: 0;
+  background: none;
+  color: var(--ch-sub);
+  /* a 44 px target around the 18 px icon; the negative margin keeps the row's height */
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: -12px -10px -12px 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

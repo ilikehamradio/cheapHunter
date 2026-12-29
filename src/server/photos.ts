@@ -1,5 +1,5 @@
 /**
- * Settings › Photos in the server shell: where the photos come from (storages), adding a place (a folder on this
+ * Settings › Photos & storage in the server shell: where the photos come from (storages), adding a place (a folder on this
  * server, your own server or NAS, bucket storage, a cloud sign-in, a share link), which camera each folder is, the
  * SFTP inbox and SD-card import. The server decides what is offered (its `choices` and each one's fields); this only
  * draws them. Everything the server sends is treated as untrusted: wrong types and junk become safe defaults.
@@ -57,7 +57,7 @@ const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
 // ---------------------------------------------------------------- what the server reads now, and what it offers
 
-export type Storage = { id: number; name: string; where: string; isDefault: boolean; reading: boolean; ok: boolean; error: string; photos: number; writable: boolean; spec: string };
+export type Storage = { id: number; name: string; where: string; isDefault: boolean; reading: boolean; ok: boolean; error: string; photos: number; writable: boolean; spec: string; /** Server and folder (camera@192.0.2.5 · folder cams), never a secret. */ detail: string; /** The saved connection it reads through, '' for a folder on the server. */ remote: string };
 export type Remote = { name: string; label: string; kind: 'link' | 'oauth' | 'form' | 'other'; connected: boolean; current: boolean; problem: string; provider: string; hasPassword: boolean; ownApp: boolean; needsAccept: boolean };
 export type Choice = { key: string; kind: 'here' | 'form' | 'oauth'; label: string; blurb: string; group: string };
 export type Field = { name: string; label: string; kind: 'text' | 'password' | 'check' | 'select' | 'textarea'; required: boolean; value: string; placeholder: string; help: string; choices: { value: string; label: string }[]; secret: boolean };
@@ -86,6 +86,7 @@ export function placeName(x: unknown): string {
   const s = obj(x), short = text(s.short, 60), name = text(s.name, 400);
   if (!short) return name.length > 60 ? `…${name.slice(-58)}` : name;
   const rest = (name.startsWith(short) ? name.slice(short.length) : '').trim().replace(/\/+$/, '');
+  if (rest.startsWith('(')) return short; // "SFTP (secure file transfer)": what it stands for, not a place
   const tail = rest.split('/').filter(Boolean).slice(-2).join('/');
   return tail ? `${short}: ${rest.split('/').filter(Boolean).length > 2 ? '…/' : ''}${tail}`.slice(0, 80) : short;
 }
@@ -103,6 +104,8 @@ function storage(x: unknown): Storage | null {
     photos: count(s.photos),
     writable: s.writable === true,
     spec: text(s.spec, 500),
+    detail: s.kind === 'local' || s.kind === 'library' ? '' : text(s.detail, 200),
+    remote: /^rclone:([^:]+):/.exec(text(s.spec, 500))?.[1] ?? '',
   };
 }
 function field(x: unknown): Field | null {
@@ -305,7 +308,7 @@ export function folderPicks(o: Folders, picks: Record<string, { read: boolean; c
 // ---------------------------------------------------------------- kept on this server, the SFTP inbox, SD cards
 
 /** The drive photos are kept on: an external one when it's set up, else the server's own disk. */
-export type Drive = { present: boolean; label: string; fs: string; free: number; total: number; low: boolean; ownLow: boolean; keepNote: string; keepHowto: string; model: string; pi: boolean };
+export type Drive = { present: boolean; label: string; fs: string; free: number; total: number; low: boolean; ownLow: boolean; keepNote: string; /** Photos really are on this server's disk (the note is a warning), not only what would happen if. */ keepRisk: boolean; keepHowto: string; model: string; pi: boolean };
 export const DRIVE_FORMATS = [
   { value: 'exfat', label: 'exFAT (most USB drives)' },
   { value: 'vfat', label: 'FAT32 (small or older sticks)' },
@@ -339,6 +342,7 @@ export function normalizeKeeping(raw: unknown): Keeping {
       low: d.low_space === true,
       ownLow: d.where_low_space === true,
       keepNote: text(d.keeping_text, 300),
+      keepRisk: text(d.keeping_text) !== '' && d.photos_here !== false,
       keepHowto: /^[a-z0-9-]{1,80}$/.test(text(d.keeping_howto)) ? text(d.keeping_howto) : '',
       model: text(hw.model, 80),
       pi: hw.is_pi === true,

@@ -14,9 +14,8 @@ import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } fr
 import { canSeePhotos } from '../../lib/serverPhotos';
 import { canSeePlaces } from '../../lib/shareAccess';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
-import { origin, signOut } from '../host';
+import { signOut } from '../host';
 import { hashRoute, SERVER_SECTIONS } from '../nav';
-import { createPhotosClient } from '../photos';
 import OwnerNotices from '../parts/OwnerNotices.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import { LOOKS, setLook } from '../look';
@@ -34,19 +33,17 @@ const busy = ref(false);
 // what needs a look, named, each with the one place to fix it (what This week says at its top, and the animal
 // models: without them no photo is ever checked)
 const status = shallowRef<ServerStatus | null>(null);
-/** The server's own words when an update would delete the photos kept on it; '' when they're safe. */
-const atRisk = ref('');
+/** The server's own words when an update would delete photos kept on it; '' when none are (they're on SFTP, a cloud…). */
+const atRisk = computed(() => {
+  const m = (status.value?.photos_at_risk as { message?: unknown } | null | undefined)?.message;
+  return typeof m === 'string' ? m.slice(0, 300) : '';
+});
 onIonViewWillEnter(async () => {
   if (!admin.value) return;
   try {
     status.value = await getStatus();
   } catch {
     // offline: nothing flagged, the rows below still open the server's pages
-  }
-  try {
-    atRisk.value = (await createPhotosClient(origin()).keeping()).drive.keepNote;
-  } catch {
-    // said on Settings › Photos too
   }
 });
 const needs = computed(() => {
@@ -94,10 +91,9 @@ async function out() {
         <UiSection title="Your forecast">
           <UiRow label="Share your forecast" sub="Read-only keys for a hunting buddy" icon="share-variant-outline" data-test="set-share" @click="router.push('/forecast/share')" />
           <UiRow label="Upload photos" sub="From this computer or phone" icon="upload" data-test="set-upload" @click="router.push('/forecast/upload')" />
-        <UiRow label="Photos & storage" sub="Drive space, SFTP inbox and SD card copies" icon="harddisk" data-test="set-storage" @click="router.push('/forecast/storage')" />
         </UiSection>
         <UiSection title="Photos and help">
-          <UiRow label="Teach" sub="Check buck and doe labels so the computer learns" icon="check" data-test="set-teach" @click="router.push('/teach')" />
+          <UiRow label="Teach" sub="Tell it which animal is in a photo, so it gets them right more often" icon="check" data-test="set-teach" @click="router.push('/teach')" />
           <UiRow label="Photos" sub="Bucks and the less common visitors" icon="image-outline" data-test="set-photos" @click="router.push('/photos')" />
           <UiRow label="How to" sub="Steps with a picture of each screen" icon="help-circle-outline" data-test="set-howto" @click="router.push('/howto')" />
           <UiRow label="How it works" sub="How the forecast numbers are made" icon="information-outline" data-test="set-method" @click="router.push('/how-it-works')" />

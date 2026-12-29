@@ -135,15 +135,6 @@ describe('Photos & storage screen', () => {
     await w.get('[data-test="connect-server"]').trigger('click');
     expect(nav.pushed).toContain('/forecast/pair');
   });
-  test('on the server’s own pages: names its Settings, with one tap there; no phone and no web control panel', async () => {
-    useHostSession({ url: URL_, token: '', role: 'admin', pairedAt: 1 } as any);
-    const w = await show(ForecastStoragePage);
-    expect(w.text()).not.toMatch(/web control panel|this phone|your phone/);
-    expect(w.text()).toContain('nothing here is kept on this device');
-    await w.get('[data-test="storage-settings"]').trigger('click');
-    expect(nav.pushed).toContain('/settings/photos');
-    endHostSessionForTests();
-  });
   test('admin: drive, low space, SFTP details with Copy buttons, SD import reason; never a password', async () => {
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show(ForecastStoragePage);

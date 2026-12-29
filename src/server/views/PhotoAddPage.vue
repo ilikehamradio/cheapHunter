@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Photos › Add photo storage. One question per step, with Back on every step:
+ * Settings › Photos & storage › Add photo storage. One question per step, with Back on every step:
  * what kind of place, how to reach it (the fields the server asks for, a cloud service's own sign-in page, or a
  * pasted share link with its warning), which folder, and what the server found there before anything is used.
  * A cloud sign-in happens on the service's own page, opened by the person: this page only shows the link.

@@ -596,7 +596,7 @@ const cameras = computed(() => {
         v-if="waitingNote"
         icon="alert-outline"
         :label="waitingNote"
-        sub="Pick one on the server's web page: Settings › Photos › Folders and cameras."
+        sub="Pick one on the server's web page: Settings › Photos & storage › Folders and cameras."
         data-test="waiting-for-camera"
         @click="busy || settings()"
       />

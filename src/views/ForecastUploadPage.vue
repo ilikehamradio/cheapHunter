@@ -456,11 +456,11 @@ function again() {
         <p class="muted small">The photos you have stay where they are, and the server still reads them.</p>
         <p v-if="fixError" class="err" role="alert" data-test="fix-error">{{ fixError }}</p>
         <UiButton :title="fixError ? 'Try again' : info.fix.button" icon="harddisk" :loading="fixing" data-test="keep-here" @click="keepHere" />
-        <UiButton :title="isHosted() ? 'Open Settings › Photos' : 'Open Server settings'" kind="ghost" icon="cog-outline" :loading="toSettings" data-test="photo-settings" @click="photoSettings" />
+        <UiButton :title="isHosted() ? 'Open Settings › Photos & storage' : 'Open Server settings'" kind="ghost" icon="cog-outline" :loading="toSettings" data-test="photo-settings" @click="photoSettings" />
       </div>
       <div v-else-if="!info.ok" class="banner bad" data-test="problem">
         {{ info.problem }}
-        <UiButton :title="isHosted() ? 'Open Settings › Photos' : 'Open Server settings'" kind="secondary" icon="cog-outline" :loading="toSettings" data-test="photo-settings" @click="photoSettings" />
+        <UiButton :title="isHosted() ? 'Open Settings › Photos & storage' : 'Open Server settings'" kind="secondary" icon="cog-outline" :loading="toSettings" data-test="photo-settings" @click="photoSettings" />
       </div>
       <template v-else>
         <div v-if="cutOff" class="banner warn" role="status" data-test="cut-off">

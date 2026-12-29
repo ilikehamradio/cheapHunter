@@ -470,7 +470,7 @@ onMounted(begin);
         <template v-else-if="step === 'drive'">
           <h1>Use an external drive for photos</h1>
           <p v-if="drive === null" role="status">Looking for a drive…</p>
-          <p v-else-if="!drive" data-test="setup-drive-later">You can set this up later, in Settings › Photos.</p>
+          <p v-else-if="!drive" data-test="setup-drive-later">You can set this up later, in Settings › Photos & storage.</p>
           <template v-else>
             <p v-if="drive.drive.pi">This server is a <b>{{ drive.drive.model || 'Raspberry Pi' }}</b>. Its own memory card is small and wears out, so photos are best kept on a USB flash drive or hard drive.</p>
             <template v-if="drive.drive.present">
@@ -490,7 +490,7 @@ onMounted(begin);
             </template>
             <p v-if="drive.drive.keepNote" class="bad">{{ drive.drive.keepNote }}</p>
             <button v-if="drive.drive.keepNote && drive.drive.keepHowto" class="quiet" type="button" @click="router.push(`/howto/${drive.drive.keepHowto}`)">How to keep your photos when you update</button>
-            <p class="hint">Copying from SD cards and over your home network can be turned on later, in Settings › Photos.</p>
+            <p class="hint">Copying from SD cards and over your home network can be turned on later, in Settings › Photos & storage.</p>
           </template>
           <p v-if="problem" class="bad" role="alert" data-test="setup-problem">{{ problem }}</p>
           <div v-if="drive !== null" class="btns">
@@ -521,7 +521,7 @@ onMounted(begin);
           <template v-else>
             <h1>How will you add your photos?</h1>
             <p v-if="info?.local">Pick one. When setup is done, the screen for it opens. You can use more than one later.</p>
-            <p v-else class="bad" data-test="setup-nophotos">The server couldn’t list any photos where it’s set to read them{{ found.error ? `: ${found.error}` : '.' }} Pick how you’ll add them, or fix it later in Settings › Photos.</p>
+            <p v-else class="bad" data-test="setup-nophotos">The server couldn’t list any photos where it’s set to read them{{ found.error ? `: ${found.error}` : '.' }} Pick how you’ll add them, or fix it later in Settings › Photos & storage.</p>
             <div class="choices">
               <button v-for="w in WAYS" :key="w.key" type="button" class="choice" :class="{ on: way === w.key }" :data-test="`setup-way-${w.key}`" @click="pickWay(w.key)"><b>{{ w.title }}</b><span>{{ w.body }}</span></button>
             </div>

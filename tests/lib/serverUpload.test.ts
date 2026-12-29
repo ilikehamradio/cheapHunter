@@ -83,10 +83,10 @@ describe('a photo folder the server can only read', () => {
   });
   test('the place to fix it, for each kind of page', () => {
     const own = "Copy the photos into that folder yourself. To upload, keep photos on this server instead: Settings → Photos → Keep photos on this server → Storage → Read photos from here.";
-    expect(problemWords(own, true)).toMatch(/instead: Settings › Photos › Keep uploads on this server\.$/);
+    expect(problemWords(own, true)).toMatch(/instead: Settings › Photos & storage › Keep uploads on this server\.$/);
     expect(problemWords(own, false)).toMatch(/instead: Server settings → Photos → Keep photos on this server → Storage → Read photos from here\.$/);
     const gone = 'Fix it under Settings → Photos → Photo source first.';
-    expect(problemWords(gone, true)).toBe('Fix it under Settings › Photos first.');
+    expect(problemWords(gone, true)).toBe('Fix it under Settings › Photos & storage first.');
     expect(problemWords(gone, false)).toBe('Fix it under Server settings → Photos → Photo source first.');
     expect([problemWords('', true), problemWords('The disk is full.', true)]).toEqual(['', 'The disk is full.']);
   });
