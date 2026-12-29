@@ -20,6 +20,7 @@ import java.util.ArrayDeque;
  *  - text shared to it from the share sheet (ACTION_SEND),
  *  - photos shared to it from the share sheet (ACTION_SEND, ACTION_SEND_MULTIPLE; see SharedPhotos),
  *  - text selected anywhere, then "Cheap Hunter" in the selection menu (ACTION_PROCESS_TEXT).
+ * They come in through IncomingActivity, which passes them on to MainActivity.
  * They wait here until the page takes them, each exactly once (`pending`); an "incoming" event only says there is one.
  * So a page that isn't ready yet (first start, the disclaimer still showing) misses none and opens none twice.
  *
@@ -143,7 +144,7 @@ public class IncomingLocationPlugin extends Plugin {
                     return;
                 }
                 Intent chooser = Intent.createChooser(view, null);
-                chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new Parcelable[] { new ComponentName(getContext(), MainActivity.class) });
+                chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new Parcelable[] { new ComponentName(getContext(), IncomingActivity.class) });
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 getActivity().startActivity(chooser);
             }

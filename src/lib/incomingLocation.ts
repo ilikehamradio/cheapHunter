@@ -126,7 +126,18 @@ export async function openText(text: string, action: string, nav: ShareNav): Pro
   return say(!text.trim() ? 'empty' : /\bhttps?:\/\//i.test(text) ? 'link' : 'none', nav);
 }
 
+/**
+ * The screen a share from another app opened, while it's the one showing: Back there returns to that app
+ * (composables/backLeaves.ts). Null once the user moved on to another screen, or went back.
+ */
+export const shareReturn: { path: string | null } = { path: null };
+
 export async function openIncoming(i: Incoming, nav: ShareNav): Promise<void> {
+  await openShare(i, nav);
+  shareReturn.path = nav.path();
+}
+
+async function openShare(i: Incoming, nav: ShareNav): Promise<void> {
   if (i.kind === 'text') return openText(i.text, i.action, nav);
   latest++;
   if (!i.count && !i.refused && !i.tooMany) return say('empty', nav);

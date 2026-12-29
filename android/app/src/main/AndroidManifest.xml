@@ -22,6 +22,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <!-- What other apps hand over comes in here and is passed on to MainActivity in Cheap Hunter's own task
+             (IncomingActivity.java). A task of its own (empty taskAffinity) that never shows in the recent apps. -->
+        <activity
+            android:name=".IncomingActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <!-- "Open with Cheap Hunter": coordinate links (geo:), the standard Android map link -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -2927,7 +2927,8 @@ Admin access key only. Photos go to your own forecast server and nowhere else.
 
 **From your trail-camera app or gallery (Android app):** pick the photos there, tap **Share**, then **Cheap Hunter**.
 Upload photos opens with them on the list and your default camera picked. Check the camera and tap **Upload**: nothing is
-sent before that. Photos you share later are added to the list, never twice.
+sent before that. Photos you share later are added to the list, never twice. The phone's Back button returns to the app
+you shared from; an upload goes on meanwhile.
 
 ![Upload photos: Where they go, Which camera are they from? on the default camera, and Choose photos](images/forecast-upload.webp)
 

@@ -4,6 +4,9 @@ import { IonApp, IonRouterOutlet } from '@ionic/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import DisclaimerGate from './components/DisclaimerGate.vue';
 import IncomingShares from './components/IncomingShares.vue';
+import { useBackLeaves } from './composables/backLeaves';
+
+useBackLeaves();
 
 /**
  * Android 2/3-button navigation: the app draws edge to edge, and Android 15+ no longer puts a

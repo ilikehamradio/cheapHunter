@@ -47,3 +47,18 @@ test('reopening from the recent apps, or after Android closed the app, does not 
   expect(main).toMatch(/savedInstanceState != null \|\| fromRecents/);
   expect(main.indexOf('dropOldShare(savedInstanceState);')).toBeLessThan(main.indexOf('super.onCreate(savedInstanceState)'));
 });
+
+test("other apps' shares open in Cheap Hunter's own task, not inside the app that shared", () => {
+  const activity = (name: string) => [...manifest.matchAll(/<activity\b(?:[^>]*\/>|[\s\S]*?<\/activity>)/g)].map((m) => m[0]).find((a) => a.includes(`android:name="${name}"`))!;
+  // MainActivity takes only the launcher: started for a result, it would land in the sharing app's task
+  expect([...activity('.MainActivity').matchAll(/<action android:name="([^"]+)"/g)].map((m) => m[1])).toEqual(['android.intent.action.MAIN']);
+  const door = activity('.IncomingActivity');
+  for (const a of ['VIEW', 'SEND', 'SEND_MULTIPLE', 'PROCESS_TEXT']) expect(door).toContain(`android.intent.action.${a}"`);
+  expect(door).toContain('android:taskAffinity=""');
+  const src = code('IncomingActivity.java');
+  expect(src).toContain('to.setClass(this, MainActivity.class);');
+  expect(src).toContain('to.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);');
+  expect(src).toContain('finish();');
+  // its own "open in a map app" must still leave Cheap Hunter out
+  expect(incoming).toContain('new ComponentName(getContext(), IncomingActivity.class)');
+});
