@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Animals, in the new pages: which animals live where the cameras are. One switch per animal, in a
+ * Settings › Animals: which animals live where the cameras are. One switch per animal, in a
  * right-hand column. Everything saves by itself: a flip shows at once with a small spinner on its row, several quick
  * flips go to the server as one save, and a save the server turns down flips back with the reason. The server then
  * relabels the stored photos by itself; one line says how that's going.

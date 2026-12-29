@@ -61,7 +61,7 @@ describe('plain words', () => {
 
   test('SD import: on, off, or not available with the reason', () => {
     expect(autoImportText({ enabled: true, supported: true, reason: null }).value).toBe('On');
-    expect(autoImportText({ enabled: false, supported: true, reason: null }).sub).toMatch(/web control panel/);
+    expect(autoImportText({ enabled: false, supported: true, reason: null }).sub).toMatch(/on the server's web page/);
     expect(autoImportText({ enabled: true, supported: false, reason: 'Running in Docker without USB access' })).toEqual({
       value: 'Not available',
       sub: 'Running in Docker without USB access',

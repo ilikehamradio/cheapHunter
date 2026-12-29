@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Detection models, in the new pages: whether the server can spot animals, one button to download the
+ * Settings › Detection models: whether the server can spot animals, one button to download the
  * models (the server downloads and checks them itself), a progress bar with the time left, Stop, and the files.
  * Your own species model and the re-check after a model change open the server's usual page.
  */

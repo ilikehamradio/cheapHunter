@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Photos, in the new pages: bucks first, then the less common visitors, rarest first, each as a grid of the app's own
+ * Photos: bucks first, then the less common visitors, rarest first, each as a grid of the app's own
  * photo cards (SeasonShot), with the app's own viewer (all of a visit's photos) and "Wrong animal?" picker (FixAnimalSheet) for the owner. A fix
  * shows on its card at once with a small spinner; nothing reloads. Photos are shown, never stored in the browser.
  */

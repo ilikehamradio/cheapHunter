@@ -105,7 +105,7 @@ describe('the pure parts', () => {
 });
 
 describe('Species model and re-check', () => {
-  test('Detection models opens it in the new pages (no link to the old ones)', async () => {
+  test('Detection models opens it (no link to the old ones)', async () => {
     const w = mount(ModelsPage);
     await flushPromises();
     await w.get('[data-test="models-species"]').trigger('click');

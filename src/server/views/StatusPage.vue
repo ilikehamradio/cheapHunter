@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Status, in the new pages: what the server is doing, read-only. Each row: what it is on the left, its
+ * Settings › Status: what the server is doing, read-only. Each row: what it is on the left, its
  * number or state on the right. Anything with a fix opens the place to fix it. Updates: the server's own daily check
  * for a new version, on or off (off by default), what it found, and the way to the update steps.
  * Refreshes itself while open, in place (no flicker), with a small spinner in the header.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Teach, in the new pages: tap what each animal is (deer first, the ones the server is least sure of), then train on
+ * Teach: tap what each animal is (deer first, the ones the server is least sure of), then train on
  * the server. One photo at a time with all its animals in view: the outlined one is asked about, then the next one in
  * the same photo. A label is saved at once; Undo takes the last answer back, also into the photo before. An animal is
  * asked about only once its picture is on screen: a photo that can't be opened is passed over with nothing saved, and
@@ -514,7 +514,7 @@ async function revert() {
             <UiButton title="Undo" kind="ghost" icon="undo" :loading="saving === 'undo'" data-test="teach-undo" @click="undo" />
           </div>
         </div>
-        <p v-if="t.off.length" class="pad hint">Not in the list (turned off in <a href="/next/settings/animals" @click.prevent="router.push('/settings/animals')">Animals</a>): {{ t.off.map(nameOf).join(', ') }}</p>
+        <p v-if="t.off.length" class="pad hint">Not in the list (turned off in <a href="/settings/animals" @click.prevent="router.push('/settings/animals')">Animals</a>): {{ t.off.map(nameOf).join(', ') }}</p>
       </UiSection>
 
       <template #more>

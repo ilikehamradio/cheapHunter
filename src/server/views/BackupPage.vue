@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Backup & restore, in the new pages. Make a backup: one file with everything but the photos and models,
+ * Settings › Backup & restore. Make a backup: one file with everything but the photos and models,
  * protected with a password if wanted, saved by the browser. Restore: choose a backup file, confirm that it replaces
  * everything, and the server checks it completely before anything changes, then restarts by itself.
  * Bringing in results from another server is a screen of its own, one tap from here.

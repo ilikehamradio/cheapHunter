@@ -2,7 +2,7 @@
 // Photos & storage on the paired forecast server (admin access key only): its drive, its SFTP inbox, SD-card auto-import,
 // and photo copies in progress, live while this screen is open. Text and numbers only, never photos, and none of it
 // is saved on the phone. A share key gets a note and nothing is asked of the server.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import AppPage from '../components/ui/AppPage.vue';
 import MdiIcon from '../components/ui/MdiIcon.vue';
 import UiButton from '../components/ui/UiButton.vue';
@@ -15,13 +15,14 @@ import { useNav } from '../composables/nav';
 import { explainError, forecastServer, isHosted, loadPairing, thisDevice } from '../lib/forecastServer';
 import { copyText } from '../lib/platform/share';
 import {
-  autoImportText, cancelImport, canCancel, filesText, fmtBytes, recentFilesText, percent, progress, speedText, stateText, usedShare, type Import,
+  autoImportText, cancelImport, canCancel, filesText, fmtBytes, needsCamera, pickCardCamera, recentFilesText, percent, progress, speedText, stateText, usedShare, type Import,
 } from '../lib/serverStorage';
+import { cameraLabels, cameraProblem, existingCamera, getUploadInfo, type UploadInfo } from '../lib/serverUpload';
 
 const { push } = useNav();
 const hosted = isHosted();
 /** Where the inbox and the SD card import are turned on: the app's Server settings, or this page's own Settings. */
-const panel = hosted ? 'in Settings › Photos' : "in the server's web control panel";
+const panel = hosted ? 'in Settings › Photos' : "on the server's web page";
 const pairing = computed(() => forecastServer.pairing);
 const admin = computed(() => pairing.value?.role === 'admin');
 const { state } = useImportWatcher({ withStorage: true });
@@ -59,6 +60,51 @@ function when(ts: string | null): string {
 }
 function recentSub(i: Import): string {
   return [source(i), when(i.finished_at ?? i.started_at), recentFilesText(i)].filter(Boolean).join(' · ');
+}
+
+// ---- a card seen for the first time: which camera is it from? Asked once, then that card is copied by itself.
+const NEW = '\u0000new';
+const asking = computed(() => (active.value && needsCamera(active.value) ? active.value.id : null));
+const cams = ref<UploadInfo['cameras']>([]);
+const labels = computed(() => cameraLabels(cams.value));
+const camera = ref('');
+const newCamera = ref('');
+const cameraError = ref('');
+const picking = ref(false);
+watch(
+  asking,
+  async (id) => {
+    camera.value = newCamera.value = cameraError.value = '';
+    if (!id) return;
+    try {
+      cams.value = (await getUploadInfo()).cameras;
+    } catch {
+      cams.value = []; // the name can still be typed
+    }
+    if (!cams.value.length) camera.value = NEW;
+  },
+  { immediate: true },
+);
+async function startCopy() {
+  const id = asking.value;
+  if (!id || picking.value) return;
+  const typed = newCamera.value.replace(/\s+/g, ' ').trim();
+  if (!camera.value) return void (cameraError.value = 'Pick the camera this card is from.');
+  const known = camera.value === NEW ? existingCamera(typed, cams.value)?.camera : camera.value;
+  const wrong = known ? null : cameraProblem(typed);
+  if (wrong) return void (cameraError.value = wrong);
+  cameraError.value = '';
+  picking.value = true;
+  try {
+    await pickCardCamera(id, known ?? typed);
+    // the stream says so too, a moment later: the question goes at once
+    if (state.active?.id === id) state.active = { ...state.active, camera: known ?? typed };
+    await toast('Copying the card');
+  } catch (e) {
+    cameraError.value = explainError(e);
+  } finally {
+    picking.value = false;
+  }
 }
 
 async function copy(what: string, text: string | number | null | undefined) {
@@ -120,6 +166,18 @@ async function cancel() {
             <div v-if="active" class="pad transfer" data-test="active">
               <div class="state">{{ stateText(active) }}</div>
               <div class="muted small">{{ source(active) }}</div>
+              <form v-if="asking" class="ask" data-test="card-camera" @submit.prevent="startCopy">
+                <select v-model="camera" class="field" aria-label="Camera" data-test="card-camera-pick" :disabled="picking">
+                  <option value="" disabled>Pick a camera…</option>
+                  <option v-for="c in cams" :key="c.camera" :value="c.camera">{{ labels.get(c.camera) ?? c.name }}</option>
+                  <option :value="NEW">A new camera…</option>
+                </select>
+                <input v-if="camera === NEW" v-model="newCamera" class="ch-input" maxlength="64" autocomplete="off" aria-label="New camera's name" placeholder="North feeder" data-test="card-camera-new" :disabled="picking" />
+                <p v-if="cameraError" class="askerr small" role="alert" data-test="card-camera-error">{{ cameraError }}</p>
+                <UiButton title="Copy the card" icon="check" :loading="picking" data-test="card-camera-go" @click="startCopy" />
+                <p class="muted small">Asked once: next time, this card is copied by itself.</p>
+              </form>
+              <template v-else>
               <div class="bar" role="progressbar" :aria-valuenow="activeShare === null ? undefined : Math.floor(activeShare * 100)" aria-valuemin="0" aria-valuemax="100">
                 <div class="fill" :class="{ unknown: activeShare === null }" :style="{ width: activeShare === null ? '30%' : `${activeShare * 100}%` }" />
               </div>
@@ -130,6 +188,7 @@ async function cancel() {
               <div v-if="active.bytes_total" class="muted small">{{ fmtBytes(active.bytes_done) }} of {{ fmtBytes(active.bytes_total) }}</div>
               <div v-if="speedText(active)" class="muted small" data-test="speed">{{ speedText(active) }}</div>
               <p v-if="active.source === 'sd'" class="muted small">Leave the card in until it says it's safe to remove.</p>
+              </template>
               <UiButton v-if="canCancel(active)" title="Stop copying" kind="secondary" icon="cancel" :loading="canceling" @click="cancel" />
             </div>
             <div v-else-if="state.phase === 'offline'" class="pad muted small" data-test="idle-unknown">
@@ -280,6 +339,25 @@ async function cancel() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.field {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--ch-field, var(--ch-sub));
+  border-radius: 10px;
+  background: var(--ch-card);
+  color: var(--ch-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.askerr {
+  color: var(--ch-danger-ink);
 }
 .state {
   font-weight: 600;

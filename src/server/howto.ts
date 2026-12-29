@@ -1,6 +1,6 @@
 /**
  * How to, in the server's pages: the server's own how-tos (the file its usual How-to page reads, static/howto.json,
- * with its pictures in static/howto/), searched and shown here so nothing leaves the new pages. It works without
+ * with its pictures in static/howto/), searched and shown here so nothing leaves these pages. It works without
  * internet. The file is the server's, but its HTML is still cleaned before it is shown: only plain text tags, links
  * to other how-tos or https pages, and pictures from the server's own how-to folder get through.
  */

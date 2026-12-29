@@ -102,14 +102,14 @@ export function normalizeFix(raw: any): UploadInfo['fix'] {
 }
 
 /**
- * The server's reason names where to fix it as its older pages call it ("Settings → Photos → Keep photos on this
- * server → Storage → …"). On the server's new pages that place is Settings › Photos; the phone app opens the server's
+ * The server's reason names where to fix it ("Settings → Photos → Keep photos on this
+ * server → Storage → …"). On the server's own pages that place is Settings › Photos; the phone app opens the server's
  * own Settings, so there the path stays and says whose settings it means.
  */
 export function problemWords(problem: string, hosted = isHosted()): string {
   if (!hosted) return problem.replace(/(?<!Server )Settings → Photos/g, 'Server settings → Photos');
   return problem
-    .replace(/Settings → Photos → Keep photos on this server(?: → [A-Z][a-z]*(?: [a-z]+)*)*/g, 'Settings › Photos › Keep uploads on this server')
+    .replace(/Settings → Photos → Keep (?:photos|uploads) on this server(?: → [A-Z][a-z]*(?: [a-z]+)*)*/g, 'Settings › Photos › Keep uploads on this server')
     .replace(/Settings → Photos(?: → Photo source)?/g, 'Settings › Photos');
 }
 

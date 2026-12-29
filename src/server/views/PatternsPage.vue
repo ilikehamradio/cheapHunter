@@ -160,7 +160,7 @@ const empty = computed(() => !!pat.value && !pat.value.first && !pat.value.tiles
         <template v-if="pat">
           <div v-if="empty" class="emptycard" data-test="patterns-empty">
             <p>No photos yet{{ camValue !== 'all' ? ' from these cameras' : '' }}. Patterns show up here once photos come in.</p>
-            <a v-if="admin" href="/next/forecast/upload" class="link" @click.prevent="$router.push('/forecast/upload')">Upload photos</a>
+            <a v-if="admin" href="/forecast/upload" class="link" @click.prevent="$router.push('/forecast/upload')">Upload photos</a>
           </div>
           <template v-else>
             <div class="tiles" data-test="patterns-tiles">

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings on the server shell: a row for every section (each opens its own screen here), what needs a look, and
- * one row back to the pages the server had before (docs/one-ui-parity.md in the server repo). A guest sees which key they used and a way to sign out, nothing to change.
+ * Settings on the server shell: a row for every section (each opens its own screen here), and what needs a look. A guest sees which key they used and a way to sign out, nothing to change.
  */
 import { onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { computed, ref, shallowRef } from 'vue';
@@ -15,8 +14,9 @@ import { forecastServer, getStatus, waitingForCameraNote, type ServerStatus } fr
 import { canSeePhotos } from '../../lib/serverPhotos';
 import { canSeePlaces } from '../../lib/shareAccess';
 import { updateInfo, visibleUpdateLine } from '../../lib/serverUpdates';
-import { signOut } from '../host';
-import { oldHashRoute, SERVER_SECTIONS } from '../nav';
+import { origin, signOut } from '../host';
+import { hashRoute, SERVER_SECTIONS } from '../nav';
+import { createPhotosClient } from '../photos';
 import OwnerNotices from '../parts/OwnerNotices.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import { LOOKS, setLook } from '../look';
@@ -29,9 +29,11 @@ const admin = computed(() => p.value?.role === 'admin');
 const photos = computed(() => canSeePhotos(p.value));
 const busy = ref(false);
 
-// what needs a look, named, each with the one place to fix it (what This week's Server dot is for, and the animal
+// what needs a look, named, each with the one place to fix it (what This week says at its top, and the animal
 // models: without them no photo is ever checked)
 const status = shallowRef<ServerStatus | null>(null);
+/** The server's own words when an update would delete the photos kept on it; '' when they're safe. */
+const atRisk = ref('');
 onIonViewWillEnter(async () => {
   if (!admin.value) return;
   try {
@@ -39,11 +41,17 @@ onIonViewWillEnter(async () => {
   } catch {
     // offline: nothing flagged, the rows below still open the server's pages
   }
+  try {
+    atRisk.value = (await createPhotosClient(origin()).keeping()).drive.keepNote;
+  } catch {
+    // said on Settings › Photos too
+  }
 });
 const needs = computed(() => {
   const st = status.value;
-  if (!st) return [];
   const out: { label: string; sub: string; hash: string; test: string }[] = [];
+  if (atRisk.value) out.push({ label: 'Your photos could be lost', sub: atRisk.value, hash: '#settings/photos', test: 'need-keep' });
+  if (!st) return out;
   if (st.detector_installed === false)
     out.push({ label: 'Download the animal models', sub: 'A one-time download. Until then new photos wait and nothing is counted.', hash: '#models', test: 'need-models' });
   if (st.location_set === false)
@@ -55,10 +63,8 @@ const needs = computed(() => {
   return out;
 });
 
-/** The one way back to the pages the server had before (they stay at /old). */
-const older = () => location.assign('/old');
 const open = (hash: string) => {
-  const to = oldHashRoute(hash);
+  const to = hashRoute(hash);
   if (to) router.push(to);
   else router.push('/account');
 };
@@ -122,9 +128,6 @@ async function out() {
               :data-test="`set-${s.id}`"
               @click="s.to ? router.push(s.to) : open(`#settings/${s.id}`)"
             />
-          </UiSection>
-          <UiSection title="The older pages">
-            <UiRow label="Open the older pages" sub="The pages this server had before. You stay signed in." icon="open-in-new" data-test="set-old" @click="older" />
           </UiSection>
         </template>
         <div class="out">

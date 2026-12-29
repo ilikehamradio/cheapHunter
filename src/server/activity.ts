@@ -1,7 +1,6 @@
 /**
  * What the server is doing right now ("Is it working?"), from GET /api/v1/status `activity` (progress.py on the
- * server): one plain sentence, the running jobs with their bars, and the counts. The same words as the older pages'
- * status block. Junk-safe: a missing or wrong field leaves its part out.
+ * server): one plain sentence, the running jobs with their bars, and the counts. Junk-safe: a missing or wrong field leaves its part out.
  */
 import { postJson } from '../lib/platform/http';
 import { authHeaders, COOKIE_SESSION } from '../lib/chf/transport';

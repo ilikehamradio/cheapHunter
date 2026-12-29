@@ -293,7 +293,7 @@ test('photos waiting for a camera: the status says so and leads to Server settin
   const w = await show();
   const r = w.get('[data-test="waiting-for-camera"]');
   expect(r.text()).toContain('12 photos at the top of a storage are waiting for a camera.');
-  expect(r.text()).toContain('Pick one in Server settings → Folders & cameras.');
+  expect(r.text()).toContain("Pick one on the server's web page: Settings › Photos › Folders and cameras.");
   expect(r.element.tagName).toBe('BUTTON');
   const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
   await r.trigger('click');

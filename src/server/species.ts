@@ -1,5 +1,5 @@
 /**
- * Settings › Detection models › Species model and re-check, in the new pages: which species model labels new photos,
+ * Settings › Detection models › Species model and re-check: which species model labels new photos,
  * installing your own (a classifier.json made with the export tools; it stays on this server), relabeling photos that
  * another model labeled, and the re-check that runs after the model changed (how far along, pause, which photos, what
  * changed, undo). Owner only. The file's contents are sent once and never kept or shown by the page.

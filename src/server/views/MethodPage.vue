@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * How it works, in the new pages: how the forecast numbers are made, in plain words, for the owner and for a guest
+ * How it works: how the forecast numbers are made, in plain words, for the owner and for a guest
  * with a share key. Words only (nothing here changes anything); the notes that these are estimates, where the
  * weather comes from, and "check your state's regulations" stay.
  */
@@ -32,8 +32,9 @@ onIonViewWillEnter(async () => {
     <UiCols>
       <UiSection title="This week">
         <div class="block">
-          <p>The forecast is a model fitted on every hour your cameras ran. It weighs the time of day, light, air temperature, how long since people were at the spot (people a camera saw, plus the trips you log), and the property when there is more than one. Recent weeks count more.</p>
-          <p>Once a day the server checks the model against your own photos. A percentage is shown only where it came out close to what happened; otherwise the page says “better” or “worse than usual”, because the numbers are still rough.</p>
+          <p>“When deer are moving” is a plain count of your own photos: on how many of the last days an animal came in the morning, and in the evening. It isn’t the chance for tomorrow.</p>
+          <p>“Best first” puts the coming days in a rough order, from a model fitted on every hour your cameras ran. It weighs the time of day, light, air temperature, how long since people were at the spot (people a camera saw, plus the trips you log), and the property when there is more than one. Recent weeks count more.</p>
+          <p>Once a day the server checks the model against your own photos. It’s a rough guess, so don’t skip a day you can hunt because of it.</p>
         </div>
       </UiSection>
       <UiSection title="Your photos">

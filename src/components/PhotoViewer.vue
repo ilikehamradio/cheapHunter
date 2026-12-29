@@ -6,7 +6,7 @@
 // say how many photos a visit has (no visit on the items), and plain lists of photos: swiping goes through the items. Photos are fetched with the key in a header into memory only, the
 // one on screen and its neighbors; every other object URL is revoked as you move on, and all of them on close.
 // No save or share button: a share key's photos are for viewing only (the server's rule); on the server's own pages
-// the owner has Download, as on its older pages. For the owner, a photo
+// the owner has Download. For the owner, a photo
 // from a Season log card has "Wrong animal?", for the photo on screen only: the picker (FixAnimalSheet) opens in the lower part of the viewer,
 // with the photo still above it; picking closes it, and so do Back, Esc, a swipe or its ✕ Close. The viewer stays on that photo.
 import { useBackButton } from '@ionic/vue';

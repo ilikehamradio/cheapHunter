@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Advanced, in the new pages: how photos are checked and counted. Every setting is a switch or a
+ * Settings › Advanced: how photos are checked and counted. Every setting is a switch or a
  * drop-down in a right-hand column (nothing to type), and saves by itself: the new value shows at once with a small
  * spinner on its row; if the server turns it down, the old value comes back with the reason. Recount is one button.
  * Detection models and Sync photos with storage are screens of their own, one tap from here.
@@ -29,8 +29,7 @@ const recounting = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let open = false;
 
-const usual = ADVANCED_FIELDS.filter((f) => !f.expert && !f.pages);
-const pages = ADVANCED_FIELDS.filter((f) => f.pages);
+const usual = ADVANCED_FIELDS.filter((f) => !f.expert);
 const expert = ADVANCED_FIELDS.filter((f) => f.expert);
 
 function watchRecount() {
@@ -119,7 +118,6 @@ const router = useIonRouter();
       <UiCols>
         <AdvancedGroup v-for="g in [{ title: 'Checking and counting', fields: usual }, { title: 'For a slow NAS or cloud storage', fields: expert }]" :key="g.title" v-bind="g" :values="data.values" :busy="busy" @set="set" />
         <template #more>
-          <AdvancedGroup title="These pages" :fields="pages" :values="data.values" :busy="busy" @set="set" />
           <UiSection title="Recount">
             <div class="recount">
               <div class="rc-text">

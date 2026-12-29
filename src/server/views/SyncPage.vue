@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Sync photos with storage, in the new pages. One button checks the storage (it is only listed, never
+ * Settings › Sync photos with storage. One button checks the storage (it is only listed, never
  * changed); then the numbers on the right, which camera each folder is, exactly what Sync now will do, and Sync now.
  * Removing photos from the server's list asks first.
  */

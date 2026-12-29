@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { kvDeletePrefix, kvGet, kvKeys, kvRename, kvSet, kvTrimPrefix, resetShimKvForTests } from '../../src/server/shims/db';
-import { isTopLevel, oldHashRoute, SERVER_SECTIONS, TABS, tabsFor } from '../../src/server/nav';
+import { isTopLevel, hashRoute, SERVER_SECTIONS, TABS, tabsFor } from '../../src/server/nav';
 import { bootFailedHtml } from '../../src/server/bootFailed';
 // @ts-expect-error: a plain .mjs build script
 import { check, FORBIDDEN_MODULES } from '../../scripts/build/checkServerBundle.mjs';
@@ -76,25 +76,25 @@ describe('navigation', () => {
   });
 });
 
-describe('addresses of the older pages', () => {
-  test('a tab or Settings section of the older pages opens the same place here; anything else is left alone', () => {
-    expect(oldHashRoute('#settings/location')).toBe('/settings/location');
-    expect(oldHashRoute('#settings/photos')).toBe('/settings/photos');
-    expect(oldHashRoute('#settings/nosuch')).toBe('/account');
-    expect(oldHashRoute('#settings')).toBe('/account');
-    expect([oldHashRoute('#teach'), oldHashRoute('#log'), oldHashRoute('#bucks'), oldHashRoute('#upload')]).toEqual(['/teach', '/forecast/season', '/photos', '/forecast/upload']);
-    for (const junk of ['', '#', '#x', '#settings/../../x', '#SETTINGS', '#settings/' + 'a'.repeat(200), 'settings/location', '#__proto__', '#constructor']) expect([junk, oldHashRoute(junk)]).toEqual([junk, junk.startsWith('#settings/') && junk.length <= 60 ? '/account' : null]);
-    expect(oldHashRoute(7 as unknown as string)).toBeNull();
+describe('addresses in the # form', () => {
+  test('a tab or Settings section opens its screen; anything else is left alone', () => {
+    expect(hashRoute('#settings/location')).toBe('/settings/location');
+    expect(hashRoute('#settings/photos')).toBe('/settings/photos');
+    expect(hashRoute('#settings/nosuch')).toBe('/account');
+    expect(hashRoute('#settings')).toBe('/account');
+    expect([hashRoute('#teach'), hashRoute('#log'), hashRoute('#bucks'), hashRoute('#upload')]).toEqual(['/teach', '/forecast/season', '/photos', '/forecast/upload']);
+    for (const junk of ['', '#', '#x', '#settings/../../x', '#SETTINGS', '#settings/' + 'a'.repeat(200), 'settings/location', '#__proto__', '#constructor']) expect([junk, hashRoute(junk)]).toEqual([junk, junk.startsWith('#settings/') && junk.length <= 60 ? '/account' : null]);
+    expect(hashRoute(7 as unknown as string)).toBeNull();
   });
 });
 
 describe('start-up failure page', () => {
-  test('the reason is escaped and cut short, with a way back', () => {
+  test('the reason is escaped and cut short, with what to do', () => {
     const h = bootFailedHtml('<img src=x onerror=alert(1)>' + 'x'.repeat(1000));
     expect(h).not.toContain('<img');
     expect(h).toContain('&#60;img');
     expect(h.length).toBeLessThan(1200);
-    expect(h).toContain('href="/old"');
+    expect(h).toContain('href="/"');
   });
 });
 
@@ -168,11 +168,22 @@ describe('Status rows', () => {
     const by = Object.fromEntries(rows.map((r) => [r.key, r]));
     expect(by.done.value).toBe('1,718');
     expect(by.pending).toMatchObject({ value: '12', sub: 'They wait for the animal models.' });
-    expect(by.errors).toMatchObject({ warn: true, fix: '#settings/status' });
+    expect(by.errors).toMatchObject({ warn: true });
+    expect(by.errors.fix).toBeUndefined(); // there's no list to open
     expect(by.source).toMatchObject({ value: 'Problem', sub: "Can't reach the NAS", warn: true });
     expect(by.detector).toMatchObject({ value: 'Not yet', fix: '#models' });
     expect(by.location).toMatchObject({ value: 'Not set', fix: '#settings/location' });
     expect(by.newest.value).toMatch(/Dec 25/);
+  });
+
+  test('a photo source that isn’t supported any more, as the server sends it: the message is shown', async () => {
+    const { statusRows } = await import('../../src/server/status');
+    const { normalizeSources } = await import('../../src/server/photos');
+    const source_problem = { service: 'Dropbox', action: 'remove', provider: '', message: 'Dropbox is no longer supported.' };
+    const row = statusRows({ queue: {}, source_text: 'Dropbox', source_problem } as any).find((r) => r.key === 'source');
+    expect(row).toMatchObject({ value: 'Problem', sub: 'Dropbox is no longer supported.', warn: true });
+    expect(normalizeSources({ source_problem }).problem).toBe('Dropbox is no longer supported.');
+    expect(normalizeSources({ source_problem: null }).problem).toBe('');
   });
 });
 

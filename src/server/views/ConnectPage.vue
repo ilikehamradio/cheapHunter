@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Connect your phone, in the new pages. One button makes a one-time code (a QR code and 12 letters and
+ * Settings › Connect your phone. One button makes a one-time code (a QR code and 12 letters and
  * numbers, good for 10 minutes): the phone or tablet that uses it gets its own key, which can be removed below.
  * The admin access key is never asked for or shown here. While a code waits, the list is checked every few seconds,
  * so the code closes by itself once it's used. Removing a device takes it off the list at once (back if the server

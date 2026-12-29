@@ -20,11 +20,13 @@ export function statusRows(st: ServerStatus | Record<string, unknown>): StatusRo
   out.push({ key: 'done', label: 'Photos checked', value: done === null ? '?' : n(done), icon: 'image-multiple-outline' });
   if (pending) out.push({ key: 'pending', label: 'Waiting to be checked', value: n(pending), icon: 'history', sub: s.detector_installed === false ? 'They wait for the animal models.' : 'The server is working through them.' });
   if (errors)
-    out.push({ key: 'errors', label: "Photos it couldn't read", value: n(errors), icon: 'alert-outline', warn: true, sub: 'Damaged or not a photo. See the list there.', fix: '#settings/status' });
+    out.push({ key: 'errors', label: "Photos it couldn't read", value: n(errors), icon: 'alert-outline', warn: true, sub: 'Damaged, or not a photo. They are left out of the counts.' });
   out.push({ key: 'newest', label: 'Newest photo', value: when(s.data_as_of), icon: 'camera-outline' });
   out.push({ key: 'built', label: 'Forecast updated', value: when(s.forecast_built_at), icon: 'refresh' });
   if (typeof s.source_text === 'string' && s.source_text) {
-    const problem = typeof s.source_problem === 'string' && s.source_problem ? s.source_problem : null;
+    // { service, action, message } from the server, or plain words
+    const said = s.source_problem?.message ?? s.source_problem;
+    const problem = typeof said === 'string' && said ? said : null;
     out.push({ key: 'source', label: 'Photos come from', value: problem ? 'Problem' : 'OK', sub: problem ?? s.source_text, icon: 'folder-outline', warn: !!problem, fix: '#settings/photos' });
   }
   if (s.detector_installed === false)

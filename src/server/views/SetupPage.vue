@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * First-run setup in the new pages: what a new owner sees first. One question per screen, plain words, Back on every
+ * First-run setup: what a new owner sees first. One question per screen, plain words, Back on every
  * screen after the first, and nothing that needs technical knowledge. The first screen proves this is the owner (the
  * setup code, or the home network); the server then signs this browser in, and each later screen saves with the same
  * calls as its Settings screen. The location is required: there's no forecast without it.
@@ -559,7 +559,7 @@ onMounted(begin);
             </template>
             <p v-else-if="models.job.error" class="bad">{{ models.job.error }}</p>
           </template>
-          <p v-else>You can turn this on later, in Settings › Detection models.</p>
+          <p v-else>You can turn this on later, in Settings › Advanced › Detection models.</p>
           <p v-if="problem" class="bad" role="alert" data-test="setup-problem">{{ problem }}</p>
           <div class="btns">
             <UiButton v-if="model?.button" :title="model.button" :loading="busy === 'models'" data-test="setup-download" @click="download" />

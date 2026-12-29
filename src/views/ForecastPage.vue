@@ -39,7 +39,8 @@ import { chartDays, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, m
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { canSavePhotos, canSeeGallery, withoutForecast } from '../lib/shareAccess';
-import { dismissedUpdate, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
+import { openExternal } from '../lib/platform/share';
+import { dismissedUpdate, dismissUpdate, howToUpdateUrl, updateInfo, visibleUpdateLine } from '../lib/serverUpdates';
 import { useImportWatcher } from '../composables/importWatch';
 
 const { push } = useNav();
@@ -291,14 +292,17 @@ const statusNote = computed(() => {
 });
 /** "Set the location": the server's own Settings, opened at Location & time (admin only); the forecast follows. */
 const openingLoc = ref(false);
-async function setLocation() {
+const setLocation = () => fixInSettings('location');
+/** The forecast and the status again: what was fixed is no longer asked for. */
+const reload = () => void Promise.all([load(), sideLoads()]);
+async function fixInSettings(section: string) {
   if (openingLoc.value) return;
   openingLoc.value = true;
   try {
     // the app: back from Server settings, the forecast with the new location follows. The web app: the settings
     // are in a new tab and nothing is set yet, so the forecast is asked for again when this page is looked at again
-    if (await openServerSettings('location')) void load();
-    else whenBack(() => void load());
+    if (await openServerSettings(section)) reload();
+    else whenBack(reload);
   } catch (e) {
     // the same words as the Server screen for a connection that can't be trusted
     if (e instanceof DowngradeBlocked) await showAlert('Something is wrong with the connection', e.message);
@@ -569,7 +573,7 @@ const options = computed<Option[]>(() => {
     out.push({ id: 'log-visit', label: 'I was at a camera', icon: 'calendar-check-outline', sub: 'A card pull, a refill, a check: people change the odds', go: () => openVisit() });
   // only for a key that may upload (the admin access key); Back comes back here
   if (admin.value && !keyRefused.value) out.push({ id: 'upload-shortcut', label: 'Upload photos', icon: 'upload', go: () => push('/forecast/upload') });
-  out.push({ id: 'server-button', label: 'Server', icon: 'server-network', sub: serverAttention.value ? 'Something needs a look' : undefined, go: () => push('/forecast/pair') });
+  out.push({ id: 'server-button', label: 'Server', icon: 'server-network', go: () => push('/forecast/pair') });
   return out;
 });
 /**
@@ -685,12 +689,29 @@ async function saveVisit(v: { ts: Date; note: string; propertyId?: number; camer
 /** The version hidden with the update notice's ✕ on the Server screen (saved on the phone). */
 const hiddenUpdate = ref<string | null>(null);
 /**
- * Something on the Server screen needs a look (admin only): a new version not yet hidden, photos waiting for a
- * camera, or no location set (no weather forecast). Shown as a dot on ☰ (or on the wide bar's Server button) and in words on the menu's Server row; the details are on that screen.
+ * What the owner should fix on the server (admin only), each said in words at the top of the page and fixed with a tap on
+ * it: never a bare dot. A missing location has its own banner once there's a forecast to show it on.
  */
-const serverAttention = computed(
-  () => admin.value && !!status.value && (!!visibleUpdateLine(updateInfo(status.value), hiddenUpdate.value) || !!waitingNote.value || status.value.location_set === false),
-);
+interface Need { id: string; icon: string; label: string; sub: string; go: () => unknown; hide?: () => unknown }
+const needs = computed<Need[]>(() => {
+  if (!admin.value || !status.value || keyRefused.value) return [];
+  const out: Need[] = [];
+  if (status.value.location_set === false && !locationNote.value && !loading.value)
+    out.push({ id: 'location', icon: 'alert-outline', label: 'Your cameras need a location', sub: 'Tap to set it', go: () => fixInSettings('location') });
+  const waiting = waitingNote.value?.split(' ')[0]; // the count, already checked and written out ("1,200")
+  if (waiting) out.push({ id: 'waiting', icon: 'alert-outline', label: waiting === '1' ? '1 photo needs a camera' : `${waiting} photos need a camera`, sub: 'Tap to pick it', go: () => fixInSettings('') });
+  const u = updateInfo(status.value);
+  if (visibleUpdateLine(u, hiddenUpdate.value))
+    out.push({
+      id: 'update', icon: 'update', label: `Update your server to ${u.latest}`, sub: 'Tap for the steps',
+      go: () => pairing.value && openExternal(howToUpdateUrl(pairing.value.url)),
+      hide: () => {
+        hiddenUpdate.value = u.latest;
+        return dismissUpdate(u.latest!);
+      },
+    });
+  return out;
+});
 
 /** "about 1.9 visits", "1 visit": the server sends the raw average (1.8846…). */
 const HEAT: Record<Heat, string> = { cold: '#5b8fd1', usual: '#9e9e95', warm: '#f39c34', hot: '#d84315' };
@@ -710,8 +731,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 <template>
   <AppPage title="Forecast">
     <template #actions>
-      <!-- where they fit, a labeled button for each option; else one button, so the title keeps its room. A dot:
-           something on the Server screen needs a look (a new version, photos waiting for a camera, no location set) -->
+      <!-- where they fit, a labeled button for each option; else one button, so the title keeps its room. -->
       <div ref="barEl" class="bar">
         <template v-if="wide">
           <button
@@ -719,11 +739,10 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
             :key="o.id"
             type="button"
             class="bar-btn"
-            :aria-label="o.id === 'server-button' && serverAttention ? 'Server: something needs a look' : undefined"
             :data-test="o.id"
             @click="choose(o.go)"
           >
-            <MdiIcon :name="o.icon" :size="20" />{{ o.label }}<span v-if="o.id === 'server-button' && serverAttention" class="server-dot" data-test="server-dot" aria-hidden="true" />
+            <MdiIcon :name="o.icon" :size="20" />{{ o.label }}
           </button>
         </template>
         <button
@@ -731,13 +750,13 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           ref="menuBtn"
           type="button"
           class="menu-btn"
-          :aria-label="serverAttention ? 'Menu: the server needs a look' : 'Menu'"
+          aria-label="Menu"
           aria-haspopup="dialog"
           :aria-expanded="menuOpen"
           data-test="menu-button"
           @click="toggleMenu"
         >
-          <MdiIcon name="menu" :size="26" /><span v-if="serverAttention" class="server-dot" data-test="server-dot" aria-hidden="true" />
+          <MdiIcon name="menu" :size="26" />
         </button>
         <!-- the buttons' width, for fitBar: never seen, read out or tapped (the words come from the style) -->
         <div class="measure-box" aria-hidden="true">
@@ -771,6 +790,13 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         <span><MdiIcon name="sd" :size="18" /> {{ importLabel }}</span>
         <MdiIcon name="chevron-right" :size="18" />
       </button>
+      <!-- what to fix on the server, in words: the row itself goes to the fix -->
+      <div v-for="n in needs" :key="n.id" class="need" :data-test="`need-${n.id}`">
+        <UiRow class="need-row" :icon="n.icon" icon-color="var(--ch-brand-ink)" :label="n.label" :sub="n.sub" type="button" :data-test="`need-${n.id}-go`" @click="n.go()" />
+        <button v-if="n.hide" type="button" class="need-x" aria-label="Hide until the next version" :data-test="`need-${n.id}-hide`" @click="n.hide()">
+          <MdiIcon name="close" :size="20" color="var(--ch-sub)" />
+        </button>
+      </div>
       <div v-if="forecastServer.blocked" class="banner bad">
         {{ forecastServer.blocked }}
         <span v-if="result?.stale" class="sub">Showing the forecast saved at {{ savedAtLabel(result.fetched) }}.</span>
@@ -1096,10 +1122,6 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   outline: 3px solid var(--ch-brand-ink);
   outline-offset: 2px;
 }
-.bar-btn .server-dot {
-  top: 4px;
-  right: 6px;
-}
 .menu-btn {
   position: relative;
   width: 48px;
@@ -1166,14 +1188,28 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
   scroll-margin-top: 12px;
   outline: none;
 }
-.server-dot {
-  position: absolute;
-  top: 9px;
-  right: 8px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ch-danger);
+.need {
+  display: flex;
+  align-items: center;
+  margin: 12px 16px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--ch-soft);
+}
+.need .need-row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+.need-x {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
 }
 @media (min-width: 600px) {
   .wins {

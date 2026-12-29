@@ -3,7 +3,7 @@ const said = vi.hoisted(() => [] as string[]);
 vi.mock('../../src/composables/dialogs', () => ({ toast: async (m: string) => void said.push(m) }));
 import { screenFailed, SERVER_OFF } from '../../src/server/loading';
 
-const gone = new TypeError('Failed to fetch dynamically imported module: http://shell.test/next/assets/X-1.js');
+const gone = new TypeError('Failed to fetch dynamically imported module: http://shell.test/assets/X-1.js');
 const assign = vi.fn();
 beforeEach(() => {
   said.length = 0;
@@ -21,7 +21,7 @@ test('server off: said once, the open screen stays', async () => {
 });
 test('server updated: the address opens anew, one time only', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
-  expect(await screenFailed(new Error('Unable to preload CSS for /next/assets/X.css'), '/patterns')).toBe('again');
+  expect(await screenFailed(new Error('Unable to preload CSS for /assets/X.css'), '/patterns')).toBe('again');
   expect(assign.mock.calls[0][0]).toMatch(/\/patterns$/);
   expect(await screenFailed(gone, '/patterns')).toBe('off');
   expect(assign).toHaveBeenCalledTimes(1);

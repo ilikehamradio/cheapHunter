@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Bring in results from another server, in the new pages: choose that server's backup, check it (nothing changes yet),
+ * Bring in results from another server: choose that server's backup, check it (nothing changes yet),
  * read what would come in, then bring it in. A progress bar shows while it runs; leaving the page doesn't stop it.
  */
 import { onIonViewDidLeave, onIonViewWillEnter } from '@ionic/vue';

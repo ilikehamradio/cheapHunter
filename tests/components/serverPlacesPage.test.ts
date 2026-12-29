@@ -136,6 +136,21 @@ test('the server’s no keeps the form open with its reason; the first property 
   expect((w.find('[data-test=prop-name]').element as HTMLInputElement).value).toBe('Home place');
 });
 
+test('Delete on a property asks first; Keep it sends nothing', async () => {
+  answer = (c) => (c.method === 'DELETE' ? { status: 204, body: null } : undefined);
+  const w = mount(PlacesPage);
+  await flushPromises();
+  await w.find('[data-test=prop-2]').trigger('click');
+  await w.find('[data-test=prop-delete]').trigger('click');
+  expect(w.find('[data-test=prop-delete-ask]').text()).toContain('can’t be undone');
+  await w.find('[data-test=prop-delete-no]').trigger('click');
+  expect(writes()).toEqual([]);
+  await w.find('[data-test=prop-delete]').trigger('click');
+  await w.find('[data-test=prop-delete-yes]').trigger('click');
+  await flushPromises();
+  expect(writes().map((c) => [c.method, c.path])).toEqual([['DELETE', '/api/v1/properties/2']]);
+});
+
 test('a camera: name, property and clock from lists; only what changed is sent', async () => {
   answer = (c) => (c.method === 'PATCH' ? { body: { ...cams()[0], clock: 'always_std', property_id: 2 } } : undefined);
   const w = mount(PlacesPage);

@@ -41,7 +41,7 @@ async function go() {
       return;
     }
     text.value = '';
-    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') && !route.query.next.startsWith('//') ? route.query.next : '/forecast';
+    const next = typeof route.query.to === 'string' && route.query.to.startsWith('/') && !route.query.to.startsWith('//') ? route.query.to : '/forecast';
     router.navigate(next, 'root', 'replace');
   } finally {
     busy.value = false;
@@ -74,11 +74,11 @@ async function go() {
           <summary>Where do I find it?</summary>
           <p>
             The owner's access key is shown when the server is set up, and with <code>chforecast pair</code> on the server. On a
-            phone that's already signed in, open Settings → Connect your phone → Add another device for a one-time code.
+            phone that's already signed in, open Settings › Connect your phone › Connect a phone or tablet for a one-time code.
           </p>
           <p>If someone shared their forecast with you, paste the whole message they sent. That key can only look, never change anything.</p>
         </details>
-        <p class="old"><a href="/next/howto" data-test="signin-howto" @click.prevent="router.push('/howto')">How to: steps with pictures</a></p>
+        <p class="old"><a href="/howto" data-test="signin-howto" @click.prevent="router.push('/howto')">How to: steps with pictures</a></p>
       </main>
     </ion-content>
   </ion-page>

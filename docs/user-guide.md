@@ -2689,8 +2689,8 @@ another server** lower on the same screen. With the admin access key, the same s
 
 Admin access key only.
 
-1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. A red dot on the menu means
-   something on the Server screen needs a look.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. If the server needs something
+   fixed, the forecast page says what at the top: tap it to go there.
 2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 
@@ -2731,8 +2731,8 @@ If the server can't be used, the top of the screen says why instead of **Connect
 
 Admin access key only.
 
-1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. A red dot on the menu means
-   something on the Server screen needs a look.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. If the server needs something
+   fixed, the forecast page says what at the top: tap it to go there.
 2. Under **Server tools**, turn on **Check for new versions**. It's your server's own setting (the same switch as in its web page's
    Settings → Status), and it's off until you turn it on.
 3. When there's a newer version, **"Version X.Y.Z is out (you have ...)"** shows at the top of **Status**, just below **Server tools**.

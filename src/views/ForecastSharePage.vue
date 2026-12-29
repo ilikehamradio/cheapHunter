@@ -300,7 +300,7 @@ const keySub = (k: ShareKey) =>
         Only the server's owner can share it. Are you the owner? Sign out on this browser (Settings), then sign in with the admin access key to make share keys here.
       </p>
       <p v-else class="pad t" data-test="share-not-owner">
-        Only the server's admin can share it. Pair {{ thisDevice() }} with the admin access key (in the server's web control panel: Settings, "Connect your phone") to make
+        Only the server's admin can share it. Pair {{ thisDevice() }} with the admin access key (on the server's web page: Settings › Sharing & access) to make
         share keys here. Someone sent you a key? Go back and pair with it.
       </p>
     </template>
@@ -321,7 +321,7 @@ const keySub = (k: ShareKey) =>
             </p>
             <img v-if="qr" class="qr" :src="qr" alt="QR code with the share key" />
             <p v-else class="muted small">
-              No QR code: the server's public address isn't set (on its web page: Settings, Connect your phone, Change the server's address). Use Share or Copy instead; the message
+              No QR code: the server's public address isn't set (on its web page: Settings › Sharing & access). Use Share or Copy instead; the message
             uses the address {{ thisDevice() }} reaches the server at.
             </p>
             <p v-if="created.pairing_warning" class="muted small">{{ httpWarning(created.pairing_warning) }}</p>

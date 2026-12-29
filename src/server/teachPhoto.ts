@@ -95,7 +95,7 @@ export function closeUp(box: Area, area: Area): { side: 'left' | 'right'; wide: 
 /** Do two boxes overlap? An answer written in full on one that overlaps the asked one would cover that animal. */
 export const touching = (a: Area, b: Area): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** "Dec 21, 9:20 PM", as the older pages say it; '' for junk. */
+/** "Dec 21, 9:20 PM"; '' for junk. */
 export function whenOf(ts: string): string {
   const d = new Date(`${ts}Z`);
   return Number.isNaN(+d) ? '' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });

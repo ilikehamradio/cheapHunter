@@ -11,6 +11,7 @@ const show = (s: ReturnType<typeof season>, starts: string[] = []) => mount(Seas
 test('camera hours, weather, sun, moon, people, and each hour’s visits with the light under them', () => {
   const w = show(season({ feeder: { enabled: true, times: ['17:00', 'junk'], since: '2026-11-01' } }), [`${D}T06:40:00`, `${D}T06:55:00`, `${D}T17:10:00`]);
   expect(w.find('[data-test=day-ran]').text()).toBe('Camera likely on 23 of 24 hours · 31–58°F · clear · wind to 11 mph · rain 0.2″');
+  expect(w.find('[data-test=day-credit]').text()).toContain('Open-Meteo.com'); // wherever its weather is shown
   expect(w.find('[data-test=day-sun]').text()).toBe('Sunrise 7:15 AM, sunset 5:12 PM · waning gibbous moon');
   expect(w.find('[data-test=day-people]').text()).toBe('Someone was at a camera: 2:38 PM');
   const cells = w.findAll('.cells i');
@@ -31,6 +32,7 @@ test('missing and junk facts are left out, never NaN; no camera is said so', () 
   const w = show(junk, ['garbage', `${D}T09:00:00`]);
   expect(w.find('[data-test=day-ran]').text()).toBe('No photos for 3 days or more around this day');
   expect(w.find('[data-test=day-sun]').exists()).toBe(false);
+  expect(w.find('[data-test=day-credit]').exists()).toBe(false);
   expect(w.find('[data-test=day-people]').exists()).toBe(false);
   expect(w.text()).not.toMatch(/NaN|undefined|null|<b>/);
   const none = show(normalizeSeason({}));

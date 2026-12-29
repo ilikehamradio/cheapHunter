@@ -10,8 +10,8 @@ disclaimers: none
 ---
 Admin access key only.
 
-1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. A red dot on the menu means
-   something on the Server screen needs a look.
+1. On the forecast, tap the menu (**☰**) at the top right, then **Server**. If the server needs something
+   fixed, the forecast page says what at the top: tap it to go there.
 2. Scroll past **Server tools** to **Status**: **Photos up to**, **Forecast built** and the **Photo queue** (photos waiting, and any that failed).
 3. Each camera with its photo count and last photo.
 

@@ -1,5 +1,5 @@
 /**
- * First-run setup in the new pages: what the server says before it has an owner, the claim (the setup code, or the
+ * First-run setup: what the server says before it has an owner, the claim (the setup code, or the
  * home network), and what the steps need. Everything the server sends is cleaned here; the screen shows only that.
  * After the claim the server has signed this browser in with its cookie, so every later step is an ordinary owner call.
  */

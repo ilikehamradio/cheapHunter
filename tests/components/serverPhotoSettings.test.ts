@@ -169,6 +169,11 @@ describe('Photos settings', () => {
     expect(w.get('[data-test="photos-error"]').text()).not.toBe('');
     expect(w.find('[data-test="storage-1"]').exists()).toBe(false);
   });
+  test('photos from a public share link: always says who can see them', async () => {
+    expect((await page()).find('[data-test="link-reminder"]').exists()).toBe(false);
+    answer = (c) => (c.path === '/sources' ? { body: { ...SOURCES, share_link: { reminder: 'Anyone who has the link can see them.' } } } : undefined);
+    expect((await page()).get('[data-test="link-reminder"]').text()).toContain('Anyone who has the link');
+  });
   test('Remove asks first and sends the choice; a refusal is shown in the server’s words', async () => {
     const w = await page();
     await w.get('[data-test="storage-2"]').trigger('click');
@@ -182,6 +187,15 @@ describe('Photos settings', () => {
     await w.get('[data-test="storage-acts-2"] [data-test="storage-start"]').trigger('click');
     await flushPromises();
     expect(w.text()).toContain('That drive is unplugged');
+  });
+  test('the inbox turned on for the first time shows the password the server made with it', async () => {
+    answer = (c) => (c.method === 'PUT' && c.path === '/sftp' ? { body: { enabled: true, password: 'made-up-first-pass' } } : c.path === '/storage' ? { body: { sftp: { enabled: on } } } : undefined);
+    let on = false;
+    const w = await page();
+    on = true;
+    await w.get('[data-test="sftp-on"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="sftp-newpw"]').text()).toContain('made-up-first-pass');
   });
   test('a new inbox password is shown once and is gone after a reload of the screen', async () => {
     answer = (c) => (c.path === '/sftp/password' ? { body: { password: 'made-up-inbox-pass' } } : undefined);
@@ -585,7 +599,7 @@ describe('The drive photos are kept on', () => {
   });
 });
 
-describe('Notes the older pages had', () => {
+describe('The notes', () => {
   test('a paused share link is read, accepted with its version and read again; a connection’s problem is said in words', async () => {
     const remotes = [{ name: 'link1', label: 'Shared folder', edit: 'link', share_link: true, accepted_ok: false, connected: true, problem: { message: 'This link is paused.' } }];
     answer = (c) => (c.path === '/sources' ? { body: { ...SOURCES, remotes } } : undefined);

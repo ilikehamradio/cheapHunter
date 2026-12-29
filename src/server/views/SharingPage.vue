@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Sharing & access, in the new pages: read-only keys for a buddy (the app's Share screen), the address
+ * Settings › Sharing & access: read-only keys for a buddy (the app's Share screen), the address
  * phones use to reach this server, and the admin access key. The key is asked for only when Show is tapped, is kept
  * in memory only, and is gone when the screen is left. A new key asks first: it signs every phone and browser out.
  */

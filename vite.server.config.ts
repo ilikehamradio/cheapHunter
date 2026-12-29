@@ -1,6 +1,6 @@
 /**
- * The server shell: the same app, built to be served by a CheapHunter Forecast server from its own origin (under
- * /next/ while the server's old web pages stay at /). `npm run build:server` -> dist-server/.
+ * The server shell: the same app, built to be served by a CheapHunter Forecast server from its own origin, at its
+ * plain address (/). `npm run build:server` -> dist-server/.
  *
  * One codebase, two shells: the forecast screens (This week, Season log, Share, Upload, Storage) are the phone app's
  * own views. A few modules are swapped for server-shell versions (SHIMS) so nothing phone-only comes along:
@@ -66,7 +66,7 @@ function indexName(): Plugin {
 }
 
 export default defineConfig({
-  base: '/next/',
+  base: '/',
   define: { 'import.meta.env.VITE_SHELL': JSON.stringify('server') },
   plugins: [
     shims(),

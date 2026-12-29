@@ -100,7 +100,7 @@ describe('Advanced', () => {
       values: { poll_minutes: 1440, visit_gap_minutes: 1, min_animal_conf: 0.05, repeat_filter: false, photo_reads: 0, thumb_warmup: true, thumb_warmup_mb_s: 100, lat: 33.3, source: 'local:/photos' },
       recount: { pending: true, last: null },
     });
-    expect(a.values).toEqual({ poll_minutes: 1440, visit_gap_minutes: 1, min_animal_conf: 0.05, repeat_filter: false, photo_reads: 0, thumb_warmup: true, thumb_warmup_mb_s: 100, new_pages: null });
+    expect(a.values).toEqual({ poll_minutes: 1440, visit_gap_minutes: 1, min_animal_conf: 0.05, repeat_filter: false, photo_reads: 0, thumb_warmup: true, thumb_warmup_mb_s: 100 });
     expect(Object.keys(a.values)).not.toContain('lat');
     expect(recountLine(a.recount, () => '')).toMatch(/^Recount waiting/);
   });
@@ -158,7 +158,7 @@ describe('Advanced', () => {
 });
 
 describe('where they live', () => {
-  test('Animals, Advanced and Connect your phone open in the new pages, owner-only', () => {
+  test('Animals, Advanced and Connect your phone open, owner-only', () => {
     for (const id of ['animals', 'advanced', 'phone']) {
       const s = SERVER_SECTIONS.find((x) => x.id === id);
       expect(s?.to).toBe(`/settings/${id}`);

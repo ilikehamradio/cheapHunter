@@ -1,6 +1,7 @@
 // The trail-cam forecast screen: admins get server tools, share keys get the forecast only.
 // Ionic's page plumbing is stubbed; the fake server and keys are made up.
 import { Preferences } from '@capacitor/preferences';
+import { openExternal } from '../../src/lib/platform/share';
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, onMounted } from 'vue';
 
@@ -398,35 +399,43 @@ test('best sits: the % is big in its own right column, vertically centered; no-%
   expect(css).toMatch(/\.win-nodata \{\s*max-width: 6\.2em;[^}]*font-size: 12px;/);
 });
 
-test('something on the Server screen needs a look: a dot on the menu (admin only), words on its Server row, the details stay there', async () => {
-  for (const extra of [
-    { waiting_for_camera: { total: 12, storages: [{ storage: 2, photos: 12 }] } },
-    { location_set: false },
-    { version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30' },
-  ]) {
+test('what needs fixing on the server is said in words on the page (admin only), and a tap on it goes to the fix; no dot', async () => {
+  const cases = [
+    { extra: { waiting_for_camera: { total: 12, storages: [{ storage: 2, photos: 12 }] } }, id: 'waiting', words: '12 photos need a camera' },
+    { extra: { location_set: false }, id: 'location', words: 'Your cameras need a location' },
+    { extra: { version: '0.1.29', update_check: true, update_available: true, latest_version: '0.1.30' }, id: 'update', words: 'Update your server to 0.1.30' },
+  ];
+  for (const { extra, id, words } of cases) {
     statusExtra = extra;
     await pair(manualPairing(URL_, 'test-token'));
     const w = await show();
-    expect(w.find('[data-test="server-dot"]').exists()).toBe(true);
-    expect(w.get('[data-test="menu-button"]').attributes('aria-label')).toBe('Menu: the server needs a look');
-    await openMenu(w);
-    expect(w.get('[data-test="server-button"]').text()).toContain('Something needs a look');
-    expect(w.find('[data-test="waiting-for-camera"]').exists()).toBe(false);
-    expect(w.find('[data-test="update-notice"]').exists()).toBe(false);
+    expect(w.findAll('.need')).toHaveLength(1);
+    expect(w.get(`[data-test="need-${id}"]`).text()).toContain(words);
+    expect(w.get(`[data-test="need-${id}"]`).text()).toContain('Tap ');
+    expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
+    expect(w.get('[data-test="menu-button"]').attributes('aria-label')).toBe('Menu');
+    // only the update can be hidden: the others stay until they're fixed
+    expect(w.find(`[data-test="need-${id}-hide"]`).exists()).toBe(id === 'update');
+    if (id === 'update') {
+      vi.mocked(openExternal).mockClear();
+      await w.get('[data-test="need-update-go"]').trigger('click');
+      expect(openExternal).toHaveBeenCalledWith(`${URL_}/howto#update-the-server`);
+      await w.get('[data-test="need-update-hide"]').trigger('click');
+      await flushPromises();
+      expect(w.find('.need').exists()).toBe(false);
+      expect((await Preferences.get({ key: 'forecastUpdateDismissed' })).value).toBe('0.1.30');
+    }
     w.unmount();
     mounted.splice(mounted.indexOf(w), 1);
   }
-  // a version hidden with the notice's ✕ on the Server screen: no dot for it
-  await Preferences.set({ key: 'forecastUpdateDismissed', value: '0.1.30' });
+  // a hidden version stays hidden
   const w = await show();
-  expect(w.find('[data-test="server-dot"]').exists()).toBe(false);
+  expect(w.find('.need').exists()).toBe(false);
   // never for a share key
   statusExtra = { location_set: false };
   await pair(manualPairing(URL_, 'chs_test-share-token'));
   const g = await show();
-  expect(g.find('[data-test="server-dot"]').exists()).toBe(false);
-  await openMenu(g);
-  expect(g.get('[data-test="server-button"]').text()).toBe('Server');
+  expect(g.find('.need').exists()).toBe(false);
 });
 
 test('share key: forecast only, no edit controls or admin links', async () => {
@@ -1470,7 +1479,7 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
     vi.restoreAllMocks();
   });
 
-  test('the five in order, each with its word and icon and its screen; no menu; the dot is on Server', async () => {
+  test('the five in order, each with its word and icon and its screen; no menu', async () => {
     statusExtra = { location_set: false };
     await pair(manualPairing(URL_, 'test-token'));
     const w = await showBar();
@@ -1479,9 +1488,6 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
     expect(w.findAll('button.bar-btn').map((b) => b.text())).toEqual(['Season log', 'Gallery', 'I was at a camera', 'Upload photos', 'Server']);
     for (const b of w.findAll('button.bar-btn')) expect(b.find('svg').exists()).toBe(true);
     expect(w.find('[data-test="menu-button"]').exists()).toBe(false);
-    expect(w.findAll('[data-test="server-dot"]')).toHaveLength(1);
-    expect(w.get('[data-test="server-button"]').find('[data-test="server-dot"]').exists()).toBe(true);
-    expect(w.get('[data-test="server-button"]').attributes('aria-label')).toBe('Server: something needs a look');
     // the hidden copy that is measured can't be reached or read out
     const copy = w.get('[data-test="bar-measure"]');
     expect(copy.element.closest('[aria-hidden="true"]')).not.toBeNull();

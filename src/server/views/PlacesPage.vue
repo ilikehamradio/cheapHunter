@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Cameras & properties, in the new pages. Properties: the name, a note, the location every property needs
+ * Settings › Cameras & properties. Properties: the name, a note, the location every property needs
  * (pasted "lat, lon" or this device's own location) and the rut date (a month and a day picked from lists, or the
  * typical date for where it is). Cameras: name, note, which property, how its clock runs. Trips to the cameras: the
  * app's own "I was at a camera" form, and the list with Delete. One form is open at a time, each with one Save; a
@@ -101,6 +101,7 @@ onIonViewDidLeave(() => {
 
 function close() {
   editing.value = '';
+  deleting.value = null;
   problem.value = '';
 }
 function start(key: string) {
@@ -204,7 +205,10 @@ async function addProperty() {
   }
 }
 
+/** The property whose Delete was tapped: asked once more, since it can't be undone. */
+const deleting = ref<number | null>(null);
 async function deleteProperty(p: Property) {
+  deleting.value = null;
   if (saving.value || p.keep) return;
   const list = props.value ?? [], at = list.indexOf(p);
   props.value = list.filter((x) => x.id !== p.id);
@@ -383,11 +387,16 @@ async function deleteTrip(t: Trip) {
                 <p class="hint">The rut date is an estimate. Check your state’s regulations for season dates.</p>
               </div>
               <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
-              <div class="btns">
+              <div v-if="deleting === p.id" class="btns" role="group" :aria-label="`Delete ${p.name}?`" data-test="prop-delete-ask">
+                <span>Delete {{ p.name }}? This can’t be undone.</span>
+                <UiButton title="Delete it" kind="danger" type="button" data-test="prop-delete-yes" @click="deleteProperty(p)" />
+                <UiButton title="Keep it" kind="ghost" type="button" data-test="prop-delete-no" @click="deleting = null" />
+              </div>
+              <div v-else class="btns">
                 <UiButton title="Save" :loading="saving" data-test="prop-save" />
                 <UiButton title="Cancel" kind="ghost" type="button" data-test="prop-cancel" @click="close" />
                 <span class="grow" />
-                <UiButton v-if="!p.keep" title="Delete" kind="ghost" icon="trash-can-outline" type="button" data-test="prop-delete" @click="deleteProperty(p)" />
+                <UiButton v-if="!p.keep" title="Delete" kind="ghost" icon="trash-can-outline" type="button" data-test="prop-delete" @click="deleting = p.id" />
               </div>
               <p v-if="p.keep" class="hint" data-test="prop-keep">Can’t be deleted: {{ p.keep }}</p>
             </form>

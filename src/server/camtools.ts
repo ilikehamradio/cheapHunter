@@ -1,5 +1,5 @@
 /**
- * Cameras & properties, the tools around a camera, in the new pages: which cameras watch the same spot (worked out
+ * Cameras & properties, the tools around a camera: which cameras watch the same spot (worked out
  * from the map, on its own, or a group picked by hand), files that are exact copies of photos already counted (the
  * list, then deleting them a few at a time), and the things the owner said are not animals (stumps, salt blocks),
  * remembered by camera. Owner only. Everything the server sends is cleaned here.

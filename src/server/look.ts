@@ -1,6 +1,6 @@
 /**
  * Light or dark in the server's pages: follow the device (the default), or always one of them. The choice is kept in
- * this browser only (one small word in its local storage, like the older pages' Theme button); nothing is sent.
+ * this browser only (one small word in its local storage); nothing is sent.
  */
 import { setSettings, settings } from '../lib/settings';
 import type { Appearance } from '../lib/theme';

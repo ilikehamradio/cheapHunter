@@ -72,19 +72,19 @@ describe('the how-to file is cleaned', () => {
     expect(findHowtos(d, 'zzzz')).toEqual([]);
   });
   test('only text tags, how-to and https links and the server’s own pictures get through', () => {
-    const out = cleanHtml(FILE.howtos[0]!.html as string, '/next/');
+    const out = cleanHtml(FILE.howtos[0]!.html as string, '/');
     expect(out).toContain('<img src="/static/howto/web-cameras.webp" alt="The cameras list" loading="lazy">');
-    expect(out).toContain('<a href="/next/howto/share-with-a-buddy" data-howto="share-with-a-buddy">Share</a>');
+    expect(out).toContain('<a href="/howto/share-with-a-buddy" data-howto="share-with-a-buddy">Share</a>');
     expect(out).toContain('<a href="https://example.com/x" target="_blank" rel="noopener noreferrer">a site</a>');
     expect(out).not.toMatch(/onerror|onclick|bad\(\)/);
     const bad = cleanHtml(
       '<p style="x" onclick="a()">ok</p><script>alert(1)</script><style>p{}</style><iframe src="https://example.com"></iframe><img src="https://example.com/a.png"><img src="../../web/api/photos/1"><img src="{{IMG}}../x.png">' +
         '<a href="javascript:alert(1)">js</a><a href="http://example.com">plain</a><a href="/web/api/logout" data-howto="../x">in</a><form><input value="x"><button>go</button></form><div><b>kept words</b></div><ol start="9999"><li>x</li></ol><svg><script>x</script></svg>',
-      '/next/',
+      '/',
     );
     expect(bad).toBe('<p>ok</p><span>js</span><span>plain</span><span>in</span><b>kept words</b><ol><li>x</li></ol>');
-    expect(cleanHtml('', '/next/')).toBe('');
-    expect(cleanHtml('<p>'.repeat(200) + 'deep', '/next/').length).toBeLessThan(2000);
+    expect(cleanHtml('', '/')).toBe('');
+    expect(cleanHtml('<p>'.repeat(200) + 'deep', '/').length).toBeLessThan(2000);
   });
   test('the routes it reads, and its screens open without a sign-in like the usual How-to page', () => {
     expect(HOWTO_ROUTES).toEqual(['GET /static/{name}', 'GET /static/howto/{name}']);

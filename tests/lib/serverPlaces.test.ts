@@ -145,7 +145,7 @@ describe('the calls', () => {
     await expect(c.saveProperty(1, { name: 'Y' })).rejects.toThrow(/Reload this page/);
   });
 
-  test('the screen is in the new pages, owner-only; no route listed twice', () => {
+  test('the screen is, owner-only; no route listed twice', () => {
     const s = SERVER_SECTIONS.find((x) => x.id === 'cameras');
     expect(s?.to).toBe('/settings/cameras');
     expect(routes.find((r) => r.path === s?.to)?.meta).toEqual({ admin: true });

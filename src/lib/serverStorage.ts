@@ -6,6 +6,7 @@
  *   GET  /api/v1/admin/imports               {active, recent}
  *   GET  /api/v1/admin/imports/events        Server-Sent Events: `import` (an Import), `ping` every 15 s
  *   POST /api/v1/admin/imports/{id}/cancel   202
+ *   POST /api/v1/admin/imports/{id}/camera   {camera, remember}: a card seen for the first time waits for this
  *
  * Text and numbers only: no photos are asked for or shown. Nothing here is saved on the phone; it lives in memory
  * while the screen is open. A share key never calls any of it (adminRequest refuses), and a server without these
@@ -126,6 +127,12 @@ export async function cancelImport(id: string): Promise<void> {
   await postJson(r.url, {}, { headers: r.headers, timeoutMs: TIMEOUT });
 }
 
+/** Which camera a card seen for the first time is from: the server remembers it, and the copy starts. */
+export async function pickCardCamera(id: string, camera: string): Promise<void> {
+  const r = await adminRequest(`/admin/imports/${encodeURIComponent(id)}/camera`);
+  await postJson(r.url, { camera, remember: true }, { headers: r.headers, timeoutMs: TIMEOUT });
+}
+
 /** Opens the event stream; resolves when the server closes it. */
 export async function openImportStream(signal: AbortSignal, onOpen: () => void, onChunk: (t: string) => void): Promise<void> {
   const r = await adminRequest('/admin/imports/events');
@@ -139,11 +146,15 @@ export const OFFLINE_MESSAGE = "Can't reach your server. Check your signal, or t
 
 const card = (i: Pick<Import, 'card_label'>) => (i.card_label ? `card ${i.card_label}` : 'the card');
 
+/** A card the server hasn't seen before: nothing is copied until the owner says which camera it's from. */
+export const needsCamera = (i: Import) => i.source === 'sd' && i.state === 'detected' && !i.camera;
+
 /** What a copy is doing, in a few plain words. */
 export function stateText(i: Import): string {
   const sd = i.source === 'sd';
   switch (i.state) {
     case 'detected':
+      if (needsCamera(i)) return `Found ${card(i)}. Which camera is it from?`;
       return sd ? `Found ${card(i)}. Getting ready…` : 'New photos in the SFTP inbox. Getting ready…';
     case 'copying':
       if (i.source === 'upload') return 'Receiving uploaded photos…';
@@ -217,7 +228,7 @@ export function speedText(i: Import): string | null {
 export const canCancel = (i: Import) => i.state === 'detected' || i.state === 'copying' || i.state === 'verifying';
 
 /** The SD import line: on, off, or why it can't work on this server. */
-export function autoImportText(a: StorageInfo['auto_import'], where = "in the server's web control panel"): { value: string; sub: string } {
+export function autoImportText(a: StorageInfo['auto_import'], where = "on the server's web page"): { value: string; sub: string } {
   if (!a.supported)
     return { value: 'Not available', sub: a.reason ?? "This server can't see SD cards plugged into it (for example, it runs in a container without access to USB)." };
   if (!a.enabled) return { value: 'Off', sub: `Turn it on ${where}.` };

@@ -18,8 +18,7 @@ export const isTopLevel = (path: string) => TABS.some((t) => t.path === norm(pat
  *  Patterns, or the Gallery without the log). */
 export const tabsFor = (season: boolean, patterns: boolean, gallery: boolean) => TABS.filter((t) => !t.needs || { season, patterns, gallery }[t.needs]);
 
-/** The server's Settings sections (webapp/app.js SET_SECTIONS), in its order, and where each opens. */
-/** `to`: the section has moved into the new pages (otherwise it opens the server's usual Settings section). */
+/** The server's Settings sections, in order, and where each opens. */
 export const SERVER_SECTIONS: { id: string; label: string; icon: string; sub: string; to?: string }[] = [
   { id: 'phone', label: 'Connect your phone', icon: 'qrcode-scan', sub: 'A one-time code, added devices', to: '/settings/phone' },
   { id: 'status', label: 'Status', icon: 'server-network', sub: 'Photos waiting, updates', to: '/settings/status' },
@@ -33,8 +32,8 @@ export const SERVER_SECTIONS: { id: string; label: string; icon: string; sub: st
 ];
 
 /**
- * Where a link to the server's usual Settings ("#settings/location") goes now: the new page's route when that section
- * has moved here, else null (the usual page opens).
+ * Where a link to a Settings section ("#settings/location": the phone app's Server settings and saved bookmarks) goes, or
+ * null when there's no such section.
  */
 export function sectionRoute(hash: string): string | null {
   const id = /^#?settings\/([a-z]+)$/.exec(hash)?.[1];
@@ -48,9 +47,9 @@ export function tabOf(path: string): string {
   return p.startsWith('/forecast/') ? '/forecast' : '/account';
 }
 
-/** Where a link to the older pages' tabs ("#log", "#settings/location", "#teach") goes here; null when it isn't one. */
-const OLD_TABS: Record<string, string> = { '#settings': '/account', '#teach': '/teach', '#log': '/forecast/season', '#photos': '/photos', '#bucks': '/photos', '#patterns': '/patterns', '#upload': '/forecast/upload', '#models': '/settings/models', '#week': '/forecast' };
-export function oldHashRoute(hash: string): string | null {
+/** Where a link in the # form ("#log", "#settings/location", "#teach") goes here; null when it isn't one. */
+const HASH_LINKS: Record<string, string> = { '#settings': '/account', '#teach': '/teach', '#log': '/forecast/season', '#photos': '/photos', '#bucks': '/photos', '#patterns': '/patterns', '#upload': '/forecast/upload', '#models': '/settings/models', '#week': '/forecast' };
+export function hashRoute(hash: string): string | null {
   if (typeof hash !== 'string' || hash.length > 60) return null;
-  return OLD_TABS[hash] ?? (hash.startsWith('#settings/') ? (sectionRoute(hash) ?? '/account') : null);
+  return HASH_LINKS[hash] ?? (hash.startsWith('#settings/') ? (sectionRoute(hash) ?? '/account') : null);
 }

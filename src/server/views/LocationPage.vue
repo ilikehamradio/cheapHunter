@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Location & time, in the new pages: where the cameras are (pasted "lat, lon" or this device's own
+ * Settings › Location & time: where the cameras are (pasted "lat, lon" or this device's own
  * location), the time zone, how new cameras' clocks run, the weather forecast, and two optional season dates picked
  * from lists. One Save for the whole screen; only what changed is sent.
  */

@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteRecordRaw } from 'vue-router';
 import { forecastServer } from '../lib/forecastServer';
-import { oldHashRoute } from './nav';
+import { hashRoute } from './nav';
 
 /**
  * The server shell's screens. The forecast screens are the phone app's own views at the same paths, so their links to
@@ -21,6 +21,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/patterns', component: () => import('./views/PatternsPage.vue') },
   { path: '/photos', component: () => import('./views/PhotosPage.vue') },
   { path: '/account', component: () => import('./views/AccountPage.vue') },
+  { path: '/settings', redirect: '/account' },
   { path: '/settings/status', component: () => import('./views/StatusPage.vue'), meta: { admin: true } },
   { path: '/settings/animals', component: () => import('./views/AnimalsPage.vue'), meta: { admin: true } },
   { path: '/settings/advanced', component: () => import('./views/AdvancedPage.vue'), meta: { admin: true } },
@@ -52,13 +53,13 @@ export const setupGate = { needed: false };
 /** Nothing but the sign-in screen until this browser is signed in (the server refuses the data anyway). */
 router.beforeEach((to) => {
   if (setupGate.needed && to.path !== '/setup') return { path: '/setup', query: typeof to.query.code === 'string' ? { code: to.query.code } : {} };
-  // an address of the older pages (ending in "#settings/location", when the server's address opens these pages): the same place here
-  const moved = to.path === '/forecast' && to.hash ? oldHashRoute(to.hash) : null;
+  // an address in the # form ("#settings/location", as the phone app opens it): that screen
+  const moved = to.path === '/forecast' && to.hash ? hashRoute(to.hash) : null;
   if (moved && moved !== to.path) return { path: moved, query: to.query, hash: '' };
-  // an address of the older how-to page ("howto#pair-your-phone"): that how-to here
+  // "howto#pair-your-phone": that how-to
   if (to.path === '/howto' && /^#[a-z0-9-]{1,100}$/.test(to.hash)) return { path: `/howto/${to.hash.slice(1)}`, hash: '' };
   if (to.meta.open) return true;
-  if (!forecastServer.pairing) return { path: '/signin', query: to.fullPath !== '/forecast' ? { next: to.fullPath } : {} };
+  if (!forecastServer.pairing) return { path: '/signin', query: to.fullPath !== '/forecast' ? { to: to.fullPath } : {} };
   // owner-only screens: a guest goes back to This week (the server refuses their data anyway)
   if (to.meta.admin && forecastServer.pairing.role !== 'admin') return { path: '/forecast' };
   return true;

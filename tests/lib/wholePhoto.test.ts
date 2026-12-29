@@ -1,4 +1,4 @@
-// A small picture's whole photo (src/server/wholePhoto.ts): the new pages' Things that aren't animals and What changed.
+// A small picture's whole photo (src/server/wholePhoto.ts): Things that aren't animals and What changed.
 import { openWholePhoto } from '../../src/server/wholePhoto';
 
 const viewer = () => document.querySelector('.hz-viewer');

@@ -64,6 +64,8 @@ export type Field = { name: string; label: string; kind: 'text' | 'password' | '
 export type Provider = { label: string; fields: Field[]; note: string; tip: string; hostkey: boolean; plain: string };
 export type Disclaimer = { version: number; title: string; points: string[]; accept: string };
 export type Sources = {
+  /** While the main storage is a public share link: who can see those photos, and whose responsibility that is. */
+  linkReminder: string;
   currentText: string;
   problem: string;
   error: string;
@@ -142,8 +144,9 @@ export function normalizeSources(raw: unknown): Sources {
   const version = count(d.version), points = arr(d.points).map((x) => text(x, 800)).filter(Boolean).slice(0, 20);
   return {
     currentText: text(r.current_text, 300),
-    problem: text(r.source_problem, 400),
+    problem: text(obj(r.source_problem).message, 600) || text(r.source_problem, 600),
     error: text(r.error, 400),
+    linkReminder: text(obj(r.share_link).reminder, 400),
     storages: arr(r.storages).map(storage).filter((s): s is Storage => !!s).slice(0, 50),
     remotes: arr(r.remotes)
       .map(obj)
@@ -421,7 +424,8 @@ export function createPhotosClient(base: string, http: PhotosHttp = { getJson, p
     browse: async (remote: string, path: string) => normalizeListing(await http.getJson(at(`/sources/browse?remote=${enc(remote)}&path=${enc(path)}`), opts(120000))),
     look: async (source: string) => normalizeTest(await http.postJson(at('/sources/test'), { source }, opts(SLOW))),
     // the SFTP inbox and SD cards
-    sftp: async (body: { enabled?: boolean; mode?: 'upload' | 'readwrite' }) => void (await http.putJson(at('/sftp'), body, opts(60000))),
+    // turned on for the first time, the server makes a password and says it once, here
+    sftp: async (body: { enabled?: boolean; mode?: 'upload' | 'readwrite' }) => text(obj(await http.putJson(at('/sftp'), body, opts(60000))).password, 200),
     /** A new inbox password: shown once by the page, never stored. */
     sftpPassword: async () => text(obj(await http.postJson(at('/sftp/password'), {}, opts())).password, 200),
     sftpNoPassword: async () => void (await http.deleteJson(at('/sftp/password'), opts())),

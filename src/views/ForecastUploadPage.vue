@@ -638,7 +638,7 @@ function again() {
                 <span v-if="last.fatal" class="err small" data-test="fatal">{{ last.fatal }}</span>
                 <span v-if="last.counts.added && !last.fatal" class="muted small" data-test="next">{{
                   info.waitsForModels
-                    ? 'The new photos are saved. They wait in line until the animal models are downloaded on the server (Settings, Detection models).'
+                    ? 'The new photos are saved. They wait in line until the animal models are downloaded on the server (Settings › Advanced › Detection models).'
                     : 'The new photos are being checked for animals now.'
                 }}</span>
                 <!-- photos without a date: not saved, by name. Sending them again won't help, so they aren't in Try again -->

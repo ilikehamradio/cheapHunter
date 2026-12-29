@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Detection models › Species model and re-check, in the new pages. Which species model labels new photos,
+ * Settings › Detection models › Species model and re-check. Which species model labels new photos,
  * installing your own, relabeling photos another model labeled, and the re-check after the model changed: progress
  * with Pause, which photos are checked (with what that would read before it's used), what changed and Undo.
  * Each change saves at once; a file is sent once and its contents are never shown.

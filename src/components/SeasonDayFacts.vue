@@ -3,6 +3,7 @@
 // was at a camera, and the shown visits by hour with shooting light under them. The same facts as the server's older web
 // page. Whatever isn't known is left out.
 import { computed } from 'vue';
+import WeatherCredit from './WeatherCredit.vue';
 import { fmtClock, type DayFacts, type Season } from '../lib/serverPhotos';
 
 const props = defineProps<{ day: string; season: Season; /** The shown visits' start times that day */ starts: string[] }>();
@@ -52,6 +53,7 @@ const spoken = computed(() => `Visits by hour. ${hours.value.filter((x) => x.n |
 <template>
   <div class="facts" data-test="day-facts">
     <p v-if="ran || sky" data-test="day-ran">{{ [ran, sky].filter(Boolean).join(' · ') }}</p>
+    <p v-if="sky" class="credit" data-test="day-credit"><WeatherCredit source="open-meteo" /></p>
     <p v-if="sun" data-test="day-sun">{{ sun }}</p>
     <p v-if="people.length" data-test="day-people">Someone was at a camera: {{ people.join(', ') }}</p>
     <div v-if="some" class="hours" role="img" :aria-label="spoken" data-test="day-hours">
@@ -65,6 +67,10 @@ const spoken = computed(() => `Visits by hour. ${hours.value.filter((x) => x.n |
 </template>
 
 <style scoped>
+.credit {
+  font-size: 12px;
+  color: var(--ch-sub);
+}
 .facts {
   margin: 4px 0 12px;
   font-size: 13px;

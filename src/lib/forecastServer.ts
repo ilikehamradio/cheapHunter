@@ -655,6 +655,8 @@ export const forecastServer = reactive<{ loaded: boolean; pairing: ServerPairing
 let hosted: { onSignOut: () => Promise<void>; openSettings?: (section: string) => void } | null = null;
 
 export const isHosted = () => hosted !== null;
+/** Where a server setting is: this page's own Settings, or, in the app, the Server settings it opens. */
+const settingsPath = (section: string) => (hosted ? `Settings › ${section}` : `Server settings → ${section}`);
 
 /** What the words call what this page is open on: the app on a phone, else (a browser, maybe on a computer) "this device". */
 export const thisDevice = () => (!hosted && Capacitor.isNativePlatform() ? 'this phone' : 'this device');
@@ -1975,12 +1977,12 @@ export function locationRow(
   if (missing.length && located.length) {
     return {
       label: `No location set for ${nameList(missing)}`,
-      sub: `No sunrise, sunset, weather or week forecast there. Tap to set ${missing.length === 1 ? 'it' : 'them'} in Server settings → Location & time.`,
+      sub: `No sunrise, sunset, weather or week forecast there. Tap to set ${missing.length === 1 ? 'it' : 'them'} in ${settingsPath('Location & time')}.`,
     };
   }
   return {
     label: 'No location set: no sunrise, sunset, weather or week forecast',
-    sub: 'Tap to set your cameras’ location in Server settings → Location & time.',
+    sub: `Tap to set your cameras’ location in ${settingsPath('Location & time')}.`,
   };
 }
 
@@ -1989,7 +1991,7 @@ export function modelsRow(status: Pick<ServerStatus, 'detector_installed'> | nul
   if (status?.detector_installed !== false) return null;
   return {
     label: 'The animal models are missing',
-    sub: 'New photos wait and nothing is counted until they’re downloaded. Tap to open Server settings → Advanced, then Detection models.',
+    sub: `New photos wait and nothing is counted until they’re downloaded. Tap to open ${settingsPath('Advanced')}, then Detection models.`,
   };
 }
 
@@ -2022,7 +2024,7 @@ export function locationBanner(
   const named = namedProperties(fc);
   const missing = named.filter((p) => p.location_set === false).map((p) => p.name.trim());
   const located = named.filter((p) => p.location_set === true).map((p) => p.name.trim());
-  const where = 'Server settings → Location & time';
+  const where = settingsPath('Location & time');
   // some have one, some don't: name both sides, and claim nothing about the sits that are shown
   if (missing.length && located.length) {
     const them = missing.length === 1 ? 'it' : 'them';

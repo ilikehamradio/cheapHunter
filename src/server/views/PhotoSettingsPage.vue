@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings › Photos, in the new pages: the places the server reads photos from (each with its state and photo count
+ * Settings › Photos: the places the server reads photos from (each with its state and photo count
  * on the right), adding one, which camera each folder is, keeping photos on this server, the SFTP inbox and SD-card
  * import. Removing asks first. A new inbox password is shown once and forgotten when the screen is left.
  */
@@ -92,6 +92,9 @@ const storageDo = (s: Storage, what: 'stop' | 'start' | 'default') => run(`${wha
 const removeStorage = (s: Storage, photos: 'keep' | 'remove') => run(`rm:${s.id}`, () => api.removeStorage(s.id, photos), photos === 'remove' ? 'Removed, with its photos’ results. The photos themselves weren’t touched.' : 'Removed. Its results are kept.');
 const removeConnection = (name: string) => run(`rmc:${name}`, () => api.removeConnection(name), 'Connection removed.');
 
+/** The inbox on or off. Turned on for the first time, its password comes with the answer: shown once, like a new one. */
+const sftpSwitch = (on: boolean) => run('sftp', async () => (newPassword.value = (await api.sftp({ enabled: on })) || ''), on ? 'SFTP inbox turned on.' : 'SFTP inbox turned off.');
+
 async function sftpPassword() {
   if (busy.value) return;
   busy.value = 'sftp-pw';
@@ -153,6 +156,7 @@ async function addKey() {
         </UiSection>
 
         <UiSection v-if="src.remotes.length" title="Connections">
+          <p v-if="src.linkReminder" class="hint in" data-test="link-reminder">{{ src.linkReminder }}</p>
           <template v-for="r in src.remotes" :key="r.name">
             <UiRow :label="r.label" :sub="r.problem || (r.connected ? undefined : 'Sign-in not finished')" icon="cloud-sync-outline" :icon-color="r.problem ? 'var(--ch-accent)' : undefined" :data-test="`remote-${r.name}`" @click="toggle(`r:${r.name}`)">
               <template #right><span class="val">{{ r.current ? 'In use' : '' }}</span></template>
@@ -175,7 +179,7 @@ async function addKey() {
                 </div>
               </div>
               <div v-else class="btns">
-                <UiButton v-if="r.connected" title="Choose a folder" kind="secondary" icon="folder-outline" data-test="remote-folder" @click="router.push(`/settings/photos/add?connection=${encodeURIComponent(r.name)}`)" />
+                <UiButton v-if="r.connected && !(r.kind === 'other' && r.problem)" title="Choose a folder" kind="secondary" icon="folder-outline" data-test="remote-folder" @click="router.push(`/settings/photos/add?connection=${encodeURIComponent(r.name)}`)" />
                 <UiButton v-if="r.kind !== 'other'" :title="r.kind === 'oauth' ? 'Sign in again' : 'Change'" kind="secondary" icon="key-outline" data-test="remote-change" @click="router.push(`/settings/photos/add?change=${encodeURIComponent(r.name)}`)" />
                 <UiButton title="Remove" kind="ghost" data-test="remote-remove" @click="removing = `r:${r.name}`" />
               </div>
@@ -218,8 +222,8 @@ async function addKey() {
             </UiSection>
 
             <UiSection title="SFTP inbox">
-              <SettingRow label="Copy photos to this server at home" sub="From a phone or computer, with an SFTP app. Home network only." :busy="busy === 'sftp'" tappable data-test="sftp-on" @tap="run('sftp', () => api.sftp({ enabled: !keep!.sftp.enabled }), keep!.sftp.enabled ? 'SFTP inbox turned off.' : 'SFTP inbox turned on.')">
-                <UiSwitch :model-value="keep.sftp.enabled" label="SFTP inbox" @update:model-value="(on) => run('sftp', () => api.sftp({ enabled: on }), on ? 'SFTP inbox turned on.' : 'SFTP inbox turned off.')" />
+              <SettingRow label="Copy photos to this server at home" sub="From a phone or computer, with an SFTP app. Home network only." :busy="busy === 'sftp'" tappable data-test="sftp-on" @tap="sftpSwitch(!keep!.sftp.enabled)">
+                <UiSwitch :model-value="keep.sftp.enabled" label="SFTP inbox" @update:model-value="sftpSwitch" />
               </SettingRow>
               <template v-if="keep.sftp.enabled">
                 <UiRow label="Port" :value="String(keep.sftp.port || '?')" icon="server-network" />
@@ -337,6 +341,9 @@ async function addKey() {
 .say {
   margin: 0 0 12px;
   font-size: 14px;
+}
+.hint.in {
+  padding: 0 14px 10px;
 }
 .hint {
   margin: 10px 0 0;

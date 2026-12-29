@@ -464,7 +464,7 @@ const cameras = computed(() => {
       </UiSection>
       <UiSection v-else :title="paired ? 'Connect to another server' : ''" data-test="step-type">
         <h2 class="step-h">Type the address</h2>
-        <p class="t">On your server's web page, tap <b>Connect your phone</b>, then <b>Type the address instead</b>: it shows both. Adding a tablet or another phone? Type the pairing code from <b>Add another device</b> instead of the key.</p>
+        <p class="t">On your server's web page, open <b>Settings › Connect your phone</b> and tap <b>Connect a phone or tablet</b>: it shows both.</p>
         <div class="pad actions">
           <input v-model="url" class="ch-input" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://forecast.example.com" aria-label="Server address" />
           <input v-model="token" class="ch-input mono" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Access key or pairing code" aria-label="Access key or pairing code" />
@@ -569,7 +569,7 @@ const cameras = computed(() => {
         v-if="recheck.lastRun && !recheck.job"
         icon="undo"
         :label="runLine(recheck.lastRun)"
-        sub="Tap to undo it. See each photo, old against new, in the web control panel → Models."
+        sub="Tap to undo it. See each photo, old against new, on the server's web page: Settings › Advanced › Detection models."
         data-test="recheck-undo"
         @click="undoLastRecheck"
       />
@@ -596,7 +596,7 @@ const cameras = computed(() => {
         v-if="waitingNote"
         icon="alert-outline"
         :label="waitingNote"
-        sub="Pick one in Server settings → Folders & cameras."
+        sub="Pick one on the server's web page: Settings › Photos › Folders and cameras."
         data-test="waiting-for-camera"
         @click="busy || settings()"
       />

@@ -58,6 +58,7 @@ const imp = (o: any = {}) => ({
 
 let calls: string[] = [];
 let streams: { ctrl: ReadableStreamDefaultController<Uint8Array>; signal: AbortSignal }[] = [];
+let picks: any[] = [];
 let server: { old: boolean; active: any; recent: any[] };
 
 beforeEach(async () => {
@@ -67,6 +68,7 @@ beforeEach(async () => {
   forecastServer.blocked = null;
   resetLaunchStateForTests();
   calls = [];
+  picks = [];
   streams = [];
   copied.length = 0;
   nav.pushed.length = 0;
@@ -93,6 +95,8 @@ beforeEach(async () => {
     if (u.pathname === '/api/v1/admin/storage') return res(200, STORAGE);
     if (u.pathname === '/api/v1/admin/imports') return res(200, { active: server.active, recent: server.recent });
     if (u.pathname === '/api/v1/admin/imports/imp-1/cancel') return res(202, null);
+    if (u.pathname === '/api/v1/admin/imports/imp-1/camera') return (picks.push(JSON.parse(init.body)), res(200, {}));
+    if (u.pathname === '/api/v1/admin/uploads') return res(200, { cameras: [{ camera: 'water', name: 'Water hole' }] });
     if (u.pathname === '/api/v1/admin/imports/events') {
       let ctrl!: ReadableStreamDefaultController<Uint8Array>;
       const body = new ReadableStream<Uint8Array>({ start: (c) => void (ctrl = c) });
@@ -160,6 +164,33 @@ describe('Photos & storage screen', () => {
     expect(w.findAll('img').length).toBe(0);
     await w.find('[data-test="upload-row"]').trigger('click');
     expect(nav.pushed).toContain('/forecast/upload');
+  });
+
+  test('a card seen for the first time: asks which camera, sends it, and the question goes', async () => {
+    server.active = imp({ state: 'detected', camera: null, files_total: null, files_done: 0, files_skipped: 0, bytes_total: null, bytes_done: 0 });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastStoragePage);
+    expect(w.get('[data-test="active"]').text()).toContain('Found card CAM1. Which camera is it from?');
+    const go = async () => (await w.get('[data-test="card-camera"]').trigger('submit'), await flushPromises());
+    await go();
+    expect(w.get('[data-test="card-camera-error"]').text()).toContain('Pick the camera');
+    const pick = w.get('[data-test="card-camera-pick"]');
+    await pick.setValue(pick.findAll('option').at(-1)!.attributes('value') ?? (pick.findAll('option').at(-1)!.element as HTMLOptionElement).value);
+    await w.get('[data-test="card-camera-new"]').setValue('2026-11-03');
+    await go();
+    expect(w.get('[data-test="card-camera-error"]').text()).toContain('look like a date');
+    expect(picks).toEqual([]);
+    await w.get('[data-test="card-camera-new"]').setValue(' North  feeder ');
+    await go();
+    expect(picks).toEqual([{ camera: 'North feeder', remember: true }]);
+    expect(w.find('[data-test="card-camera"]').exists()).toBe(false);
+  });
+  test('a card the server knows is copied without a question', async () => {
+    server.active = imp({ state: 'detected' });
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show(ForecastStoragePage);
+    expect(w.find('[data-test="card-camera"]').exists()).toBe(false);
+    expect(w.get('[data-test="active"]').text()).toContain('Getting ready…');
   });
 
   test('live: the active copy updates from the stream, then finishes into the recent list', async () => {
