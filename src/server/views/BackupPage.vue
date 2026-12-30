@@ -30,6 +30,35 @@ const making = ref(false);
 const makeProblem = ref('');
 const makeNote = ref('');
 
+function keepFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+/** The history for looking into the numbers elsewhere: not a backup, nothing private in it. */
+const exporting = ref(false);
+const exportNote = ref('');
+const exportProblem = ref('');
+async function exportHistory() {
+  if (exporting.value) return;
+  exporting.value = true;
+  exportNote.value = exportProblem.value = '';
+  try {
+    const { blob, name } = await api.history();
+    keepFile(blob, name);
+    exportNote.value = `Saved as ${name}.`;
+  } catch (e) {
+    exportProblem.value = `Couldn’t make the file. ${explainError(e)}`;
+  } finally {
+    exporting.value = false;
+  }
+}
+
 async function make() {
   if (making.value) return;
   makeNote.value = '';
@@ -38,14 +67,7 @@ async function make() {
   making.value = true;
   try {
     const { blob, name } = await api.backup(protect.value ? pass.value : '');
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    keepFile(blob, name);
     pass.value = pass2.value = '';
     makeNote.value = `Saved as ${name}. Keep it somewhere safe${protect.value ? ', and remember its password: it can’t be recovered' : ''}.`;
   } catch (e) {
@@ -131,6 +153,14 @@ const router = useIonRouter();
           </div>
           <p v-if="makeNote" class="ok" role="status" data-test="backup-note">{{ makeNote }}</p>
         </form>
+      </UiSection>
+      <UiSection v-if="!fromSetup" title="History for a second look">
+        <p class="say">The numbers behind the forecast as a SQLite file, to check them yourself or have someone else do it. Cameras and properties are only numbered: no names, notes, locations, photos, file names or keys. It can’t be restored: it isn’t a backup.</p>
+        <div class="block">
+          <p v-if="exportProblem" class="err" role="alert" data-test="history-problem">{{ exportProblem }}</p>
+          <div class="btns"><UiButton title="Download the history" kind="secondary" icon="download" :loading="exporting" data-test="history-get" @click="exportHistory" /></div>
+          <p v-if="exportNote" class="ok" role="status" data-test="history-note">{{ exportNote }}</p>
+        </div>
       </UiSection>
       <template #more>
         <UiSection title="Restore a backup">

@@ -166,12 +166,9 @@ describe('routes', () => {
     expect(wp?.redirect).toBe('/spots');
   });
 
-  test('Recent activity is the Season log\'s Last 14 days now: the old path opens it, keeping the cameras', async () => {
+  test('/forecast/activity is the Activity charts, keeping the cameras a link names', async () => {
     await router.push('/forecast/activity?property=1&camera=cam-b');
-    expect(router.currentRoute.value.path).toBe('/forecast/season');
-    expect(router.currentRoute.value.query).toEqual({ property: '1', camera: 'cam-b', view: 'recent' });
-    await router.push('/forecast/activity');
-    expect(router.currentRoute.value.fullPath).toBe('/forecast/season?view=recent');
-    expect(router.getRoutes().some((r) => r.components && /Activity/.test(String(r.path)))).toBe(false);
+    expect(router.currentRoute.value.path).toBe('/forecast/activity');
+    expect(router.currentRoute.value.query).toEqual({ property: '1', camera: 'cam-b' });
   });
 });

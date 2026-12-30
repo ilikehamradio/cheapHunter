@@ -21,9 +21,12 @@ only.
 4. **What did you do?** Optional: **Pulled the card**, **Filled the feeder**, **Checked the camera** or
    **Something else**. On a server new enough to take it there is also **Took the camera down**: pick it when a
    camera is gone for good, so the forecast stops waiting for its card. It needs one camera picked (**Several
-   cameras** isn't enough: the form says **Pick the camera you took down.**).
+   cameras** isn't enough: the form says **Pick the camera you took down.**). A newer server also takes **Found it stopped** (a dead battery, a full card), **Got it running again**, **Moved or re-aimed it** and **Put up a camera**,
+   each about one camera. The newest also take **Its card is still in it**, **It lost its signal** and **Fixed or serviced the feeder**: the
+   first two keep the forecast from reading missing photos as "no deer".
 5. **When?** **Just now** is picked. Tap **This morning** (8 AM today, offered once it's past 8:30 AM) or
-   **Yesterday** (this time yesterday), or change the date and time in the box.
+   **Yesterday** (this time yesterday), or change the date and time in the box. For **Found it stopped**, pick the day it
+   stopped, not the day you found it.
 6. Optional: a note, like "new batteries". Tap **Save**, or **Cancel** to close it without saving.
 
 ![I was at a camera open: which camera, what you did, when with Just now picked, and a note, with Save and Cancel under it](../images/forecast-visit-form.webp)
@@ -32,7 +35,7 @@ On an older server, when the forecast is waiting for a camera's card, the server
 that camera down? Log it and the check catches up.*, with a **Log it** button that opens this form with **Took
 the camera down** picked.
 
-The visit counts for the camera's whole property. To delete one, use your forecast server's web page: **Settings →
-Cameras & properties → Visits to the spot**.
+The visit counts for the camera's whole property. To delete one, open [Cameras and accuracy](check-cameras-and-accuracy.md) in the
+same menu, or use your forecast server's web page: **Settings → Cameras & properties → Trips to your cameras**.
 
 Baiting and feeding rules differ by state and season. Check your state's regulations.

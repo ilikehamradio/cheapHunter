@@ -3,7 +3,7 @@
  * "Same spot as" in a camera's form: two or more cameras that watch the same spot count as one. Worked out from the
  * map, on its own, or these cameras (any number, checked). The choice is the form's: it saves with the form's Save.
  */
-import type { ViewChoice } from '../camtools';
+import type { ViewChoice } from '../lib/sameSpot';
 
 const props = defineProps<{ view: ViewChoice; mates: string[]; others: { id: string; name: string; sub: string }[]; name: string }>();
 const emit = defineEmits<{ 'update:view': [v: ViewChoice]; 'update:mates': [m: string[]] }>();
@@ -25,7 +25,7 @@ const toggle = (id: string) => emit('update:mates', props.mates.includes(id) ? p
     <div v-if="view === 'same'" class="mates" role="group" aria-label="These cameras">
       <label v-for="o in others" :key="o.id" class="ck">
         <input type="checkbox" :checked="mates.includes(o.id)" :data-test="`cam-same-with-${o.id}`" @change="toggle(o.id)" />
-        <span>{{ o.name }}<small v-if="o.sub"> {{ o.sub }}</small></span>
+        <span>{{ o.name }}<small v-if="o.sub">{{ o.sub }}</small></span>
       </label>
     </div>
     <p class="hint">Cameras that watch the same spot count an animal once, not once per camera.</p>
@@ -44,6 +44,7 @@ legend {
   font-size: 13px;
 }
 .ck {
+  min-height: 32px;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -55,6 +56,7 @@ legend {
   margin-top: 3px;
 }
 .ck small {
+  display: block;
   color: var(--ch-sub);
 }
 .mates {

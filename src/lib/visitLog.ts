@@ -8,13 +8,50 @@ import type { VisitKind } from './forecastServer';
 export const VISIT_KINDS: { value: Exclude<VisitKind, ''>; label: string }[] = [
   { value: 'card', label: 'Pulled the card' },
   { value: 'refill', label: 'Filled the feeder' },
+  { value: 'feeder', label: 'Fixed or serviced the feeder' },
   { value: 'check', label: 'Checked the camera' },
   { value: 'removed', label: 'Took the camera down' },
+  { value: 'off', label: 'Found it stopped' },
+  { value: 'on', label: 'Got it running again' },
+  { value: 'awaiting', label: 'Its card is still in it' },
+  { value: 'signal', label: 'It lost its signal' },
+  { value: 'moved', label: 'Moved or re-aimed it' },
+  { value: 'installed', label: 'Put up a camera' },
   { value: 'other', label: 'Something else' },
 ];
 
-/** The choices of "What did you do?": Took the camera down only for a server that takes it (takenDownSupported). */
-export const visitKinds = (takenDown: boolean) => VISIT_KINDS.filter((k) => takenDown || k.value !== 'removed');
+/** What happened to one camera: each needs a camera picked. */
+const EVENTS: VisitKind[] = ['off', 'on', 'moved', 'installed'];
+/** Newer ones, offered only when the server lists them: a feeder's isn't about one camera. */
+const LISTED: VisitKind[] = ['awaiting', 'signal', 'feeder'];
+const needsCamera = (k: VisitKind) => k === 'removed' || k === 'awaiting' || k === 'signal' || EVENTS.includes(k);
+/** Its start is most likely the camera's last photo. */
+export const fromLastPhoto = (k: VisitKind) => k === 'off' || k === 'signal';
+
+/**
+ * The choices of "What did you do?": Took the camera down, and the camera events, only for a server that takes them.
+ * listed: the server's own list (eventKinds). hasCamera: with none to pick, one about a camera would be a dead end.
+ */
+export const visitKinds = (takenDown: boolean, events = false, listed: readonly VisitKind[] = [], hasCamera = true) =>
+  VISIT_KINDS.filter(({ value: k }) => (hasCamera || !needsCamera(k)) && (takenDown || k !== 'removed') && (events || !EVENTS.includes(k)) && (!LISTED.includes(k) || listed.includes(k)));
+
+/** The words the form asks "When?" with, and a line under it when the day isn't the day of the trip. */
+const ASKED: Partial<Record<VisitKind, { ask: string; hint: string | null; box: string; missing: string }>> = {
+  off: { ask: 'When did it stop?', hint: 'The day it stopped, not the day you found it. A guess is fine: its last photo is a good one.', box: 'Date and time it stopped', missing: 'pick when it stopped.' },
+  signal: { ask: 'When did it lose its signal?', hint: 'A guess is fine: its last photo is a good one. Photos that come in later still count.', box: 'Date and time it lost its signal', missing: 'pick when it lost its signal.' },
+  awaiting: { ask: 'Still in it as of when?', hint: 'Usually just now. This clears by itself once photos from after then come in.', box: 'Date and time the card was still in it', missing: 'pick when the card was still in it.' },
+};
+export const whenAsked = (kind: VisitKind) => ASKED[kind] ?? { ask: 'When?', hint: null, box: 'Date and time you were there', missing: 'pick when you were there.' };
+
+/** Said after saving. */
+export function savedWords(kind: VisitKind, where: string | undefined): string {
+  if (!where) return 'Saved. The forecast updates shortly.';
+  const what: Partial<Record<VisitKind, string>> = {
+    removed: `you took down ${where}`, off: `${where} stopped`, on: `${where} runs again`, moved: `${where} was moved`, installed: `${where} was put up`,
+    awaiting: `the card is still in ${where}`, signal: `${where} lost its signal`, feeder: `the feeder at ${where} was serviced`,
+  };
+  return `Saved: ${what[kind] ?? `you were at ${where}`}. The forecast updates shortly.`;
+}
 
 /**
  * One choice of "Which camera?": "c:<camera>", "p:<property>" (several cameras at a property, or somewhere at a
@@ -88,10 +125,12 @@ export function fromBox(v: string): Date | null {
 
 /** Why the form can't be sent yet, in plain words; null when it can. A little ahead is fine (clocks differ). */
 export function visitProblem(where: string, at: Date | null, now = new Date(), kind: VisitKind = ''): string | null {
-  if (!where) return kind === 'removed' ? 'Pick the camera you took down.' : 'Pick the camera you were at.';
-  if (!at) return 'Pick when you were there.';
-  if (at.getTime() > now.getTime() + 3600e3) return 'That’s in the future: pick when you were there.';
+  const { missing } = whenAsked(kind);
+  const which = kind === 'removed' ? 'Pick the camera you took down.' : kind === 'feeder' ? 'Pick the camera by the feeder, or several cameras.' : needsCamera(kind) ? 'Pick the one camera it’s about.' : 'Pick the camera you were at.';
+  if (!where) return which;
+  if (!at) return missing[0].toUpperCase() + missing.slice(1);
+  if (at.getTime() > now.getTime() + 3600e3) return `That’s in the future: ${missing}`;
   // taking a camera down is about one camera: a whole property (or "somewhere") isn't enough, as on the server
-  if (kind === 'removed' && !where.startsWith('c:')) return 'Pick the camera you took down.';
+  if (needsCamera(kind) && !where.startsWith('c:')) return which;
   return null;
 }

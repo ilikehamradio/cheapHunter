@@ -89,6 +89,8 @@ async function out() {
           <UiRow v-for="n in needs" :key="n.test" :label="n.label" :sub="n.sub" icon="alert-outline" icon-color="var(--ch-accent)" :data-test="n.test" @click="open(n.hash)" />
         </UiSection>
         <UiSection title="Your forecast">
+          <UiRow label="Cameras and accuracy" sub="When each camera ran, and how good the forecast is" icon="chart-box-outline" data-test="set-check" @click="router.push('/forecast/check')" />
+          <UiRow label="Activity charts" sub="When the animals came: by hour, day and week" icon="chart-box-outline" data-test="set-activity" @click="router.push('/forecast/activity')" />
           <UiRow label="Share your forecast" sub="Read-only keys for a hunting buddy" icon="share-variant-outline" data-test="set-share" @click="router.push('/forecast/share')" />
           <UiRow label="Upload photos" sub="From this computer or phone" icon="upload" data-test="set-upload" @click="router.push('/forecast/upload')" />
         </UiSection>

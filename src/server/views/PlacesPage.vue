@@ -14,9 +14,10 @@ import UiRow from '../../components/ui/UiRow.vue';
 import UiCols from '../../components/ui/UiCols.vue';
 import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
+import SameSpot from '../../components/SameSpot.vue';
 import VisitForm from '../../components/VisitForm.vue';
 import { useUnsaved } from '../../composables/unsaved';
-import { explainError, localIso, type VisitKind } from '../../lib/forecastServer';
+import { EVENT_KINDS, explainError, localIso, type VisitKind } from '../../lib/forecastServer';
 import { fmtClock, fmtDay } from '../../lib/serverPhotos';
 import { VISIT_KINDS } from '../../lib/visitLog';
 import { createLocationClient, type LocationUsed } from '../admin';
@@ -24,7 +25,6 @@ import { origin } from '../host';
 import { createCamToolsClient, viewBody, viewOf, plural, type ViewChoice, type Views } from '../camtools';
 import CopiesPanel from '../parts/CopiesPanel.vue';
 import FacingCompass from '../parts/FacingCompass.vue';
-import SameSpot from '../parts/SameSpot.vue';
 import ThingsList from '../parts/ThingsList.vue';
 import SettingRow from '../parts/SettingRow.vue';
 import {
@@ -521,10 +521,10 @@ async function deleteTrip(t: Trip) {
         <template #more>
           <UiSection title="Trips to your cameras">
             <div v-if="editing === 'trip'" class="form" data-test="trip-form">
-              <VisitForm ref="visitForm" :properties="formProps" :cameras="formCams" picked="all" :saving="saving" taken-down @save="saveTrip" @cancel="close" />
+              <VisitForm ref="visitForm" :properties="formProps" :cameras="formCams" picked="all" :saving="saving" taken-down events :listed="EVENT_KINDS" @save="saveTrip" @cancel="close" />
               <p v-if="problem" class="err in" role="alert" data-test="form-problem">{{ problem }}</p>
             </div>
-            <UiRow v-else label="I was at a camera" sub="Pulled a card, filled a feeder, took a camera down" icon="plus" data-test="trip-add" @click="addVisit" />
+            <UiRow v-else label="I was at a camera" sub="Pulled a card, filled a feeder, took a camera down, found one stopped" icon="plus" data-test="trip-add" @click="addVisit" />
             <div v-for="t in shownTrips" :key="t.id" class="trip" :data-test="`trip-${t.id}`">
               <div class="trip-body">
                 <div class="trip-top">{{ tripWhere(t) }}</div>

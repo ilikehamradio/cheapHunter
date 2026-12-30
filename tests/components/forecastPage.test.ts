@@ -1442,7 +1442,7 @@ describe('the menu at the top right (asked for from real use)', () => {
 describe('a wide title bar: the options as labeled buttons, no menu', () => {
   const IDS = ['season-row', 'gallery', 'log-visit', 'upload-shortcut', 'server-button'];
   /** Made-up sizes (px): the title bar, its title's words, and all the option buttons with their words. */
-  const size = { bar: 1100, words: 83, options: 620 };
+  const size = { bar: 1100, words: 83, options: 620, each: 0 };
   let resized: (() => void)[] = [];
   /** The real title bar around the slot, which the stubbed page frame leaves out. */
   const showBar = async () => {
@@ -1462,7 +1462,7 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
   };
   const shown = (w: any) => IDS.filter((id) => w.find(`button.bar-btn[data-test="${id}"]`).exists());
   beforeEach(() => {
-    Object.assign(size, { bar: 1100, words: 83, options: 620 });
+    Object.assign(size, { bar: 1100, words: 83, options: 620, each: 0 });
     resized = [];
     vi.stubGlobal('ResizeObserver', class {
       constructor(f: () => void) { resized.push(f); }
@@ -1470,7 +1470,7 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
       disconnect() {}
     });
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const width = this.matches('ion-toolbar') ? size.bar : this.matches('.page-title') ? size.words : this.matches('.measure') ? size.options : 0;
+      const width = this.matches('ion-toolbar') ? size.bar : this.matches('.page-title') ? size.words : this.matches('.measure') ? size.options : this.matches('.measure > *') ? size.each : 0;
       return { left: 0, right: this.matches('.bar') ? size.bar : width, width, top: 0, bottom: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) };
     });
   });
@@ -1538,6 +1538,25 @@ describe('a wide title bar: the options as labeled buttons, no menu', () => {
     expect(menu()).toBe(true);
     await resize({ bar: 360, words: 83, options: 90 });
     expect(menu()).toBe(true);
+  });
+
+  test('a laptop: the everyday buttons stay labeled, Cameras and accuracy and Activity charts wait in the menu, nothing is in both', async () => {
+    const f = forecast as any;
+    Object.assign(f, { setup_changed: null, event_kinds: ['off'], freshness: [] });
+    onTestFinished(() => void ['setup_changed', 'event_kinds', 'freshness'].forEach((k) => delete f[k]));
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await showBar();
+    await resize({ bar: 900, options: 7 * 120, each: 120 }); // all seven need 935, the five and the menu 743
+    expect(shown(w)).toEqual(IDS);
+    expect(w.find('button.bar-btn[data-test="check-row"]').exists()).toBe(false);
+    await openMenu(w);
+    expect(w.findAll('[data-test="menu"] [data-test]').map((x) => x.attributes('data-test'))).toEqual(['check-row', 'activity-row']);
+    await resize({ bar: 1100 });
+    expect(w.find('[data-test="menu-button"]').exists()).toBe(false);
+    expect(w.get('button.bar-btn[data-test="check-row"]').text()).toBe('Cameras');
+    expect(w.get('button.bar-btn[data-test="check-row"]').attributes('aria-label')).toBe('Cameras and accuracy');
+    await resize({ bar: 710 });
+    expect(shown(w)).toEqual([]);
   });
 
   test('the bar gets wide while the panel is open: it closes, and the focus moves to the buttons', async () => {
@@ -1892,4 +1911,26 @@ test('a key the owner left the forecast off: said plainly, the server is not ask
   await flushPromises();
   expect(w.find('[data-test="no-forecast"]').exists()).toBe(false);
   expect(forecastAsked).toBe(asked + 1);
+});
+
+test('newer servers: Cameras and accuracy in the menu, the day chance, a recent change said, and the camera events in the form', async () => {
+  const f = forecast as any;
+  const day = { pct: 56, low: 45, high: 66, hits: 10, days: 21, check: null };
+  Object.assign(f, { setup_changed: { date: '2026-12-20', kind: 'moved', text: 'A camera was moved on Dec 20.' } });
+  Object.assign(f.animals.deer_all, { odds: { morning: null, midday: null, evening: null }, day_chance: { daylight: day, all_day: null } });
+  properties = { status: 200, body: [{ property_id: 1, name: 'Home', cameras: [{ camera: 'c1', name: 'Creek' }] }] };
+  try {
+    await pair(manualPairing(URL_, 'test-token'));
+    const w = await show();
+    expect(w.get('[data-test="setup-changed"]').text()).toBe('A camera was moved on Dec 20.');
+    expect(w.get('[data-test="day-chance"]').text()).toContain('56%');
+    await choose(w, 'log-visit');
+    expect(w.get('[data-test="visit-kind"]').text()).toContain('Found it stopped');
+    await choose(w, 'check-row');
+    expect(pushed.at(-1)).toBe('/forecast/check');
+  } finally {
+    delete f.setup_changed;
+    delete f.animals.deer_all.odds;
+    delete f.animals.deer_all.day_chance;
+  }
 });

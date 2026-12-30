@@ -210,6 +210,9 @@ export type AnimalForecast = ForecastFacts & {
   pct_reason?: 'no_location' | 'checking' | 'more_weeks' | 'part' | 'not_reliable' | null;
   /** Newer servers: "how often it was right" from the self-check's replay; null without enough checked data. */
   accuracy_note?: string | null;
+  /** Newer servers: the chance of a visit in a day (lib/accuracy.ts dayChanceOf), and why there's none. */
+  day_chance?: unknown;
+  day_note?: unknown;
 };
 
 export type ForecastHour = {
@@ -274,6 +277,10 @@ export type ForecastResponse = {
    * visit kind "removed" (Took the camera down); older ones send neither.
    */
   fit_hint?: string | null;
+  /** Newer servers: a camera moved or put up, or a feeder started, in the last 2 weeks: {date, kind, text}; null: none. */
+  setup_changed?: unknown;
+  /** Newer servers: the camera and feeder events it takes (see eventKinds). */
+  event_kinds?: unknown;
 };
 
 /**
@@ -1091,8 +1098,8 @@ export function normalizeForecast(raw: any): ForecastResponse {
   // an animal seen too few times for hourly odds still has its counts (newer servers)
   for (const [k, a] of Object.entries<any>(raw.skipped && typeof raw.skipped === 'object' ? raw.skipped : {})) {
     if (animals[k] || !a || typeof a !== 'object' || !a.odds || typeof a.odds !== 'object' || !Object.values(a.odds).some(Boolean)) continue;
-    const { odds, odds_note, odds_reason, odds_through, days, recent, last_daylight, by_hour } = a;
-    animals[k] = { name: String(a.name ?? k), windows: [], hours: [], odds, odds_note, odds_reason, odds_through, days, recent, last_daylight, by_hour };
+    const { odds, odds_note, odds_reason, odds_through, days, recent, last_daylight, by_hour, day_chance, day_note } = a;
+    animals[k] = { name: String(a.name ?? k), windows: [], hours: [], odds, odds_note, odds_reason, odds_through, days, recent, last_daylight, by_hour, day_chance, day_note };
   }
   const out: ForecastResponse = { ...raw, animals, hours: Array.isArray(raw.hours) ? raw.hours : [] };
   if (raw.properties !== undefined) out.properties = Array.isArray(raw.properties) ? raw.properties.filter((p: any) => p && typeof p === 'object') : undefined;
@@ -1144,6 +1151,20 @@ const FIT_HINT_MAX = 300;
  */
 export function takenDownSupported(fc: unknown): boolean {
   return !!fc && typeof fc === 'object' && 'fit_hint' in fc;
+}
+
+/** Whether this server takes the camera events (stopped, runs again, moved, put up) and has the coverage and the check: it sends `setup_changed` (an object or null). */
+export function cameraEventsSupported(fc: unknown): boolean {
+  return !!fc && typeof fc === 'object' && 'setup_changed' in fc;
+}
+
+/**
+ * The events this server says it takes ("event_kinds"), those this app knows: a card still in its camera, a lost signal
+ * and a serviced feeder are offered only when they're listed. [] for an older server.
+ */
+export function eventKinds(fc: unknown): VisitKind[] {
+  const k = fc && typeof fc === 'object' ? (fc as { event_kinds?: unknown }).event_kinds : null;
+  return Array.isArray(k) ? EVENT_KINDS.filter((x) => k.includes(x)) : [];
 }
 
 /**
@@ -1352,7 +1373,11 @@ export async function endServerSettings(p: ServerPairing | null | undefined = fo
 
 /** What was done on a trip to a camera (the server's refills `kind`): '' = not said. */
 /** removed: "Took the camera down" (newer servers only, see takenDownSupported; a camera must be picked). */
-export type VisitKind = '' | 'card' | 'refill' | 'check' | 'removed' | 'other';
+/** off, on, moved, installed: what happened to a camera (servers from the coverage screen on, see cameraEventsSupported). */
+/** awaiting, signal, feeder: its card is still in it, it lost its signal, the feeder was serviced (see eventKinds). */
+export type VisitKind = '' | 'card' | 'refill' | 'check' | 'removed' | 'off' | 'on' | 'moved' | 'installed' | 'awaiting' | 'signal' | 'feeder' | 'other';
+/** Every camera and feeder event there is, for a server known to take them all. */
+export const EVENT_KINDS: VisitKind[] = ['off', 'on', 'moved', 'installed', 'removed', 'awaiting', 'signal', 'feeder'];
 
 /**
  * Admin only: "I was at a camera": a trip to the cameras (a card pull, a refill, a check), which the forecast uses.

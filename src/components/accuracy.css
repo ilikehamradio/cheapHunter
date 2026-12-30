@@ -1,0 +1,86 @@
+/* The shared look of the parts of "Cameras and accuracy" (each imports it scoped). */
+.in {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+h4.in {
+  padding-bottom: 6px;
+  font-weight: 700;
+}
+.sub {
+  font-size: 13px;
+  color: var(--ch-sub);
+}
+summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ch-brand-ink);
+  cursor: pointer;
+}
+summary:focus-visible,
+.scroll:focus-visible {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: -3px;
+}
+.scroll {
+  overflow-x: auto;
+  padding: 0 14px 12px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th,
+td {
+  padding: 6px 0 6px 10px;
+  border-bottom: 1px solid var(--ch-line);
+  text-align: right;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+thead th {
+  color: var(--ch-sub);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list > li {
+  padding: 10px 14px;
+  border-top: 1px solid var(--ch-line);
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 14px;
+}
+.top b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.word {
+  font-size: 13px;
+  font-weight: 600;
+}
+.quiet {
+  font-weight: 400;
+  color: var(--ch-sub);
+}
+.good {
+  color: var(--ch-brand-ink);
+}

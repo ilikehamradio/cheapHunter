@@ -14,6 +14,7 @@ export const ACCESS_ROUTES = [
   'GET /web/api/admin/settings',
   'PUT /web/api/admin/settings',
   'POST /web/api/admin/backup',
+  'GET /api/v1/admin/audit-export',
   'POST /web/api/admin/restore',
 ] as const;
 
@@ -199,6 +200,12 @@ export function createAccessClient(base: string, http = { getJson, postJson, put
       const blob = await r.blob();
       if (!blob.size) throw new Error('The server sent an empty file. Try again.');
       return { blob, name: backupName(r.headers.get('content-disposition'), !!password) };
+    },
+    /** The history as a SQLite file with nothing private in it (GET /api/v1/admin/audit-export). */
+    async history(): Promise<{ blob: Blob; name: string }> {
+      const r = await doFetch(base.replace(/\/+$/, '') + '/api/v1/admin/audit-export', { credentials: 'same-origin', headers: { [SHELL_HEADER]: '1' } });
+      if (!r.ok) throw new HttpError(r.status, 'The server couldn’t make the file.');
+      return { blob: await r.blob(), name: /filename="?([\w.-]+)"?/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'forecast-history.db' };
     },
     /** Upload a backup to replace everything on this server. Throws a plain sentence when it is refused. */
     async restore(file: Blob, password: string): Promise<Restored> {

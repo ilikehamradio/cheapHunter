@@ -345,7 +345,7 @@ export function feederLine(f: Feeder | null | undefined): string {
 // ---------------------------------------------------------------- trips to the cameras
 
 export type Trip = { id: number; ts: string; note: string; camera: string | null; propertyId: number | null; kind: VisitKind };
-const KINDS: VisitKind[] = ['', 'card', 'refill', 'check', 'removed', 'other'];
+const KINDS: VisitKind[] = ['', 'card', 'refill', 'check', 'removed', 'off', 'on', 'moved', 'installed', 'awaiting', 'signal', 'feeder', 'other'];
 
 /** GET /api/v1/refills, cleaned, newest first. */
 export function normalizeTrips(raw: unknown): Trip[] {

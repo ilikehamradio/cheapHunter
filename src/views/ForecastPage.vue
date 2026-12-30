@@ -5,8 +5,10 @@ import { useRoute } from 'vue-router';
 import ForecastConnectChoices from '../components/ForecastConnectChoices.vue';
 import SavedCopyBanner from '../components/SavedCopyBanner.vue';
 import BestSitCard from '../components/BestSitCard.vue';
+import DayChance from '../components/DayChance.vue';
 import DayFacts from '../components/DayFacts.vue';
 import DeerTimes from '../components/DeerTimes.vue';
+import HourChances from '../components/HourChances.vue';
 import MoonWeather from '../components/MoonWeather.vue';
 import MovingTimes from '../components/MovingTimes.vue';
 import WeekAhead from '../components/WeekAhead.vue';
@@ -28,7 +30,7 @@ import { useRetryWhenBack } from '../composables/useRetryWhenBack';
 import {
   animalHours, animalOrder, bestWindows, cachedForecast, cachedProperties, camerasIn, canSeeActivity, clearPick, forecastPick, selectionFor, dayRows, explainError, fmtWindow, forecastServer, getProperties, getStatus,
   gridHourLabel, isConnectionFailure, isRefused, UNREACHABLE, loadForecast, loadPairing, localIso, logVisit, PairingCanceled, parseLocal, recheckConnection, refreshRole,
-  DowngradeBlocked, accuracyNote, fitHint, fitNote, takenDownSupported, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recentNote, recordNote, recordPeriod, windowPct, windowReason, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
+  DowngradeBlocked, accuracyNote, fitHint, fitNote, takenDownSupported, cameraEventsSupported, eventKinds, locationBanner, locationMissing, noPctLabel, notesWithoutFit, openServerSettings, pctNote, recentNote, recordNote, recordPeriod, windowPct, windowReason, sitWords, statusMessage, waitingForCameraNote, upcomingWindows, upgradeToHttpsInBackground, usesHttp, weatherByHour, type DayRow, type ForecastResult, type ForecastWindow,
   type Heat, type Selection, type ServerProperty, type ServerStatus, type VisitKind,
 } from '../lib/forecastServer';
 import { HttpError, InsecureRefused } from '../lib/platform/http';
@@ -38,6 +40,9 @@ import { allLabel, cameraPickGroups, cameraPickValue, mixLabel, parseCameraPick 
 import CameraMix from '../components/CameraMix.vue';
 import { chartDays, dayOrder, hasFacts, hourLines, lastDaylight, loadDayOrder, middayLine, moonOf, movingTitle, noCounts, partLines, sentence, setDayOrder, throughLine, timesTitle, weatherLines, weekLines } from '../lib/deerTimes';
 import { conditionsOf } from '../lib/moonWeather';
+import { dayChanceOf, setupChangedNote } from '../lib/accuracy';
+import { chartsSupported, freshnessOf, hourlyFor, hourlyOf, recalibratingOf } from '../lib/hourly';
+import { savedWords } from '../lib/visitLog';
 import { sitLinkAt } from '../lib/plainWords';
 import { canSeePhotos } from '../lib/serverPhotos';
 import { canSavePhotos, canSeeGallery, withoutForecast } from '../lib/shareAccess';
@@ -99,6 +104,14 @@ const times = computed(() => (facts.value && showActivity.value ? chartDays(curr
 const lastSeen = computed(() => (times.value ? lastDaylight(current.value?.last_daylight) : null));
 /** How often it came by moon and weather, for the cameras and animal picked. */
 const byMoon = computed(() => (facts.value ? conditionsOf(current.value?.conditions, current.value?.name) : null));
+/** The chance of a visit in a day (a forecast), apart from the counts; and what changed at the cameras lately. */
+const dayChance = computed(() => (facts.value ? dayChanceOf(current.value?.day_chance, current.value?.day_note) : null));
+const recalibrating = computed(() => recalibratingOf(fc.value));
+const changedNote = computed(() => (recalibrating.value ? null : setupChangedNote(fc.value?.setup_changed)));
+/** How new each property's photos are (the owner only). */
+const fresh = computed(() => (admin.value ? freshnessOf(fc.value, propertyId.value) : []));
+/** The server takes the camera events, and has the coverage and the check. */
+const events = computed(() => cameraEventsSupported(fc.value));
 /** The coming days' weather and light, at the property the days are shown for. */
 const week = computed(() => {
   if (!facts.value) return [];
@@ -128,6 +141,16 @@ const gridTabs = computed(() => propertyId.value === undefined && !cameraId.valu
 /** The property tab picked on "All properties" (only the grid follows it); null: the best sit's property. */
 const gridTab = ref<number | null>(null);
 const grid = computed(() => (fc.value && animal.value ? dayRows(animalHours(fc.value, animal.value, gridTabs.value ? gridPropertyId.value : undefined), 7, now.value) : []));
+/** The chance in each hour, at the property the days are shown for; its day is the one opened in the week, else the last one looked at. */
+const hourly = computed(() => (fc.value && animal.value ? hourlyFor(fc.value, animal.value, gridTabs.value ? gridPropertyId.value : undefined, now.value) : null));
+const hourlyDate = ref<string | null>(null);
+/** On "All properties" the card stays when only another property has the hours: it says so. */
+const hourlyShown = computed(() => hourly.value ?? (gridTabs.value && fc.value?.properties?.some((p) => hourlyFor(fc.value, animal.value, p.property_id, now.value)) ? hourlyOf(null, `No hourly chances for ${gridPropertyName.value ?? 'this property'} yet.`, now.value) : null));
+/** ‹ and › on the card: with a day open in the week, that one moves along, so the page is about one day. */
+function hourlyDay(date: string) {
+  hourlyDate.value = date;
+  if (openDate.value && (facts.value ? week.value : grid.value).some((d) => d.date === date)) openDayAt(date);
+}
 /** The saved copy is shown because the server answered with an error (rather than not at all). */
 const serverTrouble = computed(() => cause.value instanceof HttpError);
 /**
@@ -173,6 +196,7 @@ const openPicked = computed(() => {
   const [date, hour] = gridPick.value.split('|');
   return date === openDate.value ? Number(hour) : null;
 });
+watch(openDate, (d) => d && (hourlyDate.value = d));
 /** A day's full name: "Today · Fri, Dec 25", "Sat, Dec 26". */
 const dayTitle = (date: string) => {
   const long = parseLocal(date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
@@ -558,11 +582,21 @@ function openSeason(day?: string) {
   push(`/forecast/season${s ? `?${s}` : ''}`);
 }
 
+/** The charts, for the animal and place picked here. */
+function openActivity() {
+  const q = new URLSearchParams();
+  if (animal.value) q.set('animal', animal.value);
+  if (propertyId.value !== undefined) q.set('property', String(propertyId.value));
+  if (cameraId.value) q.set('camera', cameraId.value);
+  const s = q.toString();
+  push(`/forecast/activity${s ? `?${s}` : ''}`);
+}
+
 /**
  * What isn't the forecast itself: Season log, I was at a camera, Upload photos and Server, each only for a key that may
  * use it. Labeled buttons in the title bar where they all fit (`wide`), else the rows of the menu (☰) at the top right.
  */
-interface Option { id: string; label: string; icon: string; sub?: string; go: () => unknown }
+interface Option { id: string; label: string; /** its word in the title bar, when the full label is long: seven full ones don't fit a laptop */ short?: string; icon: string; sub?: string; go: () => unknown }
 const options = computed<Option[]>(() => {
   const out: Option[] = [];
   if (showActivity.value && !keyRefused.value)
@@ -575,6 +609,10 @@ const options = computed<Option[]>(() => {
   // not while blocked (https broken, http answering): nothing can be sent then
   if (admin.value && !keyRefused.value && !forecastServer.blocked)
     out.push({ id: 'log-visit', label: 'I was at a camera', icon: 'calendar-check-outline', sub: 'A card pull, a refill, a check: people change the odds', go: () => openVisit() });
+  if (admin.value && !keyRefused.value && events.value)
+    out.push({ id: 'check-row', label: 'Cameras and accuracy', short: 'Cameras', icon: 'chart-box-outline', sub: 'When each camera ran, and how good the forecast is', go: () => push('/forecast/check') });
+  if (admin.value && !keyRefused.value && chartsSupported(fc.value))
+    out.push({ id: 'activity-row', label: 'Activity charts', short: 'Charts', icon: 'chart-bar', sub: 'By hour, day and week, and each camera', go: openActivity });
   // only for a key that may upload (the admin access key); Back comes back here
   if (admin.value && !keyRefused.value) out.push({ id: 'upload-shortcut', label: 'Upload photos', icon: 'upload', go: () => push('/forecast/upload') });
   out.push({ id: 'server-button', label: 'Server', icon: 'server-network', go: () => push('/forecast/pair') });
@@ -585,7 +623,11 @@ const options = computed<Option[]>(() => {
  * shell's side menu takes room, and large text needs more. The words are measured on a hidden copy (measureEl), so the
  * answer never depends on which of the two is showing. Never on a phone held upright, however few the options.
  */
-const wide = ref(false);
+const fit = ref<'all' | 'some' | 'none'>('none');
+/** Labeled buttons are showing: all of them, or all but the ones with a `short` word, which stay in the menu (☰). */
+const wide = computed(() => fit.value !== 'none');
+const barOptions = computed(() => (fit.value === 'all' ? options.value : fit.value === 'some' ? options.value.filter((o) => !o.short) : []));
+const menuOptions = computed(() => options.value.filter((o) => !barOptions.value.includes(o)));
 const MIN_BAR = 700;
 const barEl = ref<HTMLElement | null>(null);
 const measureEl = ref<HTMLElement | null>(null);
@@ -597,9 +639,12 @@ function fitBar() {
   if (!whole) return; // another screen is showing
   const pad = getComputedStyle(title);
   const words = title.querySelector('.page-title')?.getBoundingClientRect().width ?? 0;
-  const need = words + (parseFloat(pad.paddingLeft) || 0) + (parseFloat(pad.paddingRight) || 0) + measureEl.value.getBoundingClientRect().width;
+  const need = words + (parseFloat(pad.paddingLeft) || 0) + (parseFloat(pad.paddingRight) || 0) + 12;
   const room = barEl.value.getBoundingClientRect().right - title.getBoundingClientRect().left;
-  wide.value = whole >= MIN_BAR && room >= need + 12;
+  const all = measureEl.value.getBoundingClientRect().width;
+  const later = [...measureEl.value.children].filter((x) => (x as HTMLElement).dataset.later).reduce((n, x) => n + x.getBoundingClientRect().width, 0);
+  // the menu's own button takes 48 when some stay in it
+  fit.value = whole < MIN_BAR ? 'none' : room >= need + all ? 'all' : later && room >= need + all - later + 48 ? 'some' : 'none';
 }
 let fits: ResizeObserver | null = null;
 onMounted(() => {
@@ -610,7 +655,7 @@ onMounted(() => {
   fits.observe(measureEl.value);
 });
 onBeforeUnmount(() => fits?.disconnect());
-watch(wide, async () => {
+watch(fit, async () => {
   const had = menuOpen.value || !!barEl.value?.contains(document.activeElement);
   closeMenu();
   await nextTick();
@@ -682,7 +727,7 @@ async function saveVisit(v: { ts: Date; note: string; propertyId?: number; camer
     await logVisit(localIso(v.ts), v.note, v.propertyId, { camera: v.camera, kind: v.kind });
     visitOpen.value = false;
     const where = v.camera ? allCameras.value.find((c) => c.camera === v.camera)?.name : properties.value?.find((p) => p.property_id === v.propertyId)?.name;
-    await toast(`Saved${where ? `: ${v.kind === 'removed' ? 'you took down' : 'you were at'} ${where}` : ''}. The forecast updates shortly.`);
+    await toast(savedWords(v.kind, where));
   } catch (e) {
     await showAlert("Couldn't save the visit", explainError(e));
   } finally {
@@ -739,18 +784,20 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
       <div ref="barEl" class="bar">
         <template v-if="wide">
           <button
-            v-for="o in options"
+            v-for="o in barOptions"
             :key="o.id"
             type="button"
             class="bar-btn"
+            :aria-label="o.short && o.label"
+            :title="o.short && o.label"
             :data-test="o.id"
             @click="choose(o.go)"
           >
-            <MdiIcon :name="o.icon" :size="20" />{{ o.label }}
+            <MdiIcon :name="o.icon" :size="20" />{{ o.short ?? o.label }}
           </button>
         </template>
         <button
-          v-else
+          v-if="fit !== 'all'"
           ref="menuBtn"
           type="button"
           class="menu-btn"
@@ -765,7 +812,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
         <!-- the buttons' width, for fitBar: never seen, read out or tapped (the words come from the style) -->
         <div class="measure-box" aria-hidden="true">
           <div ref="measureEl" class="measure" data-test="bar-measure">
-            <span v-for="o in options" :key="o.id" class="bar-btn" :data-word="o.label"><MdiIcon :name="o.icon" :size="20" /></span>
+            <span v-for="o in options" :key="o.id" class="bar-btn" :data-word="o.short ?? o.label" :data-later="o.short"><MdiIcon :name="o.icon" :size="20" /></span>
           </div>
         </div>
       </div>
@@ -773,7 +820,7 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
     <template #overlay>
       <div v-if="menuOpen" slot="fixed" class="menu-layer" data-test="menu-backdrop" @click.self="closeMenu">
         <div ref="menuEl" class="page-menu" role="dialog" aria-label="Menu" data-test="menu" @focusout="menuBlur">
-          <UiRow v-for="o in options" :key="o.id" :icon="o.icon" :label="o.label" :sub="o.sub" type="button" :data-test="o.id" @click="choose(o.go)" />
+          <UiRow v-for="o in menuOptions" :key="o.id" :icon="o.icon" :label="o.label" :sub="o.sub" type="button" :data-test="o.id" @click="choose(o.go)" />
         </div>
       </div>
     </template>
@@ -827,6 +874,8 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           <VisitForm
             ref="visitForm"
             :taken-down="takenDown"
+            :events="events"
+            :listed="eventKinds(fc)"
             :start-kind="visitStart"
             :properties="properties ?? []"
             :cameras="allCameras"
@@ -876,6 +925,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
           <UiButton v-if="admin" title="Set the location" kind="secondary" icon="map-marker" :loading="openingLoc" data-test="set-location" @click="setLocation" />
         </div>
         <div v-if="statusNote" class="banner">{{ statusNote }}</div>
+        <!-- a camera moved or put up, or a feeder started, in the last 2 weeks: the counts may not fit yet -->
+        <div v-if="recalibrating" class="banner" data-test="recalibrating">{{ recalibrating.text }}<span v-if="recalibrating.progress" class="sub">{{ recalibrating.progress }}</span></div>
+        <div v-if="changedNote" class="banner" data-test="setup-changed">{{ changedNote }}</div>
 
       </template>
 
@@ -888,6 +940,9 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
               <MovingTimes :rows="parts" :note="sentence(current?.odds_note)" :reason="noCounts(current)" :show-property="multiProperty" :midday="middayLine(current?.odds, current?.name)" />
               <!-- a camera whose newest photos aren't in: which one and since when, in the server's words (the owner only) -->
               <p v-if="admin && fc.behind_note" class="pad muted small behind-note" data-test="behind-note">{{ fc.behind_note }}</p>
+            </UiSection>
+            <UiSection v-if="dayChance" :title="`Chance for a day${current?.name ? ` · ${current.name}` : ''}`">
+              <DayChance :data="dayChance" :show-property="multiProperty" />
             </UiSection>
             <UiSection v-if="times" :title="timesTitle(current?.name)">
               <DeerTimes :days="times" :name="current?.name" :last="lastSeen" @day="openSeason" />
@@ -1055,9 +1110,16 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
                 </div>
               </div>
             </UiSection>
+            <UiSection v-if="hourlyShown" :title="`Hour by hour${current?.name ? ` · ${current.name}` : ''}`">
+              <HourChances :data="hourlyShown" :date="hourlyDate" :where="multiProps ? gridPropertyName : null" @day="hourlyDay" />
+            </UiSection>
             <p v-if="facts && throughLine(current?.odds_through)" class="muted through" data-test="facts-through">{{ throughLine(current?.odds_through) }}</p>
           </template>
 
+          <UiSection v-if="fresh.length" title="How fresh are the photos?">
+            <div v-for="f in fresh" :key="f.id" class="fresh" data-test="fresh-row"><b v-if="multiProps">{{ f.name }}</b><span v-for="l in f.lines" :key="l">{{ l }}</span></div>
+            <button v-if="events" type="button" class="fresh-go" data-test="fresh-check" @click="push('/forecast/check')">Cameras and accuracy ›</button>
+          </UiSection>
           <UiSection v-if="fc && notes.length" title="Notes">
             <p v-for="(n, i) in notes" :key="i" class="pad note-line">{{ n }}</p>
           </UiSection>
@@ -1325,6 +1387,35 @@ const blockColors = (best: number) => (h: DayRow['hours'][number]) => {
 .banner .sub {
   font-size: 12px;
   color: var(--ch-sub);
+}
+.fresh {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.fresh + .fresh,
+.fresh-go {
+  border-top: 1px solid var(--ch-line);
+}
+.fresh-go {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-width: 1px 0 0;
+  background: none;
+  color: var(--ch-brand-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.fresh-go:focus-visible {
+  outline: 3px solid var(--ch-brand-ink);
+  outline-offset: -3px;
 }
 .warn {
   background: #fff4d6;
