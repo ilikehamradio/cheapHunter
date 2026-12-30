@@ -29,7 +29,7 @@ vi.mock('../../src/lib/platform/share', () => ({
   openExternal: vi.fn(async (u: string) => (shared.opened.push(u), true)),
 }));
 
-import { ACTIVITY_NOTICE, endHostSessionForTests, forecastServer, useHostSession } from '../../src/lib/forecastServer';
+import { ACTIVITY_NOTICE, endHostSessionForTests, forecastServer, parsePairing, useHostSession } from '../../src/lib/forecastServer';
 import ForecastSharePage from '../../src/views/ForecastSharePage.vue';
 
 const URL_ = 'https://forecast.example.com';
@@ -143,7 +143,10 @@ test('make a key for someone: Best times to hunt on, the rest off by default; sh
   await button(w, 'Copy')!.trigger('click');
   await flushPromises();
   expect(shared.texts[0]).toContain(NEW_KEY);
-  expect(shared.copied[0]).toBe(shared.texts[0]);
+  // Copy: only the pairing JSON, no steps around it; it still pairs when pasted
+  expect(JSON.parse(shared.copied[0])).toMatchObject({ kind: 'cheaphunter-forecast', token: NEW_KEY, role: 'share' });
+  expect(shared.texts[0].endsWith(`\n\n${shared.copied[0]}`)).toBe(true);
+  expect(parsePairing(shared.copied[0]).token).toBe(NEW_KEY);
   // Done asks, then the key is gone from the screen
   await button(w, 'Done')!.trigger('click');
   await flushPromises();
@@ -252,7 +255,7 @@ test('a lost key: Make a new key asks first, then shows the new key once with Co
   expect(w.text()).toContain('This key is shown only now');
   await button(w, 'Copy')!.trigger('click');
   await flushPromises();
-  expect(shared.copied[0]).toContain('chs_remade-key-for-tests');
+  expect(JSON.parse(shared.copied[0]).token).toBe('chs_remade-key-for-tests');
 });
 
 test('a new key says plainly it was made, and for whom', async () => {

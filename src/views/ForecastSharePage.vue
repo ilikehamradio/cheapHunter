@@ -172,8 +172,10 @@ async function shareIt() {
   if (r === 'copied') await toast('Copied: paste it into a message');
 }
 
+/** Only the pairing data (JSON), without the steps Share sends: ready to paste where a key goes. */
 async function copyIt() {
-  await copyText(message.value);
+  if (!shown.value) return;
+  await copyText(JSON.stringify(shown.value));
   await toast('Copied');
 }
 
@@ -327,8 +329,8 @@ const keySub = (k: ShareKey) =>
             </p>
             <img v-if="qr" class="qr" :src="qr" alt="QR code with the share key" />
             <p v-else class="muted small">
-              No QR code: the server's public address isn't set (on its web page: Settings › Sharing & access). Use Share or Copy instead; the message
-            uses the address {{ thisDevice() }} reaches the server at.
+              No QR code: the server's public address isn't set (on its web page: Settings › Sharing & access). Use Share or Copy instead; both
+              use the address {{ thisDevice() }} reaches the server at.
             </p>
             <p v-if="created.pairing_warning" class="muted small">{{ httpWarning(created.pairing_warning) }}</p>
             <p class="muted small">
