@@ -19,12 +19,15 @@ test('an hour nobody watched, one with too few hours, and one with none seen are
   expect(c[8].none).toBeUndefined();
 });
 
-test('the heatmap: newest first, a missing week is an unwatched week, darker with more', () => {
+test('the heatmap: newest first, a missing week is an unwatched week, hotter with more sightings', () => {
   const h = activityOf(base())!.heat;
   expect(h.map((w) => w.start)).toEqual(['2026-10-26', '2026-10-19', '2026-10-12', '2026-10-05']);
   expect(h[3].cells.slice(0, 3).map((c) => c.level)).toEqual([4, 1, 0]);
   expect(h[1].cells.every((c) => c.level === null)).toBe(true);
-  expect(h[0].cells[0].says).toBe('none, 0 of 1 watched hour');
+  expect(h[0].cells[0].says).toBe('Sightings on 0 of 1 day with a camera active during this hour (0%)');
+  const week = activityOf(base({ heatmap: [{ start: '2026-10-05', hits: [1, 2, 3, 4, 2], watched: [4, 4, 4, 4, 3] }] }))!.heat[0];
+  expect(week.cells.slice(0, 5).map((c) => c.level)).toEqual([1, 2, 3, 4, 3]);
+  expect(week.cells[4].says).toBe('Sightings on 2 of 3 days with a camera active during this hour (67%)');
 });
 
 test('days and weeks: gaps filled in as not watched, none seen is a 0', () => {

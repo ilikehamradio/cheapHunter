@@ -226,7 +226,7 @@ const groups = computed(() => (data.value ? [
           </UiSection>
 
           <UiSection v-if="data.heat.length" title="Hours, week by week">
-            <p class="in">The newest week is on top. Stronger green means cameras spotted the animal in a higher percentage of watched hours.</p>
+            <p class="in">The newest week is on top. Blue means rare sightings and red means frequent sightings. Each square shows how often cameras spotted the animal during that hour, counting only days a camera was active then.</p>
             <HourHeatmap :weeks="data.heat" :label="`${data.name}: hours of the day by week, ${data.heat.length} weeks`" />
             <ChartNumbers title="The numbers, week by hour" :head="['Week of', ...HOURS]" :rows="heatTable" />
           </UiSection>

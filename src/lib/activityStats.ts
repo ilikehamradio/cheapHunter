@@ -26,7 +26,7 @@ export type ChartBar = {
   /** Its row in the table: the cells after the label */
   cells: string[];
 };
-export type HeatCell = { /** 0 none seen, 1 to 4 darker, null no camera watched */ level: number | null; says: string; text: string };
+export type HeatCell = { /** 0 none seen, 1 to 4 cold to hot, null no camera watched */ level: number | null; says: string; text: string };
 export type HeatWeek = { start: string; label: string; short: string; cells: HeatCell[]; changes: string[] };
 export type StatRow = { key: string; name: string; more: string | null; share: string; range: string | null; seen: string; visits: string | null; extra: string | null };
 export type Option = { key: string; name: string; propertyId?: number | null };
@@ -130,7 +130,7 @@ export function activityOf(raw: unknown): Activity | null {
         const w = whole(seen[h]) ?? 0, k = Math.min(whole(hits[h]) ?? 0, w);
         if (!w) return { level: null, says: 'no camera watched then', text: '–' };
         const p = k / w;
-        return { level: k ? LEVELS.filter((l) => p > l).length + 1 : 0, says: `${k ? '' : 'none, '}${hoursOf(k, w)}`, text: `${k}/${w}` };
+        return { level: k ? LEVELS.filter((l) => p > l).length + 1 : 0, says: `Sightings on ${k} of ${count(w, 'day')} with a camera active during this hour (${Math.round(p * 100)}%)`, text: `${k}/${w}` };
       }),
     };
   }).reverse();

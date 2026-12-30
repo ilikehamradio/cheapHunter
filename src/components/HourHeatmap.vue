@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The hours of the day across, a week in each row, the newest on top: darker where the animal came in more of the watched hours.
+ * The hours of the day across, a week in each row, the newest on top: blue to red as sightings become more frequent.
  * Hatched: no camera watched (never the same as none seen). A triangle and a line: something changed at the cameras that week.
  */
 import { computed, ref, watch } from 'vue';
@@ -75,7 +75,8 @@ const next = (k: number): [number, number] | null => {
     <ChartReadout :title="words?.title" :says="words?.says" :more="cell?.week.changes" hint="Tap or point at a square to read it." :prev="!!next(-1)" :next="!!next(1)" what="Hour" @step="(k) => { const n = next(k); if (n) set(...n); }" />
     <p class="hh-key">
       <span><i class="no" />no camera watched</span><span><i class="l0" />watched, none seen</span>
-      <span><i class="l1" /><i class="l2" /><i class="l3" /><i class="l4" />in up to 25%, 50%, 75%, 100% of the hours</span>
+      <span><i class="l1" />1–25%</span><span><i class="l2" />26–50%</span>
+      <span><i class="l3" />51–75%</span><span><i class="l4" />76–100%</span>
       <span v-if="shown.some((w) => w.changes.length)"><i class="k-mark" />a change at the cameras</span>
     </p>
   </div>
@@ -129,16 +130,16 @@ const next = (k: number): [number, number] | null => {
   background: var(--ch-soft-2);
 }
 .l1 {
-  background: color-mix(in srgb, var(--ch-brand-ink) 42%, var(--ch-card));
+  background: #3275e6;
 }
 .l2 {
-  background: color-mix(in srgb, var(--ch-brand-ink) 60%, var(--ch-card));
+  background: #18c8c2;
 }
 .l3 {
-  background: color-mix(in srgb, var(--ch-brand-ink) 78%, var(--ch-card));
+  background: #ffb522;
 }
 .l4 {
-  background: var(--ch-brand-ink);
+  background: #ed353e;
 }
 .hh-row > .on {
   position: relative;
