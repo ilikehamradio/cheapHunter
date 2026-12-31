@@ -26,7 +26,9 @@ import { BASEMAPS, buildStyle, capFocusZoom, focusMaxZoom, TILE_PROTOCOL } from 
 import { focusZoom } from '../lib/facing';
 import { adjustChanged, adjustValid, moved, movedM, previewName, previewSpots, saveAdjust, spotAdjust } from '../lib/spotAdjust';
 import { ensureMapRuntime } from '../map/setup';
-import { MOVE_ZOOM } from '../map/moveHandle';
+import { spotPan } from '../map/spotPan';
+import MapLight from '../components/MapLight.vue';
+import MapPanel from '../components/MapPanel.vue';
 import { coordLines, stampImage } from '../lib/coordPhoto';
 import { startTrackAsked, stopTrackAsked } from '../composables/trackStop';
 import { swallowGhostTap } from '../lib/ghostTap';
@@ -59,7 +61,7 @@ import {
 import { clearOfSelected, groupStacks, guessLabelWidth, labelBox, pinBox, placedLabelW, placeLabels, underOverlay, type Box, type Placed, type ScreenSpot } from '../map/stacking';
 import { areaLabelPoint, guessAreaLabel, lineLabelPoint, type Pt } from '../map/labelAnchors';
 import { CONTROLS_GAP, controlsBottom } from '../map/mapControls';
-import { cardCap, cardComfort, EDIT_FAB_SLOTS, FAB_CLEAR_PX, fabsBeside, fitFabs, overlayBottom, toolsBadge } from '../map/fabFit';
+import { mapControlHeight, overlayBottom } from '../map/fabFit';
 import { compassText, isTurned } from '../map/mapTurn';
 import { reloadOnce, watchMapContext, type GlWatch } from '../map/glRecovery';
 import { onAppResume } from '../lib/resumeRecovery';
@@ -163,26 +165,20 @@ async function settleAdjust(): Promise<boolean> {
   await reloadMarkups();
   return true;
 }
-/** The quick edit opened: the card grew; glide the spot (and its cone) into the clear map above it. */
+/** Selection, edit and GPS relocation share the same pan-only camera path. */
 function liftForAdjust() {
-  void nextTick(() => {
+  void nextTick(async () => {
+    fitControls();
+    await nextTick();
     const m = map.value;
     const w = selectedSpot.value;
     const card = bottomEl.value?.querySelector('.spot-card');
     if (!m || !w || !card) return;
     const box = m.getContainer().getBoundingClientRect();
-    const r = clearMapArea(m, card.getBoundingClientRect().top - box.top);
-    // the spot in the middle of the clear map (left of the map buttons, between the search bar and the card), zoomed
-    // so its cone (any way it turns) fits there: about 110 px long, less on a short screen
-    const reach = Math.max(40, Math.min(110, (r.bottom - r.top) / 2 - 12, (r.right - r.left) / 2 - 12));
-    const fz = spotFocusZoom(w);
-    // moving: close enough that a pixel is about half a meter, and no closer (the topo has no more detail)
-    const zoom = spotAdjust.editing?.moving ? MOVE_ZOOM : fz === null ? m.getZoom() : fz + Math.log2(reach / 110);
-    const want = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
-    const p = m.project([w.lon, w.lat]);
-    if (Math.hypot(p.x - want.x, p.y - want.y) > 30 || Math.abs(zoom - m.getZoom()) > 0.3) {
-      m.easeTo({ center: [w.lon, w.lat], zoom, offset: [want.x - box.width / 2, want.y - box.height / 2], duration: 400 });
-    }
+    const room = clearMapArea(m, card.getBoundingClientRect().top - box.top);
+    const center: [number, number] = moveTarget.value ?? [w.lon, w.lat];
+    const pan = spotPan(center, m.project(center), box, room);
+    if (pan) m.easeTo(pan);
   });
 }
 /**
@@ -195,79 +191,32 @@ function clearMapArea(m: MlMap, bottom: number) {
   const fabs = wrap?.querySelector('.fabs')?.getBoundingClientRect();
   const right = fabs && fabs.width ? fabs.left - box.left - 6 : box.width;
   // under whatever shows at the top (the search bar, the coordinate and GPS pills, the wind label)
-  const tops = [...(wrap?.querySelectorAll(':scope > .top > *') ?? [])].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
-  return { left: 0, right, top: overlayBottom(tops, box.top), bottom };
+  const tops = [...(wrap?.querySelectorAll(':scope > .top > :not(dialog), .top:not(.compact) .secondary > :not(.fabs)') ?? [])].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+  return { left: 0, right, top: overlayBottom(tops, box.top, 0), bottom };
 }
-/**
- * Short phones: the tallest a card may be (px), so at least Layers and More stay clear above it (see map/fabFit.ts). The
- * card scrolls inside past that, and its bottom (with its actions) always sits just above the toolbar.
- */
 const cardRoom = ref<number | null>(null);
-/** The round map buttons, top to bottom (the compass, last, switches North up / Turns with me). */
-type FabId = 'layers' | 'locate' | 'mark' | 'scent' | 'compass';
-const fabIds = computed<FabId[]>(() => ['layers', 'locate', 'mark', 'scent', 'compass']);
-/** The map buttons that fit above the card or panel at the bottom, and those behind More (null: all fit). */
-const fabFit = ref<{ shown: FabId[]; more: FabId[] } | null>(null);
-const fabOn = (id: FabId) => !fabFit.value || fabFit.value.shown.includes(id);
-/** Cap the card, then show the map buttons that fit above it (or the measure panel, or the toolbar); the rest go in More. */
+const compact = ref(true);
+const toolsOpen = ref(false);
+watch([compact, navigating, mapShowing], () => { toolsOpen.value = false; });
+
 function fitControls() {
   const b = bottomEl.value;
-  const fabs = b?.parentElement?.querySelector('.fabs');
-  if (!b || !fabs) return void (fabFit.value = null);
-  const fabsTop = fabs.getBoundingClientRect().top;
-  // the card grows upward from where its bottom sits (just above the toolbar)
+  const wrap = b?.parentElement;
+  const top = wrap?.querySelector('.top');
+  if (!b || !wrap || !top || navigating.value) return;
   const slot = b.querySelector('.card-slot');
-  const slotBottom = slot?.getBoundingClientRect().bottom ?? 0;
-  const tops = () =>
-    [...b.querySelectorAll(':scope > :not(.card-slot, .spot-return), .card-slot > *')] // (the Back to button is beside the card, not under the buttons)
-      .map((el) => el.getBoundingClientRect())
-      .filter((r) => r.width && r.height)
-      .map((r) => r.top);
-  // north up and not turning with you: the compass steps aside first (nothing to put back), so a card or panel doesn't
-  // push My location behind Map tools just to keep it
-  const optional = !settings.mapTurns && !mapTurned.value;
-  // a panel at the bottom (Measure, navigation): the map credits (USGS The National Map ⓘ) sit just above it, under the
-  // buttons' labels, so the buttons fit above the credits too (a 320 px phone: no label under the chip)
-  // (placed CONTROLS_GAP above the panel: see measureControls; measured from the panel, as it may not have moved yet)
-  const credit = slot ? 0 : (b.parentElement?.querySelector('.maplibregl-ctrl-bottom-right')?.getBoundingClientRect().height ?? 0);
-  const bare = slot ? [] : tops();
-  const panelTops = bare.length && credit ? [...bare, Math.min(...bare) - CONTROLS_GAP - credit] : bare;
-  const ids = fabsBeside(fabIds.value, optional, (n) =>
-    slot ? cardComfort(slotBottom, fabsTop, n) : !panelTops.length || fitFabs(fabIds.value, Math.min(...panelTops) - FAB_CLEAR_PX - fabsTop).shown.length >= n,
-  );
-  // the quick edit (not a move: that wants the map) gets the room of one more button for its sliders
-  const editing = !!spotAdjust.editing && !spotAdjust.editing.moving;
-  cardRoom.value = slot ? cardCap(slotBottom, fabsTop, ids.length, undefined, editing ? EDIT_FAB_SLOTS : undefined) : null;
-  const t = slot ? tops() : panelTops;
-  const fit = t.length ? fitFabs(ids, Math.min(...t) - FAB_CLEAR_PX - fabsTop) : null;
-  fabFit.value = fit && fit.shown.length < fabIds.value.length ? fit : null;
+  // Use the slot bottom, independent of the cap we are about to apply.
+  const bottom = slot?.getBoundingClientRect().bottom ?? b.getBoundingClientRect().top;
+  const room = bottom - top.getBoundingClientRect().top;
+  const rows = [netState.value, tracking.activeId, coneFeature.value && wind.value, status.message].filter(Boolean).length;
+  const credit = wrap.querySelector('.maplibregl-ctrl-bottom-right')?.getBoundingClientRect().height ?? 0;
+  const fullHeight = mapControlHeight(rows);
+  compact.value = room - (slot ? 240 : credit + CONTROLS_GAP) < fullHeight;
+  cardRoom.value = slot ? Math.max(80, room - (compact.value ? 140 : fullHeight)) : null;
 }
-// the quick edit's card grew once it got more room (short phone, see fitControls): glide the spot into the clear map again
 watch(cardRoom, () => {
   if (spotAdjust.editing && !spotAdjust.editing.moving) liftForAdjust();
 });
-/** Each round button's icon, also on its row under Map tools and on the Map tools button itself. */
-const fabIcon = (id: FabId) =>
-  ({ layers: 'layers-outline', locate: me.value ? 'crosshairs-gps' : 'crosshairs', mark: 'map-marker-plus', scent: 'weather-windy', compass: 'compass-outline' })[id];
-/** Each round button's words (its label), the same under Map tools. */
-const fabWords = (id: FabId) =>
-  ({
-    layers: 'Layers',
-    locate: follow.value && me.value ? 'My location (following you)' : 'My location',
-    mark: 'Mark spot',
-    scent: mapBus.scentCone ? 'Scent cone (on)' : 'Scent cone',
-    compass: `Compass: ${compass.value.label}`,
-  })[id];
-const tools = computed(() => toolsBadge(fabFit.value?.more ?? [], (id) => fabWords(id).replace(/ \(.*\)$/, '')));
-/** Map tools (short phones with a card open): the map buttons that didn't fit, in a list with their icons. */
-async function onFabTools() {
-  const pick = await choose<FabId>('Map tools', (fabFit.value?.more ?? []).map((id) => ({ text: fabWords(id), value: id, icon: fabIcon(id) })));
-  if (pick === 'layers') router.push('/layers');
-  else if (pick === 'locate') void onLocatePress();
-  else if (pick === 'mark') void markSpot();
-  else if (pick === 'scent') mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' });
-  else if (pick === 'compass') void onCompassPress();
-}
 // a spot's quick edit ends when its card goes (another spot, closed, measuring or navigating)
 watch([() => selectedSpot.value?.id, () => mapBus.mode, navigating], ([id]) => {
   if (spotAdjust.editing && (spotAdjust.editing.id !== id || mapBus.mode !== 'browse' || navigating.value)) spotAdjust.cancel();
@@ -284,18 +233,6 @@ async function onSpotTap(w: Waypoint) {
 const spotFocusZoom = (w: Waypoint) => focusZoom(w, 110, focusMaxZoom(settings.basemap));
 /** How far up a selected spot is moved so its card (above the toolbar) doesn't cover it. */
 const CARD_LIFT_PX = 110;
-/** A spot selected by a tap low on the screen: glide it up, clear of the card that opens below. */
-function keepAboveCard(w: Waypoint) {
-  const m = map.value;
-  if (!m) return;
-  const h = m.getContainer().clientHeight;
-  const zoom = Math.max(m.getZoom(), spotFocusZoom(w) ?? 0);
-  if (m.project([w.lon, w.lat]).y > h - 330 || zoom > m.getZoom() + 0.05) {
-    // centered left of the map buttons on the right, so the spot and its cone stay clear of them too
-    const r = clearMapArea(m, h);
-    m.easeTo({ center: [w.lon, w.lat], zoom, offset: [(r.right - m.getContainer().clientWidth) / 2, -CARD_LIFT_PX], duration: 500 });
-  }
-}
 /** Picked in "Which spot?" or "Which one?": a spot is selected (its card has Edit); land opens its card. */
 function chooseSpot(w: ChooserRow) {
   choosing.value = null;
@@ -304,7 +241,7 @@ function chooseSpot(w: ChooserRow) {
     return;
   }
   mapBus.selectSpot(w.id);
-  keepAboveCard(w);
+  liftForAdjust();
 }
 let chooseSeq = 0;
 /** "Which one?": a row per piece of land under the tap (named by public land name or parcel ID), then the spots. */
@@ -321,7 +258,7 @@ async function chooseAt(keys: string[], near: Waypoint[], at: [number, number]) 
 function select(w: Waypoint) {
   const was = mapBus.selectedSpot;
   tapSpot(w.id);
-  if (was !== w.id) keepAboveCard(w);
+  if (was !== w.id) liftForAdjust();
 }
 
 onIonViewDidEnter(() => {
@@ -517,7 +454,7 @@ function showConeSoon() {
 }
 watch([() => !!coneFeature.value, coneStart], ([drawn, key], old) => {
   if (!key) coneShownFor = null;
-  // a spot closed: the cone goes back to you (or the map center) and the map stays put (lib/spotReturn.ts)
+  // Changing selection moves the cone origin without fitting the camera to it.
   if (key && !coneStartMovesMap(key, old?.[1])) coneShownFor = key;
   if (!drawn || !key || key === coneShownFor) return;
   coneShownFor = key;
@@ -1090,7 +1027,7 @@ function overlayBoxes(m: MlMap): Box[] {
   const wrap = m.getContainer().parentElement;
   const els = [
     // the pills one by one, not their row (it spans the whole width once it wraps on a narrow phone)
-    ...(wrap?.querySelectorAll('.top > :not(.coord-row), .coord-row > *') ?? []),
+    ...(wrap?.querySelectorAll('.top > *, .secondary > :not(.fabs)') ?? []),
     wrap?.querySelector('.fabs'),
     bottomEl.value, // the card, panel or toolbar, and the gesture bar strip under it
   ];
@@ -1115,7 +1052,7 @@ function labelRoom(m: MlMap): { clear: Box; blockers: Box[] } {
     const r = el?.getBoundingClientRect();
     return r && r.width && r.height ? { x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top } : null;
   };
-  const tops = [...(wrap?.querySelectorAll(':scope > .top > *') ?? [])].map(rel).filter((b): b is Box => !!b);
+  const tops = [...(wrap?.querySelectorAll(':scope > .top > :not(dialog), .top:not(.compact) .secondary > :not(.fabs)') ?? [])].map(rel).filter((b): b is Box => !!b);
   const bottoms = [...(bottomEl.value?.querySelectorAll(':scope > :not(.card-slot), .card-slot > *') ?? [])].map(rel).filter((b): b is Box => !!b);
   const fabs = rel(wrap?.querySelector('.fabs'));
   const y0 = Math.max(rel(wrap?.querySelector('.top'))?.y0 ?? 0, ...tops.map((b) => b.y1)) + 6;
@@ -1368,7 +1305,7 @@ onMounted(() => {
   overlayWatch = new ResizeObserver(overlaysChanged);
   const wrap = bottomEl.value?.parentElement;
   // the top bar as a whole, and the pills in it whose width changes without changing its height
-  for (const el of [bottomEl.value, wrap?.querySelector('.top'), wrap?.querySelector('.coord'), wrap?.querySelector('.gps-slot')]) if (el) overlayWatch.observe(el);
+  for (const el of [wrap, bottomEl.value, wrap?.querySelector('.top'), wrap?.querySelector('.coord'), wrap?.querySelector('.gps-slot')]) if (el) overlayWatch.observe(el);
 });
 onBeforeUnmount(() => {
   overlayWatch?.disconnect();
@@ -1526,8 +1463,8 @@ const mapTurned = computed(() => isTurned(mapBearing.value));
 const compass = computed(() => compassText(settings.mapTurns, mapTurned.value));
 /** While navigating, the compass (in the banner) shows when the map isn't north up. On the map it always shows. */
 const showCompassRose = computed(() => facing.value || mapTurned.value);
-// the compass came or went: fit the map buttons again (see fitControls)
-watch([fabIds, () => settings.mapTurns, mapTurned, () => !!spotAdjust.editing && !spotAdjust.editing.moving], () => void nextTick(fitControls));
+watch([navigating, () => !!tracking.activeId, netState, () => !!(coneFeature.value && wind.value), () => !!status.message],
+  () => void nextTick(fitControls));
 function northUp() {
   if (facing.value) setSettings({ navOrientation: 'north' }); // the facing watch turns the map back
   else map.value?.easeTo({ bearing: 0, duration: 500 });
@@ -1647,7 +1584,7 @@ function fly(t: typeof mapBus.flyTarget) {
         </div>
 
         <!-- top bar -->
-        <div class="top">
+        <div class="top" :class="{ compact: compact && !navigating }">
           <template v-if="navigating">
             <NavBanner
               :me="me?.coord ?? null"
@@ -1662,115 +1599,105 @@ function fly(t: typeof mapBus.flyTarget) {
             <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
           </template>
           <template v-else>
-            <button class="search" @click="router.push('/search')">
-              <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
-              <span>Search places, coordinates</span>
+            <div class="gps-slot"><GpsMeter :compact="compact" /></div>
+            <MapLight :active="mapShowing" :compact="compact" />
+            <button v-if="compact" class="fab hamburger" aria-label="Map tools" data-test="fab-tools" @click="toolsOpen = true">
+              <MdiIcon name="menu" />
             </button>
-            <div class="coord-row">
-              <button
-                class="pill coord"
-                :class="coordSrc"
-                :aria-label="`${SOURCE_CAPTION[coordSrc]} ${pillText}. Share, copy or put on a photo`"
-                data-test="coord-pill"
-                @click="coordMenu"
-              >
-                <!-- a place (pin), not "add" (+); the white Share chip says what a tap does (the whole pill is the button) -->
-                <MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'map-marker'" :size="18" color="#fff" />
-                <span class="coord-text">
-                  <span class="coord-cap">{{ SOURCE_CAPTION[coordSrc] }}</span>
-                  <span>{{ pillText }}</span>
-                </span>
-                <span v-if="status.fetching" class="spin" />
-                <span class="coord-share" aria-hidden="true" data-test="coord-share">
-                  <MdiIcon name="share-variant" :size="16" color="#1b1b1b" />Share
-                </span>
-              </button>
-              <!-- in a slot that's always there, so a change in the GPS pill's size ("No GPS fix" → "GPS good · within
-                   16 ft") lays the map labels out again (overlayWatch) -->
-              <div class="gps-slot"><GpsMeter /></div>
-            </div>
-            <button v-if="netState" class="pill offline" data-test="offline-pill" @click="router.push('/downloads')">
-              <MdiIcon name="wifi-off" :size="16" color="#fff" />
-              {{ OFFLINE_TEXT[netState] }}
+            <button
+              class="fab-item locate"
+              data-test="fab-locate"
+              :aria-label="follow && me ? 'My location: following you' : 'My location'"
+              :aria-pressed="!!(follow && me)"
+              @click="onLocatePress"
+            >
+              <!-- green while it follows you; not before there's a fix (a new install starts following, location may be off) -->
+              <span class="fab" :class="{ active: follow && me }">
+                <MdiIcon :name="me ? 'crosshairs-gps' : 'crosshairs'" :color="follow && me ? '#fff' : undefined" />
+              </span>
+              <span class="fab-label">My location</span>
             </button>
-            <div v-if="status.message && mapBus.mode === 'browse'" class="hint">{{ status.message }}</div>
-            <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
-            <!-- tap the label: the cone is brought into view; its X hides it -->
-            <div v-if="coneFeature && wind" class="wind-row" data-test="wind-pill">
-              <button
-                class="pill wind wind-main"
-                data-test="wind-show"
-                :aria-label="`Wind ${wind.windDir} ${wind.windMph} mph, scent drifts ${degToCardinal((wind.windFromDeg! + 180) % 360)}. ${coneFrom}.${windAsOfText ? ` ${windAsOfText}, from the forecast saved then.` : ''} Show the scent cone`"
-                @click="showCone"
-              >
-                <MdiIcon name="weather-windy" :size="16" color="#fff" />
-                <span class="wind-text">
-                  <span>Wind {{ wind.windDir }} {{ wind.windMph }} mph · scent → {{ degToCardinal((wind.windFromDeg! + 180) % 360) }}</span>
-                  <!-- a long spot name is cut short; when the wind is from a saved copy, its time shows whole (on its own
-                       line if there's no room beside the name) -->
-                  <span class="wind-from" data-test="wind-from">
-                    <span class="wind-from-name">{{ coneFrom }}<template v-if="coneHidden && !windAsOfText"> · tap to show</template></span>
-                    <span v-if="windAsOfText" class="wind-asof" data-test="wind-asof"><span class="wind-asof-word">Wind </span>as of {{ windAsOfAt }}<template v-if="coneHidden"> · tap to show</template></span>
+            <MapPanel v-model="toolsOpen" title="Map tools" :inline="!compact">
+              <div class="secondary" @click="toolsOpen = false">
+                <button class="search" @click="router.push('/search')">
+                  <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
+                  <span>Search places, coordinates</span>
+                </button>
+                <button
+                  class="pill coord"
+                  :class="coordSrc"
+                  :aria-label="`${SOURCE_CAPTION[coordSrc]} ${pillText}. Share, copy or put on a photo`"
+                  data-test="coord-pill"
+                  @click="coordMenu"
+                >
+                  <!-- a place (pin), not "add" (+); the white Share chip says what a tap does (the whole pill is the button) -->
+                  <MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'map-marker'" :size="18" color="#fff" />
+                  <span class="coord-text">
+                    <span class="coord-cap">{{ SOURCE_CAPTION[coordSrc] }}</span>
+                    <span>{{ pillText }}</span>
                   </span>
-                </span>
-              </button>
-              <button class="pill wind wind-close" aria-label="Hide the scent cone" data-test="wind-close" @click="mapBus.setScentCone(null)">
-                <MdiIcon name="close" :size="18" color="#fff" />
-              </button>
-            </div>
+                  <span v-if="status.fetching" class="spin" />
+                  <span class="coord-share" aria-hidden="true" data-test="coord-share">
+                    <MdiIcon name="share-variant" :size="16" color="#1b1b1b" />Share
+                  </span>
+                </button>
+                <button v-if="netState" class="pill offline" data-test="offline-pill" @click="router.push('/downloads')">
+                  <MdiIcon name="wifi-off" :size="16" color="#fff" />
+                  {{ OFFLINE_TEXT[netState] }}
+                </button>
+                <div v-if="status.message && mapBus.mode === 'browse'" class="hint">{{ status.message }}</div>
+                <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
+                <!-- tap the label: the cone is brought into view; its X hides it -->
+                <div v-if="coneFeature && wind" class="wind-row" data-test="wind-pill">
+                  <button
+                    class="pill wind wind-main"
+                    data-test="wind-show"
+                    :aria-label="`Wind ${wind.windDir} ${wind.windMph} mph, scent drifts ${degToCardinal((wind.windFromDeg! + 180) % 360)}. ${coneFrom}.${windAsOfText ? ` ${windAsOfText}, from the forecast saved then.` : ''} Show the scent cone`"
+                    @click="showCone"
+                  >
+                    <MdiIcon name="weather-windy" :size="16" color="#fff" />
+                    <span class="wind-text">
+                      <span>Wind {{ wind.windDir }} {{ wind.windMph }} mph · scent → {{ degToCardinal((wind.windFromDeg! + 180) % 360) }}</span>
+                      <!-- a long spot name is cut short; when the wind is from a saved copy, its time shows whole (on its own
+                           line if there's no room beside the name) -->
+                      <span class="wind-from" data-test="wind-from">
+                        <span class="wind-from-name">{{ coneFrom }}<template v-if="coneHidden && !windAsOfText"> · tap to show</template></span>
+                        <span v-if="windAsOfText" class="wind-asof" data-test="wind-asof"><span class="wind-asof-word">Wind </span>as of {{ windAsOfAt }}<template v-if="coneHidden"> · tap to show</template></span>
+                      </span>
+                    </span>
+                  </button>
+                  <button class="pill wind wind-close" aria-label="Hide the scent cone" data-test="wind-close" @click="mapBus.setScentCone(null)">
+                    <MdiIcon name="close" :size="18" color="#fff" />
+                  </button>
+                </div>
+                <div class="fabs">
+                  <button class="fab-item" aria-label="Map layers" data-test="fab-layers" @click="router.push('/layers')">
+                    <span class="fab"><MdiIcon name="layers-outline" /></span><span class="fab-label">Layers</span>
+                  </button>
+                  <button class="fab-item" aria-label="Mark spot: where you stand or at the + on the map" data-test="fab-mark" @click="markSpot">
+                    <span class="fab"><MdiIcon name="map-marker-plus" /></span><span class="fab-label">Mark spot</span>
+                  </button>
+                  <button
+                    class="fab-item"
+                    aria-label="Scent cone"
+                    data-test="fab-scent"
+                    @click="mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' })"
+                  >
+                    <span class="fab" :class="{ active: !!mapBus.scentCone }"><MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" /></span>
+                    <span class="fab-label">Scent cone</span>
+                  </button>
+                  <CompassRose
+                    :bearing="mapBearing"
+                    :size="46"
+                    :label="compass.label"
+                    :aria="compass.aria"
+                    data-test="fab-compass"
+                    @press="onCompassPress"
+                  />
+                </div>
+              </div>
+            </MapPanel>
           </template>
-        </div>
-
-        <!-- right controls -->
-        <div v-if="!navigating" class="fabs">
-          <!-- each round button has a short label under it, so nothing needs guessing -->
-          <button v-show="fabOn('layers')" class="fab-item" aria-label="Map layers" data-test="fab-layers" @click="router.push('/layers')">
-            <span class="fab"><MdiIcon name="layers-outline" /></span><span class="fab-label">Layers</span>
-          </button>
-          <button
-            v-show="fabOn('locate')"
-            class="fab-item"
-            data-test="fab-locate"
-            :aria-label="follow && me ? 'My location: following you' : 'My location'"
-            :aria-pressed="!!(follow && me)"
-            @click="onLocatePress"
-          >
-            <!-- green while it follows you; not before there's a fix (a new install starts following, location may be off) -->
-            <span class="fab" :class="{ active: follow && me }">
-              <MdiIcon :name="me ? 'crosshairs-gps' : 'crosshairs'" :color="follow && me ? '#fff' : undefined" />
-            </span>
-            <span class="fab-label">My location</span>
-          </button>
-          <button v-show="fabOn('mark')" class="fab-item" aria-label="Mark spot: where you stand or at the + on the map" data-test="fab-mark" @click="markSpot">
-            <span class="fab"><MdiIcon name="map-marker-plus" /></span><span class="fab-label">Mark spot</span>
-          </button>
-          <button
-            v-show="fabOn('scent')"
-            class="fab-item"
-            aria-label="Scent cone"
-            data-test="fab-scent"
-            @click="mapBus.setScentCone(mapBus.scentCone ? null : { origin: 'user' })"
-          >
-            <span class="fab" :class="{ active: !!mapBus.scentCone }"><MdiIcon name="weather-windy" :color="mapBus.scentCone ? '#fff' : undefined" /></span>
-            <span class="fab-label">Scent cone</span>
-          </button>
-          <CompassRose
-            v-show="fabOn('compass')"
-            :bearing="mapBearing"
-            :size="46"
-            :label="compass.label"
-            :aria="compass.aria"
-            data-test="fab-compass"
-            @press="onCompassPress"
-          />
-          <!-- a short phone with a card open: the buttons that don't fit above it, in a list (first one's icon + count) -->
-          <button v-if="tools.first" class="fab-item" :aria-label="tools.aria" data-test="fab-tools" @click="onFabTools">
-            <span class="fab tools">
-              <MdiIcon :name="fabIcon(tools.first)" :size="tools.extra ? 20 : 22" />
-              <span v-if="tools.extra" class="tools-count" aria-hidden="true">+{{ tools.extra }}</span>
-            </span>
-            <span class="fab-label">Map tools</span>
-          </button>
         </div>
 
         <!-- bottom -->
@@ -1857,12 +1784,14 @@ function fly(t: typeof mapBus.flyTarget) {
   position: absolute;
   inset: 0;
   background: #ddd;
+  isolation: isolate;
 }
 .map {
   position: absolute;
   inset: 0;
   /* the map and everything on it (the selected pin is raised inside it) stay under the buttons, pills and card */
   z-index: 0;
+  isolation: isolate;
 }
 .frame {
   position: absolute;
@@ -1877,20 +1806,21 @@ function fly(t: typeof mapBus.flyTarget) {
 .top {
   position: absolute;
   z-index: 3;
-  left: 12px;
-  right: 12px;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  align-items: flex-start;
+  align-items: flex-end;
   pointer-events: none;
 }
-.top > * {
+.top > *, .secondary > *, .top :deep(dialog), .top :deep(.light) {
   pointer-events: auto;
 }
 .search {
-  align-self: stretch;
+  order: -4;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1917,6 +1847,8 @@ function fly(t: typeof mapBus.flyTarget) {
   font-family: inherit;
 }
 .coord {
+  order: -3;
+  max-width: 100%;
   background: var(--ch-dark);
   font-size: 15px;
   font-weight: 500;
@@ -1937,6 +1869,7 @@ function fly(t: typeof mapBus.flyTarget) {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow-wrap: anywhere;
   line-height: 1.15;
   font-size: 14px;
 }
@@ -1993,28 +1926,41 @@ function fly(t: typeof mapBus.flyTarget) {
   display: block;
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.45));
 }
-/* only the GPS pill's box: no gap or row of its own while it's hidden. On its own row it stays left of the map
-   buttons (the screen less the side margins, a round button and a gap): a long "GPS weak …" wraps instead */
-.gps-slot {
-  display: flex;
-  max-width: calc(100vw - 90px);
-}
-.gps-slot:empty {
-  display: none;
-}
-.coord-row {
-  display: flex;
-  gap: 8px;
+.gps-slot { order: -2; max-width: 100%; }
+.gps-slot:empty { display: none; }
+.secondary { display: contents; }
+.top.compact {
+  flex-direction: row;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
+  gap: 5px;
 }
-/* a short phone editing or moving a spot: the map center and GPS pills step aside, so the spot and its cone show in
-   the clear map between the search bar and the card (the card's Move has its own My location ±accuracy) */
-@media (max-height: 700px) {
-  .spot-editing .coord-row {
-    display: none;
-  }
+.compact .gps-slot { max-width: calc(100% - 153px); }
+.compact .hamburger { order: 2; }
+.compact .locate .fab-label { display: none; }
+.compact .secondary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
+.compact .secondary .fabs {
+  position: static;
+  align-items: stretch;
+}
+.compact .secondary .fab-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.compact .secondary .fab-label {
+  font-size: 15px;
+  color: var(--ch-ink);
+  background: transparent;
+}
+.secondary .pill { min-height: 44px; }
+.secondary .wind-row { max-width: 100%; }
+.top:not(.compact) .locate { order: 3; }
 .rec {
   background: var(--ch-accent);
 }
@@ -2118,8 +2064,8 @@ function fly(t: typeof mapBus.flyTarget) {
 .fabs {
   position: absolute;
   z-index: 3; /* above the map, its markers and cones, and the + on the map center */
-  right: 12px;
-  top: calc(env(safe-area-inset-top, 0px) + 110px);
+  right: 0;
+  top: calc(100% + 6px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;

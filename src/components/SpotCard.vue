@@ -13,7 +13,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import { useIonRouter } from '@ionic/vue';
-import { choose, toast } from '../composables/dialogs';
+import { choose, confirmDialog, toast } from '../composables/dialogs';
 import { deleteSpotWithUndo } from '../composables/deleteSpot';
 import { openInMapApp } from '../composables/mapApp';
 import { shareSpot } from '../composables/shareSpot';
@@ -24,7 +24,8 @@ import { mapBus } from '../lib/mapBus';
 import { iconFor, listWaypoints, spotSummary, type Waypoint } from '../lib/markups';
 import { TRAVEL_MODES, type TravelMode } from '../lib/navigation';
 import { settings } from '../lib/settings';
-import { peekMyLocation } from '../composables/useMyLocation';
+import { currentFix, ensureLocationPermission } from '../lib/platform/location';
+import { FAIR_M, STALE_MS } from '../lib/gpsQuality';
 import { adjustChanged, adjustValid, moved, movedM, saveAdjust, serverNote, spotAdjust } from '../lib/spotAdjust';
 import { camerasWithPlace, linkedCameras, linkState, suggestLink } from '../lib/spotLink';
 import FacingEditor from './FacingEditor.vue';
@@ -110,13 +111,33 @@ function startMoveInPanel() {
 }
 const liveCoords = computed(() => (adjusting.value ? formatCoord(adjusting.value.lon, adjusting.value.lat, settings.coordFormat) : ''));
 const movedText = computed(() => (adjusting.value && moved(adjusting.value) ? `moved ${formatDistance(movedM(adjusting.value), settings.units)}` : 'not moved yet'));
-/** Your GPS fix, read only (the map already keeps the GPS on); its accuracy says how far to trust it. */
-const { location: gps } = peekMyLocation();
-const gpsLabel = computed(() => {
-  const a = gps.value?.accuracy;
-  return a == null ? 'My location' : `My location ±${formatDistance(a, settings.units)}`;
-});
-const toMyLocation = () => gps.value && spotAdjust.setPos(gps.value.coord);
+const locating = ref(false);
+async function toMyLocation() {
+  const move = moving.value;
+  if (!move || locating.value) return;
+  locating.value = true;
+  try {
+    if (!(await ensureLocationPermission())) return void toast('Allow location access to move this spot.');
+    const fix = await currentFix(true);
+    if (moving.value !== move) return;
+    if (!fix || !(Math.abs(fix.lon) <= 180 && Math.abs(fix.lat) <= 90) ||
+        fix.accuracy == null || !(fix.accuracy > 0 && fix.accuracy <= FAIR_M) ||
+        !(fix.time <= Date.now() && Date.now() - fix.time <= STALE_MS)) {
+      return void toast('No recent, accurate GPS fix. Try again in an open area.');
+    }
+    const destination = formatCoord(fix.lon, fix.lat, settings.coordFormat);
+    const accuracy = formatDistance(fix.accuracy, settings.units);
+    if (!(await confirmDialog('Move this spot?', `${destination} (±${accuracy}). Move the spot to this GPS reading?`, 'Move'))) return;
+    if (moving.value !== move) return;
+    if (Date.now() - fix.time > STALE_MS) return void toast('GPS reading expired. Try again.');
+    spotAdjust.setPos([fix.lon, fix.lat]);
+    emit('adjust');
+  } catch {
+    void toast('Location unavailable. Check GPS and location permission.');
+  } finally {
+    locating.value = false;
+  }
+}
 async function saveQuick() {
   const linkedAsAdmin = forecastServer.pairing?.role === 'admin' && linkState(props.spot, forecastServer.pairing) === 'linked';
   const r = await saveAdjust();
@@ -205,10 +226,10 @@ async function linkHint(saved: Waypoint): Promise<string | null> {
       </button>
     </div>
     <template v-if="moving">
+      <UiButton title="Move to my current position" :loading="locating" icon="crosshairs-gps" kind="secondary" data-test="move-gps" @click="toMyLocation" />
       <p class="hint move-hint">Drag the yellow knob. The crosshair is the spot's exact place.</p>
       <div class="adjust-acts">
         <UiButton style="flex: 1" title="Cancel" kind="secondary" data-test="move-cancel" @click="spotAdjust.cancelMove()" />
-        <UiButton v-if="gps" style="flex: 1.3" :title="gpsLabel" icon="crosshairs-gps" kind="secondary" data-test="move-gps" @click="toMyLocation" />
         <UiButton
           v-if="moving.fromCard"
           style="flex: 1"

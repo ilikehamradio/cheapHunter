@@ -231,10 +231,10 @@ describe('move zoom', () => {
     expect(Math.abs(vx)).toBeLessThanOrEqual(PAN_MAX);
     expect(Math.abs(vx) * metresPerPx(O[1], MOVE_ZOOM)).toBeLessThan(200);
   });
-  test('the main map and the spot page both use it, and never zoom past it to move', () => {
+  test('only the spot page sets move zoom', () => {
     const map = readFileSync('src/views/MapPage.vue', 'utf8');
-    expect(map).toContain('const zoom = spotAdjust.editing?.moving ? MOVE_ZOOM :');
-    expect(map).not.toMatch(/MOVE_ZOOM = 19/);
+    expect(map).toContain('if (pan) m.easeTo(pan)');
+    expect(map).not.toContain('MOVE_ZOOM');
     const mini = readFileSync('src/components/FacingMiniMap.vue', 'utf8');
     expect(mini).toContain('Math.min(MOVE_ZOOM,');
     expect(mini).not.toContain('MOVE_MAX_ZOOM');

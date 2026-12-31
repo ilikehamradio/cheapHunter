@@ -12,6 +12,7 @@ import { formatDistance } from '../lib/geo';
 import { gpsPillText, gpsQuality, STALE_MS, STALE_WEB_MS } from '../lib/gpsQuality';
 import { settings } from '../lib/settings';
 
+defineProps<{ compact?: boolean }>();
 const router = useIonRouter();
 const { location, status, watching } = peekMyLocation();
 const now = ref(Date.now());
@@ -48,7 +49,8 @@ const openGpsPage = () => router.push('/gps');
     @click.stop="openGpsPage"
   >
     <span class="bars" aria-hidden="true"><i /><i /><i /></span>
-    <span><b>{{ parts[0] }}</b><span v-if="parts[1]" class="within">{{ parts[1] }}</span></span>
+    <span v-if="compact"><b>{{ parts[0] }}</b><br />{{ q.accuracyM == null ? '' : '±' + formatDistance(q.accuracyM, settings.units) }}</span>
+    <span v-else><b>{{ parts[0] }}</b><span v-if="parts[1]" class="within">{{ parts[1] }}</span></span>
   </button>
 </template>
 
@@ -68,6 +70,8 @@ const openGpsPage = () => router.push('/gps');
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 /* "GPS weak" stays whole; a long "within …, wait a moment" breaks where the pill's room runs out */
 b {

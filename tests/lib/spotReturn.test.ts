@@ -71,7 +71,7 @@ describe('MapPage wiring', () => {
     expect(src).toMatch(/<button v-if="spotReturnShown" class="recenter spot-return" data-test="spot-return" data-toast-anchor/);
     expect(src).toMatch(/\.spot-return \{[^}]*position: absolute;[^}]*bottom: 100%;[^}]*max-width: calc\(100% - 92px\);/);
     // not counted as a panel under the map buttons: they don't jump into Map tools when it shows
-    expect(src).toContain("':scope > :not(.card-slot, .spot-return), .card-slot > *'");
+    expect(src).toContain('slot?.getBoundingClientRect().bottom ?? b.getBoundingClientRect().top');
     expect(src).toContain("!el.classList.contains('spot-return')");
   });
 });
@@ -109,9 +109,10 @@ describe('closing a spot leaves the map where it is', () => {
     expect(coneStartMovesMap('center', 'spot:demo-stand')).toBe(false);
     expect(coneStartMovesMap('at:-84.86,36.08', 'spot:demo-stand')).toBe(false);
   });
-  test('opening one, switching spots or turning the cone on still bring the cone into view', () => {
-    expect(coneStartMovesMap('spot:demo-stand', 'me')).toBe(true);
-    expect(coneStartMovesMap('spot:demo-camera', 'spot:demo-stand')).toBe(true);
+  test('selecting or switching spots preserves zoom while explicitly enabling the cone fits it', () => {
+    expect(coneStartMovesMap('spot:demo-stand', 'me')).toBe(false);
+    expect(coneStartMovesMap('spot:demo-stand', null)).toBe(true);
+    expect(coneStartMovesMap('spot:demo-camera', 'spot:demo-stand')).toBe(false);
     expect(coneStartMovesMap('me', null)).toBe(true);
     expect(coneStartMovesMap('me', undefined)).toBe(true);
     expect(coneStartMovesMap(null, 'spot:demo-stand')).toBe(false);

@@ -70,10 +70,10 @@ describe('Round map buttons', () => {
     expect(map).not.toContain('headingUpOn');
     expect(map).toMatch(/if \(follow\.value\) return void map\.value\?\.easeTo\(\{ center: me\.value\.coord/);
   });
-  it('the compass always shows on the map, and More lists it in words', () => {
-    expect(map).toContain("const fabIds = computed<FabId[]>(() => ['layers', 'locate', 'mark', 'scent', 'compass']);");
-    expect(map).toContain('compass: `Compass: ${compass.value.label}`');
-    expect(map).toContain("else if (pick === 'compass') void onCompassPress();");
+  it('the compass keeps its label and action inside the responsive tools panel', () => {
+    expect(map).toContain(':label="compass.label"');
+    expect(map).toContain('@press="onCompassPress"');
+    expect(map.indexOf('data-test="fab-compass"')).toBeGreaterThan(map.indexOf('<MapPanel'));
   });
 });
 

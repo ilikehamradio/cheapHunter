@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 
 vi.mock('@ionic/vue', () => ({ useIonRouter: () => ({ push: vi.fn() }), useBackButton: vi.fn() }));
-vi.mock('../../src/composables/dialogs', () => ({ choose: vi.fn(), toast: vi.fn(), showAlert: vi.fn() }));
+vi.mock('../../src/composables/dialogs', () => ({ confirmDialog: vi.fn(), choose: vi.fn(), toast: vi.fn(), showAlert: vi.fn() }));
 vi.mock('../../src/composables/shareSpot', () => ({ shareSpot: vi.fn() }));
 vi.mock('../../src/composables/mapApp', () => ({ openInMapApp: vi.fn() }));
 vi.mock('../../src/lib/platform/share', () => ({ copyText: vi.fn() }));
@@ -415,5 +415,42 @@ describe('quick edit on a 320 x 568 phone', () => {
       expect(panel.find(`[data-test="${t}"]`).exists()).toBe(false);
     }
     expect(w.find('[data-test="quick-moved"]').exists()).toBe(false); // only once it has moved
+  });
+});
+
+import * as location from '../../src/lib/platform/location';
+import { confirmDialog } from '../../src/composables/dialogs';
+
+describe('move to a fresh GPS reading', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const fix = () => ({ lat: 35, lon: -84, accuracy: 8, time: Date.now(), heading: null, speed: null, altitude: null });
+  async function move(reading: ReturnType<typeof fix> | null, allowed = true, confirm = true) {
+    db.rows.set('wp1', spot());
+    vi.spyOn(location, 'ensureLocationPermission').mockResolvedValue(allowed);
+    vi.spyOn(location, 'currentFix').mockResolvedValue(reading);
+    vi.mocked(confirmDialog).mockResolvedValue(confirm);
+    const w = mount(SpotCard, { props: { spot: spot() } });
+    await w.get('[data-test="spot-move"]').trigger('click');
+    await w.get('[data-test="move-gps"]').trigger('click');
+    await flushPromises();
+    return w;
+  }
+  test('confirmed GPS move keeps the same record and metadata on Save', async () => {
+    const w = await move(fix());
+    expect(location.currentFix).toHaveBeenCalledWith(true);
+    expect(db.updated).toHaveLength(0);
+    await w.get('[data-test="move-save"]').trigger('click');
+    await flushPromises();
+    expect(db.updated).toEqual([{ ...(db.rows.get('wp1') as Waypoint), id: 'wp1', lat: 35, lon: -84, notes: 'keep me', facing: 300 }]);
+    expect(db.rows.size).toBe(1);
+  });
+  test.each(['denied', 'missing', 'old', 'poor', 'invalid', 'cancel'])('%s leaves the spot unchanged', async kind => {
+    const reading = fix();
+    if (kind === 'old') reading.time -= 60000;
+    if (kind === 'poor') reading.accuracy = 80;
+    if (kind === 'invalid') reading.lat = NaN;
+    await move(kind === 'missing' ? null : reading, kind !== 'denied', kind !== 'cancel');
+    expect(adjustChanged()).toBe(false);
+    expect(db.updated).toHaveLength(0);
   });
 });

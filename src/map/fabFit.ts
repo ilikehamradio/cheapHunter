@@ -79,3 +79,8 @@ export function fabsBeside<T>(items: readonly T[], optional: boolean, allFit: (n
 export function overlayBottom(rects: readonly { bottom: number }[], mapTop: number, min = 100, gap = 6): number {
   return Math.max(min, ...rects.map((r) => Math.round(r.bottom - mapTop + gap)));
 }
+
+/** Reserve fixed rows so a changing fix or countdown never changes the layout. */
+export function mapControlHeight(extraRows: number) {
+  return 4 * 52 + 5 * FAB_SLOT_PX + 48 + extraRows * 68;
+}

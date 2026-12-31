@@ -31,7 +31,7 @@ describe('MapPage wiring', () => {
   const map = src('src/views/MapPage.vue');
   test('the Mark spot button and its Map tools row both ask (markSpot), with the tip under the header', () => {
     expect(map).toContain('data-test="fab-mark" @click="markSpot"');
-    expect(map).toContain("else if (pick === 'mark') void markSpot();");
+    expect(map).toContain("<MapPanel v-model=");
     expect(map).toContain('const pick = await choose(sheet.header, sheet.options, { subHeader: sheet.subHeader });');
     // the + is read at the tap, not after the sheet closes
     expect(map).toMatch(/const \[lon, lat\] = mapBus\.center;\s*const pick = await choose\(sheet\.header/);
@@ -47,9 +47,9 @@ describe('MapPage wiring', () => {
     expect(map).toContain(`<MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'map-marker'" :size="18" color="#fff" />`);
     expect(map).toMatch(/<span class="coord-share" aria-hidden="true" data-test="coord-share">\s*<MdiIcon name="share-variant"[^>]*\/>Share\s*<\/span>\s*<\/button>/);
     // the GPS pill drops to its own row when the coordinates and Share fill the width
-    expect(map).toMatch(/\.coord-row \{[^}]*flex-wrap: wrap;/);
+    expect(map).toMatch(/\.top\.compact \{[^}]*flex-wrap: wrap;/);
     // labels move off the pills when one changes size without the top bar changing height ("No GPS fix" → "GPS good …")
-    expect(map).toContain('<div class="gps-slot"><GpsMeter /></div>');
+    expect(map).toContain('<div class="gps-slot"><GpsMeter :compact="compact" /></div>');
     expect(map).toContain("wrap?.querySelector('.coord'), wrap?.querySelector('.gps-slot')]) if (el) overlayWatch.observe(el);");
     expect(map).toMatch(/\.gps-slot:empty \{\s*display: none;/);
   });

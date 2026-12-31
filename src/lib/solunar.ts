@@ -90,12 +90,35 @@ const around = (t: Date, halfMin: number, label: string): Period => ({
   label,
 });
 
-export function dayOutlook(day: Date, lat: number, lon: number, legalOffsetMin = 30): DayOutlook {
+/** Same local solar day and offsets for Weather and the map. */
+export function shootingDay(day: Date, lat: number, lon: number, offset: number) {
   const noon = new Date(day);
   noon.setHours(12, 0, 0, 0);
   const times = SunCalc.getTimes(noon, lat, lon);
-  // polar day/night: fall back to noon so the UI still renders
-  const sun = { sunrise: times.sunrise ?? noon, sunset: times.sunset ?? noon };
+  const sunrise = times.sunrise ?? noon;
+  const sunset = times.sunset ?? noon;
+  const legalStart = new Date(+sunrise - offset * MIN);
+  const legalEnd = new Date(+sunset + offset * MIN);
+  // Keep Weather's polar fallback out of the countdown.
+  const available = !!times.sunrise && !!times.sunset && sunrise < sunset && legalStart < legalEnd;
+  return { noon, sunrise, sunset, legalStart, legalEnd, available };
+}
+
+export function lightTransition(now: Date, today: ReturnType<typeof shootingDay>, tomorrow: ReturnType<typeof shootingDay>) {
+  if (!today.available || !Number.isFinite(+now)) return null;
+  const closing = now >= today.legalStart && now < today.legalEnd;
+  const nextDay = now >= today.legalEnd;
+  if (nextDay && !tomorrow.available) return null;
+  const time = closing ? today.legalEnd : nextDay ? tomorrow.legalStart : today.legalStart;
+  const minutes = Math.ceil((+time - +now) / MIN);
+  if (minutes <= 0) return null;
+  const remaining = minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+  return { label: closing ? 'Closes' : 'Opens', nextDay, time, remaining };
+}
+
+export function dayOutlook(day: Date, lat: number, lon: number, legalOffsetMin = 30): DayOutlook {
+  const sun = shootingDay(day, lat, lon, legalOffsetMin);
+  const { noon } = sun;
   const moon = SunCalc.getMoonTimes(noon, lat, lon);
   const illum = SunCalc.getMoonIllumination(noon);
   const { overhead, underfoot, dayEnd } = moonTransits(day, lat, lon);
@@ -123,8 +146,8 @@ export function dayOutlook(day: Date, lat: number, lon: number, legalOffsetMin =
     date: noon,
     sunrise: sun.sunrise,
     sunset: sun.sunset,
-    legalStart: new Date(sun.sunrise.getTime() - legalOffsetMin * MIN),
-    legalEnd: new Date(sun.sunset.getTime() + legalOffsetMin * MIN),
+    legalStart: sun.legalStart,
+    legalEnd: sun.legalEnd,
     moonrise: moon.rise,
     moonset: moon.set,
     moonPhase: ph,
