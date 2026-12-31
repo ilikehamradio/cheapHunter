@@ -961,7 +961,7 @@ describe('every photo of a visit', () => {
     // before the server has answered
     expect(cardText(w)).toContain('Buck + Doe · 12:15 AM–12:24 AM');
     expect(cardText(w)).toContain('5 photos');
-    expect(chips(w).map((b: any) => b.text())).toEqual(['All 3', 'Doe 2', 'Turkey 1', 'Buck 1']);
+    expect(chips(w).map((b: any) => b.text())).toEqual(['All 3', 'Deer (All) 2', 'Doe 2', 'Turkey 1', 'Buck 1']);
     expect(count()).toBe('Photo 5 of 5');
     expect($('[data-test="viewer-words"]')!.textContent).toBe('Checked by you: buck');
     expect($('[data-test="viewer-saving"]')).not.toBeNull();

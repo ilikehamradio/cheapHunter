@@ -284,6 +284,8 @@ function stableKeys(cards: DayCard[]): DayCard[] {
 /** The day's cards, oldest first: All (dayUnits, as the calendar counts), or one animal's own visits. */
 export function dayCards(s: Season, day: string, group: 'all' | string): DayCard[] {
   if (group === 'all') return dayUnits(s, day);
+  // Keep the same cards and photo links as All, including one shared visit for a buck and doe.
+  if (group === 'deer_all') return dayUnits(s, day).filter(c => c.kinds !== null);
   const cards: DayCard[] = onDay(s, group, day)
     .map((v) => ({ ...v, group, name: s.names[group] ?? group, kinds: DEER_KINDS.includes(group) ? [group] : null, key: '' }))
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));

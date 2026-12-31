@@ -620,3 +620,19 @@ describe('one animal of the season log', () => {
     expect(chipsThatFit([], 288, 8, 2, 90, 0)).toEqual([]);
   });
 });
+
+test('Deer (All) includes buck, doe, fawn and unknown sex, leaving other animals out', () => {
+  const groups = ['buck', 'doe', 'fawn', 'deer', 'turkey'];
+  const day = '2026-11-14';
+  const rows = groups.map((_, i) => {
+    const time = `${day}T1${i}:00:00`;
+    return [time, time, 1, 'a', i + 1, 0.9, 'model'];
+  });
+  const log = Object.fromEntries(groups.map((g, i) => [g, [rows[i]]]));
+  for (const s of [normalizeSeason({ groups, log }),
+    normalizeSeason({ groups: ['deer_all', ...groups], log: { ...log, deer_all: rows.slice(0, 4) } })]) {
+    expect(dayCounts(s, 'deer_all').visits[day]).toBe(4);
+    expect(recentCards(s, [day], 'deer_all').map(c => c.group)).toEqual(['deer', 'fawn', 'doe', 'buck']);
+    expect(dayCounts(s).visits[day]).toBe(5);
+  }
+});

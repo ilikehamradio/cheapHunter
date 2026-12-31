@@ -193,7 +193,7 @@ describe('admin', () => {
     await tapDay(w, '2026-11-14');
     await flushPromises();
     const labels = chips(w).map((b: any) => b.text());
-    expect(labels).toEqual([`All ${PAGE + 9}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1']); // the whole month's, not the day's
+    expect(labels).toEqual([`All ${PAGE + 9}`, `Deer (All) ${PAGE + 8}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1']); // the whole month's, not the day's
     expect(chips(w)[0].classes()).toContain('active');
     expect(w.find('[data-test="pills"]').text()).toContain('Animals spotted:');
     expect(w.find('[data-test="day-title"]').text()).toBe('Photos from Sat, Nov 14');
@@ -369,7 +369,7 @@ describe('a buck and a doe that came together', () => {
       const w = await show(ForecastSeasonPage);
       await tapDay(w, '2026-11-14');
       await flushPromises();
-      expect(chips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 9}`, `Doe ${PAGE + 8}`, 'Buck 1', 'Turkey 1']);
+      expect(chips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 9}`, `Deer (All) ${PAGE + 8}`, `Doe ${PAGE + 8}`, 'Buck 1', 'Turkey 1']);
       expect(w.find('[data-test="caption"]').text()).toBe('2 deer visits · 1 other animal visit');
       expect(w.find('[data-d="2026-11-14"]').text()).toContain('3');
       const shots = w.findAll('[data-test="shot"]');
@@ -378,8 +378,14 @@ describe('a buck and a doe that came together', () => {
       expect(shots[0].find('[data-test="badge"]').text()).toBe('Very likely deer');
       expect(photoCalls().some((c) => c.url.includes('/photos/21/'))).toBe(true);
       expect(photoCalls().some((c) => c.url.includes('/photos/11/') || c.url.includes('/photos/22/'))).toBe(false);
-      // the Doe pill: each doe visit on its own, the one with the buck too
       await chips(w)[1].trigger('click');
+      await flushPromises();
+      expect(w.get('[data-test="caption"]').text()).toBe('Deer (All) · 2 visits');
+      expect(w.findAll('[data-test="shot"]')).toHaveLength(2);
+      expect(w.get('[data-test="shot"]').text()).toContain('Buck + Doe');
+      expect(w.get('[data-d="2026-11-14"]').text()).toContain('2');
+      // the Doe pill: each doe visit on its own, the one with the buck too
+      await chips(w)[2].trigger('click');
       await flushPromises();
       expect(w.find('[data-test="caption"]').text()).toBe('Doe · 2 visits');
       expect(w.findAll('[data-test="shot"]')).toHaveLength(2);
@@ -837,13 +843,13 @@ describe('the animal picked under "Animals spotted" rules everything below it', 
       await flush();
       expect(chips(w)).toHaveLength(6);
       expect(chips(w)[5].text()).toBe('More');
-      expect(chips(w)[5].attributes('aria-label')).toBe('Show 6 more animals');
+      expect(chips(w)[5].attributes('aria-label')).toBe('Show 7 more animals');
       await chips(w)[5].trigger('click');
-      expect(chips(w)).toHaveLength(12);
+      expect(chips(w)).toHaveLength(13);
       await pickAnimal(w, 'Fox');
       await w.get('[data-test="pills-more"]').trigger('click');
       await flush();
-      expect(chips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 16}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1', 'Fox 1', 'More']);
+      expect(chips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 16}`, `Deer (All) ${PAGE + 8}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Fox 1', 'More']);
     } finally {
       W.mockRestore();
       C.mockRestore();
@@ -872,7 +878,7 @@ describe('Last 14 days (it took over Recent activity)', () => {
     // today is Nov 16: Nov 3 to Nov 16, today included
     expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 3 – Nov 16 · All cameras');
     // visits, not sightings: the same numbers the calendar's days add up to (Nov 14: 3, Nov 15: PAGE + 6)
-    expect(recentChips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 9}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1']);
+    expect(recentChips(w).map((b: any) => b.text())).toEqual([`All ${PAGE + 9}`, `Deer (All) ${PAGE + 8}`, `Doe ${PAGE + 7}`, 'Buck 1', 'Turkey 1']);
     expect(w.get('[data-test="recent-head"]').text()).toBe(`${PAGE + 8} deer visits · 1 other animal visit`);
     expect(w.get('[data-test="recent-note"]').text()).toBe('Newest first. Tap a photo to see it large.');
     // the visits as Season log cards with photos, newest first, in days with headings
@@ -1088,7 +1094,7 @@ describe('ranges', () => {
     await from.trigger('change');
     await flushPromises();
     expect(w.get('[data-test="recent-title"]').text()).toBe('Nov 14 · All cameras');
-    expect(recentChips(w).map((b: any) => b.text())).toEqual(['All 3', 'Doe 1', 'Buck 1', 'Turkey 1']);
+    expect(recentChips(w).map((b: any) => b.text())).toEqual(['All 3', 'Deer (All) 2', 'Doe 1', 'Buck 1', 'Turkey 1']);
     expect(shots(w)).toHaveLength(3);
     expect(w.findAll('[data-test="recent-day"]').map((d: any) => d.find('h4').text())).toEqual(['Sat, Nov 14']);
   });

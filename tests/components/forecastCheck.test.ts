@@ -140,8 +140,9 @@ test('no cameras yet, an older server, an error, and a share key: said in words,
 
 test('the day chance: the % is the forecast, the count is what was seen; a note stands in when there is none', () => {
   const x = { pct: 56, low: 45, high: 66, hits: 10, days: 21, property: 'Home', check: { tested_days: 75, said: 0.77, seen: 0.68 } };
-  const w = mount(DayChance, { props: { data: dayChanceOf({ daylight: x })!, showProperty: true } });
-  expect(w.get('[data-test=day-daylight]').text()).toMatch(/In shooting light.*Seen: 10 of the last 21 days a camera ran.*Home.*56%.*likely 45 to 66%/s);
-  expect(w.text()).toContain('An estimate, not a promise');
+  const w = mount(DayChance, { props: { data: dayChanceOf({ daylight: x, all_day: { ...x, pct: 89, low: 85, high: 93 } })!, showProperty: true } });
+  expect(w.get('[data-test=day-daylight]').text()).toMatch(/At least one visit during shooting light.*Observed on 10 of the last 21 days with full coverage.*Home.*56%.*likely 45 to 66%/s);
+  expect(w.get('[data-test=day-all_day]').text()).toMatch(/At least one visit in 24 hours.*89%/s);
+  expect(w.text()).toContain('includes daytime and nighttime visits');
   expect(mount(DayChance, { props: { data: dayChanceOf(null, 'Mixed up.')! } }).text()).toBe('Mixed up.');
 });

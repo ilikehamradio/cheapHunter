@@ -81,7 +81,7 @@ test('the chance for a day: the forecast and the count apart; nonsense left out'
   const x = { pct: 56, low: 45, high: 66, hits: 10, days: 21, property: 'Home', check: { tested_days: 75, said: 0.77, seen: 0.68 } };
   const d = dayChanceOf({ daylight: x, all_day: { ...x, pct: 200 } })!;
   expect(d.rows).toHaveLength(1);
-  expect(d.rows[0]).toMatchObject({ pct: 56, range: 'likely 45 to 66%', seen: 'Seen: 10 of the last 21 days a camera ran' });
+  expect(d.rows[0]).toMatchObject({ pct: 56, range: 'likely 45 to 66%', seen: 'Observed on 10 of the last 21 days with full coverage' });
   expect(dayChanceOf(undefined)).toBeNull();
   expect(dayChanceOf({ daylight: null, all_day: null })).toBeNull();
   expect(dayChanceOf({ daylight: null, all_day: null }, 'Mixed up.')).toEqual({ rows: [], note: 'Mixed up.' });

@@ -158,7 +158,15 @@ const monthOptions = computed(() =>
 );
 /** The days of the month shown, and the animals spotted in it: the chips over the calendar. */
 const monthDays = computed(() => (calMonth.value === null ? [] : monthWeeks(calMonth.value).flat().filter((d): d is string => !!d)));
-const monthSpotted = computed(() => (season.value ? withPicked(spottedIn(season.value, monthDays.value), group.value, groupName.value) : []));
+const ALL_DEER = 'Deer (All)';
+function animalFilters(days: string[], deer: number | null) {
+  const s = season.value;
+  if (!s) return [];
+  const items = spottedIn(s, days);
+  if (deer) items.unshift({ group: 'deer_all', name: ALL_DEER, visits: deer });
+  return withPicked(items, group.value, groupName.value);
+}
+const monthSpotted = computed(() => animalFilters(monthDays.value, season.value ? recentTotals(season.value, monthDays.value).deer : null));
 const monthAll = computed(() => monthDays.value.reduce((n, d) => n + (anyCounts.value.visits[d] ?? 0), 0));
 /** The month's line: the picked animal's visits, and on how many of the days a camera was on they came. */
 const monthLine = computed(() => {
@@ -259,7 +267,7 @@ const seasonSpan = computed(() => rangeSpan('season', today.value, season.value?
 /** The log's first day: Custom goes back past the season start, to the oldest photo. */
 const logStart = computed(() => rangeSpan('season', today.value, season.value?.first ?? null, season.value?.last ?? null).from);
 const recentDays = computed(() => daysBetween(span.value.from, span.value.to));
-const recentSpotted = computed(() => (season.value ? withPicked(spottedIn(season.value, recentDays.value), group.value, groupName.value) : []));
+const recentSpotted = computed(() => animalFilters(recentDays.value, recentSum.value.deer));
 const recentSum = computed(() => (season.value ? recentTotals(season.value, recentDays.value) : { all: 0, deer: null, others: 0 }));
 const recentList = computed<DayCard[]>(() => (season.value ? recentCards(season.value, recentDays.value, group.value) : []));
 /** The span, oldest to newest: "Nov 3 – Nov 16". */
@@ -420,7 +428,7 @@ async function pickDay(d: string) {
 function pickGroup(g: 'all' | string) {
   if (g === group.value) return;
   group.value = g;
-  groupName.value = g === 'all' ? '' : (season.value?.names[g] ?? g);
+  groupName.value = g === 'all' ? '' : g === 'deer_all' ? ALL_DEER : (season.value?.names[g] ?? g);
   // the day shown stays the one shown, now that an animal was picked for it
   if (day.value) (dayPicked.value = true), (auto.value = '');
   closeSheets();
@@ -787,7 +795,7 @@ async function refresh(ev: CustomEvent) {
                     <SeasonShot
                       :card="photos ? c : { ...c, photo: null }"
                       :urls="urls"
-                      :named="group === 'all'"
+                      :named="group === 'all' || group === 'deer_all'"
                       :cameras="camNames(c)"
                       :guest="guest"
                       :fixable="fixable"
@@ -928,7 +936,7 @@ async function refresh(ev: CustomEvent) {
                       <SeasonShot
                         :card="photos ? c : { ...c, photo: null }"
                         :urls="urls"
-                        :named="group === 'all'"
+                        :named="group === 'all' || group === 'deer_all'"
                         :cameras="camNames(c)"
                         :guest="guest"
                         :fixable="fixable"

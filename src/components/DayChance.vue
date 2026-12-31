@@ -12,7 +12,7 @@ defineProps<{ data: DayChance; showProperty?: boolean }>();
   <div class="dc" data-test="day-chance">
     <p v-if="data.note" class="dc-p" data-test="day-note">{{ data.note }}</p>
     <template v-else>
-      <p class="dc-p dc-sub">At least one visit on one of the coming days. An estimate, not a promise, and not for a certain date.</p>
+      <p class="dc-p dc-sub">Estimated chances for a single day. The 24-hour estimate includes daytime and nighttime visits.</p>
       <div v-for="r in data.rows" :key="r.id" class="dc-row" :data-test="`day-${r.id}`">
         <span class="dc-body">
           <b>{{ r.label }}</b>
@@ -24,7 +24,7 @@ defineProps<{ data: DayChance; showProperty?: boolean }>();
       <details v-if="data.rows.some((r) => r.check)" data-test="day-check">
         <summary>How close has it been?</summary>
         <template v-for="r in data.rows" :key="r.id"><p v-if="r.check" class="dc-p dc-sub">{{ r.check }}</p></template>
-        <p class="dc-p dc-sub">Each past day was predicted from the days before it only. Recent days count more. The range is what luck alone can do with so few days, 8 times out of 10.</p>
+        <p class="dc-p dc-sub">Each past prediction used only earlier days. The forecast uses the season’s records and may give recent days more weight. The range is what luck alone can do with so few days, 8 times out of 10.</p>
       </details>
     </template>
   </div>

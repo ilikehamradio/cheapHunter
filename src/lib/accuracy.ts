@@ -32,13 +32,13 @@ export type DayChance = { rows: DayRow[]; note: string | null };
 export function dayChanceOf(raw: unknown, note?: unknown): DayChance | null {
   const r = obj(raw);
   const out: DayRow[] = [];
-  for (const [id, label] of [['daylight', 'In shooting light'], ['all_day', 'Any hour, day or night']] as const) {
+  for (const [id, label] of [['daylight', 'At least one visit during shooting light'], ['all_day', 'At least one visit in 24 hours']] as const) {
     const x = obj(r[id]);
     const p = whole(x.pct), lo = whole(x.low), hi = whole(x.high), hits = whole(x.hits), days = whole(x.days);
     if (p === null || lo === null || hi === null || hits === null || !days || p > 100 || hi > 100 || lo > p || hi < p || hits > days) continue;
     const c = obj(x.check), said = share(c.said), seen = share(c.seen), tested = whole(c.tested_days);
     out.push({
-      id, label, pct: p, range: lo === hi ? `likely ${lo}%` : `likely ${lo} to ${hi}%`, seen: `Seen: ${hits} of the last ${n(days, 'day')} a camera ran`, property: sentence(x.property, 80),
+      id, label, pct: p, range: lo === hi ? `likely ${lo}%` : `likely ${lo} to ${hi}%`, seen: `Observed on ${hits} of the last ${n(days, 'day')} with full coverage`, property: sentence(x.property, 80),
       check: tested && said !== null && seen !== null ? `${label}: on ${n(tested, 'past day')} it said ${pct(said)} on average, and ${pct(seen)} had a visit.` : null,
     });
   }
@@ -284,7 +284,7 @@ export function checksOf(raw: unknown): Check[] | null {
       },
       days: (['daylight', 'all_day'] as const).flatMap((id) => {
         const c = obj(obj(a.day)[id]), t = whole(c.tested_days), said = share(c.said), seen = share(c.seen);
-        return t && said !== null && seen !== null ? [`${id === 'daylight' ? 'In shooting light' : 'Any hour'}: said ${pct(said)}, happened ${pct(seen)}, over ${n(t, 'day')}.`] : [];
+        return t && said !== null && seen !== null ? [`${id === 'daylight' ? 'During shooting light' : 'Full 24-hour day'}: said ${pct(said)}, happened ${pct(seen)}, over ${n(t, 'day')}.`] : [];
       }),
       details,
     };
