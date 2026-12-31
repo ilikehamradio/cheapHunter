@@ -17,6 +17,11 @@ export function statusRows(st: ServerStatus | Record<string, unknown>): StatusRo
   const q = s.queue && typeof s.queue === 'object' ? s.queue : {};
   const done = count(q.done), pending = count(q.pending), errors = count(q.errors);
   const out: StatusRow[] = [];
+  const total = count(s.photo_total), copies = count(q.duplicates);
+  if (total !== null) out.push({ key: 'total', label: 'Photos on file', value: n(total), icon: 'image-multiple-outline',
+    sub: 'Includes waiting photos, unreadable files and duplicate copies.' });
+  if (Array.isArray(s.cameras)) out.push({ key: 'cameras', label: 'Cameras', value: n(s.cameras.length), icon: 'camera-outline' });
+  if (copies) out.push({ key: 'copies', label: 'Duplicate copies', value: n(copies), icon: 'image-multiple-outline' });
   out.push({ key: 'done', label: 'Photos checked', value: done === null ? '?' : n(done), icon: 'image-multiple-outline' });
   if (pending) out.push({ key: 'pending', label: 'Waiting to be checked', value: n(pending), icon: 'history', sub: s.detector_installed === false ? 'They wait for the animal models.' : 'The server is working through them.' });
   if (errors)

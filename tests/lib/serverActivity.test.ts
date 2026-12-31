@@ -29,3 +29,31 @@ test('a folder’s new camera takes the name that was typed; a blank one keeps t
   expect(pick(' Water hole ')).toEqual([{ storage: 1, folder: 'dcim', read: true, new_name: 'Water hole' }]);
   expect(pick('   ')).toEqual([]);
 });
+
+import { jobHistory } from '../../src/server/activity';
+import { statusRows } from '../../src/server/status';
+
+test('concurrent work never reports idle and gives elapsed time while measuring', () => {
+  const a = normalizeActivity({ phase: 'idle', jobs: [
+    { label: 'Building the forecast', elapsed_seconds: 18 },
+    { label: 'Spotting animals', elapsed_seconds: 70, rate_per_min: 42, eta_seconds: 120 },
+  ] })!;
+  expect(a.line).toBe('2 jobs running');
+  expect(a.jobs[0].sub).toBe('Time left unknown · 18s elapsed');
+  expect(a.jobs[1].sub).toBe('about 2 min left · 1m 10s elapsed · 42/min');
+});
+
+test('history preserves outcomes and import counts without displaying invalid records', () => {
+  const entry = { label: 'Photo upload', state: 'partial', finished_at: '2026-04-15T10:20:00+00:00',
+    seconds: 125, done: 5, total: 9, skipped: 3, failed: 1 };
+  expect(jobHistory(undefined)).toEqual([]);
+  const rows = jobHistory([null, {}, { ...entry, finished_at: 'x' }, entry]);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ issue: true, outcome: 'Partial', detail: '5 of 9 copied · 3 skipped · 1 failed', duration: '2m 5s' });
+  expect(jobHistory(Array(130).fill(entry))).toHaveLength(100);
+});
+
+test('library total includes copies, separately from completed checks', () => {
+  const rows = statusRows({ photo_total: 1200, cameras: [], queue: { duplicates: 30, done: 1170 } });
+  expect(Object.fromEntries(rows.map(r => [r.key, r.value]))).toMatchObject({ total: '1,200', cameras: '0', done: '1,170', copies: '30' });
+});

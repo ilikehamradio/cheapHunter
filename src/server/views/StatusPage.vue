@@ -15,7 +15,7 @@ import UiSection from '../../components/ui/UiSection.vue';
 import UiSwitch from '../../components/ui/UiSwitch.vue';
 import { explainError, getStatus, waitingForCameraNote, type ServerStatus } from '../../lib/forecastServer';
 import { setUpdateCheck, UPDATE_CHECK_LABEL, UPDATE_CHECK_SUB, updateInfo, updateLine } from '../../lib/serverUpdates';
-import { cancelJob, normalizeActivity } from '../activity';
+import { cancelJob, normalizeActivity, jobHistory } from '../activity';
 import { origin } from '../host';
 import OwnerNotices from '../parts/OwnerNotices.vue';
 import SettingRow from '../parts/SettingRow.vue';
@@ -25,10 +25,11 @@ import { statusRows, when } from '../status';
 const st = shallowRef<ServerStatus | null>(null);
 const loading = ref(false);
 const error = ref('');
-let timer: ReturnType<typeof setInterval> | null = null;
+let timer: ReturnType<typeof setTimeout> | null = null;
 let shown = false;
 
 async function load() {
+  if (timer) clearTimeout(timer);
   loading.value = true;
   try {
     st.value = await getStatus();
@@ -38,8 +39,8 @@ async function load() {
   } finally {
     loading.value = false;
     // every 3 seconds while the server is working on something, every 15 otherwise
-    if (timer) clearInterval(timer);
-    timer = shown ? setInterval(() => void load(), now.value?.busy ? 3000 : 15000) : null;
+    if (timer) clearTimeout(timer);
+    timer = shown ? setTimeout(() => void load(), now.value?.busy ? 3000 : 15000) : null;
   }
 }
 onIonViewWillEnter(() => {
@@ -48,12 +49,16 @@ onIonViewWillEnter(() => {
 });
 onIonViewDidLeave(() => {
   shown = false;
-  if (timer) clearInterval(timer);
+  if (timer) clearTimeout(timer);
   timer = null;
 });
 
 /** "Is it working?": what the server is doing right now, with each running job's progress. */
 const now = computed(() => normalizeActivity(st.value?.activity));
+const issuesOnly = ref(false);
+const limit = ref(6);
+const history = computed(() => jobHistory(st.value?.job_history));
+const filtered = computed(() => history.value.filter(j => !issuesOnly.value || j.issue));
 const stopping = ref('');
 const stopError = ref('');
 async function stop(j: { key: string; cancel: string }) {
@@ -139,6 +144,25 @@ const open = (hash: string) => {
           <UiRow v-if="waiting" label="Waiting for a camera" :sub="waiting" icon="alert-outline" icon-color="var(--ch-accent)" data-test="status-waiting" @click="open('#settings/photos')" />
         </UiSection>
         <template #more>
+          <UiSection v-if="Array.isArray(st.job_history)" title="Job history">
+            <div class="history" data-test="job-history">
+              <p>Latest 100 jobs · times on this device</p>
+              <label v-if="history.length"><input v-model="issuesOnly" type="checkbox" @change="limit = 6" /> Only problems and cancellations</label>
+              <p v-if="!filtered.length">{{ issuesOnly ? 'No problems in recent jobs.' : 'Finished jobs will appear here.' }}</p>
+              <ol>
+                <li v-for="(j, i) in filtered.slice(0, limit)" :key="i">
+                  <div class="jobtop">
+                    <strong class="jobname">{{ j.label }}</strong>
+                    <span :class="{ issue: j.issue }">{{ j.outcome }}</span>
+                  </div>
+                  <div v-if="j.detail">{{ j.detail }}</div>
+                  <small><time :datetime="j.iso">{{ j.finished }}</time> · {{ j.duration }}</small>
+                </li>
+              </ol>
+              <UiButton v-if="filtered.length > limit" kind="secondary" title="Show older jobs" @click="limit += 10" />
+              <UiButton v-else-if="limit > 6" kind="secondary" title="Show fewer jobs" @click="limit = 6" />
+            </div>
+          </UiSection>
           <UiSection title="This server">
             <UiRow label="Version" :value="st.version ?? '?'" icon="server-network" data-test="status-version" />
           </UiSection>
@@ -181,6 +205,17 @@ const open = (hash: string) => {
   flex: 1;
   min-width: 0;
 }
+.history {
+  padding: 0 14px 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.history ol { margin: 0; padding: 0; list-style: none; }
+.history li { padding: 12px 0; border-top: 1px solid var(--ch-line); line-height: 1.55; }
+.history label { display: flex; align-items: center; min-height: 44px; gap: 8px; }
+.history input { width: 20px; height: 20px; accent-color: var(--ch-brand); }
+.history small, .history p { color: var(--ch-sub); }
+.history .issue { color: var(--ch-danger); font-weight: bold; }
 .jobname small {
   display: block;
   color: var(--ch-sub);

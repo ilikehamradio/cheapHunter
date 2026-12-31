@@ -52,12 +52,50 @@ export function normalizeActivity(raw: unknown): Activity | null {
       key: `${text(j.kind)}-${i}`,
       label: text(j.label),
       value: total === null ? '' : `${n(Math.min(done, total))} of ${n(total)}`,
-      sub: [text(j.note), left(j.eta_seconds)].filter(Boolean).join(' · '),
+      sub: [
+        text(j.note),
+        left(j.eta_seconds) || (num(j.elapsed_seconds) !== null ? 'Time left unknown' : ''),
+        num(j.elapsed_seconds) !== null ? `${duration(j.elapsed_seconds)} elapsed` : '',
+        num(j.rate_per_min) ? `${j.rate_per_min.toLocaleString('en-US')}/min` : '',
+      ].filter(Boolean).join(' · '),
       percent: total === null || p === null ? null : Math.min(100, p),
       cancel: canCancel(text(j.cancel)) ? text(j.cancel) : '',
     };
   });
+  if (jobs.length && (phase === 'idle' || phase === 'looking')) {
+    line = jobs.length === 1 ? 'One job running' : `${jobs.length} jobs running`;
+  }
   return { line, busy: jobs.length > 0 || ['copying', 'spotting', 'starting', 'looking'].includes(phase), problem: phase === 'error' || phase === 'paused', models: phase === 'waiting_models', jobs };
 }
 
 export const cancelJob = (base: string, route: string) => postJson(`${base.replace(/\/+$/, '')}/${route}`, {}, { headers: authHeaders(COOKIE_SESSION) });
+
+function duration(seconds: number) {
+  if (seconds < 1) return 'under 1s';
+  if (seconds < 60) return `${Math.floor(seconds)}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`;
+}
+
+const outcomes = new Map([
+  ['done', 'Finished'], ['failed', 'Failed'], ['cancelled', 'Cancelled'], ['stopped', 'Stopped'], ['partial', 'Partial'],
+]);
+
+/** Completion times are UTC instants, unlike the camera's local photo timestamps. */
+export function jobHistory(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 100).map(obj).flatMap(j => {
+    const iso = text(j.finished_at), label = text(j.label), outcome = outcomes.get(j.state);
+    const date = new Date(iso);
+    if (!label || !outcome || !Number.isFinite(+date)) return [];
+    const done = num(j.done), total = num(j.total);
+    const count = done === null ? '' : total === null ? n(done) : `${n(done)} of ${n(total)}`;
+    const unit = label === 'Looking for new photos' ? ' queued' : label === 'Spotting animals' ? ' attempts' :
+      num(j.skipped) !== null ? ' copied' : '';
+    const detail = [count && count + unit, num(j.skipped) ? `${n(j.skipped)} skipped` : '',
+      num(j.failed) ? `${n(j.failed)} failed` : ''].filter(Boolean).join(' · ');
+    return [{ label, outcome, issue: j.state !== 'done', detail, iso,
+      finished: date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' }),
+      duration: num(j.seconds) === null ? 'Duration unknown' : duration(j.seconds) }];
+  });
+}
