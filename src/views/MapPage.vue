@@ -212,7 +212,9 @@ function fitControls() {
   const credit = wrap.querySelector('.maplibregl-ctrl-bottom-right')?.getBoundingClientRect().height ?? 0;
   const fullHeight = mapControlHeight(rows);
   compact.value = room - (slot ? 240 : credit + CONTROLS_GAP) < fullHeight;
-  cardRoom.value = slot ? Math.max(80, room - (compact.value ? 140 : fullHeight)) : null;
+  // Leave room to drag the move handle between the toolbar and a scrolling card.
+  const compactHeight = Math.ceil(top.getBoundingClientRect().height) + 80;
+  cardRoom.value = slot ? Math.max(80, room - (compact.value ? compactHeight : fullHeight)) : null;
 }
 watch(cardRoom, () => {
   if (spotAdjust.editing && !spotAdjust.editing.moving) liftForAdjust();
@@ -1305,7 +1307,7 @@ onMounted(() => {
   overlayWatch = new ResizeObserver(overlaysChanged);
   const wrap = bottomEl.value?.parentElement;
   // the top bar as a whole, and the pills in it whose width changes without changing its height
-  for (const el of [wrap, bottomEl.value, wrap?.querySelector('.top'), wrap?.querySelector('.coord'), wrap?.querySelector('.gps-slot')]) if (el) overlayWatch.observe(el);
+  for (const el of [wrap, bottomEl.value, wrap?.querySelector('.top'), wrap?.querySelector('.coord')]) if (el) overlayWatch.observe(el);
 });
 onBeforeUnmount(() => {
   overlayWatch?.disconnect();
@@ -1599,7 +1601,28 @@ function fly(t: typeof mapBus.flyTarget) {
             <button v-if="tracking.activeId" class="pill rec" @click="router.push('/tracks')"><span class="rec-dot" />Recording track</button>
           </template>
           <template v-else>
-            <div class="gps-slot"><GpsMeter :compact="compact" /></div>
+            <button class="search" @click="router.push('/search')">
+              <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
+              <span>Search places, coordinates</span>
+            </button>
+            <div class="coord" :class="coordSrc">
+              <GpsMeter embedded />
+              <button
+                class="pill coord-action"
+                :aria-label="`${SOURCE_CAPTION[coordSrc]} ${pillText}. Share, copy or put on a photo`"
+                data-test="coord-pill"
+                @click="coordMenu"
+              >
+                <span class="coord-text">
+                  <span class="coord-cap">{{ SOURCE_CAPTION[coordSrc] }}</span>
+                  <span>{{ pillText }}</span>
+                </span>
+                <span v-if="status.fetching" class="spin" />
+                <span class="coord-share" aria-hidden="true" data-test="coord-share">
+                  <MdiIcon name="share-variant" :size="16" color="#1b1b1b" />Share
+                </span>
+              </button>
+            </div>
             <MapLight :active="mapShowing" :compact="compact" />
             <button v-if="compact" class="fab hamburger" aria-label="Map tools" data-test="fab-tools" @click="toolsOpen = true">
               <MdiIcon name="menu" />
@@ -1619,28 +1642,6 @@ function fly(t: typeof mapBus.flyTarget) {
             </button>
             <MapPanel v-model="toolsOpen" title="Map tools" :inline="!compact">
               <div class="secondary" @click="toolsOpen = false">
-                <button class="search" @click="router.push('/search')">
-                  <MdiIcon name="magnify" :size="20" color="var(--ch-sub)" />
-                  <span>Search places, coordinates</span>
-                </button>
-                <button
-                  class="pill coord"
-                  :class="coordSrc"
-                  :aria-label="`${SOURCE_CAPTION[coordSrc]} ${pillText}. Share, copy or put on a photo`"
-                  data-test="coord-pill"
-                  @click="coordMenu"
-                >
-                  <!-- a place (pin), not "add" (+); the white Share chip says what a tap does (the whole pill is the button) -->
-                  <MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'map-marker'" :size="18" color="#fff" />
-                  <span class="coord-text">
-                    <span class="coord-cap">{{ SOURCE_CAPTION[coordSrc] }}</span>
-                    <span>{{ pillText }}</span>
-                  </span>
-                  <span v-if="status.fetching" class="spin" />
-                  <span class="coord-share" aria-hidden="true" data-test="coord-share">
-                    <MdiIcon name="share-variant" :size="16" color="#1b1b1b" />Share
-                  </span>
-                </button>
                 <button v-if="netState" class="pill offline" data-test="offline-pill" @click="router.push('/downloads')">
                   <MdiIcon name="wifi-off" :size="16" color="#fff" />
                   {{ OFFLINE_TEXT[netState] }}
@@ -1820,7 +1821,9 @@ function fly(t: typeof mapBus.flyTarget) {
 }
 .search {
   order: -4;
-  max-width: 100%;
+  width: 100%;
+  flex: none;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1847,19 +1850,18 @@ function fly(t: typeof mapBus.flyTarget) {
   font-family: inherit;
 }
 .coord {
-  order: -3;
+  display: flex;
+  align-items: center;
   max-width: 100%;
-  background: var(--ch-dark);
-  font-size: 15px;
-  font-weight: 500;
-  padding: 7px 12px;
   border-radius: 10px;
-  font-variant-numeric: tabular-nums;
+  background: var(--ch-dark);
 }
-/* the coordinates and, beside them, how much to trust your GPS position */
-.coord {
-  min-height: 44px;
+.coord-action {
+  min-width: 0;
+  padding: 6px 9px;
   text-align: left;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
 }
 /* your own position: the blue of your dot */
 .coord.me {
@@ -1876,8 +1878,8 @@ function fly(t: typeof mapBus.flyTarget) {
 /* a small phone (320 px): a little tighter, so degrees-minutes-seconds and Share still fit on one line above the
    map buttons */
 @media (max-width: 359px) {
-  .coord {
-    padding: 7px 10px;
+  .coord-action {
+    padding: 6px;
   }
   .coord-text {
     font-size: 13px;
@@ -1926,8 +1928,6 @@ function fly(t: typeof mapBus.flyTarget) {
   display: block;
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.45));
 }
-.gps-slot { order: -2; max-width: 100%; }
-.gps-slot:empty { display: none; }
 .secondary { display: contents; }
 .top.compact {
   flex-direction: row;
@@ -1936,7 +1936,7 @@ function fly(t: typeof mapBus.flyTarget) {
   flex-wrap: wrap;
   gap: 5px;
 }
-.compact .gps-slot { max-width: calc(100% - 153px); }
+.compact .coord { flex: 0 0 auto; }
 .compact .hamburger { order: 2; }
 .compact .locate .fab-label { display: none; }
 .compact .secondary {

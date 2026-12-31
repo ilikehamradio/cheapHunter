@@ -107,3 +107,26 @@ test('a fix that stops updating turns into "No GPS fix"', async () => {
     vi.useRealTimers();
   }
 });
+
+test('the coordinate control has five quality bars with accessible accuracy and its own GPS action', async () => {
+  gps.allow = true;
+  settings.units = 'metric';
+  const scope = effectScope();
+  scope.run(() => useMyLocation());
+  await vi.waitFor(() => expect(gps.watching).toBe(1));
+  const w = mount(GpsMeter, { props: { embedded: true } });
+  for (const [accuracy, lit, level] of [[4, 5, 'good'], [9, 4, 'good'], [14, 3, 'fair'], [27, 2, 'fair'], [60, 1, 'poor']] as const) {
+    gps.onFix!(fix(accuracy));
+    await flushPromises();
+    const meter = w.get('[data-test="gps-meter"]');
+    expect(meter.text()).toBe('');
+    expect(meter.findAll('.bars i')).toHaveLength(5);
+    expect(meter.findAll('.lit')).toHaveLength(lit);
+    expect(meter.classes()).toContain(level);
+    expect(meter.attributes('aria-label')).toContain(`within ${accuracy} m`);
+  }
+  await w.get('button').trigger('click');
+  expect(pushed.at(-1)).toBe('/gps');
+  w.unmount();
+  scope.stop();
+});

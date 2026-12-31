@@ -18,6 +18,7 @@ test('compact indicator opens offline details, follows midnight and dismisses on
   mapBus.setView([-new Date().getTimezoneOffset() / 4, 36], [-86, 35, -84, 37], 14);
   const w = mount(MapLight, { props: { active: true, compact: true }, attachTo: document.body });
   const button = w.get('[data-test="map-light"]');
+  expect(button.text()).toBe("Hunting light");
   await button.trigger('click');
   const dialog = w.get('dialog');
   expect(dialog.element.open).toBe(true);

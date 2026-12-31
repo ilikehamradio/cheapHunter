@@ -82,5 +82,5 @@ export function overlayBottom(rects: readonly { bottom: number }[], mapTop: numb
 
 /** Reserve fixed rows so a changing fix or countdown never changes the layout. */
 export function mapControlHeight(extraRows: number) {
-  return 4 * 52 + 5 * FAB_SLOT_PX + 48 + extraRows * 68;
+  return 3 * 52 + 5 * FAB_SLOT_PX + 64 + extraRows * 68;
 }

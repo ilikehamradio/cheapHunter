@@ -49,11 +49,12 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <button class="light" data-test="map-light" :aria-label="'Estimated legal light. ' + summary" @click="open = true">
+  <button class="light" data-test="map-light" :aria-label="'Estimated hunting light. ' + summary" @click="open = true">
     <MdiIcon name="white-balance-sunny" :size="20" color="#ffce57" />
-    <span v-if="!compact">Est. {{ summary }}</span>
+    <span class="light-label">Hunting light</span>
+    <span v-if="!compact" class="transition">{{ summary }}</span>
   </button>
-  <MapPanel v-model="open" title="Estimated legal light">
+  <MapPanel v-model="open" title="Hunting light estimates">
     <template v-if="today?.available">
       <strong>{{ now.toLocaleDateString() }} · device time</strong>
       <p>Opens {{ fmtTime(today.legalStart) }} · Sunrise {{ fmtTime(today.sunrise) }}</p>
@@ -74,6 +75,8 @@ onScopeDispose(() => {
   gap: 6px;
   min-height: 44px;
   min-width: 44px;
+  max-width: 100%;
+  flex-wrap: wrap;
   background: var(--ch-dark);
   color: white;
   padding: 6px 10px;
@@ -81,4 +84,6 @@ onScopeDispose(() => {
   font-size: 13px; font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.light-label { font-weight: 700; }
+.transition { font-weight: 500; }
 </style>

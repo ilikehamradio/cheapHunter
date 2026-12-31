@@ -43,15 +43,11 @@ describe('MapPage wiring', () => {
     expect(d).toContain('subHeader: opts.subHeader');
     expect(src('src/theme/app.css')).toMatch(/ion-action-sheet\.ch-sheet-2line \.action-sheet-button \{\s*white-space: pre-line;/);
   });
-  test('the coordinate pill (A6): a pin, not a +, and a white Share chip inside the one button', () => {
-    expect(map).toContain(`<MdiIcon :name="coordSrc === 'me' ? 'crosshairs-gps' : 'map-marker'" :size="18" color="#fff" />`);
-    expect(map).toMatch(/<span class="coord-share" aria-hidden="true" data-test="coord-share">\s*<MdiIcon name="share-variant"[^>]*\/>Share\s*<\/span>\s*<\/button>/);
-    // the GPS pill drops to its own row when the coordinates and Share fill the width
-    expect(map).toMatch(/\.top\.compact \{[^}]*flex-wrap: wrap;/);
-    // labels move off the pills when one changes size without the top bar changing height ("No GPS fix" → "GPS good …")
-    expect(map).toContain('<div class="gps-slot"><GpsMeter :compact="compact" /></div>');
-    expect(map).toContain("wrap?.querySelector('.coord'), wrap?.querySelector('.gps-slot')]) if (el) overlayWatch.observe(el);");
-    expect(map).toMatch(/\.gps-slot:empty \{\s*display: none;/);
+  test('full-width search and the GPS and Share controls stay on the map outside overflow', () => {
+    expect(map).toMatch(/\.search \{[^}]*width: 100%;/);
+    const top = map.slice(map.indexOf('<button class="search"'), map.indexOf('<MapPanel'));
+    expect(top).toMatch(/<div class="coord" :class="coordSrc">\s*<GpsMeter embedded \/>\s*<button[\s\S]*data-test="coord-pill"[\s\S]*pillText[\s\S]*data-test="coord-share"/);
+    expect(map).not.toContain('gps-slot');
   });
   test('Measure (A21): "From a spot", the same list of your spots and you', () => {
     expect(map).toContain('/>From a spot</button>');

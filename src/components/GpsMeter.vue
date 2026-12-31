@@ -12,7 +12,7 @@ import { formatDistance } from '../lib/geo';
 import { gpsPillText, gpsQuality, STALE_MS, STALE_WEB_MS } from '../lib/gpsQuality';
 import { settings } from '../lib/settings';
 
-defineProps<{ compact?: boolean }>();
+defineProps<{ embedded?: boolean }>();
 const router = useIonRouter();
 const { location, status, watching } = peekMyLocation();
 const now = ref(Date.now());
@@ -27,6 +27,14 @@ onScopeDispose(() => clearInterval(timer));
 const q = computed(() =>
   gpsQuality({ accuracy: location.value?.accuracy ?? null, timestamp: location.value?.timestamp ?? null, denied: status.value === 'denied' }, now.value, staleMs),
 );
+// Accuracy and fix age are available on every platform. The bars estimate quality, not satellite count.
+const bars = computed(() => {
+  const a = q.value.accuracyM;
+  if (a === null) return 0;
+  if (q.value.level === 'good') return a <= 5 ? 5 : 4;
+  if (q.value.level === 'fair') return a <= 20 ? 3 : 2;
+  return 1;
+});
 const shown = computed(() => watching.value || status.value === 'denied');
 const text = computed(() => gpsPillText(q.value, (m) => formatDistance(m, settings.units)));
 /** "GPS good" in bold, then " · within 16 ft" in lighter type. */
@@ -43,14 +51,16 @@ const openGpsPage = () => router.push('/gps');
   <button
     v-if="shown"
     class="gps"
-    :class="q.level"
+    :class="[q.level, { embedded }]"
+    :title="text"
     :aria-label="`${text}. Open GPS details`"
     data-test="gps-meter"
     @click.stop="openGpsPage"
   >
-    <span class="bars" aria-hidden="true"><i /><i /><i /></span>
-    <span v-if="compact"><b>{{ parts[0] }}</b><br />{{ q.accuracyM == null ? '' : '±' + formatDistance(q.accuracyM, settings.units) }}</span>
-    <span v-else><b>{{ parts[0] }}</b><span v-if="parts[1]" class="within">{{ parts[1] }}</span></span>
+    <span class="bars" aria-hidden="true">
+      <i v-for="i in 5" :key="i" :class="{ lit: i <= bars }" :style="{ height: (3 + i * 3) + 'px' }" />
+    </span>
+    <span v-if="!embedded"><b>{{ parts[0] }}</b><span v-if="parts[1]" class="within">{{ parts[1] }}</span></span>
   </button>
 </template>
 
@@ -86,19 +96,35 @@ b {
   flex: none;
   align-items: flex-end;
   gap: 2px;
-  height: 13px;
+  height: 18px;
 }
 .bars i {
   width: 4px;
   border-radius: 1px;
   background: rgba(255, 255, 255, 0.3);
 }
-.bars i:nth-child(1) { height: 5px; }
-.bars i:nth-child(2) { height: 9px; }
-.bars i:nth-child(3) { height: 13px; }
-.good .bars i { background: #66bb6a; }
-.fair .bars i:nth-child(-n + 2) { background: #ffca28; }
-.poor .bars i:nth-child(1) { background: #ef5350; }
+.gps.embedded {
+  flex: none;
+  width: 46px;
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+  border-right: 1px solid #ffffff47;
+  border-radius: 10px 0 0 10px;
+}
+.good .lit { background: #82f59b; }
+.fair .lit { background: #ffda62; }
+.poor .lit { background: #ff897e; }
+.none .bars, .off .bars { position: relative; }
+.none .bars::after, .off .bars::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  top: 50%;
+  transform: rotate(-32deg);
+  background: #ff897e;
+}
 .none,
 .off {
   color: #ffcdd2;
