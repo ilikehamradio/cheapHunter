@@ -43,6 +43,10 @@ async function show() {
   return w;
 }
 beforeEach(() => {
+  // The response fixtures are dated October 2026, not relative to the runner.
+  // Keep async UI timers real so mounting and flushPromises still work.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 15, 12));
   cams = [cam('c1', 'Creek', 'quiet'), cam('c2', 'Ridge')];
   spots = [spot(['c1']), spot(['c2'])];
   animal = {};
@@ -54,6 +58,7 @@ afterEach(() => {
   w?.unmount();
   vi.unstubAllGlobals();
   forecastServer.pairing = null;
+  vi.useRealTimers();
 });
 const open = async (id: string) => {
   const c = w.get(`[data-test=cam-${id}]`);
@@ -156,7 +161,8 @@ test('spots: shared ones in full, the rest in a line; none shared says how', asy
   expect(w.get('[data-test=spots]').text()).toMatch(/For 7 hours of them, one camera covered.*The other spot has one camera/s);
 });
 
-test('week by week: the newest week is read out, arrow keys and a tap pick another, the table has them all', async () => {
+test.each([2026, 2027])('week by week in %i: the newest week is read out, arrow keys and a tap pick another, the table has them all', async (year) => {
+  vi.setSystemTime(new Date(year, year === 2026 ? 10 : 0, 2, 12));
   animal = { weekly: [week('2026-10-05', 0.3), week('2026-10-12'), week('2026-10-26')], drift: { state: 'drifting', text: 'It says too much lately.' }, honest: { bss: 0.1, low: 0.05, weeks: 9 } };
   await show();
   expect(w.get('[data-test=check-drift]').text()).toBe('It says too much lately.');
@@ -164,7 +170,8 @@ test('week by week: the newest week is read out, arrow keys and a tap pick anoth
   const plot = w.get('[data-test=week-plot]');
   expect(w.get('[data-test=week-read]').text()).toContain('Week of Oct 26');
   await plot.trigger('keydown', { key: 'ArrowLeft' });
-  expect(plot.attributes('aria-valuetext')).toMatch(/^Week of Oct 12: said 20%, happened 10%, over 100 hours\. Oct 13: Creek was moved/);
+  const suffix = year === 2026 ? '' : ', 2026';
+  expect(plot.attributes('aria-valuetext')).toBe(`Week of Oct 12${suffix}: said 20%, happened 10%, over 100 hours. Oct 13${suffix}: Creek was moved`);
   await plot.trigger('keydown', { key: 'Home' });
   expect(plot.attributes('aria-valuenow')).toBe('1');
   (plot.element as HTMLElement).getBoundingClientRect = () => ({ left: 0, width: 400 }) as DOMRect;

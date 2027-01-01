@@ -1,8 +1,27 @@
 // "Cameras and accuracy": the server's coverage and check as words and positions; junk is left out, never shown.
 import { checksOf, coverageOf, dayChanceOf, logOf, setupChangedNote } from '../../src/lib/accuracy';
-import { beatLine, changesOf, factorsLine, factorsOf, placesLine, placesOf, slotsOf, weatherLine, weeksLine, weeksOf } from '../../src/lib/accuracyParts';
+import { beatLine, changesOf, day, factorsLine, factorsOf, placesLine, placesOf, slotsOf, weatherLine, weeksLine, weeksOf } from '../../src/lib/accuracyParts';
 import { cameraEventsSupported, EVENT_KINDS, eventKinds } from '../../src/lib/forecastServer';
 import { savedWords, visitKinds, visitProblem, whenAsked } from '../../src/lib/visitLog';
+
+// These fixtures describe October 2026. Only mock Date; the year of the
+// test runner must not change the expected labels or replace real timers.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 15, 12));
+});
+afterEach(() => vi.useRealTimers());
+
+test('date labels show the year after New Year, but not in the current year', () => {
+  const october = new Date(2026, 9, 10, 6).getTime();
+  const january = new Date(2027, 0, 1, 6).getTime();
+  vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+  expect(day(october)).toBe('Oct 10');
+  expect(day(january)).toBe('Jan 1, 2027');
+  vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+  expect(day(october)).toBe('Oct 10, 2026');
+  expect(day(january)).toBe('Jan 1');
+});
 
 export const COVERAGE = {
   from: '2026-10-01T00:00:00', to: '2026-10-11T00:00:00', gap_hours: 72,
