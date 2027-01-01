@@ -27,8 +27,7 @@ disclaimers: gps-accuracy, share-location
 4. To close the card, tap **✕**, tap empty map, or press Android's back button. All the cones show again, and the
    map stays right where it is. Picking a spot stops the map following you; tap **My location** to follow again.
 
-On a small phone the card never covers the round buttons: if they don't all fit above it, the rest go into
-**Map tools** (it shows the first hidden button's icon and a count, like +2), and a tall card scrolls inside so its buttons stay above the toolbar.
+When there is not enough height, secondary controls move into the hamburger **Map tools** menu; coordinates, hunting light and My location stay accessible. A tall card scrolls inside so its actions stay above the toolbar.
 
 ![Creek camera picked on the map: its cone only, and a card with Edit, Move, Navigate, Share, Measure, Delete and a close button](../images/map-spot-selected.webp)
 
@@ -39,7 +38,7 @@ On a small phone the card never covers the round buttons: if they don't all fit 
 - Where names would overlap, some hide until you zoom in. The icons and cones stay.
 - A badge or spot right under the picked one moves just aside, so both read. It never moves under the card or the
   buttons.
-- The small cross on the map center fades while a spot is picked, and hides when it would sit on the spot's icon.
+- The map-center crosshair stays above map markers and labels, except when a context menu is open.
 - Tapping a spot's icon doesn't open its page. Use **Edit** on the card, then **All details**.
 - The coordinates on the card can be selected and copied by pressing on them.
 - To pick another spot, just tap it.

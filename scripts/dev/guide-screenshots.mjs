@@ -212,7 +212,7 @@ function playwright() {
     execFileSync('npm', ['install', '--silent', 'playwright'], { cwd: TOOLS, stdio: 'inherit' });
   }
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(TOOLS, 'browsers');
-  execFileSync('npx', ['playwright', 'install', 'chromium-headless-shell'], { cwd: TOOLS, stdio: 'ignore' });
+  if (!process.env.SHOTS_CHROMIUM) execFileSync('npx', ['playwright', 'install', 'chromium-headless-shell'], { cwd: TOOLS, stdio: 'ignore' });
   return createRequire(join(TOOLS, 'package.json'))('playwright');
 }
 
@@ -369,7 +369,7 @@ async function main() {
       // SHOTS_LOCAL: under the route below, a dead local proxy (nothing listens on port 9; only 127.0.0.1 goes
       // around it), so a request the route missed fails on this computer and can't leave it
       ...(LOCAL ? { proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } } : {}),
-      headless: true, viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+      headless: true, ...(process.env.SHOTS_CHROMIUM ? { executablePath: process.env.SHOTS_CHROMIUM } : {}), viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
       colorScheme: 'light', timezoneId: ZONE, locale: 'en-US', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
       // never both: Chromium would follow this rule and ignore the dead proxy above, which stops more
       args: LOCAL ? [] : [`--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,${Buffer.from(NO_PRIVATE_TRAFFIC).toString('base64')}`],
@@ -582,18 +582,24 @@ async function main() {
       console.log('==> The map');
       await openMap();
       await shot('map-overview');
+      await visible('[data-test="map-light"]').click();
+      await shot('map-hunting-light');
+      await page.getByRole('dialog', { name: 'Hunting light estimates' }).getByRole('button', { name: 'Close' }).click();
+      const openTools = async () => { if (await visible('[data-test="fab-tools"]').count()) await visible('[data-test="fab-tools"]').click(); };
 
-      await page.locator('.pill.coord').click();
+      await page.locator('[data-test="coord-pill"]').click();
       await page.locator('ion-action-sheet').waitFor();
       await shot('map-coordinates-menu', { wait: 900 });
       await closeOverlays();
 
       // Mark spot with the map not on you: where should the spot go?
+      await openTools();
       await page.locator('[data-test="fab-mark"]').click();
       await page.locator('ion-action-sheet').waitFor();
       await shot('map-mark-where', { wait: 900 });
       await closeOverlays();
 
+      await openTools();
       await page.locator('.fabs [aria-label="Map layers"]').click();
       await page.getByText('Basemap').first().waitFor();
       await shot('layers', { wait: 1200 });
@@ -957,6 +963,8 @@ async function main() {
       await page.locator('ion-toast').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
       await settle(1500);
       await shot('forecast');
+      if (await visible('[data-test="day-chance"]').count()) { await scrollTo(visible('[data-test="day-chance"]'), 'center'); await shot('forecast-day-chance'); }
+      if (await visible('[data-test="hour-chances"]').count()) { await scrollTo(visible('[data-test="hour-chances"]'), 'center'); await shot('forecast-hours'); }
       // Next 7 days: By day / Best first, and one row per day (weather, wind, shooting light), each one big button
       await scrollTo(visible('[data-test="week-ahead"]'), 'center');
       await shot('forecast-week', { wait: 600 });

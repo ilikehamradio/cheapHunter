@@ -19,7 +19,7 @@ disclaimers: gps-accuracy
      starts following you.
 5. Twisted the map with two fingers? The compass says **Set north up**. Tap it to straighten the map.
 
-![The main map with the My location button and the labeled compass among the round buttons on the right](../images/map-overview.webp)
+![The main map with the My location button and the labeled compass on the right, or in Map tools on short screens](../images/map-overview.webp)
 
 - iPhone web app: tap **My location** or the compass once and allow **Motion & Orientation**, or the map can't turn
   with you.

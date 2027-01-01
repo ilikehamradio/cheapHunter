@@ -8,8 +8,8 @@ order: 20
 image: map-mark-where.webp
 disclaimers: gps-accuracy
 ---
-1. Wait until the [GPS pill](check-gps-accuracy.md) says **GPS good** if you can.
-2. Tap the **Mark spot** button (the pin with a plus, among the round buttons on the right).
+1. Check the [GPS quality bars](check-gps-accuracy.md) and wait for a good fix if you can.
+2. Tap the **Mark spot** button (the pin with a plus, on the right, or in Map tools on short screens).
 3. If the map is following you (**My location** is green), the new spot opens at your position right away.
 4. Otherwise the app asks **Where should the spot go?**:
    - **Where I'm standing**: your blue dot, with how close the GPS is ("within 16 ft").

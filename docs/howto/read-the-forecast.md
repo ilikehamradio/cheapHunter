@@ -32,18 +32,17 @@ disclaimers: forecast-limits, regs, weather-credit
    - **On an older server** you see **Best sits** cards instead: the best 2-hour windows this week, each with a percent,
      a past record (*14 of 28, days deer came*) or a short reason. Tap one to see its hours. Update the server to get
      the counts.
-   - **Chance for a day**, the next card (newer servers), is a forecast: how likely at least one visit is on one of the coming days, in shooting light
-     and at any hour. The % has its likely range under it, and what was really seen is beside it (*Seen: 10 of the last 21 days a camera ran*).
+   - **Chance for a day**, the next card (newer servers), is a forecast: how likely at least one visit is on one of the coming days, during shooting light or over the full 24-hour day. The 24-hour estimate includes both daytime and nighttime and is not an hourly probability. The % has its likely range under it, and what was really seen is beside it (*Seen: 10 of the last 21 days a camera ran*).
      Tap **How close has it been?** to see how such numbers did on past days. It's an estimate, not a promise.
 
-     ![Chance for a day: in shooting light 75%, likely 67 to 81%, seen 18 of the last 21 days a camera ran; any hour 99%](../images/forecast-day-chance.webp)
+     ![Shared forecast card in the server’s web view, Chance for a day: in shooting light 75%, likely 67 to 81%, seen 18 of the last 21 days a camera ran; full 24-hour day estimate](../images/forecast-day-chance.webp)
 
    - **Hour by hour** (newer servers) is one day's hours, midnight to midnight: the chance of at least one deer on camera in each. The green bar is the
      likely range and the line in it the estimate; the dotted line is what's usual at that hour. Tap an hour for its numbers, or **‹ ›** for another day.
      Gray bars mean plain history: the forecast hasn't done better than that yet. Below it is how sure it is, and why. Best sits are about a new visit
      beginning, so their numbers differ.
 
-     ![Hour by hour: a day's hours with the likely range as bars, a line for the estimate and dots for what's usual, and how sure it is](../images/forecast-hours.webp)
+     ![Shared forecast card in the server’s web view, Hour by hour: a day's hours with the likely range as bars, a line for the estimate and dots for what's usual, and how sure it is](../images/forecast-hours.webp)
 
    - **Recalibrating** at the top means something changed at your cameras lately (one was added, moved or stopped). For about two weeks the forecast
      says it's less sure.

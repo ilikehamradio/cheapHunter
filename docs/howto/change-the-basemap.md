@@ -8,7 +8,7 @@ order: 50
 image: map-satellite.webp
 disclaimers: as-is
 ---
-1. Tap the **Layers** button (the stacked squares, top of the round buttons on the right).
+1. Tap the **Layers** button (the stacked squares, on the right, under Map tools on short screens).
 2. Under **Basemap**, tap **Topo**, **Satellite** or **Shaded Relief**.
 3. Tap the back arrow to return to the map.
 

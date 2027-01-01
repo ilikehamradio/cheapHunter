@@ -16,6 +16,6 @@ disclaimers: gps-accuracy
 
 ![The GPS page with the rating, accuracy and the last 5 minutes](../images/gps-page.webp)
 
-The GPS pill on the map says **GPS weak** or **No GPS fix** for these.
+Tap the GPS bars for details about a weak or missing fix.
 
 Web app: "No fix" waits 2 minutes, because browsers may only send a new position when you move.

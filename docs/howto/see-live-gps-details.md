@@ -1,6 +1,6 @@
 ---
 title: See live GPS details (the GPS page)
-summary: Tap the GPS pill to open the GPS page: the rating, your coordinates with Copy, altitude, speed and the last 5 minutes of accuracy.
+summary: Tap the five GPS bars in the coordinate pill to open the GPS page: the rating, your coordinates with Copy, altitude, speed and the last 5 minutes of accuracy.
 keywords: gps page, gps details, accuracy, altitude, speed, heading, copy coordinates, satellites
 synonyms: how good is my gps, gps status, my altitude, my elevation, copy my coordinates, gps keeps drifting, better gps under trees
 section: The map
@@ -8,7 +8,7 @@ order: 40
 image: gps-page.webp
 disclaimers: gps-accuracy, privacy
 ---
-1. On the map, tap the **GPS pill** next to the coordinates.
+1. On the map, tap the **five GPS bars** inside the coordinate pill.
 2. The **GPS** page opens. At the top: the rating (**Good**, **Fair**, **Poor** or **No fix**), how far off you may
    be, and how fresh the fix is.
 3. Under **Your position**: your coordinates (tap **Copy**), altitude, speed and heading, when your phone gives them.

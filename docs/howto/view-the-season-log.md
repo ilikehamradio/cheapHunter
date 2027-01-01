@@ -74,3 +74,5 @@ disclaimers: photos-sharing, live-locations
   left out, unless the owner turned those on for a [Privileged key](share-with-the-property-owner.md).
 
 *Photos in these pictures: trail-cam photos by the project author, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+
+- **Deer (All)** combines deer visits, counting a mixed-kind deer visit once; **All** includes other animals as well.

@@ -15,10 +15,9 @@ disclaimers: gps-accuracy
 4. Near an edge, the map slides along by itself.
 5. Tap **Save**. **Cancel** (or Android's back button) puts it back.
 
-![Moving Creek camera: the crosshair on its new place, the yellow knob below it, the distance moved, and Cancel, My location and Save](../images/map-spot-move.webp)
+![Moving Creek camera: the crosshair on its new place, the yellow knob below it, the distance moved, and Cancel, Move to my current position and Save](../images/map-spot-move.webp)
 
-- **My location ±…** moves the spot to where your GPS says you are, with how accurate that fix is. Check the
-  [GPS pill](check-gps-accuracy.md) first.
+- **Move to my current position** uses your GPS fix and pans the map without zooming out. Check the [GPS details](check-gps-accuracy.md) first, then Save to keep the new position or Cancel to discard it.
 - To type exact coordinates instead, see [Change or copy a spot's coordinates](edit-spot-coordinates.md).
 - A camera spot linked to your forecast server moves on this phone only. To send its new place to the server, use
   **Edit**, then **All details** (see [Copy a camera's location to or from the server](copy-camera-location-to-or-from-server.md)).

@@ -43,3 +43,5 @@ The forecast shows the same as a red banner with **Set the location** (see
 
 If the server can't be used, the top of the screen says why instead of **Connected**: see
 [Test or disconnect your forecast server](check-or-change-the-pairing.md).
+
+For live processing rates, elapsed times, library totals and recent job outcomes on current servers, open **Server settings → Status**. The **Job history** section offers an issues-only filter. Older servers may not provide these fields.

@@ -21,7 +21,7 @@ disclaimers: gps-accuracy
 ![The spot card open for editing: the name, the Facing and Field of view sliders, All details, the yellow cone on the map above, and Save and Cancel](../images/map-spot-adjust.webp)
 
 - **Cancel**, **All details** and **Save** stay at the bottom of the card. On a small phone the sliders scroll above
-  them, and the map center and GPS pills step aside while you edit so the spot and its cone stay in view.
+  them, and secondary map tools can move into the hamburger menu to leave room.
 - For the type, notes, photos and the rest, tap **All details**, between Cancel and Save. It opens the spot's page and
   keeps what you changed on the card.
 - Tap the map (or another spot) while editing and your changes are kept: no question, as with Save. **Cancel** is the

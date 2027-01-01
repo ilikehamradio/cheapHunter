@@ -13,16 +13,15 @@ disclaimers: gps-accuracy, not-survey
 3. Tap empty map to see the land there (see [See who manages public land](see-public-land.md)).
 4. **Press and hold** the map to make a new spot there (see [Add a spot](add-a-spot.md)).
 
-![The main map: the search bar on top, the coordinate and GPS pills, spots, a red track, a yellow hunt area, round buttons on the right and the toolbar at the bottom](../images/map-overview.webp)
+![The main map: the search bar on top, GPS bars in coordinates, Hunting light, spots, a track, a hunt area, right-hand controls and bottom toolbar; no map tiles available in the offline demo](../images/map-overview.webp)
 
 What's on the screen:
 
 - **Search bar** (top): places, coordinates, parcel IDs and your spots.
-- **Coordinate pill**: where you are (**You**) while the map follows you, otherwise the **Map center (+)**, marked by a small cross, drawn on top of the spots, labels and cones so it always shows. Tap its white **Share** button to share or copy them.
-- **GPS pill**: how much to trust your position. See [Check how accurate your GPS is](check-gps-accuracy.md).
-- **Round buttons** (right): **Layers**, **My location**, **Mark spot**, **Scent cone** and the **compass**, each
-  labeled under it. The compass's label says how the map points: **North up** or **Turns with me** (tap to switch). On a small phone with a card open, the buttons that don't fit above the card go into
-  **Map tools** (it shows the first hidden button's icon and a count, like +2): tap it, then pick one from the list (each has its button's icon). While the map is north up, the compass steps aside first.
+- **Coordinates and GPS** (right, below the full-width search): **You** while following, otherwise **Map center (+)**. Tap **Share** for coordinates, or the five GPS bars for live accuracy details.
+- **Hunting light**: the next estimated opening or closing time and countdown. Tap for today's opening, sunrise, sunset and closing times. See [Check hunting light](check-legal-shooting-light.md).
+- **My location** stays accessible. The remaining tools (**Layers**, **Mark spot**, **Scent cone** and compass) sit below on the right, or in the hamburger **Map tools** menu when the screen is short or a card takes space. The compass shows **North up**, **Turns with me** or **Set north up**.
+- The map-center crosshair sits above the map's markers and labels; an open context menu can cover it.
 - **Toolbar** (bottom): **Spots**, **Record**, **Measure**, **Forecast**, **Weather** and **More** (your tracks, offline maps, areas, help and settings).
 - **Blue dot**: you. **Shaded color**: public land.
 

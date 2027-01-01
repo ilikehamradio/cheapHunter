@@ -19,3 +19,5 @@ and [Move around the map](move-around-the-map.md).
 > **Please read.** Cheap Hunter is a guide, not the final word. Property lines are approximate and are **not a
 > survey**. The app does **not** give you permission to enter or hunt any land. Always check your state's
 > regulations for seasons, legal hours, permits and land access.
+
+Some screenshots show earlier interface layouts; follow the current written steps if a control has moved or a label changed. Demo data is not a live forecast or a real hunting location record.
